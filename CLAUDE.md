@@ -66,6 +66,7 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [x] Studio: series y piezas por etapa (`/centro/studio`), Series IA aparte (`/centro/series-ia`, 24 escenas con subida de imagen), biblioteca de material con Drive, transcripción en el dispositivo (Whisper) y edit room. Ver `docs/STUDIO.md`. Migraciones `0002` (x2) y `0003` aplicadas.
 - [x] Motion y buscador (`Palette`), "Editar por mí" en Montaje, Idea a guion (`/centro/desarrollar`) y Días de grabación (`/centro/grabacion`). Pendientes y "Próximamente" en `docs/ROADMAP.md`.
 - [x] Días de grabación con "Grabar aquí" (teleprompter sobre la cámara) y "Subir clips" (`RecordStudio.tsx`, `lib/ingest.ts`). Pendiente: build en CI y prueba en iPhone/iPad.
+- [x] Publicaciones (`/centro/publicaciones`): portada, ganchos y estructura por pieza (`studio_pieces`, migración `0006`), guía rápida y botón «Hacer portada». Portadas: caja de texto visible y «+ Texto».
 - [ ] Subir las 44 imágenes del respaldo (escenas IA y portafolio) desde el iPad; conectar redes; AI Video Lab y Photo Studio: “Próximamente”.
 - [x] Dominio `creates.thelaunchera.com` funcionando; carpeta Drive del proyecto creada (01 Material, 02 Series IA, 03 Portafolio).
 - [x] Portadas y carruseles (`/centro/portadas`), quitar fondo en el dispositivo, texto detrás de ti en foto y en video (sin probar en el teléfono de Dailin; ver ROADMAP).

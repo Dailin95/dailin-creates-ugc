@@ -274,6 +274,24 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
     void document.fonts?.ready.then(() => setTick((n) => n + 1));
   }, []);
 
+  // texto sugerido desde Publicaciones (solo portada)
+  useEffect(() => {
+    if (mode !== 'cover') return;
+    try {
+      const seed = sessionStorage.getItem('dc_cover_seed');
+      if (!seed) return;
+      sessionStorage.removeItem('dc_cover_seed');
+      const t = newText(seed);
+      setDoc((d) => {
+        const slides = d.slides.map((sl, i) => (i === d.cur ? { ...sl, layers: [...sl.layers, t] } : sl));
+        return { ...d, slides };
+      });
+      setSelId(t.id);
+    } catch {
+      /* sin almacenamiento */
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // guarda y precarga las imágenes de esta diapositiva
   useEffect(() => {
     saveDoc(mode, doc);
@@ -608,6 +626,23 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
           />
         </div>
         <p className="muted">Toca un elemento y arrástralo. Con dos dedos lo haces más grande o más pequeño.</p>
+        <div className="actions" style={{ flexWrap: 'wrap', marginBottom: 6 }}>
+          <button className="btn dark small" onClick={() => addLayer(newText(''))}>+ Texto</button>
+          {slide.layers.filter((l) => l.type === 'text').length > 0 && !sel && <small className="muted">Toca un texto para editarlo.</small>}
+        </div>
+        {sel && sel.type === 'text' && (
+          <label style={{ display: 'block', marginBottom: 8 }}>
+            Escribe tu texto
+            <textarea
+              rows={2}
+              autoFocus
+              placeholder="Escribe aquí lo que quieras"
+              value={sel.text}
+              onChange={(e) => patchLayer(sel.id, { text: e.target.value })}
+              style={{ width: '100%', fontSize: 16 }}
+            />
+          </label>
+        )}
         {busy && <p className="muted">{busy}</p>}
         <div className="actions" style={{ flexWrap: 'wrap' }}>
           <button className="btn ghost small" onClick={undo}>
