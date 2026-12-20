@@ -13,10 +13,11 @@ type Pub = {
   cover_note: string | null;
   hooks_alt: string | null;
   story: string | null;
+  script: string | null;
   cover_done: boolean;
 };
 
-const COLS = 'id,title,format,status,hook,cover_text,cover_note,hooks_alt,story,cover_done';
+const COLS = 'id,title,format,status,hook,cover_text,cover_note,hooks_alt,story,script,cover_done';
 
 const PLAYBOOK: readonly (readonly [string, string[]])[] = [
   ['Portada', [
@@ -89,11 +90,11 @@ export function Publicaciones() {
   async function toScript() {
     if (!cur) return;
     await save();
-    const r = await pieceToScript({ id: cur.id, title: cur.title, hook: draft.hook ?? cur.hook, story: draft.story ?? cur.story, status: cur.status });
+    const r = await pieceToScript({ id: cur.id, title: cur.title, hook: draft.hook ?? cur.hook, story: draft.story ?? cur.story, script: cur.script, status: cur.status });
     setMsg(r.msg);
     if (r.ok) {
       setWithScript((w) => (w.includes(cur.title) ? w : [...w, cur.title]));
-      if (cur.status === 'idea') setRows((rs) => rs.map((x) => (x.id === cur.id ? { ...x, status: 'script' } : x)));
+      void supabase.from('studio_pieces').select('id,status').eq('id', cur.id).single().then(({ data }) => { if (data) setRows((rs) => rs.map((x) => (x.id === cur.id ? { ...x, status: (data as { status: string }).status } : x))); });
     }
   }
 

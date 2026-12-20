@@ -12,9 +12,9 @@ Tablas: `studio_series`, `studio_pieces`, `studio_scenes` (RLS por `owner_id`). 
 Los datos reales (guiones, marcas, pitches) viven solo en Supabase, nunca en el repo.
 
 ## Flujo de grabación
-- **Publicaciones → «Pasar a guion»**: crea el guion de la pieza en `scripts` (título igual al de la pieza, cuerpo = estructura de la historia) y la pasa a la etapa Guion. Si el guion ya existe, no lo duplica.
+- **Publicaciones → «Pasar a guion»**: crea el guion en `scripts` (cuerpo = `studio_pieces.script` si existe, si no la estructura de la historia), pasa la pieza a Grabación si el guion está completo y sin `[espacios]` (si no, a Guion) y la suma a la próxima grabación agendada en el calendario (o agenda una para mañana a las 6 p. m.). Si el guion ya existe, no lo duplica.
 - **Grabar** (`/centro/grabar`): lista las piezas en Guion y Grabación; «Ya lo grabé» las pasa a Edición (se puede deshacer).
-- **Bandeja** (`/centro/bandeja`): ideas creadas en los últimos 14 días (aceptar = pasar a guion; descartar = borrar con confirmación) y ganchos alternativos para sustituir el gancho principal.
+- **Bandeja** (`/centro/bandeja`): ideas creadas en los últimos 14 días (aceptar = lo mismo que «Pasar a guion»; descartar = borrar con confirmación) y ganchos alternativos para sustituir el gancho principal.
 - Los guiones pueden llevar espacios `[ASÍ]`; el teleprompter, la grabación y Grabar avisan de los que faltan.
 
 ## Pendiente

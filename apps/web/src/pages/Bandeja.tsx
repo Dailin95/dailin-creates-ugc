@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { pieceToScript } from '../lib/pieceScript';
 
-type P = { id: string; title: string; hook: string | null; story: string | null; status: string; hooks_alt: string | null; created_at: string; updated_at: string };
+type P = { id: string; title: string; hook: string | null; story: string | null; script: string | null; status: string; hooks_alt: string | null; created_at: string; updated_at: string };
 
 const DAY = 86_400_000;
 const lines = (t: string | null) => (t ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
@@ -15,7 +15,7 @@ export function Bandeja() {
   const load = useCallback(async () => {
     const { data, error } = await supabase
       .from('studio_pieces')
-      .select('id,title,hook,story,status,hooks_alt,created_at,updated_at')
+      .select('id,title,hook,story,script,status,hooks_alt,created_at,updated_at')
       .neq('status', 'published')
       .gte('updated_at', new Date(Date.now() - 14 * DAY).toISOString())
       .order('updated_at', { ascending: false });
@@ -56,7 +56,7 @@ export function Bandeja() {
   return (
     <div>
       <h1 className="h1">Bandeja</h1>
-      <p className="lead">Lo nuevo de las últimas dos semanas: ideas para aceptar o descartar y ganchos nuevos para usar.</p>
+      <p className="lead">Lo nuevo de las últimas dos semanas. Al aceptar una idea se crea su guion, pasa a la etapa que toca y se suma a la próxima grabación.</p>
       {msg && <p className="muted">{msg}</p>}
       {loaded && nuevas.length === 0 && conGanchos.length === 0 && <p className="muted">No hay nada nuevo por revisar.</p>}
 
@@ -66,7 +66,7 @@ export function Bandeja() {
           <b>{p.title}</b>
           {p.hook && <p>{p.hook}</p>}
           <div className="actions" style={{ flexWrap: 'wrap' }}>
-            <button className="btn pink small" onClick={() => void accept(p)}>Pasar a guion</button>
+            <button className="btn pink small" onClick={() => void accept(p)}>Aceptar</button>
             <button className="btn ghost small" onClick={() => void discard(p)}>Descartar</button>
           </div>
         </div>
