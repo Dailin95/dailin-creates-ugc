@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { findSlots } from '../lib/slots';
+import { RecordStudio } from './RecordStudio';
 import { supabase } from '../lib/supabase';
 
 type Script = { id: string; title: string; hook: string | null; body: string; teleprompter_wpm: number };
@@ -13,6 +14,7 @@ export function Teleprompter() {
   const [size, setSize] = useState(40);
   const [mirror, setMirror] = useState(false);
   const [running, setRunning] = useState(false);
+  const [rec, setRec] = useState(params.get('rec') === '1');
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -56,9 +58,17 @@ export function Teleprompter() {
       <h1 className="h1">Teleprompter</h1>
       <p className="lead">Elige un guion y léelo mientras grabas. Pon el teléfono o iPad frente a ti.</p>
 
+      {rec && (
+        <>
+          <button className="btn ghost small" onClick={() => setRec(false)}>Volver a solo leer</button>
+          {slots.length > 0 && <div className="error">Faltan por rellenar: {slots.join(', ')}. Edítalos en Guiones antes de grabar.</div>}
+          <RecordStudio onSaved={() => undefined} initialScriptId={id} />
+        </>
+      )}
+
       {scripts?.length === 0 && <div className="empty">Primero crea un guion en "Guiones".</div>}
 
-      {scripts && scripts.length > 0 && (
+      {!rec && scripts && scripts.length > 0 && (
         <div className="card form">
           <label>
             Guion
@@ -91,15 +101,18 @@ export function Teleprompter() {
             <button className="btn ghost" disabled={!current} onClick={() => box.current?.scrollTo({ top: 0 })}>
               Volver al inicio
             </button>
+            <button className="btn dark" disabled={!current} onClick={() => setRec(true)}>
+              Grabar mientras leo
+            </button>
           </div>
         </div>
       )}
 
-      {slots.length > 0 && (
+      {!rec && slots.length > 0 && (
         <div className="error">Faltan por rellenar: {slots.join(', ')}. Edítalos en Guiones antes de grabar.</div>
       )}
 
-      {current && (
+      {!rec && current && (
         <div
           ref={box}
           style={{

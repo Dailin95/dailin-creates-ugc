@@ -66,11 +66,12 @@ export function Grabar() {
         )}
         <div className="actions" style={{ flexWrap: 'wrap', marginTop: 8 }}>
           {!isDone ? (
-            <button className="btn pink small" onClick={() => void mark(p, true)}>Ya lo grabé</button>
+            <button className="btn dark small" onClick={() => void mark(p, true)}>Ya lo grabé</button>
           ) : (
             <button className="btn ghost small" onClick={() => void mark(p, false)}>Deshacer</button>
           )}
-          {sc && <Link className="btn ghost small" to={`/centro/teleprompter?s=${sc.id}`}>Abrir teleprompter</Link>}
+          {sc && <Link className="btn pink small" to={`/centro/teleprompter?s=${sc.id}&rec=1`}>Grabar con teleprompter</Link>}
+          {sc && <Link className="btn ghost small" to={`/centro/teleprompter?s=${sc.id}`}>Solo leer</Link>}
           <Link className="btn ghost small" to="/centro/guiones">Editar guion</Link>
         </div>
       </div>

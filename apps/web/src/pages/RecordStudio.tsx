@@ -23,12 +23,12 @@ function readProject(): string {
   }
 }
 
-export function RecordStudio({ onSaved }: { onSaved: () => void }) {
+export function RecordStudio({ onSaved, initialScriptId }: { onSaved: () => void; initialScriptId?: string }) {
   const toast = useToast();
   const [mode, setMode] = useState<Mode>('record');
   const [project, setProject] = useState(readProject);
   const [scripts, setScripts] = useState<Script[]>([]);
-  const [scriptId, setScriptId] = useState('');
+  const [scriptId, setScriptId] = useState(initialScriptId ?? '');
   const [wpm, setWpm] = useState(140);
   const [size, setSize] = useState(34);
   const [error, setError] = useState('');
