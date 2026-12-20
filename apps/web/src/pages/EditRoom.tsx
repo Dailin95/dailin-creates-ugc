@@ -3,26 +3,9 @@ import { supabase } from '../lib/supabase';
 import { connectDrive, downloadDriveFile, driveConnected } from '../lib/drive';
 import type { Transcript } from '../lib/transcribe';
 import { fmtDur } from '../lib/clipmeta';
+import { autoSegments, stamp, type Seg } from '../lib/segments';
 
 type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; transcript: Transcript | null };
-type Seg = { start: number; end: number; text: string; keep: boolean };
-
-const p2 = (n: number) => String(n).padStart(2, '0');
-const stamp = (t: number) => `${p2(Math.floor(t / 3600))}:${p2(Math.floor((t % 3600) / 60))}:${p2(Math.floor(t % 60))},${String(Math.round((t % 1) * 1000)).padStart(3, '0')}`;
-
-/** Cortes automáticos: solo se conservan las frases con voz; los silencios largos quedan fuera. */
-function autoSegments(t: Transcript, total: number | null): Seg[] {
-  const raw = t.chunks.filter((c) => c.text.trim());
-  return raw.map((c, i) => {
-    const next = raw[i + 1];
-    const start = Math.max(0, c.start - 0.12);
-    let end = c.end + 0.2;
-    if (next) end = Math.min(end, next.start - 0.02);
-    if (total) end = Math.min(end, total);
-    return { start, end: Math.max(end, start + 0.2), text: c.text.trim(), keep: true };
-  });
-}
-
 export function EditRoom() {
   const [assets, setAssets] = useState<Asset[] | null>(null);
   const [id, setId] = useState('');

@@ -11,6 +11,7 @@ import { Teleprompter } from './pages/Teleprompter';
 import { PortfolioAdmin } from './pages/PortfolioAdmin';
 import { Library } from './pages/Library';
 import { EditRoom } from './pages/EditRoom';
+import { Montage } from './pages/Montage';
 import { More } from './pages/More';
 import { Opportunities, Campaigns, Ideas, CalendarPage, Scripts, Contracts, Rates, Money } from './pages/Modules';
 
@@ -58,6 +59,7 @@ export function App() {
             <Route path="portafolio" element={<PortfolioAdmin />} />
             <Route path="biblioteca" element={<Library />} />
             <Route path="edicion" element={<EditRoom />} />
+            <Route path="montaje" element={<Montage />} />
             <Route path="mas" element={<More />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
