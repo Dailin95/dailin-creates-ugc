@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { EMPTY_CONTENT, handle, mediaUrl, readContent, type Content, type Socials } from '../lib/portfolio';
+import { EMPTY_FORM, formToRow, type DraftForm } from '../lib/draft';
 import './portfolio.css';
 
 type Settings = {
@@ -95,7 +96,14 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         iq = iq.eq('is_published', true);
       }
       const [s, i] = await Promise.all([sq.maybeSingle(), iq]);
-      setSettings((s.data as Settings | null) ?? null);
+      let st = (s.data as Settings | null) ?? null;
+      if (owner) {
+        // La dueña ve su borrador privado; el público solo ve lo publicado.
+        const dr = await supabase.from('portfolio_drafts').select('content').maybeSingle();
+        const content = (dr.data as { content: Partial<DraftForm> } | null)?.content;
+        if (content && Object.keys(content).length) st = { ...(st ?? { is_published: false }), ...formToRow({ ...EMPTY_FORM, ...content }) } as Settings;
+      }
+      setSettings(st);
       setItems((i.data as Item[] | null) ?? []);
       setReady(true);
     })();

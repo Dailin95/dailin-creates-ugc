@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import { faqToText, handle, lines, mediaUrl, packagesToText, readContent, textToFaq, textToPackages, writeContent } from '../lib/portfolio';
+import { mediaUrl } from '../lib/portfolio';
+import { EMPTY_FORM, formToRow, rowToForm, sig, type SettingsRow } from '../lib/draft';
 import './portfolio.css';
 
 type Item = {
@@ -79,7 +80,129 @@ function ItemRow({ it, first, last, onChange, onMove, onDelete }: { it: Item; fi
 
 export function PortfolioAdmin() {
   const toast = useToast();
-  const [f, setF] = useState<Form>(EMPTY);
+  const [f, setFRaw] = useState<Form>(EMPTY);
+  const fRef = useRef<Form>(EMPTY);
+  const [pub, setPub] = useState<Form>(EMPTY);
+  const [live, setLive] = useState(false);
+  const [state, setState] = useState<'idle' | 'dirty' | 'saving' | 'saved' | 'conflict'>('idle');
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const revRef = useRef<number | null>(null);
+  const past = useRef<Form[]>([]);
+  const future = useRef<Form[]>([]);
+  const lastPush = useRef(0);
+  const [, bump] = useState(0);
+
+  // Todo cambio del formulario va al borrador privado, nunca a la página pública.
+  function setF(next: Form | ((x: Form) => Form)) {
+    const cur = fRef.current;
+    const val = typeof next === 'function' ? next(cur) : next;
+    if (val === cur) return;
+    const now = Date.now();
+    if (now - lastPush.current > 1500) {
+      past.current.push(cur);
+      if (past.current.length > 60) past.current.shift();
+      lastPush.current = now;
+    }
+    future.current = [];
+    fRef.current = val;
+    setFRaw(val);
+    setState('dirty');
+    bump((n) => n + 1);
+  }
+
+  function undo() {
+    const p = past.current.pop();
+    if (!p) return;
+    future.current.push(fRef.current);
+    fRef.current = p;
+    setFRaw(p);
+    setState('dirty');
+    lastPush.current = 0;
+    bump((n) => n + 1);
+  }
+
+  function redo() {
+    const n = future.current.pop();
+    if (!n) return;
+    past.current.push(fRef.current);
+    fRef.current = n;
+    setFRaw(n);
+    setState('dirty');
+    lastPush.current = 0;
+    bump((k) => k + 1);
+  }
+
+  const saveDraft = useCallback(async (): Promise<boolean> => {
+    const content = fRef.current;
+    setState('saving');
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) {
+      setState('dirty');
+      return false;
+    }
+    let ok = false;
+    let nextRev = 1;
+    if (revRef.current === null) {
+      const r = await supabase.from('portfolio_drafts').insert({ owner_id: u.user.id, content, rev: 1 });
+      ok = !r.error;
+    } else {
+      nextRev = revRef.current + 1;
+      const r = await supabase.from('portfolio_drafts').update({ content, rev: nextRev, updated_at: new Date().toISOString() }).eq('owner_id', u.user.id).eq('rev', revRef.current).select('rev');
+      ok = !r.error && (r.data?.length ?? 0) === 1;
+    }
+    if (!ok) {
+      setState('conflict');
+      return false;
+    }
+    revRef.current = nextRev;
+    setState(fRef.current === content ? 'saved' : 'dirty');
+    return true;
+  }, []);
+
+  const reloadDraft = useCallback(async () => {
+    const dr = await supabase.from('portfolio_drafts').select('content,rev').maybeSingle();
+    const d = dr.data as { content: Partial<Form>; rev: number } | null;
+    if (!d) return;
+    const v = { ...EMPTY_FORM, ...d.content };
+    fRef.current = v;
+    setFRaw(v);
+    revRef.current = d.rev;
+    past.current = [];
+    future.current = [];
+    setState('saved');
+    bump((n) => n + 1);
+  }, []);
+
+  // Autoguardado del borrador.
+  useEffect(() => {
+    if (state !== 'dirty') return undefined;
+    const t = setTimeout(() => void saveDraft(), 1200);
+    return () => clearTimeout(t);
+  }, [state, f, saveDraft]);
+
+  // Al volver a esta pantalla (por ejemplo desde el otro dispositivo) trae lo más reciente si no estás editando.
+  useEffect(() => {
+    const on = () => {
+      if (document.visibilityState !== 'visible') return;
+      void supabase
+        .from('portfolio_drafts')
+        .select('rev')
+        .maybeSingle()
+        .then(({ data }) => {
+          const r = (data as { rev: number } | null)?.rev;
+          if (r === undefined || revRef.current === null || r <= revRef.current) return;
+          if (stateRef.current === 'dirty' || stateRef.current === 'saving') return;
+          void reloadDraft().then(() => toast('Se actualizó con los cambios de otro dispositivo.'));
+        });
+    };
+    document.addEventListener('visibilitychange', on);
+    window.addEventListener('focus', on);
+    return () => {
+      document.removeEventListener('visibilitychange', on);
+      window.removeEventListener('focus', on);
+    };
+  }, [reloadDraft, toast]);
   const [items, setItems] = useState<Item[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [up, setUp] = useState<string | null>(null);
@@ -91,58 +214,61 @@ export function PortfolioAdmin() {
 
   useEffect(() => {
     void loadItems();
-    void supabase
-      .from('portfolio_settings')
-      .select('display_name,headline,bio,contact_email,socials,sections,is_published')
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!data) return;
-        const d = data as { display_name: string | null; headline: string | null; bio: string | null; contact_email: string | null; socials: { instagram?: string; tiktok?: string } | null; sections: unknown; is_published: boolean };
-        const c = readContent(d.sections);
-        setF({
-          display_name: d.display_name ?? '',
-          headline: d.headline ?? '',
-          bio: d.bio ?? '',
-          contact_email: d.contact_email ?? '',
-          instagram: d.socials?.instagram ?? '',
-          tiktok: d.socials?.tiktok ?? '',
-          kicker: c.kicker,
-          portrait: c.portrait,
-          specialties: c.specialties.join('\n'),
-          formats: c.formats.join('\n'),
-          services: c.services.join('\n'),
-          packages: packagesToText(c.packages),
-          process: c.process.join('\n'),
-          faq: faqToText(c.faq),
-          is_published: d.is_published
-        });
-      });
+    void (async () => {
+      const [st, dr] = await Promise.all([
+        supabase.from('portfolio_settings').select('display_name,headline,bio,contact_email,socials,sections,is_published').maybeSingle(),
+        supabase.from('portfolio_drafts').select('content,rev').maybeSingle()
+      ]);
+      const base = st.data ? rowToForm(st.data as SettingsRow) : EMPTY_FORM;
+      setPub(base);
+      setLive(Boolean((st.data as SettingsRow | null)?.is_published));
+      let cur = base;
+      const d = dr.data as { content: Partial<Form>; rev: number } | null;
+      if (d) {
+        cur = { ...EMPTY_FORM, ...d.content };
+        revRef.current = d.rev;
+      }
+      fRef.current = cur;
+      setFRaw(cur);
+      setState('idle');
+    })();
   }, [loadItems]);
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
+  async function publish() {
+    if (state === 'conflict') return toast('Otro dispositivo editó esto. Carga la versión más reciente.', 'error');
     setBusy(true);
+    const saved = await saveDraft();
+    if (!saved) {
+      setBusy(false);
+      return toast('No se pudo guardar el borrador. No publiqué nada.', 'error');
+    }
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) {
       setBusy(false);
-      toast('Sesión vencida. Entra de nuevo.', 'error');
-      return;
+      return toast('Sesión vencida. Entra de nuevo.', 'error');
     }
-    const { error } = await supabase.from('portfolio_settings').upsert(
-      {
-        owner_id: u.user.id,
-        display_name: f.display_name.trim() || null,
-        headline: f.headline.trim() || null,
-        bio: f.bio.trim() || null,
-        contact_email: f.contact_email.trim() || null,
-        socials: { instagram: handle(f.instagram), tiktok: handle(f.tiktok) },
-        sections: writeContent({ kicker: f.kicker.trim(), portrait: f.portrait, specialties: lines(f.specialties), formats: lines(f.formats), services: lines(f.services), packages: textToPackages(f.packages), process: lines(f.process), faq: textToFaq(f.faq) }),
-        is_published: f.is_published
-      },
-      { onConflict: 'owner_id' }
-    );
+    const cur = fRef.current;
+    const { error } = await supabase.from('portfolio_settings').upsert({ owner_id: u.user.id, ...formToRow(cur), is_published: true, published_at: new Date().toISOString() }, { onConflict: 'owner_id' });
     setBusy(false);
-    toast(error ? 'No se pudo guardar' : 'Guardado', error ? 'error' : undefined);
+    if (error) return toast('No se pudo publicar', 'error');
+    setPub(cur);
+    setLive(true);
+    toast('Publicado. Ya se ve en tu página.');
+  }
+
+  async function unpublish() {
+    if (!window.confirm('¿Ocultar tu portafolio al público? Tu contenido no se borra.')) return;
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return toast('Sesión vencida. Entra de nuevo.', 'error');
+    const { error } = await supabase.from('portfolio_settings').update({ is_published: false }).eq('owner_id', u.user.id);
+    if (error) return toast('No se pudo ocultar', 'error');
+    setLive(false);
+    toast('Tu portafolio ya no es público.');
+  }
+
+  function discard() {
+    if (!window.confirm('¿Descartar los cambios y volver a lo último publicado? Puedes deshacerlo.')) return;
+    setF(pub);
   }
 
   async function uploadPortrait(e: ChangeEvent<HTMLInputElement>) {
@@ -160,7 +286,7 @@ export function PortfolioAdmin() {
     setUp(null);
     if (error) return toast('No se pudo subir', 'error');
     setF((x) => ({ ...x, portrait: path }));
-    toast('Retrato subido. Toca "Guardar textos" para aplicarlo.');
+    toast('Retrato subido. Quedó en tu borrador; publica para que se vea.');
   }
 
   async function upload(e: ChangeEvent<HTMLInputElement>) {
@@ -233,6 +359,20 @@ export function PortfolioAdmin() {
     toast('Borrado');
   }
 
+  const changed = sig(f) !== sig(pub);
+  const label =
+    state === 'conflict'
+      ? 'Otro dispositivo editó esto. Carga la versión más reciente.'
+      : state === 'saving'
+        ? 'Guardando borrador…'
+        : state === 'dirty'
+          ? 'Cambios sin guardar…'
+          : changed
+            ? 'Borrador guardado · hay cambios sin publicar'
+            : live
+              ? 'Todo publicado'
+              : 'Aún no publicado';
+
   const set = (k: keyof Form) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
   return (
@@ -260,7 +400,7 @@ export function PortfolioAdmin() {
         ))}
       </div>
 
-      <form className="card form" onSubmit={save} style={{ marginTop: 22 }}>
+      <form className="card form" onSubmit={(e) => e.preventDefault()} style={{ marginTop: 22 }}>
         <h2>Textos de la página</h2>
         <label>
           Nombre
@@ -325,12 +465,27 @@ export function PortfolioAdmin() {
           TikTok
           <input value={f.tiktok} onChange={set('tiktok')} placeholder="@usuario" />
         </label>
-        <label>
-          <span>
-            <input type="checkbox" checked={f.is_published} onChange={(e) => setF({ ...f, is_published: e.target.checked })} /> Publicar mi portafolio
-          </span>
-        </label>
-        <button className={`btn pink${busy ? ' busy' : ''}`}>Guardar textos</button>
+        <div className="pa-draft" style={{ display: "grid", gap: 10, marginTop: 6 }}>
+          <p className="muted" role="status">{label}</p>
+          {state === 'conflict' && (
+            <button type="button" className="btn dark small" onClick={() => void reloadDraft()}>
+              Cargar la versión más reciente
+            </button>
+          )}
+          <div className="pa-bar">
+            <button type="button" className="btn ghost small" disabled={past.current.length === 0} onClick={undo}>Deshacer</button>
+            <button type="button" className="btn ghost small" disabled={future.current.length === 0} onClick={redo}>Rehacer</button>
+            <button type="button" className="btn ghost small" disabled={!changed} onClick={discard}>Descartar cambios</button>
+          </div>
+          <div className="pa-bar">
+            <button type="button" className={`btn pink${busy ? ' busy' : ''}`} disabled={busy || state === 'conflict' || (live && !changed)} onClick={() => void publish()}>
+              {live ? 'Actualizar página' : 'Publicar'}
+            </button>
+            {live && (
+              <button type="button" className="btn ghost small" onClick={() => void unpublish()}>Ocultar página</button>
+            )}
+          </div>
+        </div>
       </form>
     </>
   );
