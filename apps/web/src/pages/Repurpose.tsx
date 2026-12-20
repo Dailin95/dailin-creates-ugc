@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import { SIZES, exportPngs, loadBrand, makeImgCache, queueOpen, renderSlide, slideImgIds, type DesignMode, type Doc, type ImgCache, type Slide } from '../lib/design';
+import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, renderSlide, slideImgIds, type DesignMode, type Doc, type ImgCache, type Slide } from '../lib/design';
 import { buildAll, carouselFromScript, grabFrames, type Pieces, type Source } from '../lib/repurpose';
 import { getFile } from '../lib/mediastore';
 
@@ -57,7 +57,13 @@ export function Repurpose() {
   const [scripts, setScripts] = useState<Script[]>([]);
   const [busy, setBusy] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const brand = useMemo(loadBrand, []);
+  const [brand, setBrandState] = useState(loadBrand);
+  function pickLook(k: Look) {
+    const b = withLook(brand, k);
+    setBrandState(b);
+    saveBrand(b);
+    if (pieces) setPieces(buildAll(src, b, frames));
+  }
   const draftDocs = useMemo(() => drafts.map((d) => carouselFromScript(d.script, brand)), [drafts, brand]);
 
   useEffect(() => {
@@ -141,7 +147,7 @@ export function Repurpose() {
 
   function create() {
     if (!src.body.trim() && !src.hook.trim()) return toast('Elige un guion o pega lo que dices en el video.');
-    setPieces(buildAll(src, loadBrand(), frames));
+    setPieces(buildAll(src, brand, frames));
     toast('Tus 6 piezas están listas abajo.');
   }
 
@@ -265,10 +271,19 @@ export function Repurpose() {
             <button className="btn ghost small" onClick={() => { setFrames([]); setPieces(null); }}>Sin fondos</button>
           </div>
         )}
+        <p className="muted">Estilo</p>
+        <div className="actions" style={{ flexWrap: 'wrap' }}>
+          {(Object.keys(LOOKS) as Look[]).map((k) => (
+            <button key={k} className={brand.look === k ? 'btn dark small' : 'btn ghost small'} onClick={() => pickLook(k)}>
+              {LOOKS[k].label}
+            </button>
+          ))}
+        </div>
+        <p className="muted">{LOOKS[brand.look].note}. Rosa pop, Libreta y Mantequilla lucen más con el video subido (usan sus cuadros).</p>
         {busy && <p className="muted">{busy}</p>}
         <div className="actions" style={{ flexWrap: 'wrap', marginTop: 8 }}>
           <button className="btn pink" onClick={create}>{pieces ? 'Volver a crear las 6 piezas' : 'Crear las 6 piezas'}</button>
-          <Link className="btn ghost small" to="/centro/portadas">Cambiar mi estilo</Link>
+          <Link className="btn ghost small" to="/centro/portadas">Ajustar mi estilo</Link>
         </div>
       </div>
 

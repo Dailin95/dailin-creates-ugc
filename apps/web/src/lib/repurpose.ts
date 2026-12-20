@@ -1,8 +1,8 @@
 // «1 video → 6 piezas»: del guion de un video salen reel, post, carrusel y 3 historias con tu estilo.
 // Todo el texto sale de tu guion; no se inventan cifras ni experiencias.
-import { brandText, newSlide, photoBg, type Brand, type Doc, type SizeKey, type Slide } from './design';
+import { brandText, newSlide, photoBg, type Brand, type Doc, type ImgL, type SizeKey, type Slide, type TextL } from './design';
 import { spokenText } from './scriptSections';
-import { putFile } from './mediastore';
+import { putFile, uid } from './mediastore';
 
 export type Source = { title: string; hook: string; body: string; cta: string };
 export type Parts = { hook: string; points: string[]; quote: string; cta: string };
@@ -42,11 +42,89 @@ export function extractParts(src: Source): Parts {
 
 const doc = (size: SizeKey, slides: Slide[]): Doc => ({ size, slides, cur: 0 });
 
+/** Títulos largos bajan de tamaño para no pasar de 3 o 4 líneas. */
+const fit = (t: string, max: number) => Math.max(7.5, Math.min(max, max - (t.length - 24) * 0.09));
+const lab = (b: Brand, t: string) => (b.look === 'pop' ? `[ ${t.toLowerCase()} ]` : t);
+const sparkly = (b: Brand) => b.look === 'pop' || b.look === 'scrapbook' || b.look === 'butter';
+function stars(b: Brand, at: [number, number][]): TextL[] {
+  if (!sparkly(b)) return [];
+  return at.map(([x, y], i) => brandText(b, 'deco', b.look === 'butter' ? '✦' : '★', { x, y, size: i % 2 ? 4.5 : 6.5 }));
+}
+function polaroid(fileId: string, x = 50, y = 60, rot = -4, w = 60): ImgL {
+  return { id: uid(), type: 'img', fileId, origId: fileId, x, y, w, rot, opacity: 1, flip: false, cut: false, frame: 'polaroid' };
+}
+/** Portada según tu estilo: foto de fondo (Rosa pop, Editorial, Mi marca) o polaroid (Libreta, Mantequilla). */
+function coverSlide(b: Brand, title: string, sub: string, frame: string, tall: boolean): Slide {
+  const s = newSlide(b);
+  const polar = b.look === 'butter' || b.look === 'scrapbook';
+  if (frame && !polar) {
+    s.bg = photoBg(frame, b);
+    const pop = b.look === 'pop';
+    s.layers = [
+      brandText(b, 'title', title, { y: pop ? (tall ? 44 : 50) : 42, size: fit(title, pop ? 12 : 10) }, true),
+      brandText(b, 'label', lab(b, sub), { y: pop ? (tall ? 20 : 16) : 64 }, true),
+      brandText(b, 'handle', b.handle, pop ? { y: 4, x: 20 } : { y: 93 }, true),
+      ...stars(b, [[84, tall ? 24 : 18], [16, tall ? 60 : 74], [88, tall ? 70 : 80]])
+    ];
+  } else if (frame) {
+    s.layers = [
+      brandText(b, 'title', title, { y: tall ? 15 : 16, size: fit(title, 9) }),
+      polaroid(frame, 50, tall ? 56 : 60, -4, tall ? 64 : 54),
+      brandText(b, 'label', lab(b, sub), { y: tall ? 88 : 92 }),
+      ...stars(b, [[86, 30], [12, 72], [80, 86]])
+    ];
+    s.bg = { ...s.bg, kind: b.look === 'butter' ? 'grad' : 'color' };
+  } else {
+    s.layers = [
+      brandText(b, 'title', title, { y: 42, size: fit(title, b.look === 'pop' ? 12 : 10) }),
+      brandText(b, 'label', lab(b, sub), { y: 64 }),
+      brandText(b, 'handle', b.handle, { y: 92 }),
+      ...stars(b, [[84, 18], [14, 76], [86, 82]])
+    ];
+  }
+  return s;
+}
+function pointSlide(b: Brand, i: number, n: number, text: string, frame: string): Slide {
+  const s = newSlide(b);
+  const num = String(i + 1).padStart(2, '0');
+  if (b.look === 'pop' && frame) {
+    s.bg = { ...photoBg(frame, b), zoom: 1.15 };
+    s.layers = [
+      brandText(b, 'title', num, { y: 20, size: 14 }, true),
+      brandText(b, 'body', text, { y: 58 }, true),
+      brandText(b, 'handle', b.handle, { y: 4, x: 20 }, true),
+      ...stars(b, [[86, 16], [14, 86]])
+    ];
+  } else {
+    if (b.look === 'editorial' && i % 2 === 0) s.bg = { ...s.bg, color: b.bg2 };
+    const card = b.look === 'scrapbook' || b.look === 'pop';
+    s.layers = [
+      brandText(b, 'number', num, { y: 18 }),
+      brandText(b, 'body', text, card ? { y: 52, rot: b.look === 'scrapbook' ? -2 : 0 } : { y: 52, size: text.length > 120 ? 5 : 6 }),
+      brandText(b, 'small', `${i + 1}/${n}`, { y: 91, x: 84 }),
+      brandText(b, 'handle', b.handle, { y: 91, x: 22 }),
+      ...stars(b, [[84, 16]])
+    ];
+  }
+  s.script = text;
+  return s;
+}
+function endSlide(b: Brand, cta: string): Slide {
+  const s = newSlide(b);
+  s.bg = { ...s.bg, kind: 'grad' };
+  s.layers = [
+    brandText(b, 'title', cta, { y: 44, size: 8.5, align: 'center' }),
+    brandText(b, 'label', lab(b, 'Sígueme para más'), { y: 66 }),
+    brandText(b, 'handle', b.handle, { y: 78 }),
+    ...stars(b, [[16, 18], [84, 26], [80, 88]])
+  ];
+  s.script = cta;
+  return s;
+}
+
 /** Portada del reel: cuadro del video de fondo (si hay) y el gancho. */
 export function buildReelCover(p: Parts, b: Brand, frame = ''): Doc {
-  const s = frame ? { ...newSlide(b), bg: photoBg(frame, b) } : newSlide(b);
-  const on = Boolean(frame);
-  s.layers = [brandText(b, 'title', p.hook, { y: 38, size: 9.5 }, on), brandText(b, 'handle', b.handle, { y: 93 }, on)];
+  const s = coverSlide(b, p.hook, 'Mira el video completo', frame, true);
   s.script = p.hook;
   return doc('916', [s]);
 }
@@ -54,44 +132,24 @@ export function buildReelCover(p: Parts, b: Brand, frame = ''): Doc {
 /** Post 4:5 con la frase más fuerte del video. */
 export function buildPost(p: Parts, b: Brand): Doc {
   const s = newSlide(b);
-  s.layers = [
-    brandText(b, 'number', '“', { y: 22, size: 22 }),
-    brandText(b, 'title', p.quote, { y: 50, size: 8 }),
-    brandText(b, 'handle', b.handle, { y: 90 })
-  ];
+  if (b.look === 'scrapbook' || b.look === 'pop') {
+    s.layers = [brandText(b, 'label', lab(b, 'Nota para ti'), { y: 22 }), brandText(b, 'body', p.quote, { y: 52, size: 5.6 }), brandText(b, 'handle', b.handle, { y: 90 }), ...stars(b, [[84, 18], [14, 78]])];
+  } else {
+    s.layers = [brandText(b, 'number', '“', { y: 22, size: 22 }), brandText(b, 'title', p.quote, { y: 50, size: 8, align: 'center' }), brandText(b, 'handle', b.handle, { y: 90 }), ...stars(b, [[84, 18]])];
+  }
   s.script = p.quote;
   return doc('45', [s]);
 }
 
 /** Carrusel: portada + un punto por diapositiva + cierre. Cada diapositiva lleva su guion. */
-export function buildCarousel(hook: string, points: string[], cta: string, b: Brand, size: SizeKey = '45', frame = ''): Doc {
+export function buildCarousel(hook: string, points: string[], cta: string, b: Brand, size: SizeKey = '45', frame = '', frames: string[] = []): Doc {
   const pts = points.slice(0, 8);
-  const cover = frame ? { ...newSlide(b), bg: photoBg(frame, b) } : newSlide(b);
-  const on = Boolean(frame);
-  cover.layers = [
-    brandText(b, 'title', hook, { y: 44, size: 9.5 }, on),
-    brandText(b, 'small', 'Desliza →', { y: 80 }, on),
-    brandText(b, 'handle', b.handle, { y: 92 }, on)
-  ];
+  const cover = coverSlide(b, hook, 'Desliza →', frame, size === '916');
   cover.script = hook;
-  const body = pts.map((t, i) => {
-    const s = newSlide(b);
-    s.layers = [
-      brandText(b, 'number', String(i + 1).padStart(2, '0'), { y: 20 }),
-      brandText(b, 'body', t, { y: 52, size: t.length > 120 ? 5 : 6 }),
-      brandText(b, 'small', `${i + 1}/${pts.length}`, { y: 90, x: 84 }),
-      brandText(b, 'handle', b.handle, { y: 90, x: 22 })
-    ];
-    s.script = t;
-    return s;
-  });
-  const end = newSlide(b);
-  end.bg = { ...end.bg, kind: 'grad' };
-  end.layers = [brandText(b, 'title', cta, { y: 46, size: 8.5 }), brandText(b, 'small', 'Sígueme para más', { y: 70 }), brandText(b, 'handle', b.handle, { y: 80 })];
-  end.script = cta;
-  return doc(size, [cover, ...body, end]);
+  const pool = frames.length ? frames : frame ? [frame] : [];
+  const body = pts.map((t, i) => pointSlide(b, i, pts.length, t, pool.length ? pool[(i + 1) % pool.length] : ''));
+  return doc(size, [cover, ...body, endSlide(b, cta)]);
 }
-
 /** Convierte un guion escrito (un bloque por diapositiva, separados por una línea en blanco) en carrusel. */
 export function carouselFromScript(script: string, b: Brand, size: SizeKey = '45'): Doc | null {
   const blocks = script.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
@@ -105,16 +163,15 @@ export function carouselFromScript(script: string, b: Brand, size: SizeKey = '45
 export function buildStories(p: Parts, b: Brand, frames: string[]): Doc {
   const f1 = frames[0] ?? '';
   const f3 = frames[2] ?? frames[1] ?? '';
-  const a = f1 ? { ...newSlide(b), bg: photoBg(f1, b) } : newSlide(b);
-  a.layers = [brandText(b, 'small', 'Video nuevo', { y: 22 }, Boolean(f1)), brandText(b, 'title', p.hook, { y: 40, size: 8.5 }, Boolean(f1)), brandText(b, 'small', 'Míralo en mi perfil ↓', { y: 82 }, Boolean(f1))];
+  const a = coverSlide(b, p.hook, 'Video nuevo', f1, true);
+  a.layers.push(brandText(b, 'small', 'Míralo en mi perfil ↓', { y: 82 }, Boolean(f1) && b.look !== 'butter' && b.look !== 'scrapbook'));
   a.script = 'Avance: sube esta historia cuando publiques el reel y añade el sticker de enlace al reel.';
   const tip = p.points[0] ?? p.quote;
   const t = newSlide(b);
   t.bg = { ...t.bg, kind: 'grad' };
-  t.layers = [brandText(b, 'small', 'Tip rápido', { y: 24 }), brandText(b, 'body', tip, { y: 50, size: 6.5 }), brandText(b, 'handle', b.handle, { y: 90 })];
+  t.layers = [brandText(b, 'label', lab(b, 'Tip rápido'), { y: 26 }), brandText(b, 'body', tip, { y: 50, size: b.look === 'scrapbook' || b.look === 'pop' ? 5.4 : 6.5 }), brandText(b, 'handle', b.handle, { y: 90 }), ...stars(b, [[84, 20], [16, 70]])];
   t.script = tip;
-  const q = f3 ? { ...newSlide(b), bg: photoBg(f3, b) } : newSlide(b);
-  q.layers = [brandText(b, 'title', '¿Tú qué harías?', { y: 30, size: 9 }, Boolean(f3)), brandText(b, 'small', 'Responde en la caja ↓', { y: 72 }, Boolean(f3))];
+  const q = coverSlide(b, '¿Tú qué harías?', 'Responde en la caja ↓', f3, true);
   q.script = 'Pregunta: añade el sticker de pregunta o encuesta de Instagram debajo del texto.';
   return doc('916', [a, t, q]);
 }
@@ -127,7 +184,7 @@ export function buildAll(src: Source, b: Brand, frames: string[]): Pieces {
   return {
     reel: buildReelCover(p, b, frames[0] ?? ''),
     post: buildPost(p, b),
-    carousel: buildCarousel(p.hook, pts, p.cta, b, '45', frames[1] ?? ''),
+    carousel: buildCarousel(p.hook, pts, p.cta, b, '45', frames[1] ?? '', frames),
     stories: buildStories(p, b, frames),
     captions: {
       reel: [p.hook, pts.slice(0, 2).join('\n\n'), p.cta].filter(Boolean).join('\n\n'),
