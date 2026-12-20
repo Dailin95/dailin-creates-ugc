@@ -4,7 +4,6 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { problems, renderEmail, type Draft } from './emailhtml.ts';
 
 const cors = {
-  'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
@@ -14,7 +13,7 @@ const RANK: Record<string, number> = { sent: 1, delivered: 2, opened: 3, replied
 const EVENT: Record<string, string> = { sent: 'sent', delivery_delayed: 'sent', delivered: 'delivered', opened: 'opened', clicked: 'opened', bounced: 'bounced', complained: 'bounced', suppressed: 'bounced', failed: 'failed' };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-Deno.serve(async (req) => {
+const handle = async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Método no permitido' }, 405);
 
@@ -109,4 +108,15 @@ Deno.serve(async (req) => {
   }
   await sb.from('email_drafts').update({ resend_id: j.id }).eq('id', d.id);
   return json({ ok: true, id: j.id });
+};
+
+// CORS limitado a los orígenes de la app (secret opcional ALLOWED_ORIGINS, separado por comas).
+const ALLOWED = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://creates.thelaunchera.com,https://dailin95.github.io,http://localhost:5173')
+  .split(',').map((x) => x.trim()).filter(Boolean);
+Deno.serve(async (req) => {
+  const res = await handle(req);
+  const origin = req.headers.get('Origin') ?? '';
+  res.headers.set('Access-Control-Allow-Origin', ALLOWED.includes(origin) ? origin : ALLOWED[0]);
+  res.headers.set('Vary', 'Origin');
+  return res;
 });

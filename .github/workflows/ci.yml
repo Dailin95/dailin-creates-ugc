@@ -8,9 +8,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   secrets-scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,6 +37,7 @@ jobs:
     needs: detect
     runs-on: ubuntu-latest
     if: needs.detect.outputs.web == 'true'
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/web
@@ -48,6 +54,7 @@ jobs:
 
   sql:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Validar migraciones en Postgres limpio
@@ -71,3 +78,20 @@ jobs:
           # Toda tabla de public debe tener RLS
           docker exec -i pg psql -U postgres -tA -c "select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity" | tee /tmp/norls
           test ! -s /tmp/norls
+
+  # Informativo por ahora: no bloquea hasta corregir las vulnerabilidades altas abiertas.
+  audit:
+    needs: detect
+    runs-on: ubuntu-latest
+    if: needs.detect.outputs.web == 'true'
+    timeout-minutes: 10
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm audit --omit=dev --audit-level=high
