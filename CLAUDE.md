@@ -64,6 +64,7 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [x] 13 Skills importados al repo.
 - [x] App v0.1 (`apps/web`): login (código por correo o contraseña), Overview, Brand CRM (+contactos, conversaciones), oportunidades, campañas (+entregables), contratos, ideas, guiones, teleprompter, calendario, plantillas y borradores de email, ingresos y gastos, calculadora de tarifas, recursos, biblioteca de Skills (importa desde el repo), automatizaciones (registro), ajustes, editor de portfolio y portfolio público.
 - [x] Studio: series y piezas por etapa (`/centro/studio`), Series IA aparte (`/centro/series-ia`, 24 escenas con subida de imagen), biblioteca de material con Drive, transcripción en el dispositivo (Whisper) y edit room. Ver `docs/STUDIO.md`. Migraciones `0002` (x2) y `0003` aplicadas.
+- [x] Motion y buscador (`Palette`), "Editar por mí" en Montaje, Idea a guion (`/centro/desarrollar`) y Días de grabación (`/centro/grabacion`). Pendientes y "Próximamente" en `docs/ROADMAP.md`.
 - [ ] Subir las 44 imágenes del respaldo (escenas IA y portafolio) desde el iPad; conectar redes; AI Video Lab y Photo Studio: “Próximamente”.
 - [x] Dominio `creates.thelaunchera.com` funcionando; carpeta Drive del proyecto creada (01 Material, 02 Series IA, 03 Portafolio).
 - [ ] Make nuevo.

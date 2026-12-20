@@ -36,6 +36,11 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 - [x] Supabase, Pages, CI y dominio `creates.thelaunchera.com` funcionando.
 - [x] Studio, Series IA (`/centro/series-ia`), biblioteca de material con Drive, edit room.
 - [x] Guiones y prompts de Higgsfield de The UGC Delusion cargados en Series IA (viven en Supabase, no en el repo).
+- [x] Motion: contadores animados, buscador rápido (⌘K / "Buscar y saltar"), portafolio público con titular animado y encabezado de vidrio.
+- [x] Montaje: "Editar por mí" (quita muletillas, estilo Karaoke, titular grande, revisión de zona segura). Reglas simples, sin IA de pago.
+- [x] Idea a guion (`/centro/desarrollar`): estructura, duración, hook, caption y CTA, guardar y programar grabación. Días de grabación (`/centro/grabacion`).
+- [ ] Próximamente: Trending Topics (necesita fuente de datos externa), escribir guion con IA dentro de la app (de pago: requiere autorización y costo), estadísticas por plataforma (espera Metricool).
+- [ ] Montaje pendiente: clasificar material por contenido, pantallas negras con capturas y etiquetas "/feature 1/", revisión de miniaturas, archivo de proyecto, exportación MP4 de alta calidad.
 - [ ] Subir las imágenes de escenas desde el iPad: EP02 y EP03 (EP03 escenas 5 y 6 aún por generar) y fotos del portafolio.
 - [ ] Conectar redes (Metricool) — en curso por otro agente.
 - [ ] Make nuevo.
