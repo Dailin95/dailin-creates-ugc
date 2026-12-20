@@ -20,6 +20,14 @@ export function Montage() {
   const video = useRef<HTMLVideoElement>(null);
   const idx = useRef(-1); // clip que se está reproduciendo
   const playing = useRef(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const capRef = useRef('');
+  const audio = useRef<{ ctx: AudioContext; dest: MediaStreamAudioDestinationNode } | null>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
+  const raf = useRef(0);
+  const [exporting, setExporting] = useState(false);
+  const [outUrl, setOutUrl] = useState('');
+  const [outExt, setOutExt] = useState('mp4');
 
   useEffect(() => {
     void supabase
@@ -119,7 +127,9 @@ export function Montage() {
     if (!v || !it) return;
     const t = v.currentTime;
     const inside = it.segs.find((s) => t >= s.start && t < s.end);
-    setCaption(inside && inside.keep ? inside.text : '');
+    const cap = inside && inside.keep ? inside.text : '';
+    capRef.current = cap;
+    setCaption(cap);
     if (!playing.current) return;
     if (inside && inside.keep) return;
     const next = it.segs.find((s) => s.keep && s.start > t);
@@ -128,7 +138,125 @@ export function Montage() {
     else {
       v.pause();
       playing.current = false;
+      if (recorder.current && recorder.current.state !== 'inactive') setTimeout(() => recorder.current?.stop(), 400);
     }
+  }
+
+  const W = 1080;
+  const H = 1920;
+
+  function drawFrame() {
+    const c = canvas.current;
+    const v = video.current;
+    const g = c?.getContext('2d');
+    if (!c || !v || !g) return;
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, W, H);
+    if (v.videoWidth) {
+      const sc = Math.max(W / v.videoWidth, H / v.videoHeight);
+      const w = v.videoWidth * sc;
+      const h = v.videoHeight * sc;
+      g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h);
+    }
+    const text = capRef.current;
+    if (text) {
+      g.font = '800 58px -apple-system, Helvetica, Arial, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      const lines: string[] = [];
+      let line = '';
+      for (const word of text.split(/\s+/)) {
+        const t = line ? line + ' ' + word : word;
+        if (g.measureText(t).width > 920 && line) {
+          lines.push(line);
+          line = word;
+        } else line = t;
+      }
+      if (line) lines.push(line);
+      const lh = 82;
+      let y = 1450 - ((lines.length - 1) * lh) / 2;
+      for (const l of lines) {
+        const tw = g.measureText(l).width + 44;
+        g.fillStyle = 'rgba(20,17,14,0.78)';
+        g.beginPath();
+        g.roundRect((W - tw) / 2, y - 38, tw, 76, 20);
+        g.fill();
+        g.fillStyle = '#fff';
+        g.fillText(l, W / 2, y + 2);
+        y += lh;
+      }
+    }
+    raf.current = requestAnimationFrame(drawFrame);
+  }
+
+  async function exportMp4() {
+    const v = video.current;
+    const c = canvas.current;
+    if (!v || !c || !items.length || exporting) return;
+    setError('');
+    setMsg('');
+    setOutUrl('');
+    const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
+    const mime = typeof MediaRecorder === 'undefined' ? undefined : types.find((t) => MediaRecorder.isTypeSupported(t));
+    if (!mime) {
+      setError('Este navegador no puede grabar el video. Usa Safari actualizado.');
+      return;
+    }
+    try {
+      // Todo lo que pide permiso del navegador va primero, dentro del toque.
+      if (!audio.current) {
+        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const ctx = new Ctx();
+        const src = ctx.createMediaElementSource(v);
+        const dest = ctx.createMediaStreamDestination();
+        src.connect(dest);
+        src.connect(ctx.destination);
+        audio.current = { ctx, dest };
+      }
+      await audio.current.ctx.resume();
+      c.width = W;
+      c.height = H;
+      const stream = c.captureStream(30);
+      audio.current.dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+      const chunks: Blob[] = [];
+      const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 16_000_000, audioBitsPerSecond: 192_000 });
+      mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      mr.onstop = () => {
+        cancelAnimationFrame(raf.current);
+        setExporting(false);
+        const blob = new Blob(chunks, { type: mime.split(';')[0] });
+        setOutExt(mime.includes('mp4') ? 'mp4' : 'webm');
+        setOutUrl(URL.createObjectURL(blob));
+        setMsg(`Listo: ${(blob.size / 1048576).toFixed(1)} MB. Toca "Guardar video".`);
+      };
+      recorder.current = mr;
+      setExporting(true);
+      mr.start(1000);
+      drawFrame();
+      playAll();
+    } catch (e) {
+      cancelAnimationFrame(raf.current);
+      setExporting(false);
+      setError((e as Error).message);
+    }
+  }
+
+  async function saveOut() {
+    const blob = await (await fetch(outUrl)).blob();
+    const file = new File([blob], `${project || 'montaje'}.${outExt}`, { type: blob.type });
+    const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+    try {
+      if (nav.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        return;
+      }
+    } catch {
+      return; // la persona cerró el menú de compartir
+    }
+    const a = document.createElement('a');
+    a.href = outUrl;
+    a.download = file.name;
+    a.click();
   }
 
   function srt() {
@@ -258,7 +386,17 @@ export function Montage() {
               <button className="btn ghost small" onClick={() => void copy(srt())}>
                 Copiar .srt del montaje
               </button>
+              <button className="btn pink small" disabled={exporting} onClick={() => void exportMp4()}>
+                {exporting ? 'Grabando…' : 'Exportar video (MP4)'}
+              </button>
+              {outUrl && (
+                <button className="btn dark small" onClick={() => void saveOut()}>
+                  Guardar video
+                </button>
+              )}
             </div>
+            {exporting && <p className="muted">Grabando el montaje con subtítulos. Dura lo mismo que el video. Deja la pantalla abierta y no cambies de app.</p>}
+            <canvas ref={canvas} style={{ width: 90, height: 160, borderRadius: 10, background: '#000', display: exporting ? 'block' : 'none', marginTop: 8 }} />
             {msg && <p className="muted">{msg}</p>}
           </div>
 
