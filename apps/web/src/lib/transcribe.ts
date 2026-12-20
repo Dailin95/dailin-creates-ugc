@@ -1,4 +1,5 @@
 import { downloadDriveFile } from './drive';
+import { extractAdts } from './audiotrack';
 
 export type Chunk = { start: number; end: number; text: string };
 export type Transcript = { language: string; text: string; chunks: Chunk[] };
@@ -8,7 +9,15 @@ async function toMono16k(buf: ArrayBuffer): Promise<Float32Array> {
   const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const ctx = new Ctx();
   try {
-    const decoded = await ctx.decodeAudioData(buf);
+    // Primero solo la pista de audio (liviana); si no se puede separar, se intenta con el archivo completo.
+    const adts = extractAdts(buf);
+    let decoded: AudioBuffer;
+    try {
+      decoded = await ctx.decodeAudioData(adts ?? buf);
+    } catch {
+      if (!adts) throw new Error('No pude leer el audio de este video. Prueba subirlo de nuevo en formato MP4 o revisa que tenga sonido.');
+      decoded = await ctx.decodeAudioData(buf);
+    }
     const length = Math.max(1, Math.ceil(decoded.duration * 16000));
     const off = new OfflineAudioContext(1, length, 16000);
     const src = off.createBufferSource();
