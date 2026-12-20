@@ -281,28 +281,9 @@ export function boundsOf(g: CanvasRenderingContext2D, l: Layer, W: number, getIm
   return { w, h: im ? (w * im.naturalHeight) / im.naturalWidth : w };
 }
 
-export function renderSlide(g: CanvasRenderingContext2D, s: Slide, W: number, H: number, getImg: GetImg, selId: string | null) {
-  if (s.bg.kind === 'color') {
-    g.fillStyle = s.bg.color;
-    g.fillRect(0, 0, W, H);
-  } else if (s.bg.kind === 'grad') {
-    const gr = g.createLinearGradient(0, 0, 0, H);
-    gr.addColorStop(0, s.bg.color);
-    gr.addColorStop(1, s.bg.color2);
-    g.fillStyle = gr;
-    g.fillRect(0, 0, W, H);
-  } else {
-    g.fillStyle = s.bg.color;
-    g.fillRect(0, 0, W, H);
-    const im = getImg(s.bg.fileId);
-    if (im) {
-      const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * s.bg.zoom;
-      const w = im.naturalWidth * k;
-      const h = im.naturalHeight * k;
-      g.drawImage(im, (W - w) / 2 + (s.bg.ox / 100) * W, (H - h) / 2 + (s.bg.oy / 100) * H, w, h);
-    }
-  }
-  for (const l of order(s.layers)) {
+/** Dibuja solo las capas (sin fondo): sirve para poner títulos con tu estilo encima de un video. */
+export function renderLayers(g: CanvasRenderingContext2D, layers: Layer[], W: number, H: number, getImg: GetImg) {
+  for (const l of order(layers)) {
     g.save();
     g.translate((l.x / 100) * W, (l.y / 100) * H);
     g.rotate((l.rot * Math.PI) / 180);
@@ -400,6 +381,30 @@ export function renderSlide(g: CanvasRenderingContext2D, s: Slide, W: number, H:
     }
     g.restore();
   }
+}
+
+export function renderSlide(g: CanvasRenderingContext2D, s: Slide, W: number, H: number, getImg: GetImg, selId: string | null) {
+  if (s.bg.kind === 'color') {
+    g.fillStyle = s.bg.color;
+    g.fillRect(0, 0, W, H);
+  } else if (s.bg.kind === 'grad') {
+    const gr = g.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, s.bg.color);
+    gr.addColorStop(1, s.bg.color2);
+    g.fillStyle = gr;
+    g.fillRect(0, 0, W, H);
+  } else {
+    g.fillStyle = s.bg.color;
+    g.fillRect(0, 0, W, H);
+    const im = getImg(s.bg.fileId);
+    if (im) {
+      const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * s.bg.zoom;
+      const w = im.naturalWidth * k;
+      const h = im.naturalHeight * k;
+      g.drawImage(im, (W - w) / 2 + (s.bg.ox / 100) * W, (H - h) / 2 + (s.bg.oy / 100) * H, w, h);
+    }
+  }
+  renderLayers(g, s.layers, W, H, getImg);
   const sel = selId ? s.layers.find((l) => l.id === selId) : undefined;
   if (sel) {
     const b = boundsOf(g, sel, W, getImg);
