@@ -32,7 +32,7 @@ Si una llave se expone: rotar en Supabase/Make/GitHub de inmediato, revocar sesi
 ## Estado de la seguridad del repo
 **Implementado en el repo (revisado en código, no probado en producción):**
 - `gitleaks` en CI; `CodeQL` semanal y en cada PR; Dependabot semanal (npm y GitHub Actions); `CODEOWNERS`; `SECURITY.md` en la raíz.
-- Job `audit` en CI (`npm audit --omit=dev --audit-level=high`), informativo por ahora: no bloquea hasta corregir las vulnerabilidades altas abiertas.
+- Job `audit` en CI (`npm audit --audit-level=high`), bloqueante. Desde 2026-12-20 el lockfile está en 0 vulnerabilidades: `@huggingface/transformers` pasó a 4.x (quitó `sharp` y `tar` viejos) y `overrides` fuerza `glob@15` dentro de `workbox-build`.
 - Tiempos máximos y cancelación de ejecuciones duplicadas en CI.
 - Edge Functions `drive-auth` y `email`: CORS limitado a `creates.thelaunchera.com`, `dailin95.github.io` y `localhost:5173` (secret opcional `ALLOWED_ORIGINS`). Ambas exigen sesión válida. **Requiere volver a desplegar las funciones en Supabase para que aplique.**
 - `.gitignore` ampliado para llaves y credenciales; `referrer` restringido en `index.html`.
@@ -45,4 +45,3 @@ Si una llave se expone: rotar en Supabase/Make/GitHub de inmediato, revocar sesi
 **Pendiente (técnico):**
 - Content-Security-Policy: no se añadió porque la app usa fuentes de Google, Whisper desde CDN, workers y WASM, y una CSP sin probar puede romperla. Se hará probando en iPhone/iPad.
 - Fijar las acciones de GitHub por SHA.
-- Corregir las vulnerabilidades de `npm audit` (requiere red para `npm`).

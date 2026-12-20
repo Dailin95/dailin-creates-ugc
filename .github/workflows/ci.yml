@@ -46,7 +46,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - run: npm run lint --if-present
       - run: npm run typecheck --if-present
       - run: npm test --if-present
@@ -79,13 +79,12 @@ jobs:
           docker exec -i pg psql -U postgres -tA -c "select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity" | tee /tmp/norls
           test ! -s /tmp/norls
 
-  # Informativo por ahora: no bloquea hasta corregir las vulnerabilidades altas abiertas.
+  # Bloquea: el lockfile está en 0 vulnerabilidades desde 2026-12-20.
   audit:
     needs: detect
     runs-on: ubuntu-latest
     if: needs.detect.outputs.web == 'true'
     timeout-minutes: 10
-    continue-on-error: true
     defaults:
       run:
         working-directory: apps/web
@@ -94,4 +93,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --audit-level=high
