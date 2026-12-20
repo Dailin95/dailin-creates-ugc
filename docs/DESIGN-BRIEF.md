@@ -1,18 +1,21 @@
-# Brief de diseño (pendiente de referencias)
+# Dirección visual (aprobada)
 
-**Estado: bloqueado hasta recibir y analizar las referencias visuales de Dailin.** No se escribe UI antes.
+Derivada de las referencias de Dailin (videos de interfaces y fotos de estilo).
 
-## Intención declarada
-Editorial, premium, interactivo, con personalidad. Nada de dashboard genérico.
+## Paleta
+Crema `#FAF3E3` (fondo) · papel `#FFFDF7` (tarjetas) · tinta `#14110E` · rosa acento `#FF3E8A` · pasteles: amarillo `#F6D66B`, rosa suave `#F4B6D2`, verde `#B7C77A`, azul `#B9C8F0`, coral `#FF8D7A`.
 
-## Restricciones técnicas de diseño
-- iPhone y iPad primero; objetivos táctiles ≥ 44 px; safe-areas; sin hover obligatorio.
-- Navegación fluida (transiciones, gestos), PWA a pantalla completa.
-- Modo claro/oscuro decidido tras ver referencias.
-- Tipografía y paleta: se definen a partir de las referencias, no antes.
+## Tipografía
+Títulos: Fraunces (serif editorial, con cursiva para el énfasis). Texto: DM Sans.
 
-## Proceso
-1. Dailin envía referencias.
-2. Claude documenta aquí: paleta, tipografía, ritmo, composición, motion, componentes recurrentes y qué NO copiar.
-3. Se crean tokens en `packages/ui`.
-4. Se construye shell y se valida en viewports iPhone/iPad antes de seguir.
+## Composición
+- Halo difuminado rosa/violeta detrás del saludo.
+- Barra lateral negra redondeada (iPad/escritorio) y barra inferior flotante (iPhone).
+- Bloques grandes de color pastel con cifra serif; botones en píldora; tarjetas de 28 px de radio.
+- Estados vacíos con borde punteado y texto útil; nunca datos de relleno.
+
+## Táctil
+Objetivos ≥ 44 px, safe-areas, sin hover obligatorio, hojas modales desde abajo en iPhone.
+
+## Qué NO hacer
+Dashboard genérico, gráficos decorativos, métricas inventadas.

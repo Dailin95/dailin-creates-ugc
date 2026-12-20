@@ -8,16 +8,16 @@
 - [ ] Carpetas de Google Drive (ver `drive/DRIVE-STRUCTURE.md`).
 - [ ] Cuenta nueva de Make + webhook de prueba.
 
-## Fase 1 — Diseño (requiere referencias de Dailin)
-- [ ] Análisis de referencias visuales → dirección de arte documentada.
-- [ ] Tokens + componentes base (`packages/ui`), probados en iPhone/iPad.
-- [ ] Shell: navegación táctil, PWA instalable, login, sesión persistente.
+## Fase 1 — Diseño y shell (hecho en v0.1)
+- [x] Dirección de arte documentada.
+- [x] Tokens en CSS, shell táctil, PWA instalable, login, sesión persistente.
 
-## Fase 2 — Núcleo de negocio
+## Fase 2 — Núcleo de negocio (hecho en v0.1, sin datos reales aún)
 Brand CRM · Oportunidades · Campañas · Contratos y entregables · Ingresos y gastos · Calculadora de tarifas.
+Pendiente: subir PDF de contratos y recibos (bucket `assets`), cola offline con autoguardado.
 
-## Fase 3 — Creación
-Ideas · Hooks y guiones · Teleprompter · Calendario editorial · Email Studio.
+## Fase 3 — Creación (hecho en v0.1)
+Ideas · Hooks y guiones · Teleprompter · Calendario editorial · Email (plantillas y borradores; el envío se hace desde tu app de correo).
 
 ## Fase 4 — Studio
 Subida de grabaciones · subtítulos · editor de cortes/B-roll/animaciones · exportación · Photo Studio · AI Video Production Lab · integración de los 13 Skills.
