@@ -69,6 +69,7 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [ ] Subir las 44 imágenes del respaldo (escenas IA y portafolio) desde el iPad; conectar redes; AI Video Lab y Photo Studio: “Próximamente”.
 - [x] Dominio `creates.thelaunchera.com` funcionando; carpeta Drive del proyecto creada (01 Material, 02 Series IA, 03 Portafolio).
 - [x] Portadas y carruseles (`/centro/portadas`), quitar fondo en el dispositivo, texto detrás de ti en foto y en video (sin probar en el teléfono de Dailin; ver ROADMAP).
+- [x] Pantalla grande (panel derecho en Inicio), resplandor animado, menú reordenado, Guiones/Ideas con filtros y Skills agrupadas en `/centro/skills`. Pendiente: probar en iPad/pantalla grande.
 - [ ] Make nuevo.
 - [ ] Pendiente de verificar por Dailin: Supabase → Auth → desactivar registro público; plantilla de correo con código `{{ .Token }}`.
 - Pruebas: CI corre typecheck y build (`npm run build`). Las pruebas de la v0.1 (`build.test.mjs`, `ui_test.py`) se eliminaron junto con el código viejo; faltan pruebas nuevas.

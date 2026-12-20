@@ -52,7 +52,7 @@ export function Teleprompter() {
       <h1 className="h1">Teleprompter</h1>
       <p className="lead">Elige un guion y léelo mientras grabas. Pon el teléfono o iPad frente a ti.</p>
 
-      {scripts?.length === 0 && <div className="empty">Primero crea un guion en "Hooks y guiones".</div>}
+      {scripts?.length === 0 && <div className="empty">Primero crea un guion en "Guiones".</div>}
 
       {scripts && scripts.length > 0 && (
         <div className="card form">

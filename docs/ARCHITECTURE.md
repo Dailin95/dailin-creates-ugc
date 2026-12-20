@@ -27,7 +27,7 @@
 | Oportunidades y postulaciones | `opportunities` |
 | Campañas y colaboraciones | `campaigns`, `deliverables` |
 | Ideas de contenido | `content_ideas` |
-| Hooks y guiones | `scripts` (+ `script_versions` en v2) |
+| Guiones | `scripts` (+ `script_versions` en v2) |
 | Teleprompter | lee `scripts`; ajustes en `settings` |
 | Calendario editorial | `calendar_items` |
 | Video Editing Studio | `video_projects`, `media_assets` |

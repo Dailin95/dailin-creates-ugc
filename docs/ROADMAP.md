@@ -17,7 +17,7 @@ Brand CRM · Oportunidades · Campañas · Contratos y entregables · Ingresos y
 Pendiente: subir PDF de contratos y recibos (bucket `assets`), cola offline con autoguardado.
 
 ## Fase 3 — Creación (hecho en v0.1)
-Ideas · Hooks y guiones · Teleprompter · Calendario editorial · Email (plantillas y borradores; el envío se hace desde tu app de correo).
+Ideas · Guiones · Teleprompter · Calendario editorial · Email (plantillas y borradores; el envío se hace desde tu app de correo).
 
 ## Fase 4 — Studio
 Subida de grabaciones · subtítulos · editor de cortes/B-roll/animaciones · exportación · Photo Studio · AI Video Production Lab · integración de los 13 Skills.
@@ -59,3 +59,10 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 - Límite: fotos, letras y diseños de Portadas viven en este dispositivo (IndexedDB y localStorage); no se sincronizan entre iPhone y iPad. Próximo: subirlos a Supabase Storage (bucket privado + RLS).
 - Límite: el recorte automático detecta personas; objetos en fondos complejos no. «Texto detrás de mí» en video depende de la velocidad del teléfono y no está probado con clips largos.
 - Pendiente: borrador de recorte con pincel, plantillas de portada, subir elementos a Drive.
+
+## Pantalla grande y orden (dic 2026)
+- Hecho: resplandor cálido (rosa, coral, violeta) que se mueve por toda la interfaz (`wide.css`); se detiene con movimiento reducido.
+- Hecho: en pantallas ≥1280 px, Inicio tiene panel derecho con calendario del mes y línea de tiempo de próximas fechas; en iPhone/iPad todo sigue en una columna.
+- Hecho: menú reordenado: Crear (Ideas, Idea a guion, Guiones, Teleprompter), Producir (Días de grabación, Biblioteca, Edit room, Montaje, Skills de edición), Studio (Series y piezas, Series IA, Portadas, AI Video Lab, Photo Studio), Marca (Portafolio, Media Kit).
+- Hecho: Guiones e Ideas con filtros (idioma o etapa) y buscador. Skills de edición en su propia página (`/centro/skills`), agrupadas por tipo de video (`lib/skillGroups.ts`); el contenido de las skills no se tocó.
+- Verificado: CI (typecheck + build). No verificado: aspecto en pantalla grande real y en iPhone/iPad (probar tras el deploy).

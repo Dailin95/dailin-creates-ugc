@@ -30,6 +30,9 @@ export type CrudConfig = {
   titleKey?: string;
   /** Campos mostrados como detalle en cada fila (además del título) */
   show: string[];
+  /** Filtro por chips sobre el valor de una columna, y buscador de texto */
+  filter?: { key: string; options: readonly (readonly [string, string])[] };
+  search?: boolean;
 };
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -69,6 +72,8 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
+  const [chip, setChip] = useState('all');
+  const [q, setQ] = useState('');
 
   const blank = useCallback(() => {
     const v: Record<string, string> = {};
@@ -141,6 +146,13 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
   }
 
   const byKey = new Map(cfg.fields.map((f) => [f.key, f]));
+  const needle = q.trim().toLowerCase();
+  const shown = (rows ?? []).filter((r) => {
+    if (cfg.filter && chip !== 'all' && str(r[cfg.filter.key]) !== chip) return false;
+    if (needle && !`${str(r[cfg.titleKey ?? 'title'])} ${cfg.show.map((k) => str(r[k])).join(' ')}`.toLowerCase().includes(needle)) return false;
+    return true;
+  });
+  const count = (v: string) => (rows ?? []).filter((r) => str(r[cfg.filter?.key ?? '']) === v).length;
 
   return (
     <>
@@ -216,8 +228,24 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
       {rows === null && !error && <p className="lead">Cargando…</p>}
       {rows?.length === 0 && <div className="empty">{cfg.empty}</div>}
 
+      {rows && rows.length > 0 && (cfg.filter || cfg.search) && (
+        <div className="crud-tools">
+          {cfg.filter && (
+            <div className="chips" role="tablist" aria-label="Filtrar">
+              {([['all', 'Todo'], ...cfg.filter.options] as (readonly [string, string])[]).map(([v, l]) => (
+                <button key={v} type="button" role="tab" aria-selected={chip === v} className={`chip-btn${chip === v ? ' on' : ''}`} onClick={() => setChip(v)}>
+                  {l} <small>{v === 'all' ? rows.length : count(v)}</small>
+                </button>
+              ))}
+            </div>
+          )}
+          {cfg.search && <input className="crud-search" placeholder="Buscar…" aria-label="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}
+        </div>
+      )}
+      {rows && rows.length > 0 && shown.length === 0 && <div className="empty">Nada coincide con ese filtro.</div>}
+
       <div className="list">
-        {rows?.map((r) => (
+        {shown.map((r) => (
           <div key={r.id} className="card brand-row">
             <div>
               {cfg.doneKey && (

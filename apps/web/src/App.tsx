@@ -16,6 +16,7 @@ import { EditRoom } from './pages/EditRoom';
 import { Montage } from './pages/Montage';
 import { DesignStudio } from './pages/DesignStudio';
 import { Studio } from './pages/Studio';
+import { Skills } from './pages/Skills';
 import { Settings } from './pages/Settings';
 import { Resources } from './pages/Resources';
 import { MediaKit } from './pages/MediaKit';
@@ -73,6 +74,7 @@ export function App() {
             <Route path="montaje" element={<Montage />} />
             <Route path="portadas" element={<DesignStudio />} />
             <Route path="studio" element={<Studio />} />
+            <Route path="skills" element={<Skills />} />
             <Route path="series-ia" element={<Studio ai />} />
             <Route path="ajustes" element={<Settings />} />
             <Route path="recursos" element={<Resources />} />

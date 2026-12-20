@@ -151,7 +151,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
       language: /[áéíóúñ¿¡]/i.test(body) ? 'es' : 'en'
     });
     if (err) setError('No se pudo pasar a Guiones.');
-    else setMsg('Copiado a Hooks y guiones: ya puedes abrirlo en el Teleprompter.');
+    else setMsg('Copiado a Guiones: ya puedes abrirlo en el Teleprompter.');
   }
 
   async function removePiece(p: Piece) {

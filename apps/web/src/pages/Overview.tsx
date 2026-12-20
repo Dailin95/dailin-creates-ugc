@@ -30,6 +30,36 @@ const tally = (rows: { status: string | null }[] | null) => {
   return o;
 };
 
+function MiniCalendar({ marks }: { marks: Set<string> }) {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const first = (new Date(y, m, 1).getDay() + 6) % 7;
+  const days = new Date(y, m + 1, 0).getDate();
+  const key = (n: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(n).padStart(2, '0')}`;
+  return (
+    <section className="card">
+      <div className="cal-head">
+        <h2 className="ov-h" style={{ margin: 0, textTransform: 'capitalize' }}>{now.toLocaleDateString('es', { month: 'long', year: 'numeric' })}</h2>
+        <Link to="/centro/calendario" className="muted">Abrir</Link>
+      </div>
+      <div className="cal" role="grid" aria-label="Calendario del mes">
+        {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d, i) => (
+          <b key={i}>{d}</b>
+        ))}
+        {Array.from({ length: first }, (_, i) => (
+          <span key={`e${i}`} />
+        ))}
+        {Array.from({ length: days }, (_, i) => (
+          <span key={i} className={`${marks.has(key(i + 1)) ? 'has' : ''}${i + 1 === now.getDate() ? ' today' : ''}`}>
+            {i + 1}
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 const fmtDay = (d: string) => new Date(d.length <= 10 ? `${d}T00:00:00` : d).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' });
 
 export function Overview() {
@@ -85,6 +115,9 @@ export function Overview() {
     if (d.pieces.idea) next.push({ n: d.pieces.idea, text: 'ideas esperando guion', to: '/centro/studio' });
   }
 
+  const events = d ? [...d.deadlines.map((x) => ({ ...x })), ...d.calendar.map((x) => ({ ...x, kind: 'Calendario' }))].sort((a, b) => a.on.localeCompare(b.on)) : [];
+  const marks = new Set(events.map((e) => new Date(e.on.length <= 10 ? `${e.on}T00:00:00` : e.on)).map((t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`));
+
   return (
     <>
       <h1 className="display">
@@ -95,6 +128,8 @@ export function Overview() {
         Buscar y saltar
       </button>
 
+      <div className="ov-layout">
+      <div className="ov-main">
       <div className="ov-grid">
         <Link to="/centro/marcas" className="tile butter">
           <b>Marcas</b>
@@ -150,24 +185,6 @@ export function Overview() {
           {d && d.series > 0 && <p className="muted" style={{ marginTop: 12 }}>{d.series} series activas</p>}
         </section>
 
-        <section className="card">
-          <h2 className="ov-h">Próximas fechas</h2>
-          {!d && <div className="skeleton" />}
-          {d && d.deadlines.length + d.calendar.length === 0 && <p className="muted">Sin fechas próximas. Agrega una fecha límite a una postulación o programa algo en el calendario.</p>}
-          {d?.deadlines.map((x) => (
-            <div className="ov-date" key={x.title + x.on}>
-              <span>{x.title}<br /><small className="muted">{x.kind}</small></span>
-              <b>{fmtDay(x.on)}</b>
-            </div>
-          ))}
-          {d?.calendar.map((x) => (
-            <div className="ov-date" key={x.title + x.on}>
-              <span>{x.title}<br /><small className="muted">Calendario</small></span>
-              <b>{fmtDay(x.on)}</b>
-            </div>
-          ))}
-        </section>
-
         <section className="card ov-metri">
           <h2 className="ov-h">Metricool</h2>
           <p className="muted">Sin conectar. Cuando crees la cuenta de Metricool de Dailin Creates UGC, aquí verás tus métricas y podrás programar publicaciones desde el calendario.</p>
@@ -183,7 +200,25 @@ export function Overview() {
         <Link to="/centro/grabacion">Días de grabación<small>Tus videos por etapa</small></Link>
         <Link to="/centro/teleprompter">Teleprompter<small>Graba con guion</small></Link>
         <Link to="/centro/calendario">Calendario<small>Planea la semana</small></Link>
-        <Link to="/centro/recursos">Recursos y Skills<small>Técnicas de edición</small></Link>
+        <Link to="/centro/skills">Skills de edición<small>Técnicas por tipo de video</small></Link>
+      </div>
+      </div>
+      <aside className="ov-rail" aria-label="Calendario y próximas fechas">
+        <MiniCalendar marks={marks} />
+        <section className="card">
+          <h2 className="ov-h">Próximas fechas</h2>
+          {!d && <div className="skeleton" />}
+          {d && events.length === 0 && <p className="muted">Sin fechas próximas. Agrega una fecha límite a una postulación o programa algo en el calendario.</p>}
+          <ul className="tl">
+            {events.map((x) => (
+              <li key={x.title + x.on}>
+                <b>{x.title}</b>
+                <small>{fmtDay(x.on)} · {x.kind}</small>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </aside>
       </div>
     </>
   );
