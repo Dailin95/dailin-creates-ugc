@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { mediaUrl } from '../lib/portfolio';
-import { EMPTY_FORM, formToRow, rowToForm, sig, type SettingsRow } from '../lib/draft';
+import { EMPTY_FORM, formToRow, rowToForm, sig, type DraftForm, type SettingsRow } from '../lib/draft';
 import './portfolio.css';
 
 type Item = {
@@ -21,24 +21,8 @@ type Item = {
 const MAX_MB = 50;
 const COLS = 'id,title,description,brand_name,category,media_path,media_kind,sort_order,is_published';
 
-type Form = {
-  display_name: string;
-  headline: string;
-  bio: string;
-  contact_email: string;
-  instagram: string;
-  tiktok: string;
-  kicker: string;
-  portrait: string;
-  specialties: string;
-  formats: string;
-  services: string;
-  packages: string;
-  process: string;
-  faq: string;
-  is_published: boolean;
-};
-const EMPTY: Form = { display_name: '', headline: '', bio: '', contact_email: '', instagram: '', tiktok: '', kicker: '', portrait: '', specialties: '', formats: '', services: '', packages: '', process: '', faq: '', is_published: false };
+type Form = DraftForm;
+const EMPTY: Form = EMPTY_FORM;
 
 function ItemRow({ it, first, last, onChange, onMove, onDelete }: { it: Item; first: boolean; last: boolean; onChange: (id: string, p: Partial<Item>) => void; onMove: (id: string, d: -1 | 1) => void; onDelete: (it: Item) => void }) {
   const [t, setT] = useState(it.title);
@@ -453,6 +437,19 @@ export function PortfolioAdmin() {
           Preguntas frecuentes: pregunta en la primera línea, respuesta debajo, y una línea en blanco entre cada una
           <textarea rows={6} value={f.faq} onChange={set('faq')} placeholder="Escribe solo lo que de verdad ofreces" />
         </label>
+        <details className="pa-en">
+          <summary>English version (for brands in English)</summary>
+          <p className="muted">Tu portafolio tiene botón ES / EN. Lo que dejes vacío aquí se muestra en español.</p>
+          <label>Headline<input value={f.en_headline} onChange={set('en_headline')} /></label>
+          <label>Small line above your name<input value={f.en_kicker} onChange={set('en_kicker')} placeholder="UGC & creative direction" /></label>
+          <label>Specialties (one per line, same order as Spanish)<textarea rows={3} value={f.en_specialties} onChange={set('en_specialties')} /></label>
+          <label>What I create (one per line)<textarea rows={4} value={f.en_formats} onChange={set('en_formats')} /></label>
+          <label>What I do (one per line)<textarea rows={4} value={f.en_services} onChange={set('en_services')} /></label>
+          <label>Packages (Name | what's included)<textarea rows={4} value={f.en_packages} onChange={set('en_packages')} /></label>
+          <label>Process (one step per line)<textarea rows={4} value={f.en_process} onChange={set('en_process')} /></label>
+          <label>About me<textarea rows={4} value={f.en_bio} onChange={set('en_bio')} /></label>
+          <label>FAQ (question, answer below, blank line between)<textarea rows={6} value={f.en_faq} onChange={set('en_faq')} /></label>
+        </details>
         <label>
           Correo de contacto público
           <input type="email" value={f.contact_email} onChange={set('contact_email')} />
