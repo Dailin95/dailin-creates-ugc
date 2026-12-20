@@ -1,0 +1,345 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { supabase } from '../lib/supabase';
+import './studio.css';
+
+type Series = { id: string; name: string; kind: 'ugc' | 'ai_series' | 'social'; description: string | null };
+type Piece = {
+  id: string;
+  series_id: string | null;
+  episode: number | null;
+  title: string;
+  hook: string | null;
+  script: string | null;
+  scenes: string | null;
+  resource: string | null;
+  format: string | null;
+  platform: string | null;
+  duration: string | null;
+  status: Stage;
+  notes: string | null;
+};
+type Scene = { id: string; piece_id: string; scene_key: string; title: string | null; sort_order: number; image_path: string | null };
+type Stage = 'idea' | 'script' | 'shoot' | 'edit' | 'ready' | 'published';
+
+const STAGES: readonly (readonly [Stage, string])[] = [
+  ['idea', 'Idea'],
+  ['script', 'Guion'],
+  ['shoot', 'Grabación'],
+  ['edit', 'Edición'],
+  ['ready', 'Listo'],
+  ['published', 'Publicado']
+];
+const stageLabel = (s: Stage) => STAGES.find(([k]) => k === s)?.[1] ?? s;
+
+const FIELDS: readonly (readonly [keyof Piece, string, boolean])[] = [
+  ['title', 'Título', false],
+  ['hook', 'Hook', false],
+  ['script', 'Guion', true],
+  ['scenes', 'Escenas / tomas', true],
+  ['resource', 'Producto o recurso', false],
+  ['format', 'Formato', false],
+  ['platform', 'Plataforma', false],
+  ['duration', 'Duración', false],
+  ['notes', 'Notas', true]
+];
+
+export function Studio() {
+  const [series, setSeries] = useState<Series[]>([]);
+  const [pieces, setPieces] = useState<Piece[]>([]);
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [serie, setSerie] = useState<string>('all');
+  const [stage, setStage] = useState<Stage | 'all'>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Partial<Piece>>({});
+  const [creating, setCreating] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newSerie, setNewSerie] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  const load = useCallback(async () => {
+    const [s, p, sc] = await Promise.all([
+      supabase.from('studio_series').select('id,name,kind,description').order('sort_order'),
+      supabase.from('studio_pieces').select('*').order('sort_order'),
+      supabase.from('studio_scenes').select('*').order('sort_order')
+    ]);
+    if (s.error || p.error || sc.error) {
+      setError('No se pudo cargar el Studio.');
+      return;
+    }
+    setSeries(s.data as Series[]);
+    setPieces(p.data as Piece[]);
+    const list = sc.data as Scene[];
+    setScenes(list);
+    const paths = list.map((x) => x.image_path).filter((x): x is string => Boolean(x));
+    if (paths.length) {
+      const signed = await supabase.storage.from('studio').createSignedUrls(paths, 3600);
+      const map: Record<string, string> = {};
+      signed.data?.forEach((x) => {
+        if (x.path && x.signedUrl) map[x.path] = x.signedUrl;
+      });
+      setUrls(map);
+    }
+    setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const seriesName = useMemo(() => new Map(series.map((s) => [s.id, s.name])), [series]);
+  const inSerie = useMemo(() => pieces.filter((p) => serie === 'all' || p.series_id === serie), [pieces, serie]);
+  const shown = useMemo(() => inSerie.filter((p) => stage === 'all' || p.status === stage), [inSerie, stage]);
+
+  async function setStatus(p: Piece, status: Stage) {
+    setPieces((ps) => ps.map((x) => (x.id === p.id ? { ...x, status } : x)));
+    const { error: e } = await supabase.from('studio_pieces').update({ status }).eq('id', p.id);
+    if (e) {
+      setError('No se pudo cambiar la etapa.');
+      await load();
+    }
+  }
+
+  function toggle(p: Piece) {
+    if (openId === p.id) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(p.id);
+    setDraft({ ...p });
+  }
+
+  async function savePiece(e: FormEvent) {
+    e.preventDefault();
+    if (!openId) return;
+    setError(null);
+    const payload: Record<string, unknown> = {};
+    for (const [k] of FIELDS) {
+      const v = String(draft[k] ?? '').trim();
+      payload[k] = k === 'title' ? v : v === '' ? null : v;
+    }
+    if (!payload.title) {
+      setError('El título no puede quedar vacío.');
+      return;
+    }
+    const { error: err } = await supabase.from('studio_pieces').update(payload).eq('id', openId);
+    if (err) setError('No se pudo guardar.');
+    else {
+      setMsg('Guardado.');
+      await load();
+    }
+  }
+
+  async function toScripts(p: Piece) {
+    const body = (draft.id === p.id ? draft.script : p.script) ?? '';
+    if (!body.trim()) {
+      setError('Esta pieza aún no tiene guion para pasar.');
+      return;
+    }
+    const { error: err } = await supabase.from('scripts').insert({
+      title: p.title,
+      hook: p.hook,
+      body,
+      language: /[áéíóúñ¿¡]/i.test(body) ? 'es' : 'en'
+    });
+    if (err) setError('No se pudo pasar a Guiones.');
+    else setMsg('Copiado a Hooks y guiones: ya puedes abrirlo en el Teleprompter.');
+  }
+
+  async function removePiece(p: Piece) {
+    if (!window.confirm(`¿Borrar "${p.title}"? No se puede deshacer.`)) return;
+    const { error: err } = await supabase.from('studio_pieces').delete().eq('id', p.id);
+    if (err) setError('No se pudo borrar.');
+    setOpenId(null);
+    await load();
+  }
+
+  async function createPiece(e: FormEvent) {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    const { error: err } = await supabase.from('studio_pieces').insert({
+      title: newTitle.trim(),
+      series_id: newSerie || (serie !== 'all' ? serie : null),
+      sort_order: pieces.length + 1
+    });
+    if (err) setError('No se pudo crear.');
+    else {
+      setNewTitle('');
+      setCreating(false);
+      await load();
+    }
+  }
+
+  async function uploadScenes(files: FileList | null, only?: Scene) {
+    if (!files || files.length === 0) return;
+    setError(null);
+    const { data: u } = await supabase.auth.getUser();
+    const uid = u.user?.id;
+    if (!uid) return;
+    let ok = 0;
+    const skipped: string[] = [];
+    for (const f of Array.from(files)) {
+      const key = only ? only.scene_key : /ep\d{2}-s\d{2}/i.exec(f.name)?.[0].toLowerCase();
+      const scene = only ?? scenes.find((s) => s.scene_key === key);
+      if (!scene) {
+        skipped.push(f.name);
+        continue;
+      }
+      const ext = (f.name.split('.').pop() ?? 'png').toLowerCase();
+      const path = `${uid}/scenes/${scene.scene_key}.${ext}`;
+      const up = await supabase.storage.from('studio').upload(path, f, { upsert: true, contentType: f.type || undefined });
+      if (up.error) {
+        skipped.push(f.name);
+        continue;
+      }
+      await supabase.from('studio_scenes').update({ image_path: path }).eq('id', scene.id);
+      ok += 1;
+    }
+    setMsg(`${ok} imagen(es) subida(s).` + (skipped.length ? ` No se pudieron ubicar: ${skipped.join(', ')}.` : ''));
+    await load();
+  }
+
+  if (!loaded && !error) return <p className="muted">Cargando…</p>;
+
+  return (
+    <>
+      <h1 className="h1">Studio</h1>
+      <p className="lead">Tus series y piezas, de la idea a publicado. Toca una pieza para editarla.</p>
+      {error && <div className="error">{error}</div>}
+      {msg && (
+        <div className="card" onClick={() => setMsg(null)}>
+          {msg}
+        </div>
+      )}
+
+      <div className="st-chips" role="tablist" aria-label="Series">
+        <button className={`st-chip ${serie === 'all' ? 'on' : ''}`} onClick={() => setSerie('all')}>
+          Todo<small>{pieces.length}</small>
+        </button>
+        {series.map((s) => (
+          <button key={s.id} className={`st-chip ${serie === s.id ? 'on' : ''}`} onClick={() => setSerie(s.id)}>
+            {s.name}
+            <small>{pieces.filter((p) => p.series_id === s.id).length}</small>
+          </button>
+        ))}
+      </div>
+      <div className="st-chips" aria-label="Etapas">
+        <button className={`st-chip ${stage === 'all' ? 'on' : ''}`} onClick={() => setStage('all')}>
+          Todas las etapas
+        </button>
+        {STAGES.map(([k, l]) => (
+          <button key={k} className={`st-chip ${stage === k ? 'on' : ''}`} onClick={() => setStage(k)}>
+            {l}
+            <small>{inSerie.filter((p) => p.status === k).length}</small>
+          </button>
+        ))}
+      </div>
+
+      {!creating ? (
+        <button className="btn pink" onClick={() => setCreating(true)}>
+          Nueva pieza
+        </button>
+      ) : (
+        <form className="card form" onSubmit={createPiece}>
+          <h2>Nueva pieza</h2>
+          <label>
+            Título
+            <input required value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
+          </label>
+          <label>
+            Serie
+            <select value={newSerie} onChange={(e) => setNewSerie(e.target.value)}>
+              <option value="">{serie !== 'all' ? (seriesName.get(serie) ?? 'Sin serie') : 'Sin serie'}</option>
+              {series.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="actions">
+            <button className="btn pink">Crear</button>
+            <button type="button" className="btn ghost" onClick={() => setCreating(false)}>
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+
+      {shown.length === 0 && <div className="empty">No hay piezas en esta vista.</div>}
+
+      {shown.map((p) => {
+        const isOpen = openId === p.id;
+        const pScenes = scenes.filter((s) => s.piece_id === p.id);
+        return (
+          <article key={p.id} className="card st-piece">
+            <button className="st-head" onClick={() => toggle(p)} aria-expanded={isOpen}>
+              <span>
+                {p.series_id && <span className="st-tag">{seriesName.get(p.series_id)}</span>}
+                <span className="st-tag">{stageLabel(p.status)}</span>
+                <h3>{p.title}</h3>
+                {p.hook && p.hook !== p.title && <p className="st-hook">{p.hook}</p>}
+                {!isOpen && (p.duration || p.platform) && <p className="st-hook">{[p.duration, p.platform].filter(Boolean).join(' · ')}</p>}
+              </span>
+            </button>
+            <div className="st-stage">
+              {STAGES.map(([k, l]) => (
+                <button key={k} className={`st-chip ${p.status === k ? 'on' : ''}`} onClick={() => void setStatus(p, k)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+
+            {pScenes.length > 0 && (
+              <>
+                <label className="btn ghost small" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  Subir varias imágenes
+                  <input type="file" accept="image/*" multiple hidden onChange={(e) => void uploadScenes(e.target.files)} />
+                </label>
+                <p className="muted">Se asignan solas por el nombre (ejemplo: ep01-s03-…). </p>
+                <div className="st-scenes">
+                  {pScenes.map((s) => (
+                    <div key={s.id} className="st-scene">
+                      {s.image_path && urls[s.image_path] ? <img src={urls[s.image_path]} alt={s.title ?? s.scene_key} loading="lazy" /> : <div className="ph">{s.scene_key}</div>}
+                      <div className="cap">{s.title ?? 'Sin título'}</div>
+                      <label className="up">
+                        {s.image_path ? 'Cambiar' : 'Subir'}
+                        <input type="file" accept="image/*" onChange={(e) => void uploadScenes(e.target.files, s)} />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {isOpen && (
+              <form className="st-body form" onSubmit={savePiece}>
+                {FIELDS.map(([k, label, long]) => (
+                  <label key={k}>
+                    {label}
+                    {long ? (
+                      <textarea value={String(draft[k] ?? '')} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+                    ) : (
+                      <input value={String(draft[k] ?? '')} onChange={(e) => setDraft({ ...draft, [k]: e.target.value })} />
+                    )}
+                  </label>
+                ))}
+                <div className="actions" style={{ flexWrap: 'wrap' }}>
+                  <button className="btn pink">Guardar</button>
+                  <button type="button" className="btn dark small" onClick={() => void toScripts(p)}>
+                    Pasar a Guiones
+                  </button>
+                  <button type="button" className="btn ghost small" onClick={() => void removePiece(p)}>
+                    Borrar
+                  </button>
+                </div>
+              </form>
+            )}
+          </article>
+        );
+      })}
+    </>
+  );
+}
