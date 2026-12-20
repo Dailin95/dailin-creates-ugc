@@ -1,0 +1,78 @@
+// Conexión permanente con Google Drive (cuenta UGC).
+// Guarda el token de renovación en public.drive_tokens (solo accesible con service role)
+// y entrega tokens de acceso de 1 hora al navegador. El secreto de Google vive solo en
+// los Secrets de esta función (GOOGLE_CLIENT_SECRET); nunca llega al navegador.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+// El ID de cliente es público por diseño (viaja en el navegador). Puede sobrescribirse con el secret GOOGLE_CLIENT_ID.
+const CLIENT_ID = Deno.env.get('GOOGLE_CLIENT_ID') ?? '723198921859-pv7a4bfed56o73fb5qb4r8s32u6rarhu.apps.googleusercontent.com';
+const CLIENT_SECRET = Deno.env.get('GOOGLE_CLIENT_SECRET') ?? '';
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+};
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+async function google(params: Record<string, string>) {
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, ...params })
+  });
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, data: data as { access_token?: string; expires_in?: number; refresh_token?: string; error?: string; error_description?: string } };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json({ error: 'method' }, 405);
+
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const authHeader = req.headers.get('Authorization') ?? '';
+  const asUser = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authHeader } } });
+  const { data: u } = await asUser.auth.getUser();
+  if (!u.user) return json({ error: 'no_session' }, 401);
+  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+
+  let body: { action?: string; code?: string } = {};
+  try {
+    body = await req.json();
+  } catch { /* vacío */ }
+
+  if (!CLIENT_SECRET) return json({ error: 'missing_secret' }, 503);
+
+  if (body.action === 'exchange') {
+    if (!body.code) return json({ error: 'no_code' }, 400);
+    const r = await google({ code: body.code, grant_type: 'authorization_code', redirect_uri: 'postmessage' });
+    if (!r.ok || !r.data.access_token) return json({ error: r.data.error ?? 'exchange_failed', detail: r.data.error_description }, 400);
+    if (r.data.refresh_token) {
+      const { error } = await admin.from('drive_tokens').upsert({ owner_id: u.user.id, refresh_token: r.data.refresh_token, updated_at: new Date().toISOString() });
+      if (error) return json({ error: 'store_failed' }, 500);
+    }
+    return json({ access_token: r.data.access_token, expires_in: r.data.expires_in ?? 3600, permanent: Boolean(r.data.refresh_token) });
+  }
+
+  if (body.action === 'refresh') {
+    const { data: row } = await admin.from('drive_tokens').select('refresh_token').eq('owner_id', u.user.id).maybeSingle();
+    if (!row) return json({ error: 'not_connected' }, 404);
+    const r = await google({ refresh_token: row.refresh_token as string, grant_type: 'refresh_token' });
+    if (!r.ok || !r.data.access_token) {
+      if (r.data.error === 'invalid_grant') await admin.from('drive_tokens').delete().eq('owner_id', u.user.id);
+      return json({ error: r.data.error ?? 'refresh_failed' }, 401);
+    }
+    return json({ access_token: r.data.access_token, expires_in: r.data.expires_in ?? 3600 });
+  }
+
+  if (body.action === 'disconnect') {
+    const { data: row } = await admin.from('drive_tokens').select('refresh_token').eq('owner_id', u.user.id).maybeSingle();
+    if (row) {
+      await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: row.refresh_token as string }) }).catch(() => {});
+      await admin.from('drive_tokens').delete().eq('owner_id', u.user.id);
+    }
+    return json({ ok: true });
+  }
+
+  return json({ error: 'unknown_action' }, 400);
+});
