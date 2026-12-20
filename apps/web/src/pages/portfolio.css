@@ -105,3 +105,22 @@
 .pa-item .form{gap:8px}
 .pa-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pa-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 14px}
+/* Formulario de solicitudes */
+.pfx-form{max-width:720px;margin:0 auto;display:grid;gap:14px;text-align:left}
+.pfx-form .two,.pfx-form .three{display:grid;gap:14px;grid-template-columns:1fr}
+@media (min-width:640px){.pfx-form .two{grid-template-columns:1fr 1fr}.pfx-form .three{grid-template-columns:repeat(3,1fr)}}
+.pfx-form label{display:grid;gap:6px;font-size:13px;font-weight:700;letter-spacing:.02em;color:rgba(249,247,242,.85)}
+.pfx-form input,.pfx-form select,.pfx-form textarea{font:inherit;font-size:16px;font-weight:400;color:#F9F7F2;background:rgba(249,247,242,.08);border:1.5px solid rgba(249,247,242,.28);border-radius:16px;padding:13px 14px;min-height:48px;width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}
+.pfx-form select{background-image:linear-gradient(45deg,transparent 50%,#F9F7F2 50%),linear-gradient(135deg,#F9F7F2 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 15px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px}
+.pfx-form select option{color:#14110E}
+.pfx-form input:focus,.pfx-form select:focus,.pfx-form textarea:focus{outline:none;border-color:#F9F7F2;background:rgba(249,247,242,.14)}
+.pfx-form textarea{resize:vertical;min-height:120px}
+.pfx-form button{justify-self:center;margin-top:6px;min-height:52px;padding:0 34px}
+.pfx-form button:disabled{opacity:.6}
+.pfx-hp{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0!important}
+.pfx-form-err{margin:0;padding:10px 14px;border-radius:12px;background:rgba(255,120,120,.18);color:#FFE3E3;font-weight:600}
+.pfx-form-done{max-width:520px;margin:0 auto;padding:26px;border-radius:24px;background:rgba(249,247,242,.1);border:1.5px solid rgba(249,247,242,.3)}
+.pfx-form-done b{display:block;font-size:24px;margin-bottom:6px}
+.pfx-alt{margin:26px 0 0!important;font-size:15px;opacity:.85}
+.pfx-alt .mail{margin-top:0;font-size:inherit}
+.pfx-link{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px}

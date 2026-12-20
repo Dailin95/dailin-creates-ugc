@@ -20,6 +20,7 @@ import { Publicaciones } from './pages/Publicaciones';
 import { Grabar } from './pages/Grabar';
 import { Plan } from './pages/Plan';
 import { Bandeja } from './pages/Bandeja';
+import { Solicitudes } from './pages/Solicitudes';
 import { Studio } from './pages/Studio';
 import { Skills } from './pages/Skills';
 import { Settings } from './pages/Settings';
@@ -88,6 +89,7 @@ export function App() {
             <Route path="grabar" element={<Grabar />} />
             <Route path="plan" element={<Plan />} />
             <Route path="bandeja" element={<Bandeja />} />
+            <Route path="solicitudes" element={<Solicitudes />} />
             <Route path="studio" element={<Studio />} />
             <Route path="skills" element={<Skills />} />
             <Route path="series-ia" element={<Studio ai />} />

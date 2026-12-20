@@ -1,3 +1,4 @@
+import { InquiryForm } from '../components/InquiryForm';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -347,13 +348,13 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
           <p className="pfx-kick">Colaboraciones</p>
           <h2>Tu próxima idea.<i>Mi toque creativo.</i></h2>
           <p>¿Tienes un brief o una idea? Me encantaría escucharla.</p>
+          <InquiryForm />
           {email && (
-            <div className="pfx-cta">
-              <a className="pfx-pill light" href={mail('Hablemos')}>Creemos juntos</a>
-              <button className="pfx-pill outline" onClick={() => void copy()}>{copied ? 'Copiado' : 'Copiar correo'}</button>
-            </div>
+            <p className="pfx-alt">
+              ¿Prefieres correo? <a className="mail" href={mail('Hablemos')}>{email}</a>{' '}
+              <button type="button" className="pfx-link" onClick={() => void copy()}>{copied ? 'Copiado' : 'Copiar'}</button>
+            </p>
           )}
-          {email && <a className="mail" href={`mailto:${email}`}>{email}</a>}
           {(ig || tt) && (
             <div className="soc">
               {ig && <a href={`https://instagram.com/${ig}`} target="_blank" rel="noreferrer">Instagram</a>}
