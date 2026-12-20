@@ -25,6 +25,7 @@ export type CrudConfig = {
   statusOptions?: readonly (readonly [string, string])[];
   /** Columna booleana con casilla "hecho" */
   doneKey?: string;
+  doneLabel?: string;
   /** Columna que hace de título (por defecto 'title') */
   titleKey?: string;
   /** Campos mostrados como detalle en cada fila (además del título) */
@@ -222,7 +223,7 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
               {cfg.doneKey && (
                 <input
                   type="checkbox"
-                  aria-label="Hecho"
+                  aria-label={cfg.doneLabel ?? 'Hecho'}
                   checked={Boolean(r[cfg.doneKey])}
                   onChange={(e) => void patch(r.id, { [cfg.doneKey as string]: e.target.checked })}
                 />
