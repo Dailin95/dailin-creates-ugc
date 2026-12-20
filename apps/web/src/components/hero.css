@@ -1,0 +1,58 @@
+/* Panel "Tu día" del Inicio: saludo, avance de la semana, victorias y stickers */
+.hero{position:relative;margin:18px 0 22px;padding:22px 20px;border-radius:32px;background:var(--ink);color:#F3EBDD;overflow:hidden}
+.hero::before{content:'';position:absolute;right:-60px;top:-70px;width:240px;height:240px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,62,138,.55),rgba(255,62,138,0));pointer-events:none}
+.hero>*{position:relative}
+.hero-top{display:flex;gap:18px;align-items:center}
+.hero-ring{position:relative;flex:0 0 104px;width:104px;height:104px}
+.hero-ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:Fraunces,serif;font-size:26px;font-weight:500}
+.hero-arc{transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1)}
+.hero-today small{display:block;text-transform:capitalize;color:var(--pink-soft);font-weight:700;font-size:13px;margin-bottom:4px}
+.hero-today h2{font-family:Fraunces,serif;font-weight:500;font-size:clamp(22px,4.2vw,32px);line-height:1.1;letter-spacing:-.01em;margin:0}
+.hero-today p{margin:8px 0 0;font-size:15px;line-height:1.4;color:rgba(243,235,221,.82)}
+.hero-list{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+.hero-list li{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:22px;background:rgba(243,235,221,.08)}
+.hero-list b{display:block;font-size:16px}
+.hero-list small{color:rgba(243,235,221,.7);font-size:13px}
+.hero-check{flex:0 0 52px;width:52px;height:52px;border-radius:50%;border:2.5px solid var(--pink);background:transparent;display:flex;align-items:center;justify-content:center;padding:0;transition:transform .15s,background .2s}
+.hero-check span{width:22px;height:22px;border-radius:50%;background:transparent;transition:background .2s}
+.hero-check:active{transform:scale(.9);background:var(--pink)}
+.hero-check:disabled{opacity:.5}
+.hero-go{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn.ghost.light{border-color:rgba(243,235,221,.5);color:#F3EBDD}
+.hero-wins{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:20px}
+.hero-wins div{padding:12px 6px;border-radius:20px;background:rgba(243,235,221,.08);text-align:center}
+.hero-wins b{display:block;font-family:Fraunces,serif;font-size:28px;font-weight:500;line-height:1}
+.hero-wins small{display:block;margin-top:6px;font-size:12px;color:rgba(243,235,221,.7)}
+.hero-stk-head{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;margin-top:16px;padding:0 4px;background:none;border:0;color:#F3EBDD;font-weight:700;font-size:15px}
+.hero-stk-head i{font-style:normal;color:var(--pink-soft);font-size:14px}
+.hero-stk{display:flex;flex-wrap:wrap;gap:10px}
+.hero-s{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;width:108px;min-height:108px;padding:10px 8px;border-radius:26px;transform:rotate(-3deg)}
+.hero-s:nth-child(even){transform:rotate(3deg)}
+.hero-s span{font-size:34px;line-height:1}
+.hero-s b{font-size:12px;line-height:1.15;color:var(--ink)}
+.hero-s small{font-size:11px;line-height:1.2;color:rgba(243,235,221,.7)}
+.hero-s.on{box-shadow:0 8px 20px -10px rgba(0,0,0,.6);border:3px solid #FFFDF7}
+.hero-s.on.butter{background:var(--butter)}.hero-s.on.pink{background:var(--pink-soft)}.hero-s.on.sage{background:var(--sage)}.hero-s.on.sky{background:var(--sky)}
+.hero-s.off{border:2px dashed rgba(243,235,221,.3);opacity:.75}
+.hero-s.off span{filter:grayscale(1);opacity:.5}
+.hero-s.off b{color:#F3EBDD}
+.hero-empty{margin:4px 0 0;font-size:14px;color:rgba(243,235,221,.75)}
+.hero-cheer{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 20px);transform:translateX(-50%);z-index:60;padding:14px 22px;border-radius:999px;background:var(--pink);color:var(--ink);font-weight:800;font-size:17px;box-shadow:0 14px 34px -12px rgba(0,0,0,.5);animation:hero-pop .45s cubic-bezier(.2,1.4,.4,1)}
+.hero-confetti{position:fixed;inset:0;z-index:59;pointer-events:none;overflow:hidden}
+.hero-confetti i{position:absolute;top:-12px;width:10px;height:16px;border-radius:3px;animation:hero-fall 1.6s ease-in forwards}
+@keyframes hero-pop{from{transform:translateX(-50%) scale(.6);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+@keyframes hero-fall{to{transform:translate(var(--dx),105vh) rotate(calc(var(--r) + 540deg));opacity:.9}}
+@media (prefers-reduced-motion:reduce){.hero-confetti{display:none}.hero-arc{transition:none}.hero-cheer{animation:none}}
+html[data-motion='reduced'] .hero-confetti{display:none}
+@media (max-width:480px){.hero-top{flex-direction:column;align-items:flex-start}.hero-wins{grid-template-columns:repeat(2,1fr)}.hero-s{width:calc(50% - 6px)}}
+
+/* iPad: menú lateral desde 744 px (antes solo aparecía desde 900 px y en vertical se veía como un teléfono grande) */
+@media (min-width:744px){
+  .side{display:flex}
+  .tabs{display:none}
+  .content{padding:32px 24px 60px}
+}
+@media (min-width:744px) and (max-width:1023px){
+  .side{flex-basis:210px;margin:8px;padding:18px 10px}
+  .content{padding:26px 18px 60px}
+}

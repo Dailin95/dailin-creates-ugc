@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { loadPrefs } from '../lib/prefs';
 import { CountUp } from '../components/CountUp';
+import { Hero } from '../components/Hero';
 import './overview.css';
 
 type Data = {
@@ -124,6 +125,9 @@ export function Overview() {
         {greeting()}, <i>{loadPrefs().name.trim() || 'Dailin'}</i>
       </h1>
       <p className="lead">Tu negocio UGC en un solo lugar.</p>
+
+      <Hero />
+
       <button type="button" className="btn ghost small" onClick={() => window.dispatchEvent(new Event('dc:palette'))}>
         Buscar y saltar
       </button>
