@@ -118,8 +118,16 @@ export async function connectDrive(): Promise<string> {
   });
   const { data, error } = await supabase.functions.invoke(FN, { body: { action: 'exchange', code } });
   if (error || !data?.access_token) {
-    if (data?.error === 'missing_secret') throw new Error('Falta poner el secreto de Google en Supabase (GOOGLE_CLIENT_SECRET).');
-    throw new Error('No se pudo enlazar Drive. Inténtalo otra vez.');
+    let reason = data?.error as string | undefined;
+    if (!reason && error && 'context' in error) {
+      try {
+        reason = ((await (error as { context: Response }).context.json()) as { error?: string }).error;
+      } catch { /* sin detalle */ }
+    }
+    if (reason === 'missing_secret') throw new Error('Supabase no encuentra el secreto GOOGLE_CLIENT_SECRET. Revisa que el nombre esté exacto y vuelve a intentar.');
+    if (reason === 'invalid_client') throw new Error('Google rechazó el secreto: no corresponde a este ID de cliente.');
+    if (reason === 'redirect_uri_mismatch' || reason === 'invalid_request') throw new Error('Google rechazó la conexión. Revisa que creates.thelaunchera.com esté autorizado en el cliente OAuth.');
+    throw new Error(`No se pudo enlazar Drive${reason ? ` (${reason})` : ''}. Inténtalo otra vez.`);
   }
   remember(data.access_token as string, (data.expires_in as number) ?? 3600);
   if (data.permanent) {
