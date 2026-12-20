@@ -6,7 +6,7 @@ import { PushCard } from '../components/PushCard';
 
 type Inq = {
   id: string; name: string; email: string; brand: string | null; website: string | null; kind: string | null;
-  budget: string | null; timeline: string | null; message: string; status: string; opportunity_id: string | null; created_at: string;
+  budget: string | null; timeline: string | null; message: string; status: string; opportunity_id: string | null; auto_reply_at: string | null; created_at: string;
 };
 const LABEL: Record<string, string> = { nueva: 'Nueva', vista: 'Vista', respondida: 'Respondida', convertida: 'En oportunidades', archivada: 'Archivada' };
 const FILTERS = [['activas', 'Activas'], ['todas', 'Todas'], ['archivada', 'Archivadas']] as const;
@@ -88,7 +88,7 @@ export function Solicitudes() {
   return (
     <div>
       <h1 className="h1">Solicitudes</h1>
-      <p className="lead">Lo que las marcas te envían desde el formulario del portafolio. Llega aquí solo y te avisa con una notificación.</p>
+      <p className="lead">Lo que las marcas te envían desde el formulario del portafolio. Cada solicitud llega sola, te avisa con una notificación, recibe una respuesta automática de agradecimiento y pasa sola a Oportunidades.</p>
       <PushCard compact />
 
       <div className="actions" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
@@ -113,6 +113,7 @@ export function Solicitudes() {
           {open === r.id && (
             <div style={{ marginTop: 10 }}>
               <p style={{ whiteSpace: 'pre-wrap' }}>{r.message}</p>
+              <p className="muted">{r.auto_reply_at ? `Respuesta automática enviada el ${when(r.auto_reply_at)}.` : 'Sin respuesta automática.'}</p>
               <p className="muted">
                 <a href={`mailto:${r.email}`}>{r.email}</a>
                 {r.website && <> · <a href={link(r.website)} target="_blank" rel="noreferrer">{r.website}</a></>}

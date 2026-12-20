@@ -81,6 +81,7 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [x] Drive permanente (`docs/DRIVE.md`): Edge Function `drive-auth` + tabla `drive_tokens` (migración `0009`). Falta que Dailin ponga `GOOGLE_CLIENT_SECRET` en Supabase → Edge Functions → Secrets y conecte Drive una vez en Ajustes.
 - [x] Ingresos y gastos con resumen por moneda, Ideas del Studio agrupadas, Plan de la semana editable (mover/agregar/quitar) y Media Kit con fotos y videos.
 - [x] Marcas (CRM) en tablero por etapas: arrastrar y soltar con mouse, lápiz o dedo (asa ⠿ en táctil), vista Lista para teléfono, la vista elegida se recuerda. Probado con Playwright (mouse y toque) sobre datos de prueba; sin probar en el iPad de Dailin.
+- [x] Automatizaciones (`docs/NOTIFICACIONES.md`): cada solicitud pasa sola a Oportunidades (crea la marca si no existe) y recibe respuesta automática por Resend; resumen push diario 8 a. m. (ideas nuevas del agente + entregas/fechas cercanas) con pg_cron (`0013`–`0015`). Sin probar de punta a punta: falta la primera solicitud real y el primer resumen.
 - [ ] Make nuevo.
 - [x] Supabase Auth (registro público y plantilla del correo): verificado por Dailin el 2026-12-20.
 - Pruebas: CI corre typecheck y build (`npm run build`). Las pruebas de la v0.1 (`build.test.mjs`, `ui_test.py`) se eliminaron junto con el código viejo; faltan pruebas nuevas.

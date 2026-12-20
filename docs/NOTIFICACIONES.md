@@ -9,6 +9,17 @@
 3. La misma función manda Web Push a todos los dispositivos de `push_subscriptions` de la dueña. Las suscripciones muertas (404/410) se borran solas.
 4. Tocar la notificación abre `/centro/solicitudes`. La lista se actualiza en vivo (Realtime).
 
+## Automatizaciones (al llegar una solicitud)
+- **Pasa sola a Oportunidades:** busca la marca por nombre (o la crea como Prospecto) y crea la oportunidad con contacto, tipo, presupuesto, plazo y mensaje. La solicitud queda «En oportunidades».
+- **Respuesta automática:** correo de agradecimiento desde `creates@thelaunchera.com` vía Resend (secreto `RESEND_API_KEY` ya existente), en inglés si el navegador de la marca está en inglés. `reply_to` = correo de contacto del portafolio. Se guarda `auto_reply_at`.
+- Todo corre con `Promise.allSettled`: si algo falla, el formulario igual responde «Recibido».
+
+## Resumen de la mañana (pg_cron)
+- Job `daily-digest` a las 13:00 UTC (8:00 a. m. Nueva York en invierno, 9:00 en verano) → `inquiry` con `action: daily` y el token de `public.app_tokens` (solo service role).
+- Aviso 1: ideas nuevas de las últimas 24 h (`studio_pieces` en Idea + `content_ideas`) → abre la Bandeja.
+- Aviso 2: campañas y entregas que vencen en 3 días o ya vencidas, oportunidades que cierran pronto, seguimientos de correo y publicaciones de hoy → abre Inicio.
+- Sin nada que avisar, no manda nada.
+
 ## Web Push
 - Implementado con WebCrypto (`supabase/functions/inquiry/webpush.ts`, RFC 8291 aes128gcm + VAPID). Sin servicios de terceros ni costo.
 - Las llaves VAPID se crean solas la primera vez y viven en `public.push_keys` (RLS sin políticas: solo service role).
