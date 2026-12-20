@@ -14,7 +14,7 @@ export const MODULES: Module[] = [
   { group: 'Crear', label: 'Hooks y guiones', to: '/centro/guiones', icon: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z' },
   { group: 'Crear', label: 'Teleprompter', to: '/centro/teleprompter', icon: 'M5 3l14 9-14 9z' },
   { group: 'Crear', label: 'Email Studio', icon: 'M3 5h18v14H3zM3 7l9 6 9-6' },
-  { group: 'Studio', label: 'Video Editing', icon: 'M2 4h20v16H2zM7 4v16M17 4v16M2 12h20' },
+  { group: 'Studio', label: 'Biblioteca de material', to: '/centro/biblioteca', icon: 'M2 4h20v16H2zM7 4v16M17 4v16M2 12h20' },
   { group: 'Studio', label: 'AI Video Lab', icon: 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' },
   { group: 'Studio', label: 'Photo Studio', icon: 'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
   { group: 'Studio', label: 'Portafolio', to: '/centro/portafolio', icon: 'M3 3h18v18H3zM3 9h18M9 21V9' },

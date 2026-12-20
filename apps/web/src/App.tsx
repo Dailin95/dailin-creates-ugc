@@ -9,6 +9,7 @@ import { Overview } from './pages/Overview';
 import { Brands } from './pages/Brands';
 import { Teleprompter } from './pages/Teleprompter';
 import { PortfolioAdmin } from './pages/PortfolioAdmin';
+import { Library } from './pages/Library';
 import { More } from './pages/More';
 import { Opportunities, Campaigns, Ideas, CalendarPage, Scripts, Contracts, Rates, Money } from './pages/Modules';
 
@@ -54,6 +55,7 @@ export function App() {
             <Route path="finanzas" element={<Money />} />
             <Route path="teleprompter" element={<Teleprompter />} />
             <Route path="portafolio" element={<PortfolioAdmin />} />
+            <Route path="biblioteca" element={<Library />} />
             <Route path="mas" element={<More />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
