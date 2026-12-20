@@ -7,9 +7,8 @@
 .pfx-prev a{text-decoration:underline}
 .pfx-soon{min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px}
 .pfx-soon h1{font-size:clamp(48px,12vw,110px)}
-.pfx-nav{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) clamp(16px,4vw,40px) 12px;background:rgba(249,247,242,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--pl)}
+.pfx-nav{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 10px) clamp(16px,4vw,40px) 10px;background:rgba(249,247,242,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--pl)}
 .pfx-prev+.pfx-nav{top:37px}
-.pfx-brand{font-family:Fraunces,Georgia,serif;font-size:20px;letter-spacing:-.02em}
 .pfx-nav nav{display:none;gap:26px;font-size:14px}
 .pfx-nav nav a:hover{color:var(--g)}
 @media (min-width:820px){.pfx-nav nav{display:flex}}
@@ -20,16 +19,6 @@
 .pfx-pill.light{background:#F9F7F2;color:var(--g);border-color:#F9F7F2}
 .pfx-pill.outline{background:transparent;color:#F9F7F2;border-color:rgba(249,247,242,.6)}
 .pfx-kick{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;color:var(--g2);margin:0 0 12px}
-.pfx-hero{position:relative;text-align:center;padding:clamp(44px,8vw,90px) 20px 0;background-image:linear-gradient(rgba(51,69,47,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(51,69,47,.05) 1px,transparent 1px);background-size:34px 34px}
-.pfx-hero h1{font-size:clamp(76px,21vw,240px);line-height:.86;display:flex;flex-direction:column;align-items:center}
-.pfx-hero h1 span{color:var(--g)}
-.pfx-tag{font-size:clamp(18px,2.6vw,24px);max-width:620px;margin:22px auto 26px;line-height:1.4}
-.pfx-cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.pfx-portrait{margin:36px auto 0;width:min(320px,70vw);aspect-ratio:3/4;border-radius:999px 999px 28px 28px;overflow:hidden;background:var(--sand);border:1px solid var(--pl)}
-.pfx-portrait img{width:100%;height:100%;object-fit:cover;display:block}
-.pfx-chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:34px auto 0;max-width:760px}
-.pfx-chip{display:inline-flex;align-items:center;gap:9px;padding:11px 18px;border-radius:999px;background:#fff;border:1px solid var(--pl);font-weight:700;font-size:14px;color:var(--g);box-shadow:0 6px 18px rgba(51,69,47,.07)}
-.pfx-wave{display:block;width:100%;height:34px;margin-top:38px;color:var(--pl)}
 .pfx-sec{max-width:1120px;margin:0 auto;padding:clamp(54px,9vw,96px) clamp(18px,4vw,40px) 0}
 .pfx-head h2{font-size:clamp(40px,8vw,80px);line-height:.98}
 .pfx-sub{margin:14px 0 0;opacity:.72;font-size:17px;max-width:560px}
@@ -126,6 +115,35 @@
 .pfx-link{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px}
 /* Botón de idioma */
 .pfx-navr{display:flex;align-items:center;gap:10px}
-.pfx-lang{display:inline-flex;padding:3px;border-radius:999px;border:1.5px solid currentColor}
-.pfx-lang button{min-width:40px;min-height:36px;border:0;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:800;letter-spacing:.04em;cursor:pointer}
-.pfx-lang button.on{background:#14110E;color:#F9F7F2}
+
+/* Portada (hero) — referencia: verde salvia, nombre gigante, foto recortada encima, nota de papel */
+.pfx-brand{display:flex;flex-direction:column;align-items:flex-start;color:var(--ink);line-height:.9}
+.pfx-mark{width:40px;height:28px;margin:0 0 2px 18px;color:var(--ink)}
+.pfx-brand span{display:flex;flex-direction:column;font-family:Fraunces,Georgia,serif;font-style:italic;letter-spacing:-.03em}
+.pfx-brand b{font-weight:500;font-size:25px;padding-left:20px}
+.pfx-brand small{font-size:19px}
+.pfx-navr{gap:14px}
+.pfx-lang{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:#6E6A60}
+.pfx-lang button{min-width:34px;min-height:44px;border:0;background:transparent;color:#8A857A;font:inherit;font-weight:600;letter-spacing:.1em;cursor:pointer;padding:0 2px}
+.pfx-lang button.on{color:var(--ink);font-weight:800;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}
+.pfx-talk{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border:1.5px solid var(--ink);border-radius:10px;font-weight:700;font-size:15px;white-space:nowrap}
+.pfx-hero{--sage:#E3E6DA;position:relative;text-align:center;background:var(--sage);padding:clamp(40px,8vw,72px) 0 0;overflow:hidden}
+.pfx-hero .pfx-kick{color:#2F3A2C;font-weight:600;letter-spacing:.26em;font-size:clamp(12px,1.6vw,15px);margin:0 0 6px}
+.pfx-hero h1{position:relative;z-index:1;font-size:clamp(84px,24vw,190px);line-height:.84;font-weight:500;letter-spacing:-.06em;color:#33452F;display:flex;flex-direction:column;align-items:center;margin:0}
+.pfx-hero h1 span{display:block;color:#33452F}
+.pfx-portrait{position:relative;z-index:2;margin:-0.62em auto 0;font-size:clamp(84px,24vw,190px);width:min(80vw,470px);aspect-ratio:3/4}
+.pfx-portrait img{width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block;-webkit-mask-image:linear-gradient(#000 84%,transparent);mask-image:linear-gradient(#000 84%,transparent)}
+.pfx-note{position:absolute;right:-6%;top:40%;transform:rotate(-8deg);padding:14px 18px 12px;font-family:'Homemade Apple','Caveat',cursive;font-size:clamp(17px,4.2vw,30px);line-height:1.05;color:#33452F;text-align:center;background:#EFE9DD;box-shadow:0 8px 18px rgba(30,40,25,.14);clip-path:polygon(2% 6%,14% 0,30% 4%,48% 1%,66% 5%,84% 0,99% 5%,96% 22%,100% 42%,97% 64%,100% 84%,96% 100%,78% 96%,60% 100%,40% 95%,22% 100%,4% 96%,0 78%,3% 56%,0 34%,3% 18%)}
+.pfx-note span{display:inline-block;transform:translateX(-.2em)}
+.pfx-chips{position:relative;z-index:3;display:flex;flex-wrap:nowrap;justify-content:center;gap:clamp(5px,1.4vw,12px);margin:-34px auto 0;padding:0 14px;max-width:760px}
+.pfx-hero:not(.has-photo) .pfx-chips{margin-top:32px}
+.pfx-chip{display:inline-flex;align-items:center;gap:clamp(5px,1.2vw,9px);min-height:48px;padding:0 clamp(10px,2.7vw,20px);border-radius:999px;background:#F9F7F2;border:1px solid #D9D6CB;font-weight:600;font-size:clamp(12.5px,3.3vw,16px);color:#33452F;white-space:nowrap;box-shadow:0 6px 16px rgba(51,69,47,.08)}
+.pfx-chip b{font-weight:400;font-size:.9em}
+.pfx-explore{display:flex;align-items:center;justify-content:center;gap:10px;width:min(78%,420px);min-height:60px;margin:20px auto 0;border-radius:999px;background:#34432F;color:#F9F7F2!important;font-weight:700;font-size:17px;letter-spacing:.01em;transition:transform .2s ease,background .2s ease}
+.pfx-explore:active{transform:scale(.97)}
+.pfx-explore:hover{background:#2A3726}
+.pfx-socials{display:flex;justify-content:center;gap:52px;margin:22px 0 0;color:#33452F}
+.pfx-socials a{display:grid;place-items:center;width:48px;height:48px}
+.pfx-hmail{display:inline-block;margin:6px 0 0;padding:8px 6px;font-size:15px;font-weight:600;color:#33452F;border-bottom:1.5px solid rgba(51,69,47,.35)}
+.pfx-torn{display:block;width:100%;height:clamp(30px,5vw,56px);margin-top:26px}
+.pfx-torn+*{margin-top:0}

@@ -27,8 +27,8 @@ type Item = {
 
 type Lang = 'es' | 'en';
 const L = {
-  es: { soon1: 'Muy', soon2: 'pronto.', soonP: 'Este portafolio se está preparando.', prev: 'Vista previa', pub: 'publicado', unpub: 'aún NO publicado', back: '← Volver al editor', work: 'Trabajo', services: 'Servicios', process: 'Proceso', about: 'Sobre mí', talk: 'Hablemos', kickerDefault: 'UGC y dirección creativa', see: 'Ver mi trabajo', portrait: 'Retrato de', specs: 'Especialidades', editK: 'La edición creativa', editS: 'Distintos productos. Infinitas posibilidades creativas.', editH1: 'Hecha para', editH2: 'conectar.', libK: 'Biblioteca', libS: 'Videos y fotos reales, hechos por mí.', libH1: 'Historias', libH2: 'en movimiento.', all: 'Todo', videos: 'Videos', photos: 'Fotos', emptyPub: 'Pronto publicaré mis primeras muestras.', enlarge: 'Ampliar', createK: 'Lo que creo', createH1: 'Hecho para', createH2: 'el momento.', servK: 'Servicios y paquetes', servH1: 'Creemos', servH2: 'juntos.', quote: 'Pedir cotización', quoteSubj: 'Cotización', procK: 'Mi proceso', procH1: 'De la idea', procH2: 'a la entrega.', faq: 'Preguntas frecuentes', hi: 'Hola, soy', collabK: 'Colaboraciones', collabH1: 'Tu próxima idea.', collabH2: 'Mi toque creativo.', collabP: '¿Tienes un brief o una idea? Me encantaría escucharla.', preferMail: '¿Prefieres correo?', copy: 'Copiar', copied: 'Copiado', footRole: 'Creadora independiente', top: 'Volver arriba', enter: 'Entrar', close: 'Cerrar' },
-  en: { soon1: 'Coming', soon2: 'soon.', soonP: 'This portfolio is being prepared.', prev: 'Preview', pub: 'published', unpub: 'NOT published yet', back: '← Back to editor', work: 'Work', services: 'Services', process: 'Process', about: 'About', talk: "Let's talk", kickerDefault: 'UGC & creative direction', see: 'See my work', portrait: 'Portrait of', specs: 'Specialties', editK: 'Creative edit', editS: 'Different products. Endless creative possibilities.', editH1: 'Made to', editH2: 'connect.', libK: 'Library', libS: 'Real videos and photos, made by me.', libH1: 'Stories', libH2: 'in motion.', all: 'All', videos: 'Videos', photos: 'Photos', emptyPub: 'My first samples are coming soon.', enlarge: 'Enlarge', createK: 'What I create', createH1: 'Made for', createH2: 'the moment.', servK: 'Services & packages', servH1: "Let's create", servH2: 'together.', quote: 'Request a quote', quoteSubj: 'Quote', procK: 'My process', procH1: 'From idea', procH2: 'to delivery.', faq: 'FAQ', hi: "Hi, I'm", collabK: 'Collaborations', collabH1: 'Your next idea.', collabH2: 'My creative touch.', collabP: 'Have a brief or an idea? I’d love to hear it.', preferMail: 'Prefer email?', copy: 'Copy', copied: 'Copied', footRole: 'Independent creator', top: 'Back to top', enter: 'Log in', close: 'Close' }
+  es: { soon1: 'Muy', soon2: 'pronto.', soonP: 'Este portafolio se está preparando.', prev: 'Vista previa', pub: 'publicado', unpub: 'aún NO publicado', back: '← Volver al editor', work: 'Trabajo', services: 'Servicios', process: 'Proceso', about: 'Sobre mí', talk: 'Hablemos', kickerDefault: 'UGC y dirección creativa', see: 'Mira mi trabajo', note1: 'UGC', note2: 'que', note3: 'conecta', chip2: 'Contenido', chip3: 'Storytelling', portrait: 'Retrato de', specs: 'Especialidades', editK: 'La edición creativa', editS: 'Distintos productos. Infinitas posibilidades creativas.', editH1: 'Hecha para', editH2: 'conectar.', libK: 'Biblioteca', libS: 'Videos y fotos reales, hechos por mí.', libH1: 'Historias', libH2: 'en movimiento.', all: 'Todo', videos: 'Videos', photos: 'Fotos', emptyPub: 'Pronto publicaré mis primeras muestras.', enlarge: 'Ampliar', createK: 'Lo que creo', createH1: 'Hecho para', createH2: 'el momento.', servK: 'Servicios y paquetes', servH1: 'Creemos', servH2: 'juntos.', quote: 'Pedir cotización', quoteSubj: 'Cotización', procK: 'Mi proceso', procH1: 'De la idea', procH2: 'a la entrega.', faq: 'Preguntas frecuentes', hi: 'Hola, soy', collabK: 'Colaboraciones', collabH1: 'Tu próxima idea.', collabH2: 'Mi toque creativo.', collabP: '¿Tienes un brief o una idea? Me encantaría escucharla.', preferMail: '¿Prefieres correo?', copy: 'Copiar', copied: 'Copiado', footRole: 'Creadora independiente', top: 'Volver arriba', enter: 'Entrar', close: 'Cerrar' },
+  en: { soon1: 'Coming', soon2: 'soon.', soonP: 'This portfolio is being prepared.', prev: 'Preview', pub: 'published', unpub: 'NOT published yet', back: '← Back to editor', work: 'Work', services: 'Services', process: 'Process', about: 'About', talk: "Let's talk", kickerDefault: 'UGC & creative direction', see: 'Explore my work', note1: 'UGC', note2: 'that', note3: 'connects', chip2: 'Content Creation', chip3: 'Brand Storytelling', portrait: 'Portrait of', specs: 'Specialties', editK: 'Creative edit', editS: 'Different products. Endless creative possibilities.', editH1: 'Made to', editH2: 'connect.', libK: 'Library', libS: 'Real videos and photos, made by me.', libH1: 'Stories', libH2: 'in motion.', all: 'All', videos: 'Videos', photos: 'Photos', emptyPub: 'My first samples are coming soon.', enlarge: 'Enlarge', createK: 'What I create', createH1: 'Made for', createH2: 'the moment.', servK: 'Services & packages', servH1: "Let's create", servH2: 'together.', quote: 'Request a quote', quoteSubj: 'Quote', procK: 'My process', procH1: 'From idea', procH2: 'to delivery.', faq: 'FAQ', hi: "Hi, I'm", collabK: 'Collaborations', collabH1: 'Your next idea.', collabH2: 'My creative touch.', collabP: 'Have a brief or an idea? I’d love to hear it.', preferMail: 'Prefer email?', copy: 'Copy', copied: 'Copied', footRole: 'Independent creator', top: 'Back to top', enter: 'Log in', close: 'Close' }
 } as const;
 
 function startLang(q: string | null): Lang {
@@ -40,7 +40,6 @@ function startLang(q: string | null): Lang {
   return typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 
-const GLYPHS = ['▣', '✦', '≋', '◐'];
 const num = (i: number) => String(i + 1).padStart(2, '0');
 
 function Reveal({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -80,12 +79,6 @@ function Head({ kicker, children, sub }: { kicker: string; children: React.React
     </Reveal>
   );
 }
-
-const Wave = () => (
-  <svg className="pfx-wave" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M0 22 C 100 4, 200 38, 300 20 S 500 4, 600 22 S 800 38, 900 20 S 1100 6, 1200 22" fill="none" stroke="currentColor" strokeWidth="3" />
-  </svg>
-);
 
 // Página pública: solo lee lo publicado (RLS anon). Con ?preview=1 y sesión, o dentro del centro, la dueña ve también lo no publicado.
 export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) {
@@ -183,7 +176,14 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         </div>
       )}
       <header className="pfx-nav">
-        <a className="pfx-brand" href="#inicio">Dailin <i>Creates</i> UGC</a>
+        <a className="pfx-brand" href="#inicio" aria-label="Dailin Creates UGC">
+          <svg className="pfx-mark" viewBox="0 0 64 44" aria-hidden="true">
+            <rect x="4" y="12" width="40" height="28" rx="7" fill="none" stroke="currentColor" strokeWidth="3" />
+            <path d="M20 19.5v13l11-6.5z" fill="currentColor" />
+            <path d="M54 2l2.2 5.8L62 10l-5.8 2.2L54 18l-2.2-5.8L46 10l5.8-2.2z" fill="currentColor" />
+          </svg>
+          <span><b>Dailin</b><small>Creates UGC</small></span>
+        </a>
         <nav aria-label="Principal">
           <a href="#trabajo">{t.work}</a>
           <a href="#servicios">{t.services}</a>
@@ -192,36 +192,50 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         </nav>
         <div className="pfx-navr">
           <div className="pfx-lang" role="group" aria-label="Language / Idioma">
-            <button type="button" className={lang === 'es' ? 'on' : ''} aria-pressed={lang === 'es'} onClick={() => setLang('es')}>ES</button>
             <button type="button" className={lang === 'en' ? 'on' : ''} aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
+            <span aria-hidden="true">/</span>
+            <button type="button" className={lang === 'es' ? 'on' : ''} aria-pressed={lang === 'es'} onClick={() => setLang('es')}>ES</button>
           </div>
-          <a className="pfx-pill ghost" href="#contacto">{t.talk}</a>
+          <a className="pfx-talk" href="#contacto">{t.talk}</a>
         </div>
       </header>
 
-      <section className="pfx-hero">
-        {(c.kicker || preview) && <p className="pfx-kick">{c.kicker || t.kickerDefault}</p>}
+      <section className={`pfx-hero${portrait ? ' has-photo' : ''}`}>
+        <p className="pfx-kick">{c.kicker || t.kickerDefault}</p>
         <h1>
-          <span>{first || '…'}</span>
-          {rest.length > 0 && <i>{rest.join(' ')}.</i>}
+          <span>{first || 'Dailin'}</span>
+          <span>{rest.length > 0 ? rest.join(' ') : 'Creates'}</span>
         </h1>
-        {c.headline && <p className="pfx-tag">{c.headline}</p>}
-        <div className="pfx-cta">
-          <a className="pfx-pill solid" href="#trabajo">{t.see} <span aria-hidden="true">↓</span></a>
-        </div>
         {portrait && (
           <figure className="pfx-portrait">
-            <img src={portrait} alt={`${t.portrait} ${first ?? 'Dailin'}`} />
+            <img src={portrait} alt={`${t.portrait} ${first || 'Dailin'}`} fetchPriority="high" />
+            <figcaption className="pfx-note" aria-hidden="true">{t.note1}<br />{t.note2}<br /><span>{t.note3}</span></figcaption>
           </figure>
         )}
-        {c.specialties.length > 0 && (
-          <div className="pfx-chips" aria-label={t.specs}>
-            {c.specialties.map((s, i) => (
-              <span key={s} className="pfx-chip"><b aria-hidden="true">{GLYPHS[i % GLYPHS.length]}</b>{s}</span>
-            ))}
+        <div className="pfx-chips" aria-label={t.specs}>
+          <a className="pfx-chip" href="#trabajo"><b aria-hidden="true">▣</b>UGC</a>
+          <a className="pfx-chip" href="#trabajo"><b aria-hidden="true">✦</b>{t.chip2}</a>
+          <a className="pfx-chip" href="#servicios"><b aria-hidden="true">≋</b>{t.chip3}</a>
+        </div>
+        <a className="pfx-explore" href="#trabajo">{t.see} <span aria-hidden="true">↓</span></a>
+        {(ig || tt) && (
+          <div className="pfx-socials">
+            {ig && (
+              <a href={`https://instagram.com/${ig}`} target="_blank" rel="noreferrer" aria-label="Instagram">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r=".8" fill="currentColor" stroke="none" /></svg>
+              </a>
+            )}
+            {tt && (
+              <a href={`https://tiktok.com/@${tt}`} target="_blank" rel="noreferrer" aria-label="TikTok">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 3v12a5 5 0 1 1-5-5h1m4-7c0 4 2 6 6 6" /></svg>
+              </a>
+            )}
           </div>
         )}
-        <Wave />
+        {email && <a className="pfx-hmail" href={mail(t.talk)}>{email}</a>}
+        <svg className="pfx-torn" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 26 C 60 10, 110 34, 170 22 S 280 6, 340 24 S 440 40, 520 22 S 640 8, 700 26 S 820 42, 900 24 S 1020 6, 1080 24 S 1160 36, 1200 20 L1200 60 L0 60 Z" fill="#F9F7F2" />
+        </svg>
       </section>
 
       {c.specialties.length > 0 && (
