@@ -68,13 +68,9 @@ export function Settings() {
           Correo de la cuenta
           <input value={session?.user.email ?? ''} readOnly />
         </label>
-        <label>
-          Idioma de la app
-          <select value={draft.lang} onChange={(e) => up({ lang: e.target.value as Prefs['lang'] })}>
-            <option value="es">Español</option>
-            <option value="en">English</option>
-          </select>
-        </label>
+        <p className="muted" style={{ marginBottom: 0 }}>
+          Idioma de la app: español. La versión en inglés es para el portfolio, el media kit y los correos a marcas. Cambiar el idioma de toda la app: Próximamente.
+        </p>
       </div>
 
       <div className="card form">

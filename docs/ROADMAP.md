@@ -39,6 +39,7 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 - [ ] Subir las imágenes de escenas desde el iPad: EP02 y EP03 (EP03 escenas 5 y 6 aún por generar) y fotos del portafolio.
 - [ ] Conectar redes (Metricool) — en curso por otro agente.
 - [ ] Make nuevo.
+- [ ] Idioma de toda la app en inglés (Ajustes lo marca "Próximamente"; hoy solo el portfolio, media kit y correos tienen versión EN).
 - [ ] Pruebas automatizadas nuevas (hoy solo typecheck y build en CI).
 - [ ] AI Video Lab y Photo Studio: "Próximamente".
 

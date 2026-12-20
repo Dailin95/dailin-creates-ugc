@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { loadPrefs } from '../lib/prefs';
 import './overview.css';
 
 type Data = {
@@ -87,7 +88,7 @@ export function Overview() {
   return (
     <>
       <h1 className="display">
-        {greeting()}, <i>Dailin</i>
+        {greeting()}, <i>{loadPrefs().name.trim() || 'Dailin'}</i>
       </h1>
       <p className="lead">Tu negocio UGC en un solo lugar.</p>
 
