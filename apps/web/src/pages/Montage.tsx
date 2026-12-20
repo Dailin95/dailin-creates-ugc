@@ -9,6 +9,8 @@ import { useToast } from '../lib/toast';
 import { autoEdit, drawHeadline, montageTime, type Check } from '../lib/autoedit';
 import { CUSTOM_FONTS, DEFAULT_STYLE, FONT_LABELS, FORMATS, PRESETS, drawCaption, loadStyle, registerCustomFont, saveStyle, type SubStyle } from '../lib/substyle';
 import { VideoCutout } from '../lib/segment';
+import { LOOKS, loadBrand, saveBrand, withLook, type Brand, type Look } from '../lib/design';
+import { captionForLook, drawLookHeadline } from '../lib/videolook';
 import { deleteFile, listFiles, putFile } from '../lib/mediastore';
 
 type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; transcript: Transcript | null };
@@ -32,6 +34,19 @@ export function Montage() {
   const [outUrl, setOutUrl] = useState('');
   const [outName, setOutName] = useState('montaje.mp4');
   const [headline, setHeadline] = useState('');
+  const [brand, setBrandState] = useState<Brand>(loadBrand);
+  const [headLook, setHeadLook] = useState<'look' | 'classic'>('look');
+  const brandRef = useRef(brand);
+  brandRef.current = brand;
+  const headLookRef = useRef(headLook);
+  headLookRef.current = headLook;
+  function pickLook(k: Look) {
+    const b = withLook(brand, k);
+    setBrandState(b);
+    saveBrand(b);
+    setStyle(captionForLook(b));
+    setHeadLook('look');
+  }
   const [report, setReport] = useState<Check[]>([]);
 
   const video = useRef<HTMLVideoElement>(null);
@@ -161,7 +176,7 @@ export function Montage() {
         out.push({ asset: a, url: URL.createObjectURL(new Blob([buf], { type: 'video/mp4' })), segs });
       }
       if (auto && out.length) {
-        const res = autoEdit({ segs: out.map((it) => it.segs), durations: out.map((it) => it.asset.duration_seconds), fmt: FORMATS[0], skipped });
+        const res = autoEdit({ segs: out.map((it) => it.segs), durations: out.map((it) => it.asset.duration_seconds), fmt: FORMATS[0], skipped, base: captionForLook(brandRef.current) });
         out.forEach((it, i) => {
           it.segs = res.segs[i];
         });
@@ -261,7 +276,11 @@ export function Montage() {
         const person = cutout.current.frame(v, W, H, vr.x, vr.y, vr.w, vr.h);
         if (person) g.drawImage(person, 0, 0);
       }
-      if (headlineRef.current.trim()) drawHeadline(g, headlineRef.current, montageTime(itemsRef.current, idx.current, t), W, H);
+      if (headlineRef.current.trim()) {
+        const ht = montageTime(itemsRef.current, idx.current, t);
+        if (headLookRef.current === 'look') drawLookHeadline(g, headlineRef.current, ht, W, H, brandRef.current);
+        else drawHeadline(g, headlineRef.current, ht, W, H);
+      }
     }
   }
 
@@ -553,6 +572,18 @@ export function Montage() {
               Titular grande (primeros 3 segundos)
               <input value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Déjalo vacío para no poner titular" />
             </label>
+            <p className="muted">Estilo del video (titular y subtítulos), sacado de tus referencias</p>
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              {(Object.keys(LOOKS) as Look[]).map((k) => (
+                <button key={k} className={headLook === 'look' && brand.look === k ? 'btn dark small' : 'btn ghost small'} onClick={() => pickLook(k)}>
+                  {LOOKS[k].label}
+                </button>
+              ))}
+              <button className={headLook === 'classic' ? 'btn dark small' : 'btn ghost small'} onClick={() => setHeadLook('classic')}>
+                Titular clásico
+              </button>
+            </div>
+            <p className="muted">Es el mismo estilo de tus portadas y carruseles. «Editar por mí» ya lo usa.</p>
           </div>
 
           <details className="card form" open>

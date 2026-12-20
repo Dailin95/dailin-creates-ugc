@@ -6,7 +6,7 @@ import { cutoutFlat, cutoutPerson } from '../lib/segment';
 import { deleteFile, getFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
 import {
   SIZES, applyBrand, boundsOf, brandFromText, brandText, exportPngs, loadBrand, loadDoc, makeImgCache, newSlide, order, peekOpen,
-  renderSlide, saveBrand, saveDoc, slideImgIds, swatchesFor, takeOpen,
+  renderSlide, saveBrand, saveDoc, slideImgIds, swatchesFor, takeOpen, LOOKS, withLook, type Look,
   type Bg, type Brand, type DesignMode, type Doc, type GetImg, type ImgL, type Layer, type SizeKey, type Slide, type TextL
 } from '../lib/design';
 import { carouselFromScript } from '../lib/repurpose';
@@ -541,6 +541,23 @@ function Editor({ mode }: { mode: DesignMode }) {
       <div className="card" style={{ padding: 14 }}>
         <h2>Mi estilo</h2>
         <p className="muted" style={{ marginTop: 0 }}>Todo lo nuevo sale con estas letras y colores. Se guarda en este dispositivo.</p>
+        <p className="muted">Estilos de tus referencias</p>
+        <div className="actions" style={{ flexWrap: 'wrap' }}>
+          {(Object.keys(LOOKS) as Look[]).map((k) => (
+            <button key={k} className={chip(brand.look === k)} title={LOOKS[k].note} onClick={() => setBrand(withLook(brand, k))}>
+              {LOOKS[k].label}
+            </button>
+          ))}
+        </div>
+        <p className="muted">{LOOKS[brand.look].note}. Toca «Aplicar mi estilo a todo» para cambiar el diseño abierto.</p>
+        <label>
+          Letra a mano (acentos)
+          <select value={brand.script} onChange={(e) => setBrand({ ...brand, script: e.target.value })}>
+            {fontOptions.map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </select>
+        </label>
         <div className="actions" style={{ flexWrap: 'wrap' }}>
           <button className="btn pink small" onClick={applyMine}>Aplicar mi estilo a todo</button>
           {sel && sel.type === 'text' && <button className="btn dark small" onClick={takeStyle}>Usar este texto como mi estilo</button>}
@@ -567,6 +584,7 @@ function Editor({ mode }: { mode: DesignMode }) {
           <label>Segundo color<input type="color" value={brand.bg2} onChange={(e) => setBrand({ ...brand, bg2: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
           <label>Texto<input type="color" value={brand.ink} onChange={(e) => setBrand({ ...brand, ink: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
           <label>Acento<input type="color" value={brand.accent} onChange={(e) => setBrand({ ...brand, accent: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
+          <label>Estrellitas<input type="color" value={brand.star} onChange={(e) => setBrand({ ...brand, star: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
         </div>
         <label>
           Fondo de los títulos
@@ -622,6 +640,8 @@ function Editor({ mode }: { mode: DesignMode }) {
         <h2>Capas</h2>
         <div className="actions" style={{ flexWrap: 'wrap' }}>
           <button className="btn dark small" onClick={() => addLayer(newText('Tu título aquí', brand))}>+ Texto</button>
+          <button className="btn ghost small" onClick={() => addLayer(brandText(brand, 'label', brand.look === 'pop' ? '[ tu etiqueta ]' : 'tu etiqueta', { y: 60 }))}>+ Etiqueta</button>
+          <button className="btn ghost small" onClick={() => addLayer(brandText(brand, 'deco', brand.look === 'butter' ? '✦' : '★', { x: 80, y: 20 }))}>+ Estrellita</button>
         </div>
         {slide.layers.length === 0 && <p className="muted">Aún no hay nada. Agrega un texto o toca una foto de «Mis fotos».</p>}
         {[...slide.layers].reverse().map((l) => (
@@ -675,8 +695,13 @@ function Editor({ mode }: { mode: DesignMode }) {
                   <option value="none">Sin fondo</option>
                   <option value="pill">Burbuja</option>
                   <option value="box">Caja recta</option>
+                  <option value="card">Tarjeta (nota)</option>
                 </select>
               </label>
+              <div className="actions" style={{ flexWrap: 'wrap' }}>
+                <button className={chip(sel.align !== 'left')} onClick={() => patchLayer(sel.id, { align: 'center' })}>Centrado</button>
+                <button className={chip(sel.align === 'left')} onClick={() => patchLayer(sel.id, { align: 'left' })}>A la izquierda</button>
+              </div>
               {sel.bg !== 'none' && (
                 <label>Color del fondo<input type="color" value={sel.bgColor} onChange={(e) => patchLayer(sel.id, { bgColor: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
               )}
@@ -702,6 +727,7 @@ function Editor({ mode }: { mode: DesignMode }) {
                 <button className="btn ghost small" onClick={() => patchLayer(sel.id, { w: fitW(sel.fileId, 'cover'), x: 50, y: 50 })}>Llenar el cuadro</button>
                 <button className="btn ghost small" onClick={() => patchLayer(sel.id, { w: fitW(sel.fileId, 'contain'), x: 50, y: 50 })}>Que quepa entera</button>
                 <button className={chip(sel.flip)} onClick={() => patchLayer(sel.id, { flip: !sel.flip })}>Voltear</button>
+                <button className={chip(sel.frame === 'polaroid')} onClick={() => patchLayer(sel.id, { frame: sel.frame === 'polaroid' ? 'none' : 'polaroid' })}>Marco polaroid</button>
                 <button className="btn ghost small" onClick={() => patchSlide((s) => ({ ...s, bg: { ...s.bg, kind: 'img', fileId: sel.origId } }))}>Usar de fondo</button>
               </div>
               <h2 style={{ marginTop: 14 }}>Texto detrás de ti / quitar fondo</h2>

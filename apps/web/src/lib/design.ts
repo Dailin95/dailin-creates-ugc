@@ -2,7 +2,7 @@
 import { fontOf } from './substyle';
 import { getFile, uid } from './mediastore';
 
-export type TextRole = 'title' | 'body' | 'small' | 'number' | 'handle';
+export type TextRole = 'title' | 'body' | 'small' | 'number' | 'handle' | 'label' | 'deco';
 export type TextL = {
   id: string;
   type: 'text';
@@ -16,12 +16,13 @@ export type TextL = {
   upper: boolean;
   outline: boolean;
   shadow: boolean;
-  bg: 'none' | 'pill' | 'box';
+  bg: 'none' | 'pill' | 'box' | 'card';
   bgColor: string;
   behind: boolean;
   role?: TextRole;
+  align?: 'center' | 'left';
 };
-export type ImgL = { id: string; type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean };
+export type ImgL = { id: string; type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid' };
 export type Layer = TextL | ImgL;
 export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
@@ -37,7 +38,11 @@ export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {
 };
 
 // ---------- Mi estilo ----------
+export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter';
 export type Brand = {
+  look: Look;
+  script: string; // letra de acentos a mano
+  star: string; // color de estrellitas
   titleFont: string;
   bodyFont: string;
   bg: string;
@@ -49,6 +54,9 @@ export type Brand = {
   handle: string;
 };
 export const DEFAULT_BRAND: Brand = {
+  look: 'mia',
+  script: 'caveat',
+  star: '#F6D66B',
   titleFont: 'fraunces',
   bodyFont: 'dmsans',
   bg: '#FAF3E3',
@@ -59,6 +67,15 @@ export const DEFAULT_BRAND: Brand = {
   textBg: 'none',
   handle: '@dailincreatesugc'
 };
+/** Estilos sacados de tus referencias de Pinterest. Elegir uno rellena letras y colores; luego puedes ajustarlos. */
+export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Brand, 'handle' | 'look'> }> = {
+  mia: { label: 'Mi marca', note: 'Crema, rosa y Fraunces', brand: { script: 'caveat', star: '#F6D66B', titleFont: 'fraunces', bodyFont: 'dmsans', bg: '#FAF3E3', bg2: '#F4B6D2', ink: '#14110E', accent: '#FF3E8A', upper: false, textBg: 'none' } },
+  pop: { label: 'Rosa pop', note: 'Foto, letra gruesa, etiquetas rosas y estrellitas', brand: { script: 'caveat', star: '#F7C531', titleFont: 'montserrat', bodyFont: 'poppins', bg: '#EFEAE4', bg2: '#F7D6E4', ink: '#1A1A1A', accent: '#EC4C8F', upper: false, textBg: 'none' } },
+  editorial: { label: 'Editorial burdeos', note: 'Burdeos, azul cielo y letra a mano', brand: { script: 'dancing', star: '#E9C46A', titleFont: 'poppins', bodyFont: 'dmsans', bg: '#F6EFE2', bg2: '#CFE0F2', ink: '#6B1E2A', accent: '#6B1E2A', upper: false, textBg: 'none' } },
+  scrapbook: { label: 'Libreta', note: 'Notas de papel, letra a mano y pegatinas', brand: { script: 'caveat', star: '#F2B705', titleFont: 'poppins', bodyFont: 'caveat', bg: '#FFF8E7', bg2: '#FFE27A', ink: '#1A1A1A', accent: '#F2B705', upper: false, textBg: 'none' } },
+  butter: { label: 'Mantequilla y azul', note: 'Amarillo suave, azul marino y polaroids', brand: { script: 'caveat', star: '#F2C94C', titleFont: 'playfair', bodyFont: 'montserrat', bg: '#F8EDB5', bg2: '#FFF7D6', ink: '#1F3A6B', accent: '#2F5AA8', upper: false, textBg: 'none' } }
+};
+export const withLook = (b: Brand, look: Look): Brand => ({ ...b, ...LOOKS[look].brand, look });
 const BRAND_KEY = 'dc_brand_v1';
 export function loadBrand(): Brand {
   try {
@@ -92,19 +109,35 @@ export function brandText(b: Brand, role: TextRole, text: string, at: Partial<Te
   return { ...base, ...r, ...at };
 }
 function styleFor(b: Brand, role: TextRole, onPhoto: boolean): Partial<TextL> {
+  const lk = b.look ?? 'mia';
+  const light = onPhoto ? '#FFFFFF' : b.ink;
+  if (role === 'deco') return { font: 'dmsans', size: 6, color: b.star, bg: 'none', upper: false, shadow: false };
+  if (role === 'label') {
+    if (lk === 'pop' || lk === 'mia') return { font: b.bodyFont, size: 3.8, color: '#FFFFFF', upper: false, bg: 'box', bgColor: b.accent, shadow: false };
+    if (lk === 'scrapbook') return { font: b.script, size: 5.5, color: b.ink, upper: false, bg: 'box', bgColor: b.bg2, shadow: false };
+    return { font: b.script, size: 5.5, color: onPhoto ? '#FFFFFF' : b.accent, upper: false, bg: 'none', shadow: onPhoto };
+  }
   if (role === 'title') {
+    if (lk === 'pop') return { font: b.titleFont, size: 12, color: light, upper: false, bg: 'none', shadow: onPhoto, align: 'left' };
+    if (lk === 'editorial') return { font: b.titleFont, size: 10.5, color: light, upper: false, bg: 'none', shadow: onPhoto };
+    if (lk === 'scrapbook') return { font: b.titleFont, size: 10, color: light, upper: false, bg: 'none', shadow: onPhoto };
+    if (lk === 'butter') return { font: b.titleFont, size: 10.5, color: onPhoto ? '#FFFFFF' : b.ink, upper: false, bg: 'none', shadow: onPhoto };
     if (onPhoto) return { font: b.titleFont, size: 9, color: b.textBg === 'none' ? '#FFFFFF' : b.ink, upper: b.upper, bg: b.textBg === 'none' ? 'none' : b.textBg, bgColor: b.textBg === 'none' ? b.accent : '#FFFFFF', shadow: b.textBg === 'none' };
     return { font: b.titleFont, size: 9, color: b.ink, upper: b.upper, bg: b.textBg, bgColor: b.bg2 };
   }
   if (role === 'number') return { font: b.titleFont, size: 14, color: b.accent, upper: false, bg: 'none' };
-  if (role === 'handle') return { font: b.bodyFont, size: 3, color: onPhoto ? '#FFFFFF' : b.ink, upper: false, bg: 'none', shadow: onPhoto };
+  if (role === 'handle') return { font: b.bodyFont === 'caveat' ? 'dmsans' : b.bodyFont, size: 2.8, color: onPhoto ? '#FFFFFF' : b.ink, upper: false, bg: 'none', shadow: onPhoto };
   if (role === 'small') return onPhoto ? { font: b.bodyFont, size: 3.6, color: b.ink, upper: true, bg: 'pill', bgColor: b.accent } : { font: b.bodyFont, size: 3.6, color: b.accent, upper: true, bg: 'none' };
+  // body
+  if (lk === 'scrapbook') return { font: b.bodyFont, size: 6.5, color: '#1A1A1A', bg: 'card', bgColor: '#FFFFFF', shadow: false };
+  if (lk === 'pop' && onPhoto) return { font: b.bodyFont, size: 4.6, color: '#1A1A1A', bg: 'card', bgColor: '#FFFFFF', shadow: false };
   return onPhoto ? { font: b.bodyFont, size: 5, color: b.ink, bg: 'box', bgColor: '#FFFFFF' } : { font: b.bodyFont, size: 5, color: b.ink, bg: 'none' };
 }
 function roleOf(l: TextL): TextRole {
   if (l.role) return l.role;
   if (/^@\S+$/.test(l.text.trim())) return 'handle';
   if (/^\d{1,2}$/.test(l.text.trim())) return 'number';
+  if (/^[★✦✶✨♥]+$/.test(l.text.trim())) return 'deco';
   return l.size >= 7.5 ? 'title' : l.size <= 3.8 ? 'small' : 'body';
 }
 /** Pone tu estilo en todo el diseño: fondos de color, letras y colores. Respeta posiciones, tamaños y fotos. */
@@ -132,11 +165,11 @@ export function brandFromText(b: Brand, l: TextL, s: Slide): Brand {
   if (role === 'title' || role === 'number') {
     next.titleFont = l.font;
     next.upper = l.upper;
-    next.textBg = l.bg;
+    next.textBg = l.bg === 'card' ? 'none' : l.bg;
   } else next.bodyFont = l.font;
   if (role === 'number' || role === 'small') next.accent = l.color;
   else if (s.bg.kind !== 'img') next.ink = l.color;
-  if (l.bg !== 'none' && role !== 'small') next.bg2 = l.bgColor;
+  if (l.bg !== 'none' && l.bg !== 'card' && role !== 'small') next.bg2 = l.bgColor;
   if (s.bg.kind !== 'img') {
     next.bg = s.bg.color;
     if (s.bg.kind === 'grad') next.bg2 = s.bg.color2;
@@ -210,7 +243,7 @@ export function layoutText(g: CanvasRenderingContext2D, l: TextL, W: number): La
   const f = fontOf(l.font);
   g.font = `${f.weight} ${fs}px ${f.css}`;
   const raw = (l.upper ? l.text.toUpperCase() : l.text).split('\n');
-  const maxW = W * 0.84;
+  const maxW = W * (l.bg === 'card' ? 0.7 : 0.84);
   const lines: string[] = [];
   for (const para of raw) {
     const words = para.split(/\s+/).filter(Boolean);
@@ -239,11 +272,115 @@ export type GetImg = (id: string) => HTMLImageElement | undefined;
 export function boundsOf(g: CanvasRenderingContext2D, l: Layer, W: number, getImg: GetImg): { w: number; h: number } {
   if (l.type === 'text') {
     const t = layoutText(g, l, W);
+    if (l.bg === 'card') return { w: Math.max(t.w, W * 0.62) + t.fs * 2.4, h: t.h + t.fs * 3 };
     return { w: t.w + t.fs * 0.6, h: t.h + t.fs * 0.3 };
   }
   const im = getImg(l.fileId);
   const w = (l.w * W) / 100;
+  if (l.frame === 'polaroid') return { w: w * 1.1, h: w * 1.1 + w * 0.26 };
   return { w, h: im ? (w * im.naturalHeight) / im.naturalWidth : w };
+}
+
+/** Dibuja solo las capas (sin fondo): sirve para poner títulos con tu estilo encima de un video. */
+export function renderLayers(g: CanvasRenderingContext2D, layers: Layer[], W: number, H: number, getImg: GetImg) {
+  for (const l of order(layers)) {
+    g.save();
+    g.translate((l.x / 100) * W, (l.y / 100) * H);
+    g.rotate((l.rot * Math.PI) / 180);
+    if (l.type === 'img') {
+      const im = getImg(l.fileId);
+      if (im && l.frame === 'polaroid') {
+        // foto recortada a 10:11 dentro de un marco blanco, con sombra y cinta arriba
+        const w = (l.w * W) / 100;
+        const h = w * 1.1;
+        const p = w * 0.05;
+        g.globalAlpha = l.opacity;
+        g.save();
+        g.shadowColor = 'rgba(0,0,0,0.25)';
+        g.shadowBlur = w * 0.04;
+        g.shadowOffsetY = w * 0.012;
+        g.fillStyle = '#FFFFFF';
+        g.fillRect(-w / 2 - p, -h / 2 - p - w * 0.08, w + p * 2, h + p * 2 + w * 0.16);
+        g.restore();
+        const ir = im.naturalWidth / im.naturalHeight;
+        const sw = ir > 1 / 1.1 ? im.naturalHeight / 1.1 : im.naturalWidth;
+        const sh = ir > 1 / 1.1 ? im.naturalHeight : im.naturalWidth * 1.1;
+        g.save();
+        if (l.flip) g.scale(-1, 1);
+        g.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, -w / 2, -h / 2 - w * 0.08, w, h);
+        g.restore();
+        g.save();
+        g.fillStyle = 'rgba(250,243,227,0.85)';
+        g.rotate(-0.06);
+        g.fillRect(-w * 0.16, -h / 2 - p - w * 0.08 - w * 0.05, w * 0.32, w * 0.09);
+        g.restore();
+      } else if (im) {
+        const w = (l.w * W) / 100;
+        const h = (w * im.naturalHeight) / im.naturalWidth;
+        g.globalAlpha = l.opacity;
+        if (l.flip) g.scale(-1, 1);
+        g.drawImage(im, -w / 2, -h / 2, w, h);
+      }
+    } else {
+      const t = layoutText(g, l, W);
+      const left = l.align === 'left';
+      g.textAlign = left ? 'left' : 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      const top = -t.h / 2;
+      const lx = left ? -t.w / 2 : 0;
+      if (l.bg === 'card') {
+        // tarjeta tipo nota/app: blanca, redondeada, con sombra y tres puntitos
+        const cw = Math.max(t.w, W * 0.62) + t.fs * 2.4;
+        const ch = t.h + t.fs * 3;
+        g.save();
+        g.shadowColor = 'rgba(0,0,0,0.18)';
+        g.shadowBlur = t.fs * 0.9;
+        g.shadowOffsetY = t.fs * 0.25;
+        g.fillStyle = l.bgColor;
+        g.beginPath();
+        g.roundRect(-cw / 2, -ch / 2, cw, ch, t.fs * 0.9);
+        g.fill();
+        g.restore();
+        ['#FF5F57', '#FEBC2E', '#28C840'].forEach((c, k) => {
+          g.fillStyle = c;
+          g.beginPath();
+          g.arc(-cw / 2 + t.fs * (0.9 + k * 0.55), -ch / 2 + t.fs * 0.8, t.fs * 0.17, 0, Math.PI * 2);
+          g.fill();
+        });
+      }
+      t.lines.forEach((ln, i) => {
+        const y = top + (i + 0.5) * t.lh + (l.bg === 'card' ? t.fs * 0.4 : 0);
+        if (l.bg !== 'none' && l.bg !== 'card' && ln) {
+          const mw = g.measureText(ln).width;
+          const pad = t.fs * 0.3;
+          g.fillStyle = l.bgColor;
+          const bx = left ? lx - pad : -mw / 2 - pad;
+          if (l.bg === 'pill') {
+            g.beginPath();
+            g.roundRect(bx, y - t.lh / 2 + t.fs * 0.05, mw + pad * 2, t.lh - t.fs * 0.1, t.fs * 0.4);
+            g.fill();
+          } else g.fillRect(bx, y - t.lh / 2 + t.fs * 0.05, mw + pad * 2, t.lh - t.fs * 0.1);
+        }
+        if (l.outline) {
+          g.lineWidth = t.fs * 0.16;
+          g.strokeStyle = '#000';
+          g.strokeText(ln, lx, y);
+        }
+        if (l.shadow) {
+          g.shadowColor = 'rgba(0,0,0,0.6)';
+          g.shadowBlur = t.fs * 0.2;
+          g.shadowOffsetY = t.fs * 0.05;
+        }
+        g.fillStyle = l.color;
+        g.fillText(ln, lx, y);
+        g.shadowColor = 'transparent';
+        g.shadowBlur = 0;
+        g.shadowOffsetY = 0;
+      });
+    }
+    g.restore();
+  }
 }
 
 export function renderSlide(g: CanvasRenderingContext2D, s: Slide, W: number, H: number, getImg: GetImg, selId: string | null) {
@@ -267,56 +404,7 @@ export function renderSlide(g: CanvasRenderingContext2D, s: Slide, W: number, H:
       g.drawImage(im, (W - w) / 2 + (s.bg.ox / 100) * W, (H - h) / 2 + (s.bg.oy / 100) * H, w, h);
     }
   }
-  for (const l of order(s.layers)) {
-    g.save();
-    g.translate((l.x / 100) * W, (l.y / 100) * H);
-    g.rotate((l.rot * Math.PI) / 180);
-    if (l.type === 'img') {
-      const im = getImg(l.fileId);
-      if (im) {
-        const w = (l.w * W) / 100;
-        const h = (w * im.naturalHeight) / im.naturalWidth;
-        g.globalAlpha = l.opacity;
-        if (l.flip) g.scale(-1, 1);
-        g.drawImage(im, -w / 2, -h / 2, w, h);
-      }
-    } else {
-      const t = layoutText(g, l, W);
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.lineJoin = 'round';
-      const top = -t.h / 2;
-      t.lines.forEach((ln, i) => {
-        const y = top + (i + 0.5) * t.lh;
-        if (l.bg !== 'none' && ln) {
-          const mw = g.measureText(ln).width;
-          const pad = t.fs * 0.3;
-          g.fillStyle = l.bgColor;
-          if (l.bg === 'pill') {
-            g.beginPath();
-            g.roundRect(-mw / 2 - pad, y - t.lh / 2 + t.fs * 0.05, mw + pad * 2, t.lh - t.fs * 0.1, t.fs * 0.4);
-            g.fill();
-          } else g.fillRect(-mw / 2 - pad, y - t.lh / 2 + t.fs * 0.05, mw + pad * 2, t.lh - t.fs * 0.1);
-        }
-        if (l.outline) {
-          g.lineWidth = t.fs * 0.16;
-          g.strokeStyle = '#000';
-          g.strokeText(ln, 0, y);
-        }
-        if (l.shadow) {
-          g.shadowColor = 'rgba(0,0,0,0.6)';
-          g.shadowBlur = t.fs * 0.2;
-          g.shadowOffsetY = t.fs * 0.05;
-        }
-        g.fillStyle = l.color;
-        g.fillText(ln, 0, y);
-        g.shadowColor = 'transparent';
-        g.shadowBlur = 0;
-        g.shadowOffsetY = 0;
-      });
-    }
-    g.restore();
-  }
+  renderLayers(g, s.layers, W, H, getImg);
   const sel = selId ? s.layers.find((l) => l.id === selId) : undefined;
   if (sel) {
     const b = boundsOf(g, sel, W, getImg);

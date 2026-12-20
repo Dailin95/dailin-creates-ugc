@@ -98,7 +98,7 @@ export function drawHeadline(g: CanvasRenderingContext2D, text: string, t: numbe
 }
 
 /** Edición automática: quita muletillas, elige estilo y titular, y revisa que todo quede en zona segura. */
-export function autoEdit(input: { segs: Seg[][]; durations: (number | null)[]; fmt: Format; skipped: number }): AutoResult {
+export function autoEdit(input: { segs: Seg[][]; durations: (number | null)[]; fmt: Format; skipped: number; base?: SubStyle }): AutoResult {
   const checks: Check[] = [];
   let fillers = 0;
   const segs = input.segs.map((list) =>
@@ -113,8 +113,8 @@ export function autoEdit(input: { segs: Seg[][]; durations: (number | null)[]; f
   const kept = segs.flat().filter((s) => s.keep);
   const total = kept.reduce((a, s) => a + (s.end - s.start), 0);
 
-  // Estilo: karaoke (palabra por palabra), dentro de la zona segura de Reels/TikTok.
-  const base = PRESETS.find((p) => p.name === 'Karaoke')?.style ?? PRESETS[0].style;
+  // Estilo: el tuyo (Mi estilo) si viene; si no, karaoke. Siempre dentro de la zona segura de Reels/TikTok.
+  const base = input.base ?? PRESETS.find((p) => p.name === 'Karaoke')?.style ?? PRESETS[0].style;
   const reels = input.fmt.h / input.fmt.w > 1.5;
   let style = base;
   let moved = false;
