@@ -3,10 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { SIZES, exportPngs, loadBrand, makeImgCache, queueOpen, renderSlide, slideImgIds, type DesignMode, type Doc, type ImgCache, type Slide } from '../lib/design';
-import { buildAll, grabFrames, type Pieces, type Source } from '../lib/repurpose';
+import { buildAll, carouselFromScript, grabFrames, type Pieces, type Source } from '../lib/repurpose';
 import { getFile } from '../lib/mediastore';
 
 type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
+type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
 type Saved = { src: Source; frames: string[]; pieces: Pieces | null };
 const KEY = 'dc_repurpose_v1';
 
@@ -55,6 +56,33 @@ export function Repurpose() {
   const [pieces, setPieces] = useState<Pieces | null>(init.pieces);
   const [scripts, setScripts] = useState<Script[]>([]);
   const [busy, setBusy] = useState('');
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const brand = useMemo(loadBrand, []);
+  const draftDocs = useMemo(() => drafts.map((d) => carouselFromScript(d.script, brand)), [drafts, brand]);
+
+  useEffect(() => {
+    void supabase
+      .from('carousel_drafts')
+      .select('id,title,topic,script,caption,sources,week')
+      .eq('status', 'new')
+      .order('week', { ascending: false })
+      .order('created_at')
+      .then(({ data, error }) => {
+        if (error) toast(`No pude cargar los carruseles de la semana: ${error.message}`);
+        else setDrafts((data ?? []) as Draft[]);
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function closeDraft(d: Draft, status: 'done' | 'discarded') {
+    const { error } = await supabase.from('carousel_drafts').update({ status, updated_at: new Date().toISOString() }).eq('id', d.id);
+    if (error) return toast(error.message);
+    setDrafts((x) => x.filter((y) => y.id !== d.id));
+    toast(status === 'done' ? 'Marcado como hecho.' : 'Descartado.');
+  }
+  function openDraft(d: Draft, doc: Doc) {
+    queueOpen('carousel', { ...doc, script: d.script });
+    nav('/centro/portadas');
+  }
 
   useEffect(() => {
     void supabase
@@ -163,6 +191,37 @@ export function Repurpose() {
     <div>
       <h1 className="h1">1 video → 6 piezas</h1>
       <p className="lead">De un solo video salen la portada del reel, un post, un carrusel con guion y 3 historias, todo con tu estilo. El texto sale de tu guion; revísalo antes de publicar.</p>
+
+      {drafts.length > 0 && (
+        <div className="card" style={{ padding: 14 }}>
+          <h2>Carruseles de la semana ({drafts.length})</h2>
+          <p className="muted" style={{ marginTop: 0 }}>Los prepara el agente cada domingo con lo que ya grabaste y una investigación del tema. Salen con tu estilo; ábrelos para ajustar.</p>
+          {drafts.map((d, i) => {
+            const doc = draftDocs[i];
+            if (!doc) return null;
+            return (
+              <div key={d.id} style={{ borderTop: i ? '1px solid var(--line)' : 'none', paddingTop: i ? 12 : 0, marginTop: i ? 12 : 0 }}>
+                <b>{d.title}</b>
+                {d.topic && <p className="muted" style={{ marginTop: 2 }}>{d.topic}</p>}
+                {strip(doc, 96)}
+                <div className="actions" style={{ flexWrap: 'wrap' }}>
+                  <button className="btn pink small" onClick={() => openDraft(d, doc)}>Abrir con mi estilo</button>
+                  <button className="btn dark small" disabled={!!busy} onClick={() => void save(doc, 'carrusel')}>Guardar las {doc.slides.length}</button>
+                  {d.caption && <button className="btn ghost small" onClick={() => void copy(d.caption ?? '')}>Copiar caption</button>}
+                  <button className="btn ghost small" onClick={() => void closeDraft(d, 'done')}>Hecho</button>
+                  <button className="btn ghost small" onClick={() => void closeDraft(d, 'discarded')}>Descartar</button>
+                </div>
+                {d.sources && (
+                  <details>
+                    <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>Fuentes de la investigación</summary>
+                    <p className="muted" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{d.sources}</p>
+                  </details>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="card" style={{ padding: 14 }}>
         <h2>1. El video</h2>
