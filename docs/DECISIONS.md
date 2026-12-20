@@ -30,3 +30,8 @@ Todas las tablas llevan `owner_id`. Hoy solo existe Dailin; si algún día hay a
 
 ## ADR-008 — Sin datos de ejemplo (Aceptada)
 Ningún seed con marcas, clientes o métricas. Estados vacíos con guía de primer uso.
+
+## ADR-006 — Frontend sin build ni dependencias npm (Aceptada)
+Contexto: el entorno de construcción no tenía acceso a npm y el sitio es estático en Pages.
+Decisión: JS nativo con módulos ES, `supabase-js` desde esm.sh, service worker propio. `npm run build` solo copia, fija el base path y genera la lista de precaché.
+Consecuencias: cero cadena de suministro npm y despliegue trivial; a cambio, sin TypeScript ni tests de componentes. Si la app crece (editor de video), se migra el módulo afectado a Vite+TS sin tocar el resto. Riesgo: dependencia en tiempo de ejecución de esm.sh (se cachea en el service worker); mitigación futura: copiar `supabase-js` al repo.

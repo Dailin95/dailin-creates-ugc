@@ -24,7 +24,7 @@ Dueña y única usuaria: Dailin. Idioma de la UI: español (con soporte EN para 
 - **Documentar.** Cada cambio relevante actualiza `docs/` y la sección “Estado actual” de este archivo.
 
 ## 3. Stack (ver `docs/DECISIONS.md` para el porqué)
-- Frontend: Vite + React + TypeScript, PWA (vite-plugin-pwa), Tailwind, enrutado con TanStack Router o React Router.
+- Frontend: **JS nativo (ES modules) sin paso de build ni dependencias npm** (ADR-006), PWA con service worker propio, enrutado por hash. `supabase-js` se carga desde esm.sh en tiempo de ejecución.
 - Backend: Supabase (Postgres + Auth + Storage + Edge Functions) con RLS.
 - Estado/sync: TanStack Query + cola offline (IndexedDB) + autoguardado con debounce.
 - Video/foto: ffmpeg.wasm y Canvas/WebCodecs en el navegador; render pesado vía worker opcional (pendiente de aprobar, ver ROADMAP).
@@ -53,19 +53,20 @@ drive/               Mapa de carpetas de Google Drive (solo documentación, sin 
 - Accesibilidad: contraste AA, labels reales, foco visible.
 
 ## 6. Diseño
-**No diseñar ni escribir UI hasta que Dailin envíe y se analicen las referencias visuales.** Hasta entonces solo existe la arquitectura. Brief en `docs/DESIGN-BRIEF.md`. Meta: editorial, premium, con personalidad; nada de plantilla genérica de dashboard.
+Dirección aprobada a partir de las referencias de Dailin: ver `docs/DESIGN-BRIEF.md`. Editorial, premium, con personalidad; nada de plantilla genérica de dashboard. Tokens en `apps/web/src/styles.css`.
 
 ## 7. Skills
 Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skills/<nombre>/SKILL.md`, se indexan en `.claude/skills/README.md` y se espejan en la tabla `resources_skills` para verlos desde el dashboard. No modificar el contenido de un Skill sin avisar; las adaptaciones van en un archivo aparte.
 
 ## 8. Estado actual
-- [x] Arquitectura y estructura del repo definidas.
-- [x] Esquema Supabase v1 con RLS (sin aplicar aún: falta proyecto nuevo de Supabase).
-- [x] CI base.
-- [ ] Repo público `dailin-creates-ugc` en GitHub + Pages activado (pendiente de conexión de la cuenta nueva).
-- [ ] Proyecto Supabase nuevo, Make nuevo, carpeta Drive.
-- [ ] Referencias visuales → sistema de diseño → UI.
-- [ ] Los 13 Skills de video.
+- [x] Arquitectura, repo público, Pages, CI.
+- [x] Supabase: esquema v1 + `0002` (lectura pública de portadas publicadas), RLS en todo, advisors sin hallazgos críticos.
+- [x] 13 Skills importados al repo.
+- [x] App v0.1 (`apps/web`): login (código por correo o contraseña), Overview, Brand CRM (+contactos, conversaciones), oportunidades, campañas (+entregables), contratos, ideas, guiones, teleprompter, calendario, plantillas y borradores de email, ingresos y gastos, calculadora de tarifas, recursos, biblioteca de Skills (importa desde el repo), automatizaciones (registro), ajustes, editor de portfolio y portfolio público.
+- [ ] Video/Foto Studio y AI Lab: marcados “Próximamente” (fase 4).
+- [ ] Make nuevo, carpeta Drive, dominio `ugc.thelaunchera.com`.
+- [ ] Pendiente de verificar por Dailin: Supabase → Auth → desactivar registro público; plantilla de correo con código `{{ .Token }}`.
+- Pruebas: `npm test` (build) y prueba de interfaz con navegador y Supabase simulado (`tests/ui_test.py`).
 
 ## 9. Forma de trabajar
 Comunicación breve y directa, en español. Entregables terminados, no instrucciones. Tomar decisiones de diseño y copy sin presentar opciones abiertas. Uso principal desde iPhone/iPad.
