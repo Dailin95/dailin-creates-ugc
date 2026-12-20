@@ -15,9 +15,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  detect:
     runs-on: ubuntu-latest
-    if: hashFiles('apps/web/package.json') != ''
+    outputs:
+      web: ${{ steps.d.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: d
+        run: echo "web=$([ -f apps/web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: detect
+    runs-on: ubuntu-latest
+    if: needs.detect.outputs.web == 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

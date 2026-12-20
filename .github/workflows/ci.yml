@@ -19,9 +19,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  web:
+  detect:
     runs-on: ubuntu-latest
-    if: hashFiles('apps/web/package.json') != ''
+    outputs:
+      web: ${{ steps.d.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: d
+        run: echo "web=$([ -f apps/web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  web:
+    needs: detect
+    runs-on: ubuntu-latest
+    if: needs.detect.outputs.web == 'true'
     defaults:
       run:
         working-directory: apps/web
