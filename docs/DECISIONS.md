@@ -1,0 +1,32 @@
+# Decisiones de arquitectura (ADR)
+
+Estado: **Propuesta** = recomendada por Claude, pendiente de OK de Dailin si implica costo o cambio de cuenta.
+
+## ADR-001 — SPA/PWA con Vite + React + TypeScript (Aceptada)
+Un solo código para iPhone/iPad instalable como PWA. Sin SSR: el dashboard es privado y el portfolio puede prerenderizarse para SEO más adelante. Evita depender de un hosting con servidor.
+
+## ADR-002 — Supabase como backend único (Aceptada, por indicación de Dailin)
+Auth + Postgres + Storage + Edge Functions en una cuenta nueva. RLS como barrera principal de seguridad.
+
+## ADR-003 — Hosting: GitHub Pages con repo público (Aceptada, decisión de Dailin)
+Gratis y sin cuentas extra. Consecuencias:
+- El código es público; la seguridad descansa en Supabase (RLS + Auth), nunca en ocultar el frontend.
+- Sitio estático: sin servidor, sin variables secretas en el build (solo `anon` key, que es pública por diseño).
+- Se sirve en subruta (`/dailin-creates-ugc/`) salvo que se añada dominio propio: base path configurable, `404.html` como fallback SPA, PWA con `scope`/`start_url` acordes.
+- Despliegue: `.github/workflows/pages.yml` (Settings → Pages → Source: GitHub Actions).
+- Las URLs de Supabase/anon key se guardan como *variables* de Actions (no secretos).
+
+## ADR-004 — Edición de video en el navegador (Propuesta)
+ffmpeg.wasm + WebCodecs: gratis y funciona en iPad/iPhone con límites de memoria (clips cortos 9:16 funcionan; archivos muy grandes pueden fallar en iPhone). Plan B sin costo inicial: worker de render en GitHub Actions para trabajos pesados; plan C (de pago, requiere autorización): servicio de render.
+
+## ADR-005 — Almacenamiento (Aceptada con límite conocido)
+El plan gratuito de Supabase tiene cuota limitada de Storage y tamaño máximo por archivo. Estrategia: originales pesados en Google Drive (organizados por Make), Supabase guarda metadatos, miniaturas, proxies y entregables finales. Se verifica la cuota real al crear el proyecto.
+
+## ADR-006 — Subtítulos (Propuesta)
+Whisper WASM en el navegador (gratis, más lento). APIs de transcripción de pago solo con autorización explícita.
+
+## ADR-007 — Un solo usuario, multi-tenant-ready (Aceptada)
+Todas las tablas llevan `owner_id`. Hoy solo existe Dailin; si algún día hay asistentes, se amplía con una tabla de miembros sin reescribir el modelo.
+
+## ADR-008 — Sin datos de ejemplo (Aceptada)
+Ningún seed con marcas, clientes o métricas. Estados vacíos con guía de primer uso.

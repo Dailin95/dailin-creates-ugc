@@ -1,0 +1,71 @@
+# CLAUDE.md — Dailin Creates UGC
+
+Instrucciones permanentes para cualquier agente (Claude Code u otro) que trabaje en este repo.
+Lee este archivo completo antes de tocar código. Mantenlo actualizado.
+
+## 1. Qué es este proyecto
+Plataforma privada + pública del negocio UGC de Dailin. Tres áreas conectadas:
+1. **Dashboard** (privado): centro de control del negocio.
+2. **Portfolio** (público): portafolio profesional, editable desde el Dashboard.
+3. **Creative Studio**: producción de contenido (video, foto, campañas).
+
+Dueña y única usuaria: Dailin. Idioma de la UI: español (con soporte EN para portfolio/media kit/emails a marcas).
+
+## 2. Reglas duras (no negociables)
+- **Aislamiento total.** Solo cuentas exclusivas de este proyecto: correo propio del proyecto, GitHub `dailin-creates-ugc` (**público**, con GitHub Pages), Supabase nuevo, Make nuevo, Google Drive del mismo correo.
+- **NO usar:** Neon, Cloudflare, ni cuentas, datos o marcas de otros negocios de la dueña.
+- **No inventar datos.** Cero marcas, clientes, colaboraciones, métricas, testimonios o tarifas ficticias. Estados vacíos reales en lugar de datos de relleno. Los seeds solo contienen catálogos neutros (etapas de pipeline, plantillas vacías), nunca clientes.
+- **Sin gasto sin autorización.** No contratar ni activar planes de pago, APIs de pago ni créditos. Si algo cuesta dinero, detente y pregunta con el costo estimado.
+- **Repo público.** Todo lo que se commitee lo ve cualquiera. Nunca subir: datos de marcas/clientes, contratos, tarifas, ingresos, fotos/videos de clientes, correos o teléfonos personales, llaves. Los datos reales viven solo en Supabase (protegidos por RLS + login). Los Skills de terceros se suben solo con confirmación de que su licencia lo permite.
+- **Secretos.** Nunca commitear llaves, tokens, `.env`, service-role keys ni archivos privados. Solo `.env.example` con nombres de variables. Las llaves de servicio viven en GitHub Secrets / variables del hosting / Supabase Edge secrets. La `anon` key es pública por diseño; la `service_role` jamás va al cliente.
+- **Seguridad en Supabase.** Toda tabla en `public` con RLS activado y políticas explícitas. Buckets privados por defecto. Toda migración nueva debe incluir RLS. Correr `get_advisors` (security) tras cada migración.
+- **Funcionalidad real.** Prohibido botones decorativos. Cada control guarda/lee datos reales o no se muestra. Si algo aún no está listo, se marca “Próximamente” en la UI y se registra en `docs/ROADMAP.md`.
+- **Verificar todo.** Ninguna tarea se da por terminada sin evidencia: tests, build, captura en viewport iPhone/iPad, o consulta SQL. Reportar qué se verificó y qué no.
+- **Documentar.** Cada cambio relevante actualiza `docs/` y la sección “Estado actual” de este archivo.
+
+## 3. Stack (ver `docs/DECISIONS.md` para el porqué)
+- Frontend: Vite + React + TypeScript, PWA (vite-plugin-pwa), Tailwind, enrutado con TanStack Router o React Router.
+- Backend: Supabase (Postgres + Auth + Storage + Edge Functions) con RLS.
+- Estado/sync: TanStack Query + cola offline (IndexedDB) + autoguardado con debounce.
+- Video/foto: ffmpeg.wasm y Canvas/WebCodecs en el navegador; render pesado vía worker opcional (pendiente de aprobar, ver ROADMAP).
+- Automatizaciones: Make (cuenta nueva) vía webhooks hacia Edge Functions.
+- Hosting: **GitHub Pages** (repo público, gratis, deploy por GitHub Actions). Al ser estático: base path `/dailin-creates-ugc/`, fallback `404.html` y rutas compatibles con subruta. Pages no ejecuta servidor: todo lo dinámico va a Supabase.
+
+## 4. Estructura
+```
+apps/web/            App Vite+React (dashboard, portfolio público, studio)
+packages/ui/         Sistema de diseño (tokens y componentes) — se crea tras analizar referencias
+packages/shared/     Tipos, validaciones (zod), utilidades
+supabase/            config, migraciones SQL, seed, edge functions
+.claude/skills/      Skills compatibles con Claude Code (incluye los 13 de edición de video)
+docs/                Arquitectura, decisiones, seguridad, roadmap, setup de cuentas, brief de diseño
+.github/workflows/   CI y deploy
+drive/               Mapa de carpetas de Google Drive (solo documentación, sin archivos privados)
+```
+
+## 5. Convenciones
+- TypeScript estricto. Sin `any` salvo justificación comentada.
+- Tablas en `snake_case` plural, columnas `owner_id uuid references auth.users` en toda tabla de negocio.
+- Migraciones: `supabase/migrations/NNNN_descripcion.sql`, idempotentes cuando sea posible, nunca editar una ya aplicada.
+- Commits: Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`).
+- Ramas: `main` protegida; trabajo en `feat/*` con PR y CI verde.
+- Táctil primero: objetivos ≥ 44 px, sin dependencia de hover, safe-areas de iOS, gestos nativos respetados.
+- Accesibilidad: contraste AA, labels reales, foco visible.
+
+## 6. Diseño
+**No diseñar ni escribir UI hasta que Dailin envíe y se analicen las referencias visuales.** Hasta entonces solo existe la arquitectura. Brief en `docs/DESIGN-BRIEF.md`. Meta: editorial, premium, con personalidad; nada de plantilla genérica de dashboard.
+
+## 7. Skills
+Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skills/<nombre>/SKILL.md`, se indexan en `.claude/skills/README.md` y se espejan en la tabla `resources_skills` para verlos desde el dashboard. No modificar el contenido de un Skill sin avisar; las adaptaciones van en un archivo aparte.
+
+## 8. Estado actual
+- [x] Arquitectura y estructura del repo definidas.
+- [x] Esquema Supabase v1 con RLS (sin aplicar aún: falta proyecto nuevo de Supabase).
+- [x] CI base.
+- [ ] Repo público `dailin-creates-ugc` en GitHub + Pages activado (pendiente de conexión de la cuenta nueva).
+- [ ] Proyecto Supabase nuevo, Make nuevo, carpeta Drive.
+- [ ] Referencias visuales → sistema de diseño → UI.
+- [ ] Los 13 Skills de video.
+
+## 9. Forma de trabajar
+Comunicación breve y directa, en español. Entregables terminados, no instrucciones. Tomar decisiones de diseño y copy sin presentar opciones abiertas. Uso principal desde iPhone/iPad.

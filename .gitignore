@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.DS_Store
+.supabase/
+supabase/.temp/
+coverage/
+*.log
+# Medios locales: nunca al repo
+*.mp4
+*.mov
+*.wav
+*.heic
