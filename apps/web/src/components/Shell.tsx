@@ -1,60 +1,163 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { MODULES } from '../lib/modules';
+import { applyMotion, loadPrefs, pullPrefs } from '../lib/prefs';
+import { ToastProvider } from '../lib/toast';
 import { Icon } from './Icon';
+import '../motion.css';
+
+type Glide = { x: number; y: number; w: number; h: number; show: boolean; ready: boolean };
+
+/** Mide el elemento activo de un menú para que el óvalo rosa se deslice hasta él. */
+function useGlide(ref: RefObject<HTMLElement | null>, selector: string, key: string) {
+  const [g, setG] = useState<Glide>({ x: 0, y: 0, w: 0, h: 0, show: false, ready: false });
+  const measure = useCallback(() => {
+    const el = ref.current?.querySelector<HTMLElement>(selector);
+    if (!el) {
+      setG((p) => ({ ...p, show: false }));
+      return;
+    }
+    setG((p) => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight, show: true, ready: p.show }));
+  }, [ref, selector]);
+  useLayoutEffect(() => measure(), [measure, key]);
+  useEffect(() => {
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [measure]);
+  return g;
+}
+
+const glideStyle = (g: Glide) => ({
+  width: g.w,
+  height: g.h,
+  transform: `translate(${g.x}px, ${g.y}px)`,
+  opacity: g.show ? 1 : 0
+});
+
+/** Las tarjetas aparecen con un pequeño ascenso cuando llegan a la pantalla. */
+function useReveal(rootRef: RefObject<HTMLElement | null>, key: string) {
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries)
+          if (e.isIntersecting) {
+            e.target.classList.add('in');
+            io.unobserve(e.target);
+          }
+      },
+      { threshold: 0.04, rootMargin: '0px 0px -5% 0px' }
+    );
+    const seen = new WeakSet<Element>();
+    const scan = () =>
+      root.querySelectorAll('.card, .tile, .empty').forEach((el) => {
+        if (seen.has(el)) return;
+        seen.add(el);
+        el.classList.add('reveal');
+        io.observe(el);
+      });
+    scan();
+    const mo = new MutationObserver(scan);
+    mo.observe(root, { childList: true, subtree: true });
+    return () => {
+      io.disconnect();
+      mo.disconnect();
+    };
+  }, [rootRef, key]);
+}
 
 export function Shell() {
   const groups = Array.from(new Set(MODULES.map((m) => m.group)));
+  const { pathname } = useLocation();
+  const side = useRef<HTMLElement>(null);
+  const tabs = useRef<HTMLElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const gSide = useGlide(side, '.item.active', pathname);
+  const gTabs = useGlide(tabs, '.tab.active', pathname);
+  useReveal(content, pathname);
+
+  // Ajustes de este usuario: movimiento reducido y preferencias guardadas en la nube.
+  useEffect(() => {
+    applyMotion(loadPrefs());
+    void pullPrefs().then((p) => p && applyMotion(p));
+  }, []);
+
+  // Barra de avance al hacer scroll.
+  useEffect(() => {
+    let r = 0;
+    const on = () => {
+      cancelAnimationFrame(r);
+      r = requestAnimationFrame(() => {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        if (bar.current) bar.current.style.transform = `scaleX(${max > 0 ? Math.min(1, window.scrollY / max) : 0})`;
+      });
+    };
+    window.addEventListener('scroll', on, { passive: true });
+    on();
+    return () => {
+      window.removeEventListener('scroll', on);
+      cancelAnimationFrame(r);
+    };
+  }, [pathname]);
+
   return (
-    <div className="shell">
-      <nav className="side" aria-label="Navegación">
-        <div className="brand">
-          <span className="logo">d</span>
-          <span className="brand-name">
-            Dailin
-            <br />
-            <i>Creates</i>
-          </span>
-        </div>
-        {groups.map((g) => (
-          <div key={g}>
-            <div className="group">{g}</div>
-            {MODULES.filter((m) => m.group === g).map((m) =>
-              m.to ? (
-                <NavLink key={m.label} to={m.to} end={m.to === '/centro'} className="item">
-                  <Icon d={m.icon} />
-                  {m.label}
-                </NavLink>
-              ) : (
-                <span key={m.label} className="item soon" aria-disabled="true">
-                  <Icon d={m.icon} />
-                  {m.label}
-                  <small>Pronto</small>
-                </span>
-              )
-            )}
+    <ToastProvider>
+      <div className="scroll-bar" ref={bar} aria-hidden="true" />
+      <div className="shell">
+        <nav className={`side${gSide.show ? ' has-glide' : ''}`} aria-label="Navegación" ref={side}>
+          <span className={`glide${gSide.ready ? ' ready' : ''}`} style={glideStyle(gSide)} aria-hidden="true" />
+          <div className="brand">
+            <span className="logo">d</span>
+            <span className="brand-name">
+              Dailin
+              <br />
+              <i>Creates</i>
+            </span>
           </div>
-        ))}
-      </nav>
-      <main className="main">
-        <div className="aura" aria-hidden="true" />
-        <div className="content">
-          <Outlet />
-        </div>
-      </main>
-      <nav className="tabs" aria-label="Principal">
-        <NavLink to="/centro" end className="tab">
-          <Icon d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" />
-          Inicio
-        </NavLink>
-        <NavLink to="/centro/marcas" className="tab">
-          <Icon d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />
-          Marcas
-        </NavLink>
-        <NavLink to="/centro/mas" className="tab">
-          <Icon d="M5 12h.01M12 12h.01M19 12h.01" />
-          Más
-        </NavLink>
-      </nav>
-    </div>
+          {groups.map((g) => (
+            <div key={g}>
+              <div className="group">{g}</div>
+              {MODULES.filter((m) => m.group === g).map((m) =>
+                m.to ? (
+                  <NavLink key={m.label} to={m.to} end={m.to === '/centro'} className="item">
+                    <Icon d={m.icon} />
+                    {m.label}
+                  </NavLink>
+                ) : (
+                  <span key={m.label} className="item soon" aria-disabled="true">
+                    <Icon d={m.icon} />
+                    {m.label}
+                    <small>Pronto</small>
+                  </span>
+                )
+              )}
+            </div>
+          ))}
+        </nav>
+        <main className="main">
+          <div className="aura" aria-hidden="true" />
+          <div className="content page" key={pathname} ref={content}>
+            <Outlet />
+          </div>
+        </main>
+        <nav className={`tabs${gTabs.show ? ' has-glide' : ''}`} aria-label="Principal" ref={tabs}>
+          <span className={`glide${gTabs.ready ? ' ready' : ''}`} style={glideStyle(gTabs)} aria-hidden="true" />
+          <NavLink to="/centro" end className="tab">
+            <Icon d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" />
+            Inicio
+          </NavLink>
+          <NavLink to="/centro/marcas" className="tab">
+            <Icon d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />
+            Marcas
+          </NavLink>
+          <NavLink to="/centro/mas" className="tab">
+            <Icon d="M5 12h.01M12 12h.01M19 12h.01" />
+            Más
+          </NavLink>
+        </nav>
+      </div>
+    </ToastProvider>
   );
 }

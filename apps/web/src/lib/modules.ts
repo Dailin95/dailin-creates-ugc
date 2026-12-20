@@ -23,6 +23,7 @@ export const MODULES: Module[] = [
   { group: 'Studio', label: 'Photo Studio', icon: 'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
   { group: 'Studio', label: 'Portafolio', to: '/centro/portafolio', icon: 'M3 3h18v18H3zM3 9h18M9 21V9' },
   { group: 'Studio', label: 'Media Kit', icon: 'M3 5h18v14H3zM7 10h4M7 14h10' },
+  { group: 'Sistema', label: 'Ajustes', to: '/centro/ajustes', icon: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6' },
   { group: 'Sistema', label: 'Recursos y Skills', icon: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l4 1-3 14-4-1z' },
   { group: 'Sistema', label: 'Automatizaciones', icon: 'M13 2 4 14h7l-1 8 9-12h-7z' }
 ];

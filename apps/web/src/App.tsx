@@ -13,6 +13,7 @@ import { Library } from './pages/Library';
 import { EditRoom } from './pages/EditRoom';
 import { Montage } from './pages/Montage';
 import { Studio } from './pages/Studio';
+import { Settings } from './pages/Settings';
 import { More } from './pages/More';
 import { Opportunities, Campaigns, Ideas, CalendarPage, Scripts, Contracts, Rates, Money } from './pages/Modules';
 
@@ -63,6 +64,7 @@ export function App() {
             <Route path="montaje" element={<Montage />} />
             <Route path="studio" element={<Studio />} />
             <Route path="series-ia" element={<Studio ai />} />
+            <Route path="ajustes" element={<Settings />} />
             <Route path="mas" element={<More />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -4,6 +4,8 @@ import { connectDrive, downloadDriveFile, driveConnected } from '../lib/drive';
 import type { Transcript } from '../lib/transcribe';
 import { fmtDur } from '../lib/clipmeta';
 import { autoSegments, stamp, type Seg } from '../lib/segments';
+import { loadPrefs } from '../lib/prefs';
+import { useToast } from '../lib/toast';
 import { DEFAULT_STYLE, FONT_LABELS, FORMATS, PRESETS, drawCaption, loadStyle, saveStyle, type SubStyle } from '../lib/substyle';
 
 type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; transcript: Transcript | null };
@@ -16,10 +18,13 @@ export function Montage() {
   const [items, setItems] = useState<Item[]>([]);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
-  const [msg, setMsg] = useState('');
+  const toast = useToast();
+  const setMsg = (t: string) => {
+    if (t) toast(t);
+  };
   const [style, setStyle] = useState<SubStyle>(loadStyle);
-  const [fmtId, setFmtId] = useState(FORMATS[0].id);
-  const [fit, setFit] = useState<'cover' | 'contain'>('cover');
+  const [fmtId, setFmtId] = useState(() => loadPrefs().fmtId);
+  const [fit, setFit] = useState<'cover' | 'contain'>(() => loadPrefs().fit);
   const [exporting, setExporting] = useState(false);
   const [outUrl, setOutUrl] = useState('');
   const [outName, setOutName] = useState('montaje.mp4');
@@ -318,6 +323,12 @@ export function Montage() {
       <h1 className="h1">Montaje</h1>
       <p className="lead">Junta varios clips, ponles subtítulos a tu estilo y descárgalos en el tamaño de cada red.</p>
       {error && <div className="error">{error}</div>}
+      {assets === null && !error && (
+        <>
+          <div className="skeleton" />
+          <div className="skeleton" />
+        </>
+      )}
       {assets?.length === 0 && <div className="empty">Primero sube y transcribe tus clips en la Biblioteca.</div>}
 
       {assets && assets.length > 0 && (
@@ -399,9 +410,11 @@ export function Montage() {
                 Ajustar (con barras)
               </button>
             </div>
+          </div>
 
-            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
-              <canvas ref={canvas} style={{ width: '100%', maxWidth: fmt.h > fmt.w ? 300 : 640, aspectRatio: `${fmt.w} / ${fmt.h}`, borderRadius: 14, background: '#000' }} />
+          <div className="card sticky-preview" style={{ padding: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <canvas ref={canvas} style={{ maxWidth: '100%', maxHeight: 'min(40vh, 460px)', borderRadius: 14, background: '#000' }} />
             </div>
             <video ref={video} playsInline preload="auto" style={{ position: 'absolute', width: 2, height: 2, opacity: 0, pointerEvents: 'none' }} />
             <p className="muted">Montaje total: {fmtDur(total)} · {items.length} clips</p>
@@ -515,7 +528,7 @@ export function Montage() {
           <div className="card" style={{ padding: 12 }}>
             <p className="muted" style={{ marginTop: 0 }}>Descargar: {fmt.label} ({fmt.note})</p>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
-              <button className="btn pink small" disabled={exporting} onClick={() => void exportMp4()}>
+              <button className={`btn pink small${exporting ? ' busy' : ''}`} disabled={exporting} onClick={() => void exportMp4()}>
                 {exporting ? 'Grabando…' : 'Exportar video (MP4)'}
               </button>
               {outUrl && (
@@ -526,7 +539,6 @@ export function Montage() {
             </div>
             {exporting && <p className="muted">Grabando con subtítulos. Dura lo mismo que el video. Deja la pantalla abierta y no cambies de app.</p>}
             <p className="muted">Para otro tamaño: elígelo arriba y vuelve a exportar.</p>
-            {msg && <p className="muted">{msg}</p>}
           </div>
 
           {items.map((it, i) => (

@@ -1,0 +1,127 @@
+/* Movimiento: todo respeta "reducir movimiento" del iPad y el ajuste propio de la app. */
+
+/* ---------- Siempre activo: interacción táctil ---------- */
+.btn, .tab, .item, .row, .card, summary { -webkit-tap-highlight-color: transparent; }
+.btn { position: relative; transition: transform .2s cubic-bezier(.3,1.4,.5,1), background-color .2s, box-shadow .2s, opacity .2s; }
+.btn:active:not(:disabled) { transform: scale(.95); }
+.tab, .item { position: relative; z-index: 1; transition: transform .2s cubic-bezier(.3,1.4,.5,1), color .25s; }
+.tab:active, .item:active { transform: scale(.95); }
+.row { transition: transform .2s cubic-bezier(.3,1.4,.5,1), background-color .2s; }
+.row:active { transform: scale(.99); }
+
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none; border-color: var(--pink); box-shadow: 0 0 0 4px rgba(255,62,138,.18);
+}
+input, select, textarea { transition: border-color .2s, box-shadow .2s; }
+
+/* Óvalo rosa que se desliza hasta la opción activa del menú */
+.side, .tabs { isolation: isolate; }
+.glide {
+  position: absolute; left: 0; top: 0; z-index: 0; border-radius: 14px; background: var(--pink);
+  pointer-events: none; will-change: transform, width, height;
+}
+.tabs .glide { border-radius: 26px; }
+.glide.ready { transition: transform .42s cubic-bezier(.3,1.25,.4,1), width .3s ease, height .3s ease, opacity .2s; }
+.side.has-glide .item.active, .tabs.has-glide .tab.active { background: transparent; }
+
+/* Barra de avance de lectura */
+.scroll-bar {
+  position: fixed; left: 0; top: 0; right: 0; height: 3px; z-index: 50; pointer-events: none;
+  background: linear-gradient(90deg, var(--pink), #C79BFF); transform-origin: 0 50%; transform: scaleX(0);
+}
+
+/* Interruptor estilo iOS */
+.switch {
+  position: relative; flex: 0 0 52px; width: 52px; height: 32px; padding: 0; min-height: 0; margin: 0;
+  border: 0; border-radius: 999px; background: rgba(22,19,15,.22); transition: background-color .25s;
+}
+.switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%;
+  background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: transform .3s cubic-bezier(.3,1.4,.5,1);
+}
+.switch[aria-checked='true'] { background: var(--pink); }
+.switch[aria-checked='true']::after { transform: translateX(20px); }
+
+/* Avisos */
+.toasts {
+  position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 96px); z-index: 60;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; padding: 0 16px;
+}
+.toast {
+  display: flex; align-items: center; gap: 10px; max-width: 520px; padding: 12px 18px; border-radius: 999px;
+  background: var(--ink); color: #F3EBDD; font-size: 14px; font-weight: 600; box-shadow: 0 10px 30px rgba(20,17,14,.28);
+}
+.toast-dot { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 50%; background: var(--sage); }
+.toast.error .toast-dot { background: var(--pink); }
+@media (min-width: 900px) { .toasts { bottom: 28px; } }
+
+/* Barra de guardar */
+.save-bar {
+  position: fixed; left: 14px; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 92px); z-index: 40; margin: 0 auto; max-width: 560px;
+  display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 20px; border-radius: 999px;
+  background: var(--ink); color: #F3EBDD; box-shadow: 0 14px 36px rgba(20,17,14,.32);
+}
+.save-bar span { flex: 1; font-size: 14px; font-weight: 600; }
+.save-bar .btn { min-height: 44px; }
+@media (min-width: 900px) { .save-bar { bottom: 24px; } }
+
+/* Cargando y listo dentro de un botón */
+.btn.busy { pointer-events: none; }
+.btn.busy::before {
+  content: ''; width: 16px; height: 16px; margin-right: 10px; border-radius: 50%;
+  border: 2.5px solid currentColor; border-right-color: transparent;
+}
+.btn.done::before { content: '✓'; border: 0; width: auto; height: auto; margin-right: 8px; font-weight: 800; }
+
+/* Esqueletos de carga */
+.skeleton {
+  min-height: 56px; margin-bottom: 10px; border-radius: 18px;
+  background: linear-gradient(90deg, rgba(22,19,15,.06) 25%, rgba(22,19,15,.13) 37%, rgba(22,19,15,.06) 63%); background-size: 400% 100%;
+}
+
+/* Acordeones suaves con flecha que gira */
+details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary::after { content: '›'; font-size: 24px; line-height: 1; transform: rotate(90deg); transition: transform .3s cubic-bezier(.3,1.4,.5,1); }
+details[open] > summary::after { transform: rotate(-90deg); }
+
+/* Vista previa fija mientras se editan los subtítulos */
+.sticky-preview {
+  position: sticky; top: 8px; z-index: 20; background: rgba(255,253,247,.94);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(20,17,14,.1);
+}
+
+/* ---------- Solo con movimiento ---------- */
+@keyframes page-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(16px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes slide-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes fade-down { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes shine { 0%, 62% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(230%) skewX(-18deg); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes check-pop { from { transform: scale(.4); } to { transform: scale(1); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .page { animation: page-in .4s cubic-bezier(.2,.7,.2,1) backwards; }
+  .reveal { animation: rise .6s cubic-bezier(.2,.7,.2,1) backwards; animation-play-state: paused; }
+  .reveal.in { animation-play-state: running; }
+  .toast { animation: pop-in .4s cubic-bezier(.3,1.3,.5,1) both; }
+  .save-bar { animation: slide-up .45s cubic-bezier(.3,1.2,.5,1) both; }
+  details[open] > :not(summary) { animation: fade-down .3s ease both; }
+  .skeleton { animation: shimmer 1.4s linear infinite; }
+  .btn.busy::before { animation: spin .8s linear infinite; }
+  .btn.done::before { animation: check-pop .35s cubic-bezier(.3,1.6,.5,1) both; }
+  .btn.pink { overflow: hidden; }
+  .btn.pink::after {
+    content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent);
+    transform: translateX(-130%) skewX(-18deg); animation: shine 5s ease-in-out infinite;
+  }
+}
+
+/* Ajuste propio: reducir movimiento */
+html[data-motion='reduced'] *, html[data-motion='reduced'] *::before, html[data-motion='reduced'] *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+html[data-motion='reduced'] .reveal { opacity: 1 !important; transform: none !important; }
