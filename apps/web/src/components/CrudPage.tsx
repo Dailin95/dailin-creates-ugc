@@ -1,0 +1,265 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { supabase } from '../lib/supabase';
+
+export type Field = {
+  key: string;
+  label: string;
+  type: 'text' | 'textarea' | 'date' | 'datetime' | 'number' | 'select' | 'brand';
+  options?: readonly (readonly [string, string])[];
+  required?: boolean;
+  defaultValue?: string;
+};
+
+type Row = Record<string, unknown> & { id: string };
+
+export type CrudConfig = {
+  table: string;
+  title: string;
+  lead: string;
+  newLabel: string;
+  empty: string;
+  fields: Field[];
+  order: { column: string; ascending: boolean };
+  /** Columna de estado editable desde la lista */
+  statusKey?: string;
+  statusOptions?: readonly (readonly [string, string])[];
+  /** Columna booleana con casilla "hecho" */
+  doneKey?: string;
+  /** Campos mostrados como detalle en cada fila (además del título) */
+  show: string[];
+};
+
+const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+
+function toInput(f: Field, v: unknown): string {
+  if (v === null || v === undefined) return f.defaultValue ?? '';
+  if (f.type === 'datetime') {
+    const d = new Date(String(v));
+    if (Number.isNaN(d.getTime())) return '';
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  }
+  return String(v);
+}
+
+function toDb(f: Field, v: string): unknown {
+  const t = v.trim();
+  if (t === '') return f.defaultValue !== undefined && f.required ? f.defaultValue : null;
+  if (f.type === 'number') return Number(t);
+  if (f.type === 'datetime') return new Date(t).toISOString();
+  return t;
+}
+
+function display(f: Field, v: unknown, brands: Map<string, string>): string {
+  if (v === null || v === undefined || v === '') return '';
+  if (f.type === 'brand') return brands.get(String(v)) ?? '';
+  if (f.type === 'select') return f.options?.find(([k]) => k === v)?.[1] ?? str(v);
+  if (f.type === 'datetime') return new Date(String(v)).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' });
+  if (f.type === 'date') return new Date(`${String(v)}T00:00:00`).toLocaleDateString('es', { dateStyle: 'medium' });
+  return str(v);
+}
+
+export function CrudPage({ cfg }: { cfg: CrudConfig }) {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [brands, setBrands] = useState<Map<string, string>>(new Map());
+  const [error, setError] = useState<string | null>(null);
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+
+  const blank = useCallback(() => {
+    const v: Record<string, string> = {};
+    for (const f of cfg.fields) v[f.key] = f.defaultValue ?? '';
+    return v;
+  }, [cfg.fields]);
+
+  const load = useCallback(async () => {
+    const { data, error: e } = await supabase
+      .from(cfg.table)
+      .select('*')
+      .order(cfg.order.column, { ascending: cfg.order.ascending });
+    if (e) setError('No se pudo cargar la información.');
+    else setRows(data as Row[]);
+    if (cfg.fields.some((f) => f.type === 'brand')) {
+      const b = await supabase.from('brands').select('id,name').order('name');
+      if (b.data) setBrands(new Map((b.data as { id: string; name: string }[]).map((x) => [x.id, x.name])));
+    }
+  }, [cfg]);
+
+  useEffect(() => {
+    setValues(blank());
+    setEditing(null);
+    setOpen(false);
+    setRows(null);
+    void load();
+  }, [cfg, blank, load]);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    const payload: Record<string, unknown> = {};
+    for (const f of cfg.fields) payload[f.key] = toDb(f, values[f.key] ?? '');
+    const res = editing
+      ? await supabase.from(cfg.table).update(payload).eq('id', editing)
+      : await supabase.from(cfg.table).insert(payload);
+    if (res.error) {
+      setError('No se pudo guardar. Revisa los campos.');
+      return;
+    }
+    setValues(blank());
+    setEditing(null);
+    setOpen(false);
+    await load();
+  }
+
+  function edit(r: Row) {
+    const v: Record<string, string> = {};
+    for (const f of cfg.fields) v[f.key] = toInput(f, r[f.key]);
+    setValues(v);
+    setEditing(r.id);
+    setOpen(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function patch(id: string, change: Record<string, unknown>) {
+    setRows((rs) => rs?.map((r) => (r.id === id ? { ...r, ...change } : r)) ?? rs);
+    const { error: err } = await supabase.from(cfg.table).update(change).eq('id', id);
+    if (err) {
+      setError('No se pudo actualizar.');
+      await load();
+    }
+  }
+
+  async function remove(r: Row) {
+    if (!window.confirm(`¿Borrar "${str(r.title)}"? No se puede deshacer.`)) return;
+    const { error: err } = await supabase.from(cfg.table).delete().eq('id', r.id);
+    if (err) setError('No se pudo borrar.');
+    await load();
+  }
+
+  const byKey = new Map(cfg.fields.map((f) => [f.key, f]));
+
+  return (
+    <>
+      <h1 className="h1">{cfg.title}</h1>
+      <p className="lead">{cfg.lead}</p>
+
+      {!open && (
+        <button className="btn pink" onClick={() => setOpen(true)}>
+          {cfg.newLabel}
+        </button>
+      )}
+
+      {open && (
+        <form className="card form" onSubmit={save}>
+          <h2>{editing ? 'Editar' : cfg.newLabel}</h2>
+          {cfg.fields.map((f) => (
+            <label key={f.key}>
+              {f.label}
+              {f.type === 'textarea' ? (
+                <textarea rows={3} value={values[f.key] ?? ''} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} />
+              ) : f.type === 'select' || f.type === 'brand' ? (
+                <select
+                  required={f.required}
+                  value={values[f.key] ?? ''}
+                  onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+                >
+                  {f.type === 'brand' ? (
+                    <>
+                      <option value="">Sin marca</option>
+                      {[...brands].map(([id, n]) => (
+                        <option key={id} value={id}>
+                          {n}
+                        </option>
+                      ))}
+                    </>
+                  ) : (
+                    f.options?.map(([v, l]) => (
+                      <option key={v} value={v}>
+                        {l}
+                      </option>
+                    ))
+                  )}
+                </select>
+              ) : (
+                <input
+                  required={f.required}
+                  type={f.type === 'datetime' ? 'datetime-local' : f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}
+                  step={f.type === 'number' ? '0.01' : undefined}
+                  value={values[f.key] ?? ''}
+                  onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+                />
+              )}
+            </label>
+          ))}
+          <div className="actions">
+            <button className="btn pink">Guardar</button>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => {
+                setOpen(false);
+                setEditing(null);
+                setValues(blank());
+              }}
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+
+      {error && <p className="error" role="alert">{error}</p>}
+      {rows === null && !error && <p className="lead">Cargando…</p>}
+      {rows?.length === 0 && <div className="empty">{cfg.empty}</div>}
+
+      <div className="list">
+        {rows?.map((r) => (
+          <div key={r.id} className="card brand-row">
+            <div>
+              {cfg.doneKey && (
+                <input
+                  type="checkbox"
+                  aria-label="Hecho"
+                  checked={Boolean(r[cfg.doneKey])}
+                  onChange={(e) => void patch(r.id, { [cfg.doneKey as string]: e.target.checked })}
+                />
+              )}{' '}
+              <b>{str(r.title)}</b>
+              {cfg.show.map((k) => {
+                const f = byKey.get(k);
+                const t = f ? display(f, r[k], brands) : str(r[k]);
+                return t ? (
+                  <div key={k} className="muted">
+                    {f?.label}: {t}
+                  </div>
+                ) : null;
+              })}
+            </div>
+            <div className="actions">
+              {cfg.statusKey && cfg.statusOptions && (
+                <select
+                  aria-label="Estado"
+                  value={str(r[cfg.statusKey])}
+                  onChange={(e) => void patch(r.id, { [cfg.statusKey as string]: e.target.value })}
+                >
+                  {cfg.statusOptions.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <button className="btn ghost small" onClick={() => edit(r)}>
+                Editar
+              </button>
+              <button className="btn ghost small" onClick={() => void remove(r)}>
+                Borrar
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

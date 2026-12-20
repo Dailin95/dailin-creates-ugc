@@ -8,6 +8,7 @@ import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
 import { Brands } from './pages/Brands';
 import { More } from './pages/More';
+import { Opportunities, Campaigns, Ideas, CalendarPage } from './pages/Modules';
 
 function Protected({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();
@@ -41,6 +42,10 @@ export function App() {
           >
             <Route index element={<Overview />} />
             <Route path="marcas" element={<Brands />} />
+            <Route path="oportunidades" element={<Opportunities />} />
+            <Route path="campanas" element={<Campaigns />} />
+            <Route path="ideas" element={<Ideas />} />
+            <Route path="calendario" element={<CalendarPage />} />
             <Route path="mas" element={<More />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

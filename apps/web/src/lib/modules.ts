@@ -3,14 +3,14 @@ export type Module = { label: string; group: string; icon: string; to?: string }
 // `to` solo existe cuando el módulo ya funciona de verdad. Sin `to` se muestra como "Pronto".
 export const MODULES: Module[] = [
   { group: 'General', label: 'Inicio', to: '/centro', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z' },
-  { group: 'General', label: 'Calendario editorial', icon: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18' },
+  { group: 'General', label: 'Calendario editorial', to: '/centro/calendario', icon: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18' },
   { group: 'Negocio', label: 'Marcas', to: '/centro/marcas', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
-  { group: 'Negocio', label: 'Oportunidades', icon: 'M22 2 11 13M22 2l-7 20-4-9-9-4z' },
-  { group: 'Negocio', label: 'Campañas', icon: 'M2 7h20v13H2zM16 7V4H8v3' },
+  { group: 'Negocio', label: 'Oportunidades', to: '/centro/oportunidades', icon: 'M22 2 11 13M22 2l-7 20-4-9-9-4z' },
+  { group: 'Negocio', label: 'Campañas', to: '/centro/campanas', icon: 'M2 7h20v13H2zM16 7V4H8v3' },
   { group: 'Negocio', label: 'Contratos', icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6' },
   { group: 'Negocio', label: 'Tarifas', icon: 'M5 2h14v20H5zM8 6h8M8 11h2M14 11h2M8 15h2M14 15h2' },
   { group: 'Negocio', label: 'Ingresos y gastos', icon: 'M3 7h18v13H3zM3 7l2-4h14l2 4M16 13h2' },
-  { group: 'Crear', label: 'Ideas', icon: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z' },
+  { group: 'Crear', label: 'Ideas', to: '/centro/ideas', icon: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z' },
   { group: 'Crear', label: 'Hooks y guiones', icon: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z' },
   { group: 'Crear', label: 'Teleprompter', icon: 'M5 3l14 9-14 9z' },
   { group: 'Crear', label: 'Email Studio', icon: 'M3 5h18v14H3zM3 7l9 6 9-6' },
