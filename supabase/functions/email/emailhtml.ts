@@ -3,6 +3,9 @@
 
 export type Design = {
   logo?: string;
+  logoWidth?: number;
+  logoAlign?: 'left' | 'center';
+  comps?: { path: string; spec: unknown }[];
   hero?: string;
   extras?: string[];
   heroWidth?: number;
@@ -65,9 +68,11 @@ export function renderEmail(d: Draft, url: (path: string) => string): string {
   const text = `margin:0 0 14px;font-family:${sans};font-size:16px;line-height:1.6;color:#1B1B17;`;
   const img = (path: string, w: number, alt: string, center: boolean) =>
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="${center ? 'center' : 'left'}" style="padding:0 0 16px;"><img src="${esc(url(path))}" alt="${esc(alt)}" width="${Math.round((w / 100) * 560)}" style="display:block;width:${w}%;max-width:100%;height:auto;border:0;border-radius:${radius}px;"></td></tr></table>`;
+  const lw = Math.min(400, Math.max(40, g.logoWidth ?? 140));
+  const la = g.logoAlign === 'center' ? 'center' : 'left';
   const logo = g.logo
-    ? `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding:0 0 22px;"><img src="${esc(url(g.logo))}" alt="${esc(d.from_name ?? 'Logo')}" height="44" style="display:block;height:44px;width:auto;border:0;"></td></tr></table>`
-    : `<p style="margin:0 0 22px;font-family:${font};font-size:22px;color:${accent};">${esc(d.from_name ?? '')}</p>`;
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="${la}" style="padding:0 0 22px;"><img src="${esc(url(g.logo))}" alt="${esc(d.from_name ?? 'Logo')}" width="${lw}" style="display:block;width:${lw}px;max-width:100%;height:auto;border:0;"></td></tr></table>`
+    : `<p style="margin:0 0 22px;font-family:${font};font-size:22px;text-align:${la};color:${accent};">${esc(d.from_name ?? '')}</p>`;
   const hero = g.hero ? img(g.hero, heroW, d.brand_name ?? 'Foto', align === 'center') : '';
   const extras = (g.extras ?? []).map((p) => img(p, 100, 'Foto', false)).join('');
   const greeting = d.greeting ? paras(d.greeting, text) : '';

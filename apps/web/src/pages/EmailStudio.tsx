@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { mediaUrl } from '../lib/portfolio';
 import { problems, renderEmail, type Design, type Draft } from '../lib/emailhtml';
+import { Composer, type Spec } from '../components/Composer';
 import './emailstudio.css';
 
 const STATUS: Record<string, string> = {
@@ -47,6 +48,7 @@ export function EmailStudio() {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [imgs, setImgs] = useState<Img[]>([]);
+  const [composing, setComposing] = useState(false);
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [up, setUp] = useState(false);
   const [busy, setBusy] = useState('');
@@ -308,7 +310,7 @@ export function EmailStudio() {
     toast('Versión recuperada');
   }
 
-  async function upload(e: ChangeEvent<HTMLInputElement>) {
+  async function upload(e: ChangeEvent<HTMLInputElement>, asLogo = false) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
     if (!files.length || !uid) return;
@@ -323,11 +325,25 @@ export function EmailStudio() {
         continue;
       }
       const safe = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const { error } = await supabase.storage.from('portfolio').upload(`${uid}/email/${Date.now()}-${safe}`, f, { contentType: f.type });
+      const path = `${uid}/email/${Date.now()}-${safe}`;
+      const { error } = await supabase.storage.from('portfolio').upload(path, f, { contentType: f.type });
       if (error) toast(`${f.name}: no se pudo subir`, 'error');
+      else if (asLogo) editDesign({ logo: path });
     }
     setUp(false);
     void loadImgs(uid);
+  }
+
+  async function saveComposition(blob: Blob, spec: Spec) {
+    if (!d || !uid) return;
+    const path = `${uid}/email/comp-${Date.now()}.jpg`;
+    const { error } = await supabase.storage.from('portfolio').upload(path, blob, { contentType: 'image/jpeg' });
+    if (error) throw new Error('No se pudo guardar la imagen');
+    const comps = [...(d.design?.comps ?? []).filter((c) => c.path !== d.design?.hero), { path, spec }].slice(-20);
+    editDesign({ hero: path, heroWidth: 100, comps });
+    setComposing(false);
+    void loadImgs(uid);
+    toast('Foto guardada en el correo');
   }
 
   async function delImg(i: Img) {
@@ -449,7 +465,25 @@ export function EmailStudio() {
                 {up ? 'Subiendo…' : 'Subir fotos'}
                 <input type="file" accept="image/*" multiple hidden disabled={up || locked} onChange={(e) => void upload(e)} />
               </label>
+              <label className={`btn small${up ? ' busy' : ''}`}>
+                Subir logo
+                <input type="file" accept="image/*" hidden disabled={up || locked} onChange={(e) => void upload(e, true)} />
+              </label>
+              <button type="button" className="btn small" disabled={locked} onClick={() => setComposing(true)}>Foto con capas</button>
             </div>
+            {g.logo && (
+              <>
+                <label>Tamaño del logo: {g.logoWidth ?? 140}px
+                  <input type="range" min={40} max={400} step={10} value={g.logoWidth ?? 140} onChange={(e) => editDesign({ logoWidth: Number(e.target.value) })} />
+                </label>
+                <label>Posición del logo
+                  <select value={g.logoAlign ?? 'left'} onChange={(e) => editDesign({ logoAlign: e.target.value as 'left' | 'center' })}>
+                    <option value="left">Izquierda</option>
+                    <option value="center">Centro</option>
+                  </select>
+                </label>
+              </>
+            )}
             <div className="es-imgs">
               {imgs.length === 0 && <p className="muted">Aún no hay fotos.</p>}
               {imgs.map((i) => (
@@ -542,6 +576,15 @@ export function EmailStudio() {
             </div>
           ))}
         </div>
+      )}
+      {composing && d && (
+        <Composer
+          images={imgs}
+          initial={(d.design?.comps ?? []).find((c) => c.path === d.design?.hero)?.spec as Spec | undefined}
+          urlOf={mediaUrl}
+          onSave={saveComposition}
+          onClose={() => setComposing(false)}
+        />
       )}
     </>
   );
