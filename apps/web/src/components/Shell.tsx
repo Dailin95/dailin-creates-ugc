@@ -5,6 +5,7 @@ import { applyMotion, loadPrefs, pullPrefs } from '../lib/prefs';
 import { ToastProvider } from '../lib/toast';
 import { Palette } from './Palette';
 import { Icon } from './Icon';
+import { RefreshButton } from './RefreshButton';
 import '../motion.css';
 import '../wide.css';
 
@@ -78,7 +79,8 @@ export function Shell() {
   const bar = useRef<HTMLDivElement>(null);
   const gSide = useGlide(side, '.item.active', pathname);
   const gTabs = useGlide(tabs, '.tab.active', pathname);
-  useReveal(content, pathname);
+  const [rev, setRev] = useState(0);
+  useReveal(content, pathname + rev);
 
   // Ajustes de este usuario: movimiento reducido y preferencias guardadas en la nube.
   useEffect(() => {
@@ -108,6 +110,7 @@ export function Shell() {
     <ToastProvider>
       <div className="scroll-bar" ref={bar} aria-hidden="true" />
       <Palette />
+      <RefreshButton onRefresh={() => setRev((r) => r + 1)} />
       <div className="glow" aria-hidden="true">
         <i />
         <i />
@@ -145,7 +148,7 @@ export function Shell() {
           ))}
         </nav>
         <main className="main">
-                    <div className="content page" key={pathname} ref={content}>
+          <div className="content page" key={`${pathname}:${rev}`} ref={content}>
             <Outlet />
           </div>
         </main>
