@@ -73,6 +73,16 @@ export function RecordStudio({ onSaved }: { onSaved: () => void }) {
     }
   }, [project]);
 
+  // Conecta la cámara al <video> cuando el video ya existe en pantalla (antes quedaba negro en iPhone)
+  useEffect(() => {
+    const v = videoRef.current;
+    const stream = streamRef.current;
+    if (camOn && v && stream) {
+      v.srcObject = stream;
+      void v.play().catch(() => undefined);
+    }
+  }, [camOn]);
+
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
@@ -118,13 +128,6 @@ export function RecordStudio({ onSaved }: { onSaved: () => void }) {
       });
       streamRef.current = stream;
       setCamOn(true);
-      requestAnimationFrame(() => {
-        const v = videoRef.current;
-        if (v) {
-          v.srcObject = stream;
-          void v.play();
-        }
-      });
     } catch (e) {
       setError(`No pude abrir la cámara: ${(e as Error).message}. Revisa el permiso de cámara y micrófono del navegador.`);
     }
@@ -303,7 +306,7 @@ export function RecordStudio({ onSaved }: { onSaved: () => void }) {
 
           {camOn && !clip && (
             <div style={{ position: 'relative', borderRadius: 24, overflow: 'hidden', background: '#14110E', aspectRatio: '9 / 16', maxHeight: '70vh', margin: '0 auto' }}>
-              <video ref={videoRef} muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
+              <video ref={videoRef} autoPlay muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
               {current && (
                 <div
                   ref={prompter}
