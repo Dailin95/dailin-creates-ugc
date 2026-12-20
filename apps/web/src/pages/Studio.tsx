@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { planPublish } from '../lib/publishPlan';
+import { SceneProduction, type SceneRow } from './SceneProduction';
 import './studio.css';
 
 type Series = { id: string; name: string; kind: 'ugc' | 'ai_series' | 'social'; description: string | null };
@@ -20,7 +21,7 @@ type Piece = {
   notes: string | null;
   drive_url: string | null;
 };
-type Scene = { id: string; piece_id: string; scene_key: string; title: string | null; sort_order: number; image_path: string | null };
+type Scene = SceneRow;
 type Stage = 'idea' | 'script' | 'shoot' | 'edit' | 'ready' | 'published';
 
 const STAGES: readonly (readonly [Stage, string])[] = [
@@ -80,7 +81,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
     const pieceIds = new Set(myPieces.map((x) => x.id));
     const list = (sc.data as Scene[]).filter((x) => pieceIds.has(x.piece_id));
     setScenes(list);
-    const paths = list.map((x) => x.image_path).filter((x): x is string => Boolean(x));
+    const paths = list.flatMap((x) => [x.image_path, x.clip_path]).filter((x): x is string => Boolean(x));
     if (paths.length) {
       const signed = await supabase.storage.from('studio').createSignedUrls(paths, 3600);
       const map: Record<string, string> = {};
@@ -217,7 +218,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
       <h1 className="h1">{ai ? 'Series IA' : 'Studio'}</h1>
       <p className="lead">
         {ai
-          ? 'Tus series animadas con IA, aparte del resto. Sube las imágenes de cada escena desde su episodio.'
+          ? 'Tus series animadas con IA. Por escena: copia el prompt, genera en Higgsfield, sube el clip y apruébalo.'
           : 'Tus series y piezas, de la idea a publicado. Toca una pieza para editarla.'}
       </p>
       {error && <div className="error">{error}</div>}
@@ -318,6 +319,9 @@ export function Studio({ ai = false }: { ai?: boolean }) {
                   <input type="file" accept="image/*" multiple hidden onChange={(e) => void uploadScenes(e.target.files)} />
                 </label>
                 <p className="muted">Se asignan solas por el nombre (ejemplo: ep01-s03-…). </p>
+                {ai ? (
+                  <SceneProduction scenes={pScenes} urls={urls} onImage={(f, s) => uploadScenes(f, s)} onChange={load} setMsg={setMsg} setError={setError} />
+                ) : (
                 <div className="st-scenes">
                   {pScenes.map((s) => (
                     <div key={s.id} className="st-scene">
@@ -330,6 +334,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
                     </div>
                   ))}
                 </div>
+                )}
               </>
             )}
 

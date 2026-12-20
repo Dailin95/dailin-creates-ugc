@@ -66,3 +66,5 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 - Hecho: menú reordenado: Crear (Ideas, Idea a guion, Guiones, Teleprompter), Producir (Días de grabación, Biblioteca, Edit room, Montaje, Skills de edición), Studio (Series y piezas, Series IA, Portadas, AI Video Lab, Photo Studio), Marca (Portafolio, Media Kit).
 - Hecho: Guiones e Ideas con filtros (idioma o etapa) y buscador. Skills de edición en su propia página (`/centro/skills`), agrupadas por tipo de video (`lib/skillGroups.ts`); el contenido de las skills no se tocó.
 - Verificado: CI (typecheck + build). No verificado: aspecto en pantalla grande real y en iPhone/iPad (probar tras el deploy).
+
+- [x] Series IA: panel de producción por escena (prompts copiables, subida y aprobación de clips). Pendiente: conectar Higgsfield por API (requiere autorización de costo) y unir los clips en el edit room.

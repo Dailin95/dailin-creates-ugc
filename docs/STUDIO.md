@@ -24,3 +24,8 @@ Los datos reales (guiones, marcas, pitches) viven solo en Supabase, nunca en el 
 ## Pendiente
 - Subir las imágenes de las escenas (44 imágenes del respaldo) desde el iPad.
 - Referencias visuales y fotos de portafolio recuperadas: llevarlas a Portafolio.
+
+
+## Producción de Series IA con Higgsfield
+En `/centro/series-ia`, cada escena (`studio_scenes`) guarda su línea de voz (`vo`), si lleva lip-sync, el prompt de imagen (`image_prompt`), el prompt de video (`video_prompt`), el clip generado (`clip_path`, bucket privado `studio`, carpeta `clips/`) y si está aprobado (`clip_ok`). Flujo por escena: imagen → copiar prompt de video → generar en Higgsfield (Kling 3.0, imagen a video, 9:16, 4 s) → subir clip → aprobar. Cuando las 8 escenas están aprobadas, el episodio pasa a Edición. Migración `0007`.
+Higgsfield no está conectado a la app: la generación se hace en su app y gasta sus créditos; aquí solo se guardan prompts y resultados. El nombre exacto del paso de lip-sync no está verificado.
