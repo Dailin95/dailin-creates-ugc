@@ -322,6 +322,19 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
     patchSlide((s) => ({ ...s, layers: [...s.layers, l] }), true);
     setSelId(l.id);
   }
+  /** Ancho (en % del lienzo) para que la foto llene todo el cuadro, o quepa entera. */
+  function fitW(fileId: string, mode: 'cover' | 'contain'): number {
+    const im = imgs.current.get(fileId);
+    if (!im) return 100;
+    const kc = Math.max(W / im.naturalWidth, H / im.naturalHeight);
+    const kn = Math.min(W / im.naturalWidth, H / im.naturalHeight);
+    return ((im.naturalWidth * (mode === 'cover' ? kc : kn)) / W) * 100;
+  }
+  async function addPhoto(fileId: string) {
+    await loadImg(fileId);
+    const first = !slide.layers.some((l) => l.type === 'img');
+    addLayer({ ...newImg(fileId), w: first ? fitW(fileId, 'cover') : Math.min(70, fitW(fileId, 'contain')) });
+  }
   function moveLayer(id: string, dir: -1 | 1) {
     patchSlide((s) => {
       const i = s.layers.findIndex((l) => l.id === id);
@@ -753,10 +766,12 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
               <label>Tamaño<input type="range" min={5} max={250} step={1} value={sel.w} onChange={(e) => patchLayer(sel.id, { w: Number(e.target.value) })} /></label>
               <label>Transparencia<input type="range" min={0.1} max={1} step={0.05} value={sel.opacity} onChange={(e) => patchLayer(sel.id, { opacity: Number(e.target.value) })} /></label>
               <div className="actions" style={{ flexWrap: 'wrap' }}>
+                <button className="btn ghost small" onClick={() => patchLayer(sel.id, { w: fitW(sel.fileId, 'cover'), x: 50, y: 50 })}>Llenar el cuadro</button>
+                <button className="btn ghost small" onClick={() => patchLayer(sel.id, { w: fitW(sel.fileId, 'contain'), x: 50, y: 50 })}>Que quepa entera</button>
                 <button className={chip(sel.flip)} onClick={() => patchLayer(sel.id, { flip: !sel.flip })}>Voltear</button>
                 <button className="btn ghost small" onClick={() => patchSlide((s) => ({ ...s, bg: { ...s.bg, kind: 'img', fileId: sel.origId } }))}>Usar de fondo</button>
               </div>
-              <h2 style={{ marginTop: 14 }}>Quitar fondo</h2>
+              <h2 style={{ marginTop: 14 }}>Texto detrás de ti / quitar fondo</h2>
               <div className="actions" style={{ flexWrap: 'wrap' }}>
                 <button className="btn pink small" disabled={!!busy} onClick={() => void removePerson(sel, true)}>Texto detrás de mí</button>
                 <button className="btn ghost small" disabled={!!busy} onClick={() => void removePerson(sel, false)}>Quitar fondo (persona)</button>
@@ -787,7 +802,7 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
             <div key={f.id} style={{ border: '1px solid #ddd6c6', borderRadius: 14, padding: 6, background: 'repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 50% / 16px 16px' }}>
               {thumbs[f.id] && <img src={thumbs[f.id]} alt={f.name} style={{ width: '100%', aspectRatio: '1', objectFit: 'contain', borderRadius: 8 }} />}
               <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
-                <button className="btn dark small" style={{ minHeight: 36, padding: '0 8px' }} onClick={() => addLayer(newImg(f.id))}>Agregar</button>
+                <button className="btn dark small" style={{ minHeight: 36, padding: '0 8px' }} onClick={() => void addPhoto(f.id)}>Agregar</button>
                 <button className="btn ghost small" style={{ minHeight: 36, padding: '0 8px' }} onClick={() => patchBg({ kind: 'img', fileId: f.id })}>De fondo</button>
                 <button className="btn ghost small" style={{ minHeight: 36, padding: '0 8px' }} onClick={() => void removeFile(f.id)}>Borrar</button>
               </div>
