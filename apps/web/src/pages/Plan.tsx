@@ -99,6 +99,26 @@ export function Plan() {
     await load();
   }
 
+  async function moveTo(it: Item, day: string) {
+    const { error } = await supabase.from('plan_items').update({ day }).eq('id', it.id);
+    if (error) setMsg('No se pudo mover.');
+    await load();
+  }
+
+  async function addOwn(day: string) {
+    const title = window.prompt('¿Qué quieres agregar a este día?');
+    if (!title || !title.trim()) return;
+    const { error } = await supabase.from('plan_items').insert({ piece_id: null, day, kind: 'aplicar', title: title.trim() });
+    if (error) setMsg('No se pudo agregar.');
+    await load();
+  }
+
+  async function removeItem(it: Item) {
+    const { error } = await supabase.from('plan_items').delete().eq('id', it.id);
+    if (error) setMsg('No se pudo quitar.');
+    await load();
+  }
+
   async function clear() {
     if (!window.confirm('¿Vaciar el plan de los próximos días? Las piezas no se borran.')) return;
     const { error } = await supabase.from('plan_items').delete().gte('day', iso(new Date()));
@@ -106,6 +126,12 @@ export function Plan() {
     await load();
   }
 
+  const next7 = Array.from({ length: 7 }, (_, d) => {
+    const x = new Date();
+    x.setDate(x.getDate() + d);
+    return iso(x);
+  });
+  const todayKey = iso(new Date());
   const total = items.length;
   const hechos = items.filter(isDone).length;
 
@@ -125,14 +151,20 @@ export function Plan() {
         )}
       </div>
       {total > 0 && (
-        <p className="muted">
-          {hechos} de {total} hechos
-        </p>
+        <div className="pl-progress" aria-label={`${hechos} de ${total} hechos`}>
+          <div style={{ width: `${Math.round((hechos / total) * 100)}%` }} />
+          <small>
+            {hechos} de {total} hechos
+          </small>
+        </div>
       )}
       {loaded && items.length === 0 && <div className="empty">Aún no hay plan. Toca «Armar mi semana»: pone hasta {PER_DAY} piezas por día, primero las que ya tienen guion.</div>}
       {days.map(([day, list]) => (
         <section key={day} className="card pl-day">
-          <h2>{label(day)}</h2>
+          <h2>
+            {label(day)}
+            {day === todayKey && <span className="pl-today">Hoy</span>}
+          </h2>
           {list.map((it) => {
             const done = isDone(it);
             const sc = it.kind === 'grabar' ? scriptOf(it.title) : undefined;
@@ -146,6 +178,18 @@ export function Plan() {
                     {it.kind === 'grabar' && !sc && <small> · sin guion</small>}
                   </span>
                 </label>
+                <div className="pl-tools">
+                  <select value={it.day} onChange={(e) => void moveTo(it, e.target.value)} aria-label="Mover a otro día">
+                    {next7.map((d) => (
+                      <option key={d} value={d}>
+                        {label(d)}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className="btn ghost small" onClick={() => void removeItem(it)}>
+                    Quitar
+                  </button>
+                </div>
                 {tip && !done && (
                   <div className="pl-tip">
                     <p><b>Ropa ({tip.tipo}):</b> {tip.ropa}</p>
@@ -165,6 +209,9 @@ export function Plan() {
               </div>
             );
           })}
+          <button type="button" className="btn ghost small" onClick={() => void addOwn(day)}>
+            + Agregar a este día
+          </button>
         </section>
       ))}
     </>

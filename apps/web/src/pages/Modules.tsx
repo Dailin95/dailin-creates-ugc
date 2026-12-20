@@ -1,4 +1,6 @@
 import { CrudPage, type CrudConfig } from '../components/CrudPage';
+import { MoneySummary } from '../components/MoneySummary';
+import { IdeasBoard } from '../components/IdeasBoard';
 
 const CUR = [['USD', 'USD'], ['EUR', 'EUR'], ['MXN', 'MXN']] as const;
 
@@ -123,7 +125,7 @@ const money: CrudConfig = {
 
 export const Contracts = () => <CrudPage cfg={contracts} />;
 export const Rates = () => <CrudPage cfg={rates} />;
-export const Money = () => <CrudPage cfg={money} />;
+export const Money = () => <CrudPage cfg={money} top={<MoneySummary />} />;
 export const Opportunities = () => <CrudPage cfg={opportunities} />;
 export const Campaigns = () => <CrudPage cfg={campaigns} />;
-export const Ideas = () => <CrudPage cfg={ideas} />;
+export const Ideas = () => <CrudPage cfg={ideas} top={<IdeasBoard />} />;

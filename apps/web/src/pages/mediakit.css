@@ -12,3 +12,8 @@
   .mk-preview{position:absolute;left:0;top:0;width:100%;max-width:none;border:0;border-radius:0}
 }
 .mk-h{font-family:Fraunces,serif;font-weight:500;font-size:22px;margin:20px 0 10px}
+.mk-media{display:grid;gap:10px}
+.mk-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+.mk-thumbs figure{margin:0;display:grid;gap:6px}
+.mk-thumbs img,.mk-thumbs video,.mk-gallery img,.mk-gallery video{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:rgba(0,0,0,.06)}
+.mk-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:14px 0}

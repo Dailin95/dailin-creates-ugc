@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import type { ReactNode } from 'react';
 import { supabase } from '../lib/supabase';
 
 export type Field = {
@@ -65,7 +66,7 @@ function display(f: Field, v: unknown, brands: Map<string, string>): string {
   return str(v);
 }
 
-export function CrudPage({ cfg }: { cfg: CrudConfig }) {
+export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [brands, setBrands] = useState<Map<string, string>>(new Map());
   const [error, setError] = useState<string | null>(null);
@@ -158,6 +159,7 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
     <>
       <h1 className="h1">{cfg.title}</h1>
       <p className="lead">{cfg.lead}</p>
+      {top}
 
       {!open && (
         <button className="btn pink" onClick={() => setOpen(true)}>

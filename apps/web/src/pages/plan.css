@@ -6,3 +6,9 @@
 .pl-check input{width:24px;height:24px;margin-top:2px;flex:none}
 .pl-tip{margin:6px 0 0 36px;font-size:14px;line-height:1.45;color:var(--ink2)}
 .pl-tip p{margin:0 0 6px}
+.pl-progress{position:relative;height:28px;border-radius:14px;background:rgba(0,0,0,.07);overflow:hidden;margin:10px 0}
+.pl-progress div{position:absolute;inset:0 auto 0 0;background:var(--pink)}
+.pl-progress small{position:relative;display:block;line-height:28px;padding:0 12px;font-weight:600}
+.pl-today{margin-left:8px;padding:3px 10px;border-radius:999px;background:var(--pink);font-size:12px;text-transform:none}
+.pl-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 0 36px}
+.pl-tools select{min-height:44px;border-radius:12px;border:1px solid var(--line);padding:0 10px;background:#fff;font:inherit;text-transform:capitalize}

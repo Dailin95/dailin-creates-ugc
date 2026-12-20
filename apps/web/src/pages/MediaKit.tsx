@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import './mediakit.css';
@@ -14,9 +14,10 @@ type Kit = {
   email: string;
   instagram: string;
   tiktok: string;
+  media: string[];
 };
 
-const EMPTY: Kit = { intro: '', niches: '', services: '', languages: '', audience: '', rates: '', email: '', instagram: '', tiktok: '' };
+const EMPTY: Kit = { intro: '', niches: '', services: '', languages: '', audience: '', rates: '', email: '', instagram: '', tiktok: '', media: [] };
 
 const T: Record<Lang, Record<string, string>> = {
   es: { kit: 'Media kit', niches: 'Nichos', services: 'Servicios', languages: 'Idiomas', audience: 'Audiencia', rates: 'Tarifas', contact: 'Contacto' },
@@ -35,6 +36,10 @@ const SUGGEST: Record<Lang, Partial<Kit>> = {
     languages: 'Spanish (native) · English'
   }
 };
+
+const MAX_MB = 50;
+const pubUrl = (path: string) => supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
+const isVideo = (path: string) => /\.(mp4|mov|m4v|webm)$/i.test(path);
 
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
 
@@ -77,6 +82,42 @@ export function MediaKit() {
   }, [lang, load]);
 
   const up = (p: Partial<Kit>) => setKit((k) => ({ ...k, ...p }));
+  const [uploading, setUploading] = useState(false);
+
+  async function addMedia(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return toast('Sesión vencida. Entra de nuevo.', 'error');
+    setUploading(true);
+    const added: string[] = [];
+    for (const file of files) {
+      if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
+        toast(`${file.name}: solo foto o video`, 'error');
+        continue;
+      }
+      if (file.size > MAX_MB * 1024 * 1024) {
+        toast(`${file.name} pesa más de ${MAX_MB} MB. Expórtalo más liviano e inténtalo otra vez.`, 'error');
+        continue;
+      }
+      const path = `${u.user.id}/mediakit/${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`;
+      const r = await supabase.storage.from('portfolio').upload(path, file, { contentType: file.type, upsert: false });
+      if (r.error) toast(`No se pudo subir ${file.name}`, 'error');
+      else added.push(path);
+    }
+    setUploading(false);
+    if (added.length) {
+      setKit((k) => ({ ...k, media: [...(k.media ?? []), ...added] }));
+      toast('Subido. Toca Guardar para dejarlo en tu media kit.');
+    }
+  }
+
+  async function removeMedia(path: string) {
+    if (!window.confirm('¿Quitar este archivo del media kit?')) return;
+    setKit((k) => ({ ...k, media: (k.media ?? []).filter((m) => m !== path) }));
+    await supabase.storage.from('portfolio').remove([path]);
+    toast('Quitado. Toca Guardar para confirmar.');
+  }
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -185,6 +226,23 @@ export function MediaKit() {
             TikTok
             <input value={kit.tiktok} onChange={(e) => up({ tiktok: e.target.value })} placeholder="@usuario" />
           </label>
+          <div className="mk-media">
+            <b>Fotos y videos</b>
+            <div className="mk-thumbs">
+              {(kit.media ?? []).map((m) => (
+                <figure key={m}>
+                  {isVideo(m) ? <video src={pubUrl(m)} muted playsInline preload="metadata" /> : <img src={pubUrl(m)} alt="" />}
+                  <button type="button" className="btn ghost small" onClick={() => void removeMedia(m)}>
+                    Quitar
+                  </button>
+                </figure>
+              ))}
+            </div>
+            <label className={`btn ghost small${uploading ? ' busy' : ''}`}>
+              {uploading ? 'Subiendo…' : 'Subir foto o video'}
+              <input type="file" accept="image/*,video/*" multiple hidden disabled={uploading} onChange={(e) => void addMedia(e)} />
+            </label>
+          </div>
           <div className="actions" style={{ flexWrap: 'wrap' }}>
             <button className={`btn pink${busy ? ' busy' : ''}`}>Guardar</button>
             <button type="button" className="btn ghost" onClick={() => void copy()}>
@@ -207,6 +265,11 @@ export function MediaKit() {
         <Block h={t.languages} body={kit.languages} />
         <Block h={t.audience} body={kit.audience} />
         <Block h={t.rates} body={kit.rates} />
+        {(kit.media ?? []).length > 0 && (
+          <div className="mk-gallery">
+            {(kit.media ?? []).map((m) => (isVideo(m) ? <video key={m} src={pubUrl(m)} controls playsInline preload="metadata" /> : <img key={m} src={pubUrl(m)} alt="" />))}
+          </div>
+        )}
         <Block h={t.contact} body={[kit.email, kit.instagram && `Instagram ${kit.instagram}`, kit.tiktok && `TikTok ${kit.tiktok}`].filter(Boolean).join('\n')} />
       </article>
     </>

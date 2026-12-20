@@ -1,0 +1,12 @@
+.sm-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin:14px 0}
+.sm-card{padding:16px;display:grid;gap:6px}
+.sm-card h3{margin:0;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sm-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:16px}
+.sm-row b{font-size:20px}
+.sm-card small{color:var(--muted)}
+.ib{margin:18px 0}
+.ib-g{padding:0 16px 14px;margin-top:10px}
+.ib-g summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
+.ib-g summary small{color:var(--muted);font-weight:400}
+.ib-i{border-top:1px solid var(--line);padding:8px 0}
+.ib-i p{margin:2px 0 0;font-size:14px;color:var(--ink2)}
