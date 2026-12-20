@@ -24,7 +24,7 @@ Dueña y única usuaria: Dailin. Idioma de la UI: español (con soporte EN para 
 - **Documentar.** Cada cambio relevante actualiza `docs/` y la sección “Estado actual” de este archivo.
 
 ## 3. Stack (ver `docs/DECISIONS.md` para el porqué)
-- Frontend: **JS nativo (ES modules) sin paso de build ni dependencias npm** (ADR-006), PWA con service worker propio, enrutado por hash. `supabase-js` se carga desde esm.sh en tiempo de ejecución.
+- Frontend: **Vite + React + TypeScript** (reescrito sobre la v0.1 en JS nativo; ADR-006 queda obsoleto hasta actualizarlo), PWA táctil. `supabase-js` como dependencia npm. Los archivos viejos de la v0.1 en JS (`app.js`, `crud.js`, `modules.js`, `views/`) siguen en `apps/web/src` pendientes de limpieza.
 - Backend: Supabase (Postgres + Auth + Storage + Edge Functions) con RLS.
 - Estado/sync: TanStack Query + cola offline (IndexedDB) + autoguardado con debounce.
 - Video/foto: ffmpeg.wasm y Canvas/WebCodecs en el navegador; render pesado vía worker opcional (pendiente de aprobar, ver ROADMAP).
@@ -63,8 +63,10 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [x] Supabase: esquema v1 + `0002` (lectura pública de portadas publicadas), RLS en todo, advisors sin hallazgos críticos.
 - [x] 13 Skills importados al repo.
 - [x] App v0.1 (`apps/web`): login (código por correo o contraseña), Overview, Brand CRM (+contactos, conversaciones), oportunidades, campañas (+entregables), contratos, ideas, guiones, teleprompter, calendario, plantillas y borradores de email, ingresos y gastos, calculadora de tarifas, recursos, biblioteca de Skills (importa desde el repo), automatizaciones (registro), ajustes, editor de portfolio y portfolio público.
-- [ ] Video/Foto Studio y AI Lab: marcados “Próximamente” (fase 4).
-- [ ] Make nuevo, carpeta Drive, dominio `ugc.thelaunchera.com`.
+- [x] Studio: series y piezas por etapa (`/centro/studio`), Series IA aparte (`/centro/series-ia`, 24 escenas con subida de imagen), biblioteca de material con Drive, transcripción en el dispositivo (Whisper) y edit room. Ver `docs/STUDIO.md`. Migraciones `0002` (x2) y `0003` aplicadas.
+- [ ] Subir las 44 imágenes del respaldo (escenas IA y portafolio) desde el iPad; conectar redes; AI Video Lab y Photo Studio: “Próximamente”.
+- [x] Dominio `creates.thelaunchera.com` funcionando; carpeta Drive del proyecto creada (01 Material, 02 Series IA, 03 Portafolio).
+- [ ] Make nuevo.
 - [ ] Pendiente de verificar por Dailin: Supabase → Auth → desactivar registro público; plantilla de correo con código `{{ .Token }}`.
 - Pruebas: `npm test` (build) y prueba de interfaz con navegador y Supabase simulado (`tests/ui_test.py`).
 
