@@ -17,6 +17,7 @@ type Piece = {
   duration: string | null;
   status: Stage;
   notes: string | null;
+  drive_url: string | null;
 };
 type Scene = { id: string; piece_id: string; scene_key: string; title: string | null; sort_order: number; image_path: string | null };
 type Stage = 'idea' | 'script' | 'shoot' | 'edit' | 'ready' | 'published';
@@ -300,6 +301,12 @@ export function Studio({ ai = false }: { ai?: boolean }) {
                 </button>
               ))}
             </div>
+
+            {p.drive_url && (
+              <a className="btn ghost small" href={p.drive_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                Abrir carpeta en Drive
+              </a>
+            )}
 
             {pScenes.length > 0 && (
               <>
