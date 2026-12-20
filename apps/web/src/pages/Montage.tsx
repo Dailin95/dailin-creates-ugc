@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { connectDrive, downloadDriveFile, driveConnected } from '../lib/drive';
 import type { Transcript } from '../lib/transcribe';
@@ -7,7 +7,9 @@ import { autoSegments, stamp, type Seg } from '../lib/segments';
 import { loadPrefs, pushPrefs } from '../lib/prefs';
 import { useToast } from '../lib/toast';
 import { autoEdit, drawHeadline, montageTime, type Check } from '../lib/autoedit';
-import { DEFAULT_STYLE, FONT_LABELS, FORMATS, PRESETS, drawCaption, loadStyle, saveStyle, type SubStyle } from '../lib/substyle';
+import { CUSTOM_FONTS, DEFAULT_STYLE, FONT_LABELS, FORMATS, PRESETS, drawCaption, loadStyle, registerCustomFont, saveStyle, type SubStyle } from '../lib/substyle';
+import { VideoCutout } from '../lib/segment';
+import { deleteFile, listFiles, putFile } from '../lib/mediastore';
 
 type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; transcript: Transcript | null };
 type Item = { asset: Asset; url: string; segs: Seg[] };
@@ -50,6 +52,55 @@ export function Montage() {
   fmtRef.current = fmt;
   fitRef.current = fit;
   headlineRef.current = headline;
+
+  // Letras que subiste (se guardan en este dispositivo) y recorte de persona para el texto detrás de ti.
+  const [fontTick, setFontTick] = useState(0);
+  const [moveText, setMoveText] = useState(false);
+  const [cutMsg, setCutMsg] = useState('');
+  const cutout = useRef<VideoCutout | null>(null);
+  useEffect(() => {
+    void listFiles('font').then(async (fs) => {
+      for (const f of fs) await registerCustomFont(f.id, f.name, f.blob).catch(() => undefined);
+      setFontTick((n) => n + 1);
+    });
+  }, []);
+  useEffect(() => {
+    if (style.layer !== 'behind' || cutout.current) return;
+    const c = new VideoCutout();
+    cutout.current = c;
+    setCutMsg('Preparando el recorte de tu figura (la primera vez baja un archivo pequeño)…');
+    void c.init().then(() => {
+      if (c.failed) {
+        cutout.current = null;
+        setCutMsg('No se pudo preparar el recorte. Revisa tu internet y vuelve a elegir «Detrás de mí».');
+      } else setCutMsg('Listo: el texto va detrás de ti.');
+    });
+  }, [style.layer]);
+  async function addFont(file: File) {
+    try {
+      const f = await putFile('font', file.name.replace(/\.[^.]+$/, ''), file);
+      await registerCustomFont(f.id, f.name, f.blob);
+      up({ font: `custom:${f.id}` });
+      setFontTick((n) => n + 1);
+      toast('Letra agregada.');
+    } catch {
+      toast('Ese archivo de letra no se pudo leer. Usa .ttf, .otf o .woff.');
+    }
+  }
+  async function removeFont(key: string) {
+    const id = key.replace('custom:', '');
+    await deleteFile(id).catch(() => undefined);
+    delete CUSTOM_FONTS[key];
+    if (style.font === key) up({ font: 'moderna' });
+    setFontTick((n) => n + 1);
+  }
+  function dragText(e: RPointerEvent<HTMLCanvasElement>) {
+    if (!moveText || (e.type === 'pointermove' && e.buttons === 0)) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = Math.min(95, Math.max(5, ((e.clientX - r.left) / r.width) * 100));
+    const y = Math.min(96, Math.max(4, ((e.clientY - r.top) / r.height) * 100));
+    up({ x: Math.round(x), y: Math.round(y) });
+  }
 
   useEffect(() => {
     void supabase
@@ -191,6 +242,7 @@ export function Montage() {
     }
     g.fillStyle = '#0b0b0b';
     g.fillRect(0, 0, W, H);
+    let vr: { x: number; y: number; w: number; h: number } | null = null;
     if (v.videoWidth) {
       const sx = W / v.videoWidth;
       const sy = H / v.videoHeight;
@@ -198,12 +250,17 @@ export function Montage() {
       const w = v.videoWidth * sc;
       const h = v.videoHeight * sc;
       g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h);
+      vr = { x: (W - w) / 2, y: (H - h) / 2, w, h };
     }
     const it = itemsRef.current[idx.current];
     if (it) {
       const t = v.currentTime;
       const seg = it.segs.find((s) => s.keep && t >= s.start && t < s.end);
       if (seg) drawCaption(g, styleRef.current, seg, t, W, H);
+      if (seg && styleRef.current.layer === 'behind' && cutout.current && vr) {
+        const person = cutout.current.frame(v, W, H, vr.x, vr.y, vr.w, vr.h);
+        if (person) g.drawImage(person, 0, 0);
+      }
       if (headlineRef.current.trim()) drawHeadline(g, headlineRef.current, montageTime(itemsRef.current, idx.current, t), W, H);
     }
   }
@@ -451,7 +508,15 @@ export function Montage() {
 
           <div className="card sticky-preview" style={{ padding: 12 }}>
             <div style={{ display: 'flex', justifyContent: 'center' }}>
-              <canvas ref={canvas} style={{ maxWidth: '100%', maxHeight: 'min(40vh, 460px)', borderRadius: 14, background: '#000' }} />
+              <canvas
+                ref={canvas}
+                onPointerDown={(e) => {
+                  if (moveText) e.currentTarget.setPointerCapture(e.pointerId);
+                  dragText(e);
+                }}
+                onPointerMove={dragText}
+                style={{ maxWidth: '100%', maxHeight: 'min(40vh, 460px)', borderRadius: 14, background: '#000', touchAction: moveText ? 'none' : 'auto', outline: moveText ? '3px solid #e6247c' : 'none' }}
+              />
             </div>
             <video ref={video} playsInline preload="auto" style={{ position: 'absolute', width: 2, height: 2, opacity: 0, pointerEvents: 'none' }} />
             <p className="muted">Montaje total: {fmtDur(total)} · {items.length} clips</p>
@@ -511,8 +576,24 @@ export function Montage() {
                     {v}
                   </option>
                 ))}
+                {Object.entries(CUSTOM_FONTS).map(([k, v]) => (
+                  <option key={k} value={k} data-t={fontTick}>
+                    Mía: {v.label}
+                  </option>
+                ))}
               </select>
             </label>
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              <label className="btn ghost small" style={{ cursor: 'pointer' }}>
+                Subir mi letra
+                <input type="file" accept=".ttf,.otf,.woff,.woff2,font/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void addFont(f); e.target.value = ''; }} />
+              </label>
+              {style.font.startsWith('custom:') && (
+                <button className="btn ghost small" onClick={() => void removeFont(style.font)}>
+                  Quitar esta letra
+                </button>
+              )}
+            </div>
             <label>
               Tamaño
               <input type="range" min={3} max={10} step={0.2} value={style.size} onChange={(e) => up({ size: Number(e.target.value) })} />
@@ -523,19 +604,30 @@ export function Montage() {
             </label>
             <label>
               Capa
-              <select value="delante" onChange={() => undefined}>
-                <option value="delante">Delante de mí</option>
-                <option value="detras" disabled>
-                  Detrás de mí (próximamente)
-                </option>
+              <select value={style.layer} onChange={(e) => up({ layer: e.target.value as SubStyle['layer'] })}>
+                <option value="front">Delante de mí</option>
+                <option value="behind">Detrás de mí</option>
               </select>
             </label>
+            {style.layer === 'behind' && cutMsg && <p className="muted">{cutMsg} Funciona mejor con una sola persona al frente. Si el celular va lento, prueba primero con un clip corto.</p>}
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              <button className={chip(moveText)} onClick={() => setMoveText((m) => !m)}>
+                {moveText ? 'Listo, dejar de mover' : 'Mover texto con el dedo'}
+              </button>
+              <button className="btn ghost small" onClick={() => up({ x: 50 })}>
+                Centrar
+              </button>
+            </div>
+            {moveText && <p className="muted">Arrastra sobre el cuadro de arriba: el texto va donde pongas el dedo.</p>}
             <label>
               Efecto
               <select value={style.effect} onChange={(e) => up({ effect: e.target.value as SubStyle['effect'] })}>
                 <option value="none">Ninguno</option>
                 <option value="pop">Pop (aparece con rebote)</option>
                 <option value="karaoke">Karaoke (palabra por palabra)</option>
+                <option value="fade">Aparece suave</option>
+                <option value="type">Máquina (palabra a palabra)</option>
+                <option value="marker">Marcador (resalta la palabra)</option>
               </select>
             </label>
             <div className="row">
@@ -554,6 +646,7 @@ export function Montage() {
                 <option value="none">Sin fondo</option>
                 <option value="pill">Burbuja</option>
                 <option value="bar">Barra de lado a lado</option>
+                <option value="box">Caja recta</option>
               </select>
             </label>
             {style.bgMode !== 'none' && (

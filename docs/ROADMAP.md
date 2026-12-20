@@ -51,3 +51,11 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 
 ## Notas técnicas
 - Hay dos migraciones con prefijo `0002_` (`0002_footage_library.sql` y `0002_public_portfolio_media.sql`). Ambas ya están aplicadas y no se renombran para no romper el historial. Desde `0003` la numeración es única; la siguiente migración usa `0005`.
+
+## Portadas y carruseles + subtítulos (dic 2026)
+- Hecho: `/centro/portadas` (Cover Studio y Carrusel Studio): capas de texto y fotos, fondo de color, degradado o foto propia, arrastrar y pellizcar con el dedo, deshacer, exportar PNG (9:16, 4:5, 1:1; hoja de compartir en iPhone).
+- Hecho: quitar fondo en el dispositivo (personas con MediaPipe cargado de jsDelivr; fondo liso por color), «Texto detrás de mí» en fotos.
+- Hecho: Montaje con 18 letras, 3 efectos nuevos, caja recta, subir tu propia letra, mover el texto con el dedo y «Detrás de mí» sobre el video.
+- Límite: fotos, letras y diseños de Portadas viven en este dispositivo (IndexedDB y localStorage); no se sincronizan entre iPhone y iPad. Próximo: subirlos a Supabase Storage (bucket privado + RLS).
+- Límite: el recorte automático detecta personas; objetos en fondos complejos no. «Texto detrás de mí» en video depende de la velocidad del teléfono y no está probado con clips largos.
+- Pendiente: borrador de recorte con pincel, plantillas de portada, subir elementos a Drive.

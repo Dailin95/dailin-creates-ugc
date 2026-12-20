@@ -14,6 +14,7 @@ import { PortfolioAdmin } from './pages/PortfolioAdmin';
 import { Library } from './pages/Library';
 import { EditRoom } from './pages/EditRoom';
 import { Montage } from './pages/Montage';
+import { DesignStudio } from './pages/DesignStudio';
 import { Studio } from './pages/Studio';
 import { Settings } from './pages/Settings';
 import { Resources } from './pages/Resources';
@@ -70,6 +71,7 @@ export function App() {
             <Route path="biblioteca" element={<Library />} />
             <Route path="edicion" element={<EditRoom />} />
             <Route path="montaje" element={<Montage />} />
+            <Route path="portadas" element={<DesignStudio />} />
             <Route path="studio" element={<Studio />} />
             <Route path="series-ia" element={<Studio ai />} />
             <Route path="ajustes" element={<Settings />} />
