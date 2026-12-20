@@ -26,12 +26,12 @@ const T: Record<Lang, Record<string, string>> = {
 
 const SUGGEST: Record<Lang, Partial<Kit>> = {
   es: {
-    niches: 'Perfumes\nSkincare\nTech y planners',
+    niches: 'Skincare y belleza\nBienestar y fitness\nTech y apps\nPerfumes',
     services: 'Videos UGC verticales para Reels y TikTok\nGuion, edición y subtítulos\nVersión en inglés',
     languages: 'Español (principal) · Inglés'
   },
   en: {
-    niches: 'Fragrance\nSkincare\nTech and planners',
+    niches: 'Skincare & beauty\nWellness & fitness\nTech & apps\nFragrance',
     services: 'Vertical UGC videos for Reels and TikTok\nScript, editing and captions\nSpanish and English versions',
     languages: 'Spanish (native) · English'
   }

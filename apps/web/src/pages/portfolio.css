@@ -124,3 +124,8 @@
 .pfx-alt{margin:26px 0 0!important;font-size:15px;opacity:.85}
 .pfx-alt .mail{margin-top:0;font-size:inherit}
 .pfx-link{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px}
+/* Botón de idioma */
+.pfx-navr{display:flex;align-items:center;gap:10px}
+.pfx-lang{display:inline-flex;padding:3px;border-radius:999px;border:1.5px solid currentColor}
+.pfx-lang button{min-width:40px;min-height:36px;border:0;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:800;letter-spacing:.04em;cursor:pointer}
+.pfx-lang button.on{background:#14110E;color:#F9F7F2}

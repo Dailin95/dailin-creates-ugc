@@ -23,7 +23,8 @@ const opportunities: CrudConfig = {
     { key: 'currency', label: 'Moneda', type: 'select', options: CUR, defaultValue: 'USD', required: true },
     { key: 'notes', label: 'Notas', type: 'textarea' }
   ],
-  show: ['brand_id', 'source', 'url', 'deadline', 'offered_rate', 'notes']
+  show: ['brand_id', 'source', 'url', 'deadline', 'offered_rate', 'notes'],
+  links: (r) => [{ label: 'Cotizar', to: `/centro/documentos?nuevo=quote&opp=${r.id}` }]
 };
 
 const campaigns: CrudConfig = {
@@ -44,7 +45,11 @@ const campaigns: CrudConfig = {
     { key: 'fee', label: 'Pago acordado', type: 'number' },
     { key: 'currency', label: 'Moneda', type: 'select', options: CUR, defaultValue: 'USD', required: true }
   ],
-  show: ['brand_id', 'starts_on', 'due_on', 'fee', 'brief']
+  show: ['brand_id', 'starts_on', 'due_on', 'fee', 'brief'],
+  links: (r) => [
+    { label: 'Contrato', to: `/centro/documentos?nuevo=contract&camp=${r.id}` },
+    { label: 'Factura', to: `/centro/documentos?nuevo=invoice&camp=${r.id}` }
+  ]
 };
 
 const ideas: CrudConfig = {

@@ -11,17 +11,42 @@ export type Content = {
   packages: Pack[];
   process: string[];
   faq: Faq[];
+  en: ContentEn;
 };
+/** Versión en inglés de los textos del portafolio. Lo vacío cae al español. */
+export type ContentEn = {
+  headline: string;
+  bio: string;
+  kicker: string;
+  specialties: string[];
+  formats: string[];
+  services: string[];
+  packages: Pack[];
+  process: string[];
+  faq: Faq[];
+};
+export const EMPTY_EN: ContentEn = { headline: '', bio: '', kicker: '', specialties: [], formats: [], services: [], packages: [], process: [], faq: [] };
 export type Socials = { instagram?: string; tiktok?: string };
 
-export const EMPTY_CONTENT: Content = { kicker: '', portrait: '', specialties: [], formats: [], services: [], packages: [], process: [], faq: [] };
+export const EMPTY_CONTENT: Content = { kicker: '', portrait: '', specialties: [], formats: [], services: [], packages: [], process: [], faq: [], en: EMPTY_EN };
 
 export const lines = (s: string): string[] => s.split('\n').map((x) => x.trim()).filter(Boolean);
 
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const packs = (v: unknown): Pack[] =>
+  Array.isArray(v) ? v.filter((x): x is Pack => !!x && typeof (x as Pack).name === 'string').map((x) => ({ name: x.name, text: typeof x.text === 'string' ? x.text : '' })) : [];
+const faqs = (v: unknown): Faq[] =>
+  Array.isArray(v) ? v.filter((x): x is Faq => !!x && typeof (x as Faq).q === 'string' && typeof (x as Faq).a === 'string').map((x) => ({ q: x.q, a: x.a })) : [];
+
+function readEn(v: unknown): ContentEn {
+  if (!v || typeof v !== 'object') return { ...EMPTY_EN };
+  const o = v as Record<string, unknown>;
+  return { headline: str(o.headline), bio: str(o.bio), kicker: str(o.kicker), specialties: strs(o.specialties), formats: strs(o.formats), services: strs(o.services), packages: packs(o.packages), process: strs(o.process), faq: faqs(o.faq) };
+}
 
 export function readContent(sections: unknown): Content {
-  const out: Content = { ...EMPTY_CONTENT };
+  const out: Content = { ...EMPTY_CONTENT, en: { ...EMPTY_EN } };
   if (!Array.isArray(sections)) return out;
   for (const raw of sections) {
     if (!raw || typeof raw !== 'object') continue;
@@ -39,14 +64,13 @@ export function readContent(sections: unknown): Content {
         out[s.type] = strs(s.items);
         break;
       case 'packages':
-        out.packages = s.items
-          .filter((x): x is Pack => !!x && typeof (x as Pack).name === 'string')
-          .map((x) => ({ name: x.name, text: typeof x.text === 'string' ? x.text : '' }));
+        out.packages = packs(s.items);
         break;
       case 'faq':
-        out.faq = s.items
-          .filter((x): x is Faq => !!x && typeof (x as Faq).q === 'string' && typeof (x as Faq).a === 'string')
-          .map((x) => ({ q: x.q, a: x.a }));
+        out.faq = faqs(s.items);
+        break;
+      case 'en':
+        out.en = readEn(s.items[0]);
         break;
     }
   }
@@ -61,8 +85,27 @@ export const writeContent = (c: Content): unknown[] => [
   { type: 'services', items: c.services },
   { type: 'packages', items: c.packages },
   { type: 'process', items: c.process },
-  { type: 'faq', items: c.faq }
+  { type: 'faq', items: c.faq },
+  { type: 'en', items: [c.en] }
 ];
+
+/** Textos en el idioma pedido: en inglés usa lo escrito en inglés y, si falta, el español. */
+export function localize(c: Content, headline: string | null, bio: string | null, lang: 'es' | 'en') {
+  if (lang === 'es') return { ...c, headline: headline ?? '', bio: bio ?? '' };
+  const pick = <T,>(en: T[], es: T[]) => (en.length ? en : es);
+  return {
+    ...c,
+    kicker: c.en.kicker || c.kicker,
+    headline: c.en.headline || headline || '',
+    bio: c.en.bio || bio || '',
+    specialties: pick(c.en.specialties, c.specialties),
+    formats: pick(c.en.formats, c.formats),
+    services: pick(c.en.services, c.services),
+    packages: pick(c.en.packages, c.packages),
+    process: pick(c.en.process, c.process),
+    faq: pick(c.en.faq, c.faq)
+  };
+}
 
 export const faqToText = (f: Faq[]): string => f.map((x) => `${x.q}\n${x.a}`).join('\n\n');
 

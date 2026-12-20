@@ -2,7 +2,7 @@ import { InquiryForm } from '../components/InquiryForm';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { EMPTY_CONTENT, handle, mediaUrl, readContent, type Content, type Socials } from '../lib/portfolio';
+import { EMPTY_CONTENT, handle, localize, mediaUrl, readContent, type Content, type Socials } from '../lib/portfolio';
 import { EMPTY_FORM, formToRow, type DraftForm } from '../lib/draft';
 import './portfolio.css';
 
@@ -24,6 +24,21 @@ type Item = {
   media_path: string | null;
   media_kind: 'video' | 'image' | null;
 };
+
+type Lang = 'es' | 'en';
+const L = {
+  es: { soon1: 'Muy', soon2: 'pronto.', soonP: 'Este portafolio se está preparando.', prev: 'Vista previa', pub: 'publicado', unpub: 'aún NO publicado', back: '← Volver al editor', work: 'Trabajo', services: 'Servicios', process: 'Proceso', about: 'Sobre mí', talk: 'Hablemos', kickerDefault: 'UGC y dirección creativa', see: 'Ver mi trabajo', portrait: 'Retrato de', specs: 'Especialidades', editK: 'La edición creativa', editS: 'Distintos productos. Infinitas posibilidades creativas.', editH1: 'Hecha para', editH2: 'conectar.', libK: 'Biblioteca', libS: 'Videos y fotos reales, hechos por mí.', libH1: 'Historias', libH2: 'en movimiento.', all: 'Todo', videos: 'Videos', photos: 'Fotos', emptyPub: 'Pronto publicaré mis primeras muestras.', enlarge: 'Ampliar', createK: 'Lo que creo', createH1: 'Hecho para', createH2: 'el momento.', servK: 'Servicios y paquetes', servH1: 'Creemos', servH2: 'juntos.', quote: 'Pedir cotización', quoteSubj: 'Cotización', procK: 'Mi proceso', procH1: 'De la idea', procH2: 'a la entrega.', faq: 'Preguntas frecuentes', hi: 'Hola, soy', collabK: 'Colaboraciones', collabH1: 'Tu próxima idea.', collabH2: 'Mi toque creativo.', collabP: '¿Tienes un brief o una idea? Me encantaría escucharla.', preferMail: '¿Prefieres correo?', copy: 'Copiar', copied: 'Copiado', footRole: 'Creadora independiente', top: 'Volver arriba', enter: 'Entrar', close: 'Cerrar' },
+  en: { soon1: 'Coming', soon2: 'soon.', soonP: 'This portfolio is being prepared.', prev: 'Preview', pub: 'published', unpub: 'NOT published yet', back: '← Back to editor', work: 'Work', services: 'Services', process: 'Process', about: 'About', talk: "Let's talk", kickerDefault: 'UGC & creative direction', see: 'See my work', portrait: 'Portrait of', specs: 'Specialties', editK: 'Creative edit', editS: 'Different products. Endless creative possibilities.', editH1: 'Made to', editH2: 'connect.', libK: 'Library', libS: 'Real videos and photos, made by me.', libH1: 'Stories', libH2: 'in motion.', all: 'All', videos: 'Videos', photos: 'Photos', emptyPub: 'My first samples are coming soon.', enlarge: 'Enlarge', createK: 'What I create', createH1: 'Made for', createH2: 'the moment.', servK: 'Services & packages', servH1: "Let's create", servH2: 'together.', quote: 'Request a quote', quoteSubj: 'Quote', procK: 'My process', procH1: 'From idea', procH2: 'to delivery.', faq: 'FAQ', hi: "Hi, I'm", collabK: 'Collaborations', collabH1: 'Your next idea.', collabH2: 'My creative touch.', collabP: 'Have a brief or an idea? I’d love to hear it.', preferMail: 'Prefer email?', copy: 'Copy', copied: 'Copied', footRole: 'Independent creator', top: 'Back to top', enter: 'Log in', close: 'Close' }
+} as const;
+
+function startLang(q: string | null): Lang {
+  if (q === 'en' || q === 'es') return q;
+  try {
+    const saved = localStorage.getItem('dc-pf-lang');
+    if (saved === 'en' || saved === 'es') return saved;
+  } catch { /* sin almacenamiento */ }
+  return typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
+}
 
 const GLYPHS = ['▣', '✦', '≋', '◐'];
 const num = (i: number) => String(i + 1).padStart(2, '0');
@@ -84,6 +99,16 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const [kind, setKind] = useState<'all' | 'video' | 'image'>('all');
   const [box, setBox] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [lang, setLangRaw] = useState<Lang>(() => startLang(params.get('lang')));
+  const t = L[lang];
+  function setLang(l: Lang) {
+    setLangRaw(l);
+    setCat('Todo');
+    try { localStorage.setItem('dc-pf-lang', l); } catch { /* sin almacenamiento */ }
+  }
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   useEffect(() => {
     (async () => {
@@ -114,7 +139,8 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     if (settings?.display_name) document.title = `${settings.display_name}${settings.headline ? ' · ' + settings.headline : ''}`;
   }, [settings]);
 
-  const c: Content = useMemo(() => (settings ? readContent(settings.sections) : EMPTY_CONTENT), [settings]);
+  const base: Content = useMemo(() => (settings ? readContent(settings.sections) : EMPTY_CONTENT), [settings]);
+  const c = useMemo(() => localize(base, settings?.headline ?? null, settings?.bio ?? null, lang), [base, settings, lang]);
   const cats = useMemo(() => ['Todo', ...Array.from(new Set(items.map((i) => i.category).filter((x): x is string => !!x)))], [items]);
   const hasVideo = items.some((i) => i.media_kind === 'video');
   const hasImage = items.some((i) => i.media_kind === 'image');
@@ -141,8 +167,8 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     return (
       <div className="pfx">
         <div className="pfx-soon">
-          <h1>Muy <i>pronto.</i></h1>
-          <p>Este portafolio se está preparando.</p>
+          <h1>{t.soon1} <i>{t.soon2}</i></h1>
+          <p>{t.soonP}</p>
         </div>
       </div>
     );
@@ -152,38 +178,44 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     <div className="pfx" id="inicio">
       {preview && (
         <div className="pfx-prev">
-          Vista previa: {settings?.is_published ? 'publicado' : 'aún NO publicado'}
-          {forcePreview && <> · <Link to="/centro/portafolio">← Volver al editor</Link></>}
+          {t.prev}: {settings?.is_published ? t.pub : t.unpub}
+          {forcePreview && <> · <Link to="/centro/portafolio">{t.back}</Link></>}
         </div>
       )}
       <header className="pfx-nav">
         <a className="pfx-brand" href="#inicio">Dailin <i>Creates</i> UGC</a>
         <nav aria-label="Principal">
-          <a href="#trabajo">Trabajo</a>
-          <a href="#servicios">Servicios</a>
-          <a href="#proceso">Proceso</a>
-          <a href="#sobre-mi">Sobre mí</a>
+          <a href="#trabajo">{t.work}</a>
+          <a href="#servicios">{t.services}</a>
+          <a href="#proceso">{t.process}</a>
+          <a href="#sobre-mi">{t.about}</a>
         </nav>
-        {email && <a className="pfx-pill ghost" href="#contacto">Hablemos</a>}
+        <div className="pfx-navr">
+          <div className="pfx-lang" role="group" aria-label="Language / Idioma">
+            <button type="button" className={lang === 'es' ? 'on' : ''} aria-pressed={lang === 'es'} onClick={() => setLang('es')}>ES</button>
+            <button type="button" className={lang === 'en' ? 'on' : ''} aria-pressed={lang === 'en'} onClick={() => setLang('en')}>EN</button>
+          </div>
+          <a className="pfx-pill ghost" href="#contacto">{t.talk}</a>
+        </div>
       </header>
 
       <section className="pfx-hero">
-        {(c.kicker || preview) && <p className="pfx-kick">{c.kicker || 'UGC y dirección creativa'}</p>}
+        {(c.kicker || preview) && <p className="pfx-kick">{c.kicker || t.kickerDefault}</p>}
         <h1>
           <span>{first || '…'}</span>
           {rest.length > 0 && <i>{rest.join(' ')}.</i>}
         </h1>
-        {settings?.headline && <p className="pfx-tag">{settings.headline}</p>}
+        {c.headline && <p className="pfx-tag">{c.headline}</p>}
         <div className="pfx-cta">
-          <a className="pfx-pill solid" href="#trabajo">Ver mi trabajo <span aria-hidden="true">↓</span></a>
+          <a className="pfx-pill solid" href="#trabajo">{t.see} <span aria-hidden="true">↓</span></a>
         </div>
         {portrait && (
           <figure className="pfx-portrait">
-            <img src={portrait} alt={`Retrato de ${first ?? 'Dailin'}`} />
+            <img src={portrait} alt={`${t.portrait} ${first ?? 'Dailin'}`} />
           </figure>
         )}
         {c.specialties.length > 0 && (
-          <div className="pfx-chips" aria-label="Especialidades">
+          <div className="pfx-chips" aria-label={t.specs}>
             {c.specialties.map((s, i) => (
               <span key={s} className="pfx-chip"><b aria-hidden="true">{GLYPHS[i % GLYPHS.length]}</b>{s}</span>
             ))}
@@ -194,13 +226,13 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
       {c.specialties.length > 0 && (
         <section className="pfx-sec">
-          <Head kicker="La edición creativa" sub="Distintos productos. Infinitas posibilidades creativas.">
-            Hecha para <i>conectar.</i>
+          <Head kicker={t.editK} sub={t.editS}>
+            {t.editH1} <i>{t.editH2}</i>
           </Head>
           <div className="pfx-spec">
             {c.specialties.map((s, i) => (
               <Reveal key={s}>
-                <a className="pfx-spec-card" href="#trabajo" onClick={() => setCat(cats.includes(s) ? s : 'Todo')}>
+                <a className="pfx-spec-card" href="#trabajo" onClick={() => { const es = base.specialties[i] ?? s; setCat(cats.includes(es) ? es : 'Todo'); }}>
                   <em>{num(i)}</em>
                   <strong>{s}</strong>
                 </a>
@@ -225,12 +257,12 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       )}
 
       <section id="trabajo" className="pfx-sec">
-        <Head kicker="Biblioteca" sub="Videos y fotos reales, hechos por mí.">
-          Historias <i>en movimiento.</i>
+        <Head kicker={t.libK} sub={t.libS}>
+          {t.libH1} <i>{t.libH2}</i>
         </Head>
         {hasVideo && hasImage && (
           <div className="pfx-filter">
-            {([['all', 'Todo'], ['video', 'Videos'], ['image', 'Fotos']] as const).map(([k, l]) => (
+            {([['all', t.all], ['video', t.videos], ['image', t.photos]] as const).map(([k, l]) => (
               <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>
             ))}
           </div>
@@ -238,12 +270,12 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         {cats.length > 2 && (
           <div className="pfx-filter">
             {cats.map((x) => (
-              <button key={x} className={x === cat ? 'on' : ''} onClick={() => setCat(x)}>{x}</button>
+              <button key={x} className={x === cat ? 'on' : ''} onClick={() => setCat(x)}>{x === 'Todo' ? t.all : x}</button>
             ))}
           </div>
         )}
         {ready && items.length === 0 && (
-          <div className="pfx-empty">{preview ? 'Aquí irán tus muestras. Súbelas en Portafolio, sección Muestras.' : 'Pronto publicaré mis primeras muestras.'}</div>
+          <div className="pfx-empty">{preview ? 'Aquí irán tus muestras. Súbelas en Portafolio, sección Muestras.' : t.emptyPub}</div>
         )}
         <div className="pfx-grid">
           {shown.map((it) => (
@@ -253,7 +285,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
                   <div className="pfx-media"><video src={`${mediaUrl(it.media_path)}#t=0.1`} controls playsInline preload="metadata" /></div>
                 )}
                 {it.media_path && it.media_kind === 'image' && (
-                  <button className="pfx-media" onClick={() => setBox(mediaUrl(it.media_path as string))} aria-label={`Ampliar ${it.title}`}>
+                  <button className="pfx-media" onClick={() => setBox(mediaUrl(it.media_path as string))} aria-label={`${t.enlarge} ${it.title}`}>
                     <img src={mediaUrl(it.media_path)} alt={it.title} loading="lazy" />
                   </button>
                 )}
@@ -270,7 +302,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
       {(c.formats.length > 0 || preview) && (
         <section className="pfx-sec">
-          <Head kicker="Lo que creo">Hecho para <i>el momento.</i></Head>
+          <Head kicker={t.createK}>{t.createH1} <i>{t.createH2}</i></Head>
           {c.formats.length === 0 && <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Lo que creo.</div>}
           <Reveal>
             <div className="pfx-tags">
@@ -282,7 +314,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
       {(c.services.length > 0 || c.packages.length > 0 || preview) && (
         <section id="servicios" className="pfx-sec">
-          <Head kicker="Servicios y paquetes">Creemos <i>juntos.</i></Head>
+          <Head kicker={t.servK}>{t.servH1} <i>{t.servH2}</i></Head>
           {c.services.length === 0 && c.packages.length === 0 && <div className="pfx-empty">Vacío. Se llena en Portafolio, secciones Qué hago y Paquetes.</div>}
           {c.services.length > 0 && (
             <Reveal>
@@ -298,7 +330,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
                   <article className="pfx-pack">
                     <h3>{p.name}</h3>
                     {p.text && <p>{p.text}</p>}
-                    {email && <a className="pfx-pill ghost" href={mail(`Cotización: ${p.name}`)}>Pedir cotización</a>}
+                    {email && <a className="pfx-pill ghost" href={mail(`${t.quoteSubj}: ${p.name}`)}>{t.quote}</a>}
                   </article>
                 </Reveal>
               ))}
@@ -309,7 +341,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
       {(c.process.length > 0 || c.faq.length > 0 || preview) && (
         <section id="proceso" className="pfx-sec">
-          <Head kicker="Mi proceso">De la idea <i>a la entrega.</i></Head>
+          <Head kicker={t.procK}>{t.procH1} <i>{t.procH2}</i></Head>
           {c.process.length === 0 && <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Proceso.</div>}
           {c.process.length > 0 && (
             <Reveal>
@@ -320,7 +352,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
           )}
           {(c.faq.length > 0 || preview) && (
             <Reveal className="pfx-faq">
-              <h3>Preguntas frecuentes</h3>
+              <h3>{t.faq}</h3>
               {c.faq.length === 0 && <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Preguntas frecuentes.</div>}
               {c.faq.map((f) => (
                 <details key={f.q}>
@@ -333,26 +365,26 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         </section>
       )}
 
-      {(settings?.bio || preview) && (
+      {(c.bio || preview) && (
         <section id="sobre-mi" className="pfx-sec pfx-about-wrap">
           <Reveal>
-            <p className="pfx-kick">Sobre mí</p>
-            <h2>Hola, soy <i>{first || 'Dailin'}.</i></h2>
-            {settings?.bio ? <p className="pfx-about">{settings.bio}</p> : <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Sobre mí.</div>}
+            <p className="pfx-kick">{t.about}</p>
+            <h2>{t.hi} <i>{first || 'Dailin'}.</i></h2>
+            {c.bio ? <p className="pfx-about">{c.bio}</p> : <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Sobre mí.</div>}
           </Reveal>
         </section>
       )}
 
       <Reveal>
         <section className="pfx-contact" id="contacto">
-          <p className="pfx-kick">Colaboraciones</p>
-          <h2>Tu próxima idea.<i>Mi toque creativo.</i></h2>
-          <p>¿Tienes un brief o una idea? Me encantaría escucharla.</p>
-          <InquiryForm />
+          <p className="pfx-kick">{t.collabK}</p>
+          <h2>{t.collabH1}<i>{t.collabH2}</i></h2>
+          <p>{t.collabP}</p>
+          <InquiryForm lang={lang} />
           {email && (
             <p className="pfx-alt">
-              ¿Prefieres correo? <a className="mail" href={mail('Hablemos')}>{email}</a>{' '}
-              <button type="button" className="pfx-link" onClick={() => void copy()}>{copied ? 'Copiado' : 'Copiar'}</button>
+              {t.preferMail} <a className="mail" href={mail(t.talk)}>{email}</a>{' '}
+              <button type="button" className="pfx-link" onClick={() => void copy()}>{copied ? t.copied : t.copy}</button>
             </p>
           )}
           {(ig || tt) && (
@@ -366,12 +398,12 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
       <footer className="pfx-foot">
         <span>Dailin <i>Creates</i> UGC</span>
-        <span>Creadora independiente</span>
-        <span><a href="#inicio">Volver arriba</a> · <Link to="/centro">Entrar</Link></span>
+        <span>{t.footRole}</span>
+        <span><a href="#inicio">{t.top}</a> · <Link to="/centro">{t.enter}</Link></span>
       </footer>
 
       {box && (
-        <button className="pfx-box" onClick={() => setBox(null)} aria-label="Cerrar">
+        <button className="pfx-box" onClick={() => setBox(null)} aria-label={t.close}>
           <img src={box} alt="" />
         </button>
       )}

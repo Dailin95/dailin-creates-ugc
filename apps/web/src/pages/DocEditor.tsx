@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
+import { DocPaper } from '../components/DocPaper';
+import { createDoc } from './Documents';
+import {
+  addDays, EMPTY_BUSINESS, FLOW, KIND_ES, loadBusiness, money, readData, STATUS_ES, today, totalOf, USAGE,
+  type Business, type Doc, type DocData, type Item, type Status, type Usage
+} from '../lib/docs';
+import './docs.css';
+
+const CUR = ['USD', 'EUR', 'MXN'];
+
+export function DocEditor() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const toast = useToast();
+  const [doc, setDoc] = useState<Doc | null>(null);
+  const [biz, setBiz] = useState<Business>(EMPTY_BUSINESS);
+  const [brands, setBrands] = useState<{ id: string; name: string }[]>([]);
+  const [saving, setSaving] = useState<'idle' | 'dirty' | 'saving' | 'saved'>('idle');
+  const timer = useRef<number | null>(null);
+  const latest = useRef<Doc | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      const [d, b, br] = await Promise.all([
+        supabase.from('documents').select('*').eq('id', id).maybeSingle(),
+        loadBusiness(),
+        supabase.from('brands').select('id,name').order('name')
+      ]);
+      if (!d.data) { toast('No se encontró el documento', 'error'); nav('/centro/documentos'); return; }
+      const loaded = { ...(d.data as Doc), data: readData((d.data as Doc).data) };
+      latest.current = loaded;
+      setDoc(loaded);
+      setBiz(b);
+      setBrands((br.data ?? []) as { id: string; name: string }[]);
+    })();
+  }, [id, nav, toast]);
+
+  const persist = useCallback(async () => {
+    const d = latest.current;
+    if (!d) return;
+    setSaving('saving');
+    const { error } = await supabase
+      .from('documents')
+      .update({ lang: d.lang, title: d.title, brand_id: d.brand_id, currency: d.currency, data: d.data, total: totalOf(d.data), issued_on: d.issued_on, due_on: d.due_on, updated_at: new Date().toISOString() })
+      .eq('id', d.id);
+    if (error) { toast(error.message, 'error'); setSaving('dirty'); }
+    else setSaving('saved');
+  }, [toast]);
+
+  // Autoguardado: medio segundo después del último cambio.
+  function update(patch: Partial<Doc>) {
+    setDoc((cur) => {
+      if (!cur) return cur;
+      const next = { ...cur, ...patch };
+      latest.current = next;
+      return next;
+    });
+    setSaving('dirty');
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void persist(), 600);
+  }
+  const data = (p: Partial<DocData>) => doc && update({ data: { ...doc.data, ...p } });
+  const client = (k: keyof DocData['client'], v: string) => doc && data({ client: { ...doc.data.client, [k]: v } });
+  const item = (i: number, p: Partial<Item>) => doc && data({ items: doc.data.items.map((x, k) => (k === i ? { ...x, ...p } : x)) });
+
+  useEffect(() => () => { if (timer.current) { window.clearTimeout(timer.current); void persist(); } }, [persist]);
+
+  async function setStatus(status: Status) {
+    if (!doc) return;
+    if (timer.current) { window.clearTimeout(timer.current); await persist(); }
+    const patch: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
+    // Factura enviada → queda como ingreso pendiente; pagada → ingreso pagado.
+    if (doc.kind === 'invoice' && (status === 'sent' || status === 'paid')) {
+      const tx = { kind: 'income', amount: totalOf(doc.data), currency: doc.currency, description: `Factura ${doc.number}${doc.title ? ' · ' + doc.title : ''}`, brand_id: doc.brand_id, campaign_id: doc.campaign_id, status: status === 'paid' ? 'paid' : 'pending', occurred_on: status === 'paid' ? today() : doc.issued_on, category: 'UGC' };
+      if (doc.transaction_id) {
+        const { error } = await supabase.from('transactions').update(tx).eq('id', doc.transaction_id);
+        if (error) return toast(error.message, 'error');
+      } else {
+        const { data: t, error } = await supabase.from('transactions').insert(tx).select('id').single();
+        if (error) return toast(error.message, 'error');
+        patch.transaction_id = (t as { id: string }).id;
+      }
+      if (status === 'paid') patch.paid_on = today();
+    }
+    if (doc.kind === 'invoice' && status === 'void' && doc.transaction_id) await supabase.from('transactions').delete().eq('id', doc.transaction_id).then(() => (patch.transaction_id = null));
+    if (doc.kind === 'quote' && status === 'accepted' && doc.opportunity_id) await supabase.from('opportunities').update({ status: 'accepted' }).eq('id', doc.opportunity_id);
+    const { error } = await supabase.from('documents').update(patch).eq('id', doc.id);
+    if (error) return toast(error.message, 'error');
+    const next = { ...doc, ...patch } as Doc;
+    latest.current = next;
+    setDoc(next);
+    toast(STATUS_ES[status]);
+  }
+
+  async function derive(kind: 'invoice' | 'contract') {
+    if (!doc) return;
+    try {
+      nav(`/centro/documentos/${await createDoc(kind, { src: doc.id })}`);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+  }
+
+  async function remove() {
+    if (!doc || !window.confirm(`¿Borrar ${KIND_ES[doc.kind].toLowerCase()} ${doc.number}? No se puede deshacer.`)) return;
+    if (timer.current) window.clearTimeout(timer.current);
+    latest.current = null;
+    const { error } = await supabase.from('documents').delete().eq('id', doc.id);
+    if (error) return toast(error.message, 'error');
+    nav(`/centro/documentos?tipo=${doc.kind}`);
+  }
+
+  function pdf() {
+    document.body.classList.add('printing-doc');
+    const done = () => { document.body.classList.remove('printing-doc'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.setTimeout(() => window.print(), 50);
+  }
+
+  if (!doc) return <p className="lead">Cargando…</p>;
+  const d = doc.data;
+  const brandName = brands.find((b) => b.id === doc.brand_id)?.name ?? '';
+  const flow = FLOW[doc.kind];
+  const nextStep: Partial<Record<Status, { to: Status; label: string }>> = {
+    draft: { to: 'approved', label: 'Aprobar (lo revisé)' },
+    approved: { to: 'sent', label: 'Marcar como enviada' },
+    sent: doc.kind === 'quote' ? { to: 'accepted', label: 'La marca aceptó' } : doc.kind === 'invoice' ? { to: 'paid', label: 'Marcar como pagada' } : { to: 'signed', label: 'Marcar como firmado' }
+  };
+  const step = nextStep[doc.status];
+
+  return (
+    <div className="docs">
+      <p><Link to={`/centro/documentos?tipo=${doc.kind}`} className="muted">← Documentos</Link></p>
+      <h1 className="h1">{KIND_ES[doc.kind]} {doc.number}</h1>
+      <p className="muted" role="status">
+        {STATUS_ES[doc.status]} · {saving === 'saving' ? 'Guardando…' : saving === 'dirty' ? 'Cambios sin guardar…' : saving === 'saved' ? 'Guardado' : 'Todo guardado'}
+      </p>
+
+      <div className="doc-actions">
+        <button className="btn dark" onClick={pdf}>Guardar PDF</button>
+        {step && <button className="btn pink" onClick={() => void setStatus(step.to)}>{step.label}</button>}
+        {doc.kind === 'quote' && doc.status === 'sent' && <button className="btn ghost small" onClick={() => void setStatus('declined')}>La marca rechazó</button>}
+        {doc.kind === 'quote' && (doc.status === 'accepted' || doc.status === 'approved' || doc.status === 'sent') && (
+          <>
+            <button className="btn ghost small" onClick={() => void derive('contract')}>Crear contrato</button>
+            <button className="btn ghost small" onClick={() => void derive('invoice')}>Crear factura</button>
+          </>
+        )}
+        {doc.status !== 'draft' && <button className="btn ghost small" onClick={() => void setStatus('draft')}>Volver a borrador</button>}
+        {doc.kind === 'invoice' && doc.status !== 'void' && doc.status !== 'paid' && doc.status !== 'draft' && <button className="btn ghost small" onClick={() => void setStatus('void')}>Anular</button>}
+        <button className="btn ghost small" onClick={() => void remove()}>Borrar</button>
+      </div>
+      <ol className="doc-flow" aria-label="Etapas">
+        {flow.map((s) => <li key={s} className={s === doc.status ? 'on' : ''}>{STATUS_ES[s]}</li>)}
+      </ol>
+      {doc.kind === 'contract' && <p className="muted">Plantilla base para colaboraciones UGC, no es asesoría legal. Léelo completo antes de enviarlo y cambia lo que haga falta en «Notas o cláusulas extra».</p>}
+
+      <div className="doc-grid">
+        <form className="card form doc-form" onSubmit={(e) => e.preventDefault()}>
+          <div className="two">
+            <label>Idioma del documento
+              <select value={doc.lang} onChange={(e) => update({ lang: e.target.value as Doc['lang'] })}>
+                <option value="en">English</option><option value="es">Español</option>
+              </select>
+            </label>
+            <label>Moneda
+              <select value={doc.currency} onChange={(e) => update({ currency: e.target.value })}>{CUR.map((c) => <option key={c}>{c}</option>)}</select>
+            </label>
+          </div>
+          <label>Título (opcional)<input value={doc.title ?? ''} onChange={(e) => update({ title: e.target.value || null })} /></label>
+          <label>Marca
+            <select value={doc.brand_id ?? ''} onChange={(e) => { const b = brands.find((x) => x.id === e.target.value); update({ brand_id: e.target.value || null, data: { ...d, client: { ...d.client, company: b?.name ?? d.client.company } } }); }}>
+              <option value="">— Sin marca —</option>
+              {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </label>
+          <div className="two">
+            <label>Empresa del cliente<input value={d.client.company} onChange={(e) => client('company', e.target.value)} /></label>
+            <label>Persona de contacto<input value={d.client.name} onChange={(e) => client('name', e.target.value)} /></label>
+          </div>
+          <label>Correo del cliente<input type="email" value={d.client.email} onChange={(e) => client('email', e.target.value)} /></label>
+          <label>Dirección del cliente (opcional)<textarea rows={2} value={d.client.address} onChange={(e) => client('address', e.target.value)} /></label>
+
+          <h3>{doc.kind === 'contract' ? 'Entregables y pago' : 'Conceptos'}</h3>
+          {d.items.map((it, i) => (
+            <div key={i} className="doc-item">
+              <label className="grow">Descripción<input value={it.desc} onChange={(e) => item(i, { desc: e.target.value })} placeholder="Ej.: 1 video UGC de 30 s con gancho y subtítulos" /></label>
+              <label>Cant.<input type="number" min={0} inputMode="decimal" value={it.qty} onChange={(e) => item(i, { qty: Number(e.target.value) })} /></label>
+              <label>Precio<input type="number" min={0} step="0.01" inputMode="decimal" value={it.price} onChange={(e) => item(i, { price: Number(e.target.value) })} /></label>
+              {d.items.length > 1 && <button type="button" className="btn ghost small" aria-label="Quitar concepto" onClick={() => data({ items: d.items.filter((_, k) => k !== i) })}>✕</button>}
+            </div>
+          ))}
+          <button type="button" className="btn ghost small" onClick={() => data({ items: [...d.items, { desc: '', qty: 1, price: 0 }] })}>+ Concepto</button>
+          <p className="doc-total">Total: <b>{money(totalOf(d), doc.currency, 'es')}</b></p>
+
+          <label>Derechos de uso
+            <select value={d.usage} onChange={(e) => data({ usage: e.target.value as Usage })}>
+              {(Object.keys(USAGE) as Usage[]).map((u) => <option key={u} value={u}>{USAGE[u].es}</option>)}
+            </select>
+          </label>
+
+          {doc.kind !== 'invoice' && (
+            <div className="two">
+              <label>Revisiones incluidas<input type="number" min={0} value={d.revisions} onChange={(e) => data({ revisions: Number(e.target.value) })} /></label>
+              <label>Días hábiles de entrega<input type="number" min={1} value={d.deliveryDays} onChange={(e) => data({ deliveryDays: Number(e.target.value) })} /></label>
+            </div>
+          )}
+          {doc.kind !== 'invoice' && (
+            <div className="two">
+              <label>Anticipo (%)<input type="number" min={0} max={100} value={d.deposit} onChange={(e) => data({ deposit: Number(e.target.value) })} /></label>
+              <label className="check"><input type="checkbox" checked={d.rawFootage} onChange={(e) => data({ rawFootage: e.target.checked })} /> Incluye material en bruto</label>
+            </div>
+          )}
+          {doc.kind === 'quote' && (
+            <label>Válida por (días)<input type="number" min={1} value={d.validDays} onChange={(e) => { const n = Number(e.target.value); update({ data: { ...d, validDays: n }, due_on: addDays(doc.issued_on, n) }); }} /></label>
+          )}
+          {doc.kind !== 'quote' && (
+            <label>Días para pagar{doc.kind === 'contract' ? ' el resto después de la entrega' : ''}<input type="number" min={0} value={d.netDays} onChange={(e) => { const n = Number(e.target.value); update({ data: { ...d, netDays: n }, ...(doc.kind === 'invoice' ? { due_on: addDays(doc.issued_on, n) } : {}) }); }} /></label>
+          )}
+          {doc.kind === 'invoice' && <label>Impuesto (%)<input type="number" min={0} step="0.01" value={d.tax} onChange={(e) => data({ tax: Number(e.target.value) })} /></label>}
+          {doc.kind === 'contract' && (
+            <>
+              <label>Exclusividad (vacío = sin exclusividad)<textarea rows={2} value={d.exclusivity} onChange={(e) => data({ exclusivity: e.target.value })} /></label>
+              <div className="two">
+                <label>Cargo por cancelación (%)<input type="number" min={0} max={100} value={d.killFee} onChange={(e) => data({ killFee: Number(e.target.value) })} /></label>
+                <label>Leyes del estado de (opcional)<input value={d.law} onChange={(e) => data({ law: e.target.value })} placeholder="Florida" /></label>
+              </div>
+            </>
+          )}
+          <div className="two">
+            <label>Fecha<input type="date" value={doc.issued_on} onChange={(e) => update({ issued_on: e.target.value })} /></label>
+            {doc.kind !== 'contract' && <label>{doc.kind === 'quote' ? 'Válida hasta' : 'Vence'}<input type="date" value={doc.due_on ?? ''} onChange={(e) => update({ due_on: e.target.value || null })} /></label>}
+          </div>
+          <label>{doc.kind === 'contract' ? 'Notas o cláusulas extra' : 'Notas'}<textarea rows={3} value={d.notes} onChange={(e) => data({ notes: e.target.value })} /></label>
+          {!biz.legalName && <p className="muted">Tip: pon tu nombre legal y formas de pago en Documentos → «Mis datos en los documentos».</p>}
+        </form>
+
+        <div className="doc-preview">
+          <DocPaper doc={doc} biz={biz} brandName={brandName} />
+        </div>
+      </div>
+    </div>
+  );
+}
