@@ -1,0 +1,14 @@
+.sc-list{display:grid;gap:10px;margin-top:14px}
+.sc-card{padding:0;overflow:hidden}
+.sc-head{display:block;width:100%;text-align:left;background:none;border:0;padding:16px;min-height:44px;cursor:pointer;color:inherit;font:inherit}
+.sc-head h3{margin:6px 0 4px;font-size:17px;line-height:1.25}
+.sc-hook{margin:0;font-size:14px;line-height:1.4;color:var(--ink2)}
+.sc-body{padding:0 16px 16px;display:grid;gap:12px}
+.sc-sec{border-top:1px solid var(--line);padding-top:10px}
+.sc-sec h4{margin:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sc-sec p{margin:0;font-size:15px;line-height:1.5;white-space:pre-line}
+.sc-sec ol{margin:0;padding-left:22px;display:grid;gap:6px;font-size:15px;line-height:1.4}
+.sc-prod{display:inline-block;padding:6px 10px;border-radius:999px;background:var(--butter);font-size:13px;font-weight:600}
+.sc-actions{display:flex;flex-wrap:wrap;gap:8px}
+.sc-actions .btn{min-height:44px;display:inline-flex;align-items:center}
+.sc-form textarea{min-height:180px}

@@ -26,7 +26,8 @@ import { MediaKit } from './pages/MediaKit';
 import { EmailStudio } from './pages/EmailStudio';
 import { More } from './pages/More';
 import { CalendarMonth } from './pages/CalendarMonth';
-import { Opportunities, Campaigns, Ideas, Scripts, Contracts, Rates, Money } from './pages/Modules';
+import { Opportunities, Campaigns, Ideas, Contracts, Rates, Money } from './pages/Modules';
+import { Scripts } from './pages/Scripts';
 
 function Protected({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();

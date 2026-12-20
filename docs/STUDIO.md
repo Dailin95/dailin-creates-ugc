@@ -29,3 +29,7 @@ Los datos reales (guiones, marcas, pitches) viven solo en Supabase, nunca en el 
 ## Producción de Series IA con Higgsfield
 En `/centro/series-ia`, cada escena (`studio_scenes`) guarda su línea de voz (`vo`), si lleva lip-sync, el prompt de imagen (`image_prompt`), el prompt de video (`video_prompt`), el clip generado (`clip_path`, bucket privado `studio`, carpeta `clips/`) y si está aprobado (`clip_ok`). Flujo por escena: imagen → copiar prompt de video → generar en Higgsfield (Kling 3.0, imagen a video, 9:16, 4 s) → subir clip → aprobar. Cuando las 8 escenas están aprobadas, el episodio pasa a Edición. Migración `0007`.
 Higgsfield no está conectado a la app: la generación se hace en su app y gasta sus créditos; aquí solo se guardan prompts y resultados. El nombre exacto del paso de lip-sync no está verificado.
+
+
+## Guiones
+`/centro/guiones` muestra cada guion en bloques cortos: Guion (lo que se dice), Preparación, Tomas (lista numerada), Edición y Caption y CTA. Se abre al tocarlo. El cuerpo (`scripts.body`) usa los títulos `GUION`, `PREPARACIÓN`, `TOMAS` y `EDICIÓN`; un guion sin esos títulos se muestra completo. El teleprompter lee solo la sección GUION. Los episodios de la serie IA no aparecen en Grabar: se producen en Series IA.

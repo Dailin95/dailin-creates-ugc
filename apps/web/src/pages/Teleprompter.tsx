@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { findSlots } from '../lib/slots';
+import { spokenText } from '../lib/scriptSections';
 import { RecordStudio } from './RecordStudio';
 import { supabase } from '../lib/supabase';
 
@@ -128,8 +129,8 @@ export function Teleprompter() {
             transform: mirror ? 'scaleX(-1)' : undefined
           }}
         >
-          {current.hook ? `${current.hook}\n\n` : ''}
-          {current.body}
+          {current.hook && !spokenText(current.body).startsWith(current.hook) ? `${current.hook}\n\n` : ''}
+          {spokenText(current.body)}
         </div>
       )}
     </>

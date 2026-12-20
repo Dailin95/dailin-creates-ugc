@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { findSlots } from '../lib/slots';
+import { ScriptBody } from './Scripts';
 
-type Piece = { id: string; title: string; hook: string | null; cover_text: string | null; status: string; sort_order: number | null };
+type Piece = { id: string; series_id: string | null; title: string; hook: string | null; cover_text: string | null; status: string; sort_order: number | null };
 type Clip = { id: string; notes: string | null; filename: string | null; drive_web_link: string | null };
-type Script = { id: string; title: string; hook: string | null; body: string };
+type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
 
 export function Grabar() {
   const [pieces, setPieces] = useState<Piece[]>([]);
@@ -17,13 +18,16 @@ export function Grabar() {
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
-    const [p, s, c] = await Promise.all([
-      supabase.from('studio_pieces').select('id,title,hook,cover_text,status,sort_order').in('status', ['script', 'shoot', 'edit']).order('sort_order'),
-      supabase.from('scripts').select('id,title,hook,body'),
-      supabase.from('media_assets').select('id,notes,filename,drive_web_link').like('notes', 'Guion: %').order('created_at', { ascending: false })
+    const [p, s, c, ai] = await Promise.all([
+      supabase.from('studio_pieces').select('id,series_id,title,hook,cover_text,status,sort_order').in('status', ['script', 'shoot', 'edit']).order('sort_order'),
+      supabase.from('scripts').select('id,title,hook,body,cta'),
+      supabase.from('media_assets').select('id,notes,filename,drive_web_link').like('notes', 'Guion: %').order('created_at', { ascending: false }),
+      supabase.from('studio_series').select('id').eq('kind', 'ai_series')
     ]);
+    // Los episodios de la serie IA se producen en Series IA, no aquí.
+    const aiIds = new Set((ai.data ?? []).map((x: { id: string }) => x.id));
     if (p.error) setMsg(p.error.message);
-    else setPieces((p.data ?? []) as Piece[]);
+    else setPieces(((p.data ?? []) as Piece[]).filter((x) => !(x.series_id && aiIds.has(x.series_id))));
     if (!s.error) setScripts((s.data ?? []) as Script[]);
     if (!c.error) setClips((c.data ?? []) as Clip[]);
     setLoaded(true);
@@ -62,7 +66,7 @@ export function Grabar() {
             {p.hook && <p><b>Gancho:</b> {p.hook}</p>}
             {p.cover_text && <p><b>Portada:</b> {p.cover_text}</p>}
             {sc ? (
-              <p style={{ whiteSpace: 'pre-wrap' }}>{sc.body}</p>
+              <ScriptBody body={sc.body} cta={sc.cta} />
             ) : (
               <p className="muted">Esta pieza aún no tiene guion. Créalo desde Publicaciones con «Pasar a guion».</p>
             )}

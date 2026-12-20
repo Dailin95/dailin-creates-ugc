@@ -65,42 +65,6 @@ const ideas: CrudConfig = {
   show: ['pillar', 'platform', 'body']
 };
 
-const GUION = `CONCEPTO Y OBJETIVO:
-
-TOMAS (en orden, una por línea):
-1.
-2.
-3.
-
-DÓNDE PONER EL TELÉFONO / ENCUADRE / LUZ:
-
-PRODUCTO, ROPA Y ACCESORIOS:
-
-TEXTO EN PANTALLA:
-
-EDICIÓN:
-
-DURACIÓN RECOMENDADA:`;
-
-const scripts: CrudConfig = {
-  table: 'scripts',
-  title: 'Guiones',
-  lead: 'Cada video listo para grabar por fragmentos: hook, tomas, cámara, texto y edición. Filtra por idioma o busca por título.',
-  newLabel: 'Nuevo guion',
-  empty: 'Aún no tienes guiones. Crea el primero.',
-  order: { column: 'created_at', ascending: false },
-  fields: [
-    { key: 'title', label: 'Título del video', type: 'text', required: true },
-    { key: 'hook', label: 'Hook exacto', type: 'textarea' },
-    { key: 'body', label: 'Guion y plan de grabación', type: 'textarea', required: true, defaultValue: GUION },
-    { key: 'cta', label: 'Caption y CTA', type: 'textarea' },
-    { key: 'language', label: 'Idioma', type: 'select', required: true, defaultValue: 'es', options: [['es', 'Español'], ['en', 'English']] }
-  ],
-  filter: { key: 'language', options: [['es', 'Español'], ['en', 'English']] },
-  search: true,
-  show: ['hook', 'language', 'body', 'cta']
-};
-
 const contracts: CrudConfig = {
   table: 'contracts',
   title: 'Contratos y entregables',
@@ -157,7 +121,6 @@ const money: CrudConfig = {
   show: ['kind', 'amount', 'currency', 'category', 'occurred_on', 'brand_id']
 };
 
-export const Scripts = () => <CrudPage cfg={scripts} />;
 export const Contracts = () => <CrudPage cfg={contracts} />;
 export const Rates = () => <CrudPage cfg={rates} />;
 export const Money = () => <CrudPage cfg={money} />;
