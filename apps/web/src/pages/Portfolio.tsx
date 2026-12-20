@@ -52,9 +52,9 @@ function Reveal({ children, className = '' }: { children: React.ReactNode; class
 }
 
 // Página pública: solo lee lo publicado (RLS anon). Con ?preview=1 y sesión iniciada, la dueña ve también lo no publicado.
-export function Portfolio() {
+export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) {
   const [params] = useSearchParams();
-  const wantsPreview = params.get('preview') === '1';
+  const wantsPreview = forcePreview || params.get('preview') === '1';
   const [settings, setSettings] = useState<Settings | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [ready, setReady] = useState(false);
@@ -125,7 +125,12 @@ export function Portfolio() {
   return (
     <div className="public">
       <div className="aura" aria-hidden="true" />
-      {preview && <div className="pf-prev">Vista previa: {settings?.is_published ? 'publicado' : 'aún NO publicado'}</div>}
+      {preview && (
+        <div className="pf-prev">
+          Vista previa: {settings?.is_published ? 'publicado' : 'aún NO publicado'}
+          {forcePreview && <> · <Link to="/centro/portafolio">← Volver al editor</Link></>}
+        </div>
+      )}
       <div className="pf">
         <nav className="pf-nav">
           <span className="brand-name">
@@ -159,7 +164,7 @@ export function Portfolio() {
             <h2>Trabajo</h2>
             <p className="sub">Videos y fotos reales, hechos por mí.</p>
           </Reveal>
-          {ready && items.length === 0 && <div className="pf-empty">Pronto publicaré mis primeras muestras.</div>}
+          {ready && items.length === 0 && <div className="pf-empty">{preview ? 'Aquí irán tus muestras. Súbelas en Portafolio, sección Muestras.' : 'Pronto publicaré mis primeras muestras.'}</div>}
           {cats.length > 2 && (
             <div className="pf-filter">
               {cats.map((c) => (
@@ -194,10 +199,11 @@ export function Portfolio() {
           </div>
         </section>
 
-        {content.services.length > 0 && (
+        {(content.services.length > 0 || preview) && (
           <section className="pf-sec">
             <Reveal>
               <h2>Qué hago</h2>
+              {preview && content.services.length === 0 && <div className="pf-empty">Vacío. Se llena en Portafolio, sección Qué hago.</div>}
               <ul className="pf-list">
                 {content.services.map((s) => (
                   <li key={s}>{s}</li>
@@ -207,19 +213,20 @@ export function Portfolio() {
           </section>
         )}
 
-        {settings?.bio && (
+        {(settings?.bio || preview) && (
           <section className="pf-sec">
             <Reveal>
               <h2>Sobre mí</h2>
-              <p className="pf-about">{settings.bio}</p>
+              {settings?.bio ? <p className="pf-about">{settings.bio}</p> : <div className="pf-empty">Vacío. Se llena en Portafolio, sección Sobre mí.</div>}
             </Reveal>
           </section>
         )}
 
-        {content.faq.length > 0 && (
+        {(content.faq.length > 0 || preview) && (
           <section className="pf-sec">
             <Reveal>
               <h2>Preguntas frecuentes</h2>
+              {preview && content.faq.length === 0 && <div className="pf-empty">Vacío. Se llena en Portafolio, sección Preguntas frecuentes.</div>}
               {content.faq.map((f) => (
                 <details key={f.q}>
                   <summary>{f.q}</summary>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { faqToText, handle, lines, mediaUrl, readContent, textToFaq, writeContent } from '../lib/portfolio';
@@ -211,7 +212,7 @@ export function PortfolioAdmin() {
       <h1 className="h1">Portafolio</h1>
       <p className="lead">Todo lo que ve el público se edita aquí. Nada aparece hasta que lo publiques.</p>
       <div className="pa-bar">
-        <a className="btn dark small" href="/?preview=1" target="_blank" rel="noreferrer">Ver vista previa</a>
+        <Link className="btn dark small" to="/centro/portafolio/vista">Ver vista previa</Link>
         <a className="btn ghost small" href="/" target="_blank" rel="noreferrer">Ver página pública</a>
       </div>
 
