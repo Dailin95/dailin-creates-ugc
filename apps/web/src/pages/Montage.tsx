@@ -4,7 +4,7 @@ import { connectDrive, downloadDriveFile, driveConnected } from '../lib/drive';
 import type { Transcript } from '../lib/transcribe';
 import { fmtDur } from '../lib/clipmeta';
 import { autoSegments, stamp, type Seg } from '../lib/segments';
-import { loadPrefs } from '../lib/prefs';
+import { loadPrefs, pushPrefs } from '../lib/prefs';
 import { useToast } from '../lib/toast';
 import { DEFAULT_STYLE, FONT_LABELS, FORMATS, PRESETS, drawCaption, loadStyle, saveStyle, type SubStyle } from '../lib/substyle';
 
@@ -209,6 +209,11 @@ export function Montage() {
     loop();
     return () => cancelAnimationFrame(id);
   }, [items]);
+
+  async function saveDefaults() {
+    const err = await pushPrefs({ ...loadPrefs(), fmtId, fit }, style);
+    setMsg(err ? 'No se pudo guardar.' : 'Guardado: se usará siempre que abras Montaje.');
+  }
 
   async function exportMp4() {
     const v = video.current;
@@ -521,6 +526,11 @@ export function Montage() {
               </button>
               <button className={chip(style.upper)} onClick={() => up({ upper: !style.upper })}>
                 MAYÚSCULAS
+              </button>
+            </div>
+            <div className="actions" style={{ marginTop: 14 }}>
+              <button className="btn dark small" onClick={() => void saveDefaults()}>
+                Usar como mi tamaño y estilo de siempre
               </button>
             </div>
           </details>

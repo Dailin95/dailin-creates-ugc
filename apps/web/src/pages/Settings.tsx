@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { connectDrive, driveConnected } from '../lib/drive';
 import { applyMotion, loadPrefs, pullPrefs, pushPrefs, type Prefs } from '../lib/prefs';
-import { FORMATS, PRESETS, drawCaption, loadStyle, type SubStyle } from '../lib/substyle';
+import { loadStyle } from '../lib/substyle';
 import { useToast } from '../lib/toast';
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -14,12 +14,9 @@ export function Settings() {
   const toast = useToast();
   const [saved, setSaved] = useState<Prefs>(loadPrefs);
   const [draft, setDraft] = useState<Prefs>(loadPrefs);
-  const [savedSub, setSavedSub] = useState<SubStyle>(loadStyle);
-  const [sub, setSub] = useState<SubStyle>(loadStyle);
   const [phase, setPhase] = useState<'idle' | 'busy' | 'done'>('idle');
   const [drive, setDrive] = useState(driveConnected());
   const [error, setError] = useState('');
-  const preview = useRef<HTMLCanvasElement>(null);
 
   // Trae lo último guardado en la nube (por si lo cambiaste desde otro dispositivo).
   useEffect(() => {
@@ -27,36 +24,16 @@ export function Settings() {
       if (!p) return;
       setSaved(p);
       setDraft(p);
-      const s = loadStyle();
-      setSavedSub(s);
-      setSub(s);
     });
   }, []);
 
-  // Ejemplo en vivo de cómo se ven los subtítulos.
-  useEffect(() => {
-    const c = preview.current;
-    const g = c?.getContext('2d');
-    if (!c || !g) return;
-    const W = 960;
-    const H = 540;
-    c.width = W;
-    c.height = H;
-    const bg = g.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, '#d9c7f5');
-    bg.addColorStop(1, '#ffb6d5');
-    g.fillStyle = bg;
-    g.fillRect(0, 0, W, H);
-    drawCaption(g, sub, { start: 0, end: 2, text: 'Así se verán tus subtítulos', keep: true }, 1.1, W, H);
-  }, [sub]);
-
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || JSON.stringify(sub) !== JSON.stringify(savedSub);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const up = (p: Partial<Prefs>) => setDraft((d) => ({ ...d, ...p }));
 
   async function save() {
     setError('');
     setPhase('busy');
-    const err = await pushPrefs(draft, sub);
+    const err = await pushPrefs(draft, loadStyle());
     if (err) {
       setPhase('idle');
       setError(err);
@@ -65,7 +42,6 @@ export function Settings() {
     }
     applyMotion(draft);
     setSaved(draft);
-    setSavedSub(sub);
     setPhase('done');
     toast('Ajustes guardados');
     setTimeout(() => setPhase('idle'), 1400);
@@ -73,7 +49,6 @@ export function Settings() {
 
   function discard() {
     setDraft(saved);
-    setSub(savedSub);
     applyMotion(saved);
   }
 
@@ -100,37 +75,6 @@ export function Settings() {
             <option value="en">English</option>
           </select>
         </label>
-      </div>
-
-      <div className="card form">
-        <h2>Video</h2>
-        <label>
-          Tamaño por defecto al exportar
-          <select value={draft.fmtId} onChange={(e) => up({ fmtId: e.target.value })}>
-            {FORMATS.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.label} · {f.note}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Cómo llenar el cuadro
-          <select value={draft.fit} onChange={(e) => up({ fit: e.target.value as Prefs['fit'] })}>
-            <option value="cover">Llenar el cuadro</option>
-            <option value="contain">Ajustar (con barras)</option>
-          </select>
-        </label>
-        <p className="muted">Estilo de subtítulos por defecto</p>
-        <div className="actions" style={{ flexWrap: 'wrap', margin: '8px 0' }}>
-          {PRESETS.map((p) => (
-            <button key={p.name} type="button" className="btn ghost small" onClick={() => setSub(p.style)}>
-              {p.name}
-            </button>
-          ))}
-        </div>
-        <canvas ref={preview} style={{ width: '100%', maxWidth: 480, borderRadius: 16, display: 'block' }} />
-        <p className="muted">Para afinar letra, colores y efectos, abre Montaje: ahí lo que cambies se guarda como tu estilo.</p>
       </div>
 
       <div className="card form">
