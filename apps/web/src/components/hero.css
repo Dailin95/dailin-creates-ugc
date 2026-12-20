@@ -45,14 +45,3 @@
 @media (prefers-reduced-motion:reduce){.hero-confetti{display:none}.hero-arc{transition:none}.hero-cheer{animation:none}}
 html[data-motion='reduced'] .hero-confetti{display:none}
 @media (max-width:480px){.hero-top{flex-direction:column;align-items:flex-start}.hero-wins{grid-template-columns:repeat(2,1fr)}.hero-s{width:calc(50% - 6px)}}
-
-/* iPad: menú lateral desde 744 px (antes solo aparecía desde 900 px y en vertical se veía como un teléfono grande) */
-@media (min-width:744px){
-  .side{display:flex}
-  .tabs{display:none}
-  .content{padding:32px 24px 60px}
-}
-@media (min-width:744px) and (max-width:1023px){
-  .side{flex-basis:210px;margin:8px;padding:18px 10px}
-  .content{padding:26px 18px 60px}
-}

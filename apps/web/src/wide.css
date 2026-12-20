@@ -19,6 +19,17 @@ html[data-motion='reduced'] .glow i{animation:none!important}
 .tabs{position:fixed}
 .aura{display:none}
 
+/* iPad: menú lateral desde 744 px (global, en todas las pantallas) */
+@media (min-width:744px){
+  .side{display:flex!important}
+  .tabs{display:none!important}
+  .content{padding:32px 24px 60px}
+}
+@media (min-width:744px) and (max-width:1023px){
+  .side{flex-basis:210px;margin:8px;padding:18px 10px}
+  .content{padding:26px 18px 60px}
+}
+
 /* Filtros y buscador de listas */
 .crud-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}

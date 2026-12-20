@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { PostSheet, coverUrl, type PostItem } from '../components/PostSheet';
 import './calendar.css';
 
-type Item = { id: string; title: string; kind: string; starts_at: string; done: boolean; notes: string | null };
+type Item = PostItem;
+
+const COLS = 'id,title,kind,starts_at,done,notes,cover_path,video_url,caption';
 
 const KINDS: readonly (readonly [string, string])[] = [
   ['post', 'Publicación'],
@@ -36,6 +39,8 @@ export function CalendarMonth() {
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [sel, setSel] = useState(today);
   const [items, setItems] = useState<Item[] | null>(null);
+  const [nextPost, setNextPost] = useState<Item | null | undefined>(undefined);
+  const [sheet, setSheet] = useState<Item | null>(null);
   const [form, setForm] = useState<Form | null>(null);
   const [moving, setMoving] = useState<Item | null>(null);
   const [error, setError] = useState('');
@@ -47,16 +52,24 @@ export function CalendarMonth() {
     return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
   }, [month]);
 
+  const loadNext = useCallback(async () => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const { data } = await supabase.from('calendar_items').select(COLS).eq('kind', 'post').eq('done', false).gte('starts_at', start.toISOString()).order('starts_at').limit(1);
+    setNextPost(((data as Item[] | null) ?? [])[0] ?? null);
+  }, []);
+
   const load = useCallback(async () => {
     const from = days[0].toISOString();
     const to = new Date(days[41].getFullYear(), days[41].getMonth(), days[41].getDate() + 1).toISOString();
-    const { data, error: e } = await supabase.from('calendar_items').select('id,title,kind,starts_at,done,notes').gte('starts_at', from).lt('starts_at', to).order('starts_at');
+    const { data, error: e } = await supabase.from('calendar_items').select(COLS).gte('starts_at', from).lt('starts_at', to).order('starts_at');
     if (e) setError('No se pudo cargar el calendario.');
     else {
       setError('');
       setItems(data as Item[]);
     }
-  }, [days]);
+    void loadNext();
+  }, [days, loadNext]);
 
   useEffect(() => {
     setItems(null);
@@ -117,10 +130,8 @@ export function CalendarMonth() {
   async function toggle(it: Item) {
     setItems((xs) => xs?.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)) ?? xs);
     const { error: e } = await supabase.from('calendar_items').update({ done: !it.done }).eq('id', it.id);
-    if (e) {
-      toast('No se pudo actualizar', 'error');
-      await load();
-    }
+    if (e) toast('No se pudo actualizar', 'error');
+    await load();
   }
 
   async function remove(it: Item) {
@@ -130,8 +141,17 @@ export function CalendarMonth() {
     await load();
   }
 
+  function sheetChanged(it: Item) {
+    setSheet(it);
+    setItems((xs) => xs?.map((x) => (x.id === it.id ? it : x)) ?? xs);
+    void loadNext();
+  }
+
   const blank = (): Form => ({ id: null, title: '', kind: 'post', day: sel, time: '10:00', notes: '' });
   const edit = (it: Item): Form => ({ id: it.id, title: it.title, kind: it.kind, day: key(new Date(it.starts_at)), time: timeOf(it.starts_at), notes: it.notes ?? '' });
+
+  const np = nextPost;
+  const npCover = np ? coverUrl(np.cover_path) : '';
 
   return (
     <>
@@ -139,135 +159,171 @@ export function CalendarMonth() {
       <p className="lead">Publicaciones, grabaciones, ediciones y entregas por fecha.</p>
       {error && <div className="error">{error}</div>}
 
-      <div className="card cal">
-        <div className="cal-head">
-          <button type="button" className="btn ghost small" aria-label="Mes anterior" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
-            ‹
+      <div className="cm-layout">
+        <div className="card calmonth">
+          <div className="cal-head">
+            <button type="button" className="btn ghost small" aria-label="Mes anterior" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
+              ‹
+            </button>
+            <h2 style={{ textTransform: 'capitalize', margin: 0 }}>{title}</h2>
+            <button type="button" className="btn ghost small" aria-label="Mes siguiente" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
+              ›
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn ghost small"
+            style={{ margin: '0 0 10px' }}
+            onClick={() => {
+              setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+              setSel(today);
+            }}
+          >
+            Hoy
           </button>
-          <h2 style={{ textTransform: 'capitalize', margin: 0 }}>{title}</h2>
-          <button type="button" className="btn ghost small" aria-label="Mes siguiente" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
-            ›
-          </button>
+          {moving && <div className="cal-moving">Toca el día nuevo para "{moving.title}". <button type="button" onClick={() => setMoving(null)}>Cancelar</button></div>}
+          <div className="cal-grid">
+            {DOW.map((d, i) => (
+              <b key={i} className="cal-dow">
+                {d}
+              </b>
+            ))}
+            {days.map((d) => {
+              const k = key(d);
+              const its = byDay.get(k) ?? [];
+              const cls = ['cal-day', d.getMonth() !== month.getMonth() ? 'out' : '', k === today ? 'today' : '', k === sel ? 'sel' : ''].join(' ');
+              return (
+                <button type="button" key={k} className={cls} onClick={() => pickDay(k)} aria-label={`${d.getDate()}, ${its.length} eventos`}>
+                  <span className="cal-n">{d.getDate()}</span>
+                  <span className="cal-dots">
+                    {its.slice(0, 4).map((it) => (
+                      <i key={it.id} className={`k-${it.kind}${it.done ? ' done' : ''}`} />
+                    ))}
+                  </span>
+                  <span className="cal-titles">
+                    {its.slice(0, 2).map((it) => (
+                      <em key={it.id} className={`k-${it.kind}${it.done ? ' done' : ''}`}>
+                        {it.title}
+                      </em>
+                    ))}
+                    {its.length > 2 && <em className="more">+{its.length - 2}</em>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="cal-legend">
+            {KINDS.map(([k, l]) => (
+              <span key={k}>
+                <i className={`k-${k}`} /> {l}
+              </span>
+            ))}
+          </div>
         </div>
-        <button
-          type="button"
-          className="btn ghost small"
-          style={{ margin: '0 0 10px' }}
-          onClick={() => {
-            setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-            setSel(today);
-          }}
-        >
-          Hoy
-        </button>
-        {moving && <div className="cal-moving">Toca el día nuevo para "{moving.title}". <button type="button" onClick={() => setMoving(null)}>Cancelar</button></div>}
-        <div className="cal-grid">
-          {DOW.map((d, i) => (
-            <b key={i} className="cal-dow">
-              {d}
-            </b>
-          ))}
-          {days.map((d) => {
-            const k = key(d);
-            const its = byDay.get(k) ?? [];
-            const cls = ['cal-day', d.getMonth() !== month.getMonth() ? 'out' : '', k === today ? 'today' : '', k === sel ? 'sel' : ''].join(' ');
-            return (
-              <button type="button" key={k} className={cls} onClick={() => pickDay(k)} aria-label={`${d.getDate()}, ${its.length} eventos`}>
-                <span>{d.getDate()}</span>
-                <span className="cal-dots">
-                  {its.slice(0, 4).map((it) => (
-                    <i key={it.id} className={`k-${it.kind}${it.done ? ' done' : ''}`} />
-                  ))}
+
+        <div className="cm-side">
+          <div className="card">
+            <div className="brand-row" style={{ alignItems: 'center' }}>
+              <h2 style={{ textTransform: 'capitalize', margin: 0 }}>{selDate.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+              {!form && (
+                <button type="button" className="btn pink small" onClick={() => setForm(blank())}>
+                  Nuevo evento
+                </button>
+              )}
+            </div>
+
+            {form && (
+              <form className="form" onSubmit={save}>
+                <label>
+                  Título
+                  <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+                </label>
+                <label>
+                  Tipo
+                  <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+                    {KINDS.map(([k, l]) => (
+                      <option key={k} value={k}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="cal-two">
+                  <label>
+                    Día
+                    <input required type="date" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} />
+                  </label>
+                  <label>
+                    Hora
+                    <input required type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
+                  </label>
+                </div>
+                <label>
+                  Notas
+                  <textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+                </label>
+                <div className="actions">
+                  <button className="btn pink">Guardar</button>
+                  <button type="button" className="btn ghost" onClick={() => setForm(null)}>
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {items === null && !error && <div className="skeleton" />}
+            {items !== null && list.length === 0 && !form && <p className="muted">Nada este día. Toca "Nuevo evento".</p>}
+            {list.map((it) => (
+              <div className="cal-item" key={it.id}>
+                <input type="checkbox" checked={it.done} onChange={() => void toggle(it)} aria-label="Hecho" style={{ width: 24, minHeight: 24, margin: 0 }} />
+                <div style={{ flex: 1, minWidth: 0, opacity: it.done ? 0.5 : 1 }}>
+                  <b style={{ textDecoration: it.done ? 'line-through' : 'none' }}>{it.title}</b>
+                  <br />
+                  <small className="muted">
+                    {timeOf(it.starts_at)} · <i className={`k-${it.kind} dot`} /> {KIND_LABEL.get(it.kind) ?? it.kind}
+                  </small>
+                  {it.notes && <p className="muted" style={{ margin: '4px 0 0' }}>{it.notes}</p>}
+                </div>
+                <div className="actions" style={{ flexWrap: 'wrap' }}>
+                  {it.kind === 'post' && (
+                    <button type="button" className="btn dark small" onClick={() => setSheet(it)}>
+                      Ver publicación
+                    </button>
+                  )}
+                  <button type="button" className="btn ghost small" onClick={() => setForm(edit(it))}>
+                    Editar
+                  </button>
+                  <button type="button" className="btn ghost small" onClick={() => setMoving(it)}>
+                    Mover
+                  </button>
+                  <button type="button" className="btn ghost small" onClick={() => void remove(it)}>
+                    Borrar
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="card np">
+            <h2 style={{ margin: '0 0 10px' }}>Próxima publicación</h2>
+            {np === undefined && <div className="skeleton" />}
+            {np === null && <p className="muted">No hay publicaciones pendientes. Crea un evento de tipo "Publicación" y aquí verás su preview.</p>}
+            {np && (
+              <button type="button" className="np-card" onClick={() => setSheet(np)}>
+                <span className="np-cover">{npCover ? <img src={npCover} alt="" /> : <span>Sin portada</span>}</span>
+                <span className="np-body">
+                  <small>{new Date(np.starts_at).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} · {timeOf(np.starts_at)}</small>
+                  <b>{np.title}</b>
+                  <span className="np-cap">{np.caption ? np.caption : 'Toca para agregar portada, texto y link del video.'}</span>
+                  <span className="np-open">Abrir publicación</span>
                 </span>
               </button>
-            );
-          })}
-        </div>
-        <div className="cal-legend">
-          {KINDS.map(([k, l]) => (
-            <span key={k}>
-              <i className={`k-${k}`} /> {l}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <div className="card">
-        <div className="brand-row" style={{ alignItems: 'center' }}>
-          <h2 style={{ textTransform: 'capitalize', margin: 0 }}>{selDate.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
-          {!form && (
-            <button type="button" className="btn pink small" onClick={() => setForm(blank())}>
-              Nuevo evento
-            </button>
-          )}
-        </div>
-
-        {form && (
-          <form className="form" onSubmit={save}>
-            <label>
-              Título
-              <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
-            </label>
-            <label>
-              Tipo
-              <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
-                {KINDS.map(([k, l]) => (
-                  <option key={k} value={k}>
-                    {l}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="cal-two">
-              <label>
-                Día
-                <input required type="date" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} />
-              </label>
-              <label>
-                Hora
-                <input required type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
-              </label>
-            </div>
-            <label>
-              Notas
-              <textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-            </label>
-            <div className="actions">
-              <button className="btn pink">Guardar</button>
-              <button type="button" className="btn ghost" onClick={() => setForm(null)}>
-                Cancelar
-              </button>
-            </div>
-          </form>
-        )}
-
-        {items === null && !error && <div className="skeleton" />}
-        {items !== null && list.length === 0 && !form && <p className="muted">Nada este día. Toca "Nuevo evento".</p>}
-        {list.map((it) => (
-          <div className="cal-item" key={it.id}>
-            <input type="checkbox" checked={it.done} onChange={() => void toggle(it)} aria-label="Hecho" style={{ width: 24, minHeight: 24, margin: 0 }} />
-            <div style={{ flex: 1, minWidth: 0, opacity: it.done ? 0.5 : 1 }}>
-              <b style={{ textDecoration: it.done ? 'line-through' : 'none' }}>{it.title}</b>
-              <br />
-              <small className="muted">
-                {timeOf(it.starts_at)} · <i className={`k-${it.kind} dot`} /> {KIND_LABEL.get(it.kind) ?? it.kind}
-              </small>
-              {it.notes && <p className="muted" style={{ margin: '4px 0 0' }}>{it.notes}</p>}
-            </div>
-            <div className="actions" style={{ flexWrap: 'wrap' }}>
-              <button type="button" className="btn ghost small" onClick={() => setForm(edit(it))}>
-                Editar
-              </button>
-              <button type="button" className="btn ghost small" onClick={() => setMoving(it)}>
-                Mover
-              </button>
-              <button type="button" className="btn ghost small" onClick={() => void remove(it)}>
-                Borrar
-              </button>
-            </div>
+            )}
           </div>
-        ))}
+        </div>
       </div>
+
+      {sheet && <PostSheet item={sheet} onClose={() => setSheet(null)} onChange={sheetChanged} />}
     </>
   );
 }
