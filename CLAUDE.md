@@ -67,13 +67,13 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [x] Motion y buscador (`Palette`), "Editar por mí" en Montaje, Idea a guion (`/centro/desarrollar`) y Días de grabación (`/centro/grabacion`). Pendientes y "Próximamente" en `docs/ROADMAP.md`.
 - [x] Días de grabación con "Grabar aquí" (teleprompter sobre la cámara) y "Subir clips" (`RecordStudio.tsx`, `lib/ingest.ts`). Pendiente: build en CI y prueba en iPhone/iPad.
 - [x] Publicaciones (`/centro/publicaciones`): portada, ganchos y estructura por pieza (`studio_pieces`, migración `0006`), guía rápida y botón «Hacer portada». Portadas: caja de texto visible y «+ Texto».
-- [x] Flujo de grabación: «Pasar a guion» en Publicaciones (crea el guion desde `script`, mueve la etapa y agenda la grabación), **Grabar** (`/centro/grabar`: piezas en Guion/Grabación, casilla «Ya lo grabé» → Edición, «Grabar con teleprompter» abre `/centro/teleprompter?s=<id>&rec=1`: cámara y teleprompter en la misma pantalla, el texto avanza solo mientras grabas y el clip se guarda en Drive), **Bandeja** (`/centro/bandeja`: ideas nuevas para aceptar/descartar y ganchos nuevos para usar). Teleprompter y grabación avisan de espacios `[ASÍ]` sin rellenar (`lib/slots.ts`). Sin migraciones nuevas.
+- [x] Flujo de grabación: «Pasar a guion» en Publicaciones (crea el guion desde `script`, mueve la etapa y agenda la grabación), **Grabar** (`/centro/grabar`: piezas en Guion/Grabación, casilla «Ya lo grabé» → Edición, «Grabar con teleprompter» abre `/centro/teleprompter?s=<id>&rec=1`: cámara y teleprompter en la misma pantalla, el texto avanza solo mientras grabas y el clip se guarda en Drive y la pieza pasa sola a Edición; el enlace del video queda en Grabar)., **Bandeja** (`/centro/bandeja`: ideas nuevas para aceptar/descartar y ganchos nuevos para usar). Teleprompter y grabación avisan de espacios `[ASÍ]` sin rellenar (`lib/slots.ts`). Al pasar una pieza a Listo en Studio se agenda su publicación en el calendario (una por día, 12:00, `lib/publishPlan.ts`). Sin migraciones nuevas.
 - [ ] Subir las 44 imágenes del respaldo (escenas IA y portafolio) desde el iPad; conectar redes; AI Video Lab y Photo Studio: “Próximamente”.
 - [x] Dominio `creates.thelaunchera.com` funcionando; carpeta Drive del proyecto creada (01 Material, 02 Series IA, 03 Portafolio).
 - [x] Portadas y carruseles (`/centro/portadas`), quitar fondo en el dispositivo, texto detrás de ti en foto y en video (sin probar en el teléfono de Dailin; ver ROADMAP).
 - [x] Pantalla grande (panel derecho en Inicio), resplandor animado, menú reordenado, Guiones/Ideas con filtros y Skills agrupadas en `/centro/skills`. Pendiente: probar en iPad/pantalla grande.
 - [ ] Make nuevo.
-- [ ] Pendiente de verificar por Dailin: Supabase → Auth → desactivar registro público; plantilla de correo con código `{{ .Token }}`.
+- [x] Supabase Auth (registro público y plantilla del correo): verificado por Dailin el 2026-12-20.
 - Pruebas: CI corre typecheck y build (`npm run build`). Las pruebas de la v0.1 (`build.test.mjs`, `ui_test.py`) se eliminaron junto con el código viejo; faltan pruebas nuevas.
 
 ## 9. Forma de trabajar

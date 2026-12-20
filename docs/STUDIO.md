@@ -16,6 +16,8 @@ Los datos reales (guiones, marcas, pitches) viven solo en Supabase, nunca en el 
 - **Grabar** (`/centro/grabar`): lista las piezas en Guion y Grabación; «Ya lo grabé» las pasa a Edición (se puede deshacer).
 - **Bandeja** (`/centro/bandeja`): ideas creadas en los últimos 14 días (aceptar = lo mismo que «Pasar a guion»; descartar = borrar con confirmación) y ganchos alternativos para sustituir el gancho principal.
 - **Teleprompter + cámara**: en `/centro/teleprompter`, «Grabar mientras leo» (o `?rec=1`) abre la grabadora (`RecordStudio`) con el guion elegido; el texto corre sobre la cámara mientras grabas y el clip se sube a Drive.
+- **Clip ↔ pieza**: al guardar un video grabado con un guion elegido, `media_assets.notes` queda como `Guion: <título>`; Grabar usa ese texto para mostrar el enlace de Drive y la pieza (Guion/Grabación) pasa a Edición.
+- **Publicación**: al pasar una pieza a Listo en `/centro/studio` se crea un evento `post` «Publicar: <título>» el día siguiente a la última publicación agendada, a las 12:00 (no duplica).
 - La tarea semanal («Investigación semanal de ganchos») añade ganchos y hasta 3 ideas nuevas con guion a la Bandeja.
 - Los guiones pueden llevar espacios `[ASÍ]`; el teleprompter, la grabación y Grabar avisan de los que faltan.
 

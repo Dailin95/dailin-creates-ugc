@@ -201,6 +201,10 @@ export function RecordStudio({ onSaved, initialScriptId }: { onSaved: () => void
     setSavingNow(true);
     try {
       const name = await saveClipToDrive(clip, project, setSaving, current ? `Guion: ${current.title}` : undefined);
+      if (current) {
+        // El clip queda ligado a su pieza por el guion; la pieza pasa a Edición.
+        await supabase.from('studio_pieces').update({ status: 'edit' }).eq('title', current.title).in('status', ['script', 'shoot']);
+      }
       if (current?.idea_id) {
         await supabase.from('content_ideas').update({ status: 'filmed' }).eq('id', current.idea_id).eq('status', 'scripted');
       }

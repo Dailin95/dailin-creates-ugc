@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
+import { planPublish } from '../lib/publishPlan';
 import './studio.css';
 
 type Series = { id: string; name: string; kind: 'ugc' | 'ai_series' | 'social'; description: string | null };
@@ -105,6 +106,8 @@ export function Studio({ ai = false }: { ai?: boolean }) {
     if (e) {
       setError('No se pudo cambiar la etapa.');
       await load();
+    } else if (status === 'ready') {
+      setMsg(await planPublish(p.title));
     }
   }
 

@@ -4,24 +4,28 @@ import { supabase } from '../lib/supabase';
 import { findSlots } from '../lib/slots';
 
 type Piece = { id: string; title: string; hook: string | null; cover_text: string | null; status: string; sort_order: number | null };
+type Clip = { id: string; notes: string | null; filename: string | null; drive_web_link: string | null };
 type Script = { id: string; title: string; hook: string | null; body: string };
 
 export function Grabar() {
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [scripts, setScripts] = useState<Script[]>([]);
+  const [clips, setClips] = useState<Clip[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [done, setDone] = useState<string[]>([]);
   const [msg, setMsg] = useState('');
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
-    const [p, s] = await Promise.all([
-      supabase.from('studio_pieces').select('id,title,hook,cover_text,status,sort_order').in('status', ['script', 'shoot']).order('sort_order'),
-      supabase.from('scripts').select('id,title,hook,body')
+    const [p, s, c] = await Promise.all([
+      supabase.from('studio_pieces').select('id,title,hook,cover_text,status,sort_order').in('status', ['script', 'shoot', 'edit']).order('sort_order'),
+      supabase.from('scripts').select('id,title,hook,body'),
+      supabase.from('media_assets').select('id,notes,filename,drive_web_link').like('notes', 'Guion: %').order('created_at', { ascending: false })
     ]);
     if (p.error) setMsg(p.error.message);
     else setPieces((p.data ?? []) as Piece[]);
     if (!s.error) setScripts((s.data ?? []) as Script[]);
+    if (!c.error) setClips((c.data ?? []) as Clip[]);
     setLoaded(true);
   }, []);
 
@@ -30,8 +34,9 @@ export function Grabar() {
   }, [load]);
 
   const scriptOf = (p: Piece) => scripts.find((s) => s.title === p.title);
-  const pending = useMemo(() => pieces.filter((p) => !done.includes(p.id)), [pieces, done]);
-  const doneList = useMemo(() => pieces.filter((p) => done.includes(p.id)), [pieces, done]);
+  const clipsOf = (p: Piece) => clips.filter((c) => c.notes === `Guion: ${p.title}`);
+  const pending = useMemo(() => pieces.filter((p) => p.status !== 'edit' && !done.includes(p.id)), [pieces, done]);
+  const doneList = useMemo(() => pieces.filter((p) => done.includes(p.id) || (p.status === 'edit' && clips.some((c) => c.notes === `Guion: ${p.title}`))), [pieces, done, clips]);
 
   async function mark(p: Piece, recorded: boolean) {
     // Grabado pasa a Edición; deshacer vuelve a Grabación.
@@ -50,7 +55,7 @@ export function Grabar() {
           <b>
             {i + 1}. {p.title}
           </b>
-          <small>{isDone ? 'grabado' : !sc ? 'sin guion' : slots.length > 0 ? `faltan ${slots.length} espacios` : 'listo'}</small>
+          <small>{isDone ? (clipsOf(p).length > 0 ? `grabado · ${clipsOf(p).length} video(s)` : 'grabado') : !sc ? 'sin guion' : slots.length > 0 ? `faltan ${slots.length} espacios` : 'listo'}</small>
         </div>
         {open === p.id && (
           <div>
@@ -60,6 +65,16 @@ export function Grabar() {
               <p style={{ whiteSpace: 'pre-wrap' }}>{sc.body}</p>
             ) : (
               <p className="muted">Esta pieza aún no tiene guion. Créalo desde Publicaciones con «Pasar a guion».</p>
+            )}
+            {clipsOf(p).length > 0 && (
+              <p>
+                <b>Video guardado:</b>{' '}
+                {clipsOf(p).map((c) => (
+                  <a key={c.id} href={c.drive_web_link ?? '#'} target="_blank" rel="noopener noreferrer" style={{ marginRight: 10 }}>
+                    {c.filename ?? 'clip'}
+                  </a>
+                ))}
+              </p>
             )}
             {slots.length > 0 && <div className="error">Rellena antes de grabar: {slots.join(', ')}. Se editan en Guiones.</div>}
           </div>
@@ -81,7 +96,7 @@ export function Grabar() {
   return (
     <div>
       <h1 className="h1">Grabar</h1>
-      <p className="lead">Las piezas que toca grabar, en orden. Toca una para ver el guion; al terminar, márcala y pasa a Edición.</p>
+      <p className="lead">Las piezas que toca grabar, en orden. Al guardar el video desde la grabadora, la pieza pasa sola a Edición y aquí queda su enlace de Drive.</p>
       {msg && <p className="error">{msg}</p>}
       {loaded && pieces.length === 0 && <p className="muted">No hay piezas en etapa Guion o Grabación. Pasa una idea a guion desde Publicaciones o la Bandeja.</p>}
       {pending.map((p, i) => row(p, i, false))}
