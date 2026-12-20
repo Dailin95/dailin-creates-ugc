@@ -21,6 +21,7 @@ import { Skills } from './pages/Skills';
 import { Settings } from './pages/Settings';
 import { Resources } from './pages/Resources';
 import { MediaKit } from './pages/MediaKit';
+import { EmailStudio } from './pages/EmailStudio';
 import { More } from './pages/More';
 import { CalendarMonth } from './pages/CalendarMonth';
 import { Opportunities, Campaigns, Ideas, Scripts, Contracts, Rates, Money } from './pages/Modules';
@@ -81,6 +82,7 @@ export function App() {
             <Route path="ajustes" element={<Settings />} />
             <Route path="recursos" element={<Resources />} />
             <Route path="media-kit" element={<MediaKit />} />
+            <Route path="email" element={<EmailStudio />} />
             <Route path="mas" element={<More />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
