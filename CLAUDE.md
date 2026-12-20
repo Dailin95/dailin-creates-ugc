@@ -85,7 +85,7 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [x] Automatizaciones (`docs/NOTIFICACIONES.md`): cada solicitud pasa sola a Oportunidades (crea la marca si no existe) y recibe respuesta automática por Resend; resumen push diario 8 a. m. (ideas nuevas del agente + entregas/fechas cercanas) con pg_cron (`0013`–`0015`). Sin probar de punta a punta: falta la primera solicitud real y el primer resumen.
 - [ ] Make nuevo.
 - [x] Supabase Auth (registro público y plantilla del correo): verificado por Dailin el 2026-12-20.
-- Pruebas: CI corre typecheck y build (`npm run build`). Las pruebas de la v0.1 (`build.test.mjs`, `ui_test.py`) se eliminaron junto con el código viejo; faltan pruebas nuevas.
+- Pruebas: CI instala con `npm ci` (lockfile real en `apps/web/package-lock.json`) y corre typecheck, build y `npm audit` bloqueante. Prueba de humo manual del 2026-12-20: 35 rutas × 4 tamaños (390, 744, 1133, 1280) con Supabase simulado, sin errores ni desbordes. Faltan pruebas automáticas en CI.
 
 ## 9. Forma de trabajar
 Comunicación breve y directa, en español. Entregables terminados, no instrucciones. Tomar decisiones de diseño y copy sin presentar opciones abiertas. Uso principal desde iPhone/iPad.
