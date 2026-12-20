@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { RecordStudio } from './RecordStudio';
 
 type Idea = { id: string; title: string; platform: string | null; status: string };
 type Shoot = { id: string; title: string; starts_at: string; done: boolean };
@@ -65,7 +66,8 @@ export function Board() {
   return (
     <>
       <h1 className="h1">Días de grabación</h1>
-      <p className="lead">Tus videos por etapa y las grabaciones que ya programaste.</p>
+      <p className="lead">Graba con teleprompter o sube tus clips, y sigue tus videos por etapa.</p>
+      <RecordStudio onSaved={() => void load()} />
       {error && <div className="error">{error}</div>}
       {ideas === null && !error && <div className="skeleton" />}
 
