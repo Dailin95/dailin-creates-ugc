@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { MODULES } from '../lib/modules';
 import { applyMotion, loadPrefs, pullPrefs } from '../lib/prefs';
 import { ToastProvider } from '../lib/toast';
+import { Palette } from './Palette';
 import { Icon } from './Icon';
 import '../motion.css';
 
@@ -105,6 +106,7 @@ export function Shell() {
   return (
     <ToastProvider>
       <div className="scroll-bar" ref={bar} aria-hidden="true" />
+      <Palette />
       <div className="shell">
         <nav className={`side${gSide.show ? ' has-glide' : ''}`} aria-label="Navegación" ref={side}>
           <span className={`glide${gSide.ready ? ' ready' : ''}`} style={glideStyle(gSide)} aria-hidden="true" />

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { loadPrefs } from '../lib/prefs';
+import { CountUp } from '../components/CountUp';
 import './overview.css';
 
 type Data = {
@@ -70,7 +71,6 @@ export function Overview() {
     };
   }, []);
 
-  const n = (v: number | undefined) => (d ? String(v ?? 0) : '…');
   const oppTotal = d ? Object.values(d.opps).reduce((a, v) => a + v, 0) : 0;
   const pieceTotal = d ? Object.values(d.pieces).reduce((a, v) => a + v, 0) : 0;
   const inProd = d ? (d.pieces.script ?? 0) + (d.pieces.shoot ?? 0) + (d.pieces.edit ?? 0) : 0;
@@ -91,31 +91,34 @@ export function Overview() {
         {greeting()}, <i>{loadPrefs().name.trim() || 'Dailin'}</i>
       </h1>
       <p className="lead">Tu negocio UGC en un solo lugar.</p>
+      <button type="button" className="btn ghost small" onClick={() => window.dispatchEvent(new Event('dc:palette'))}>
+        Buscar y saltar
+      </button>
 
       <div className="ov-grid">
         <Link to="/centro/marcas" className="tile butter">
           <b>Marcas</b>
-          <span className="big">{n(d?.brands)}</span>
+          <span className="big">{d ? <CountUp value={d.brands} /> : '…'}</span>
           <small>En tu CRM</small>
         </Link>
         <Link to="/centro/oportunidades" className="tile pink">
           <b>Postulaciones</b>
-          <span className="big">{d ? oppTotal : '…'}</span>
+          <span className="big">{d ? <CountUp value={oppTotal} /> : '…'}</span>
           <small>{d?.opps.replied ? `${d.opps.replied} con respuesta` : 'Seguimiento'}</small>
         </Link>
         <Link to="/centro/campanas" className="tile sage">
           <b>Campañas</b>
-          <span className="big">{n(d?.campaigns)}</span>
+          <span className="big">{d ? <CountUp value={d.campaigns} /> : '…'}</span>
           <small>Colaboraciones</small>
         </Link>
         <Link to="/centro/studio" className="tile sky">
           <b>Piezas</b>
-          <span className="big">{d ? pieceTotal : '…'}</span>
+          <span className="big">{d ? <CountUp value={pieceTotal} /> : '…'}</span>
           <small>{d ? `${inProd} en producción` : ''}</small>
         </Link>
         <Link to="/centro/finanzas" className="tile butter">
           <b>Por cobrar</b>
-          <span className="big">{d ? '$' + d.receivable.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '…'}</span>
+          <span className="big">{d ? <CountUp value={d.receivable} prefix="$" decimals={d.receivable % 1 ? 2 : 0} /> : '…'}</span>
           <small>Ingresos pendientes</small>
         </Link>
       </div>
