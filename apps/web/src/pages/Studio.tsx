@@ -43,7 +43,7 @@ const FIELDS: readonly (readonly [keyof Piece, string, boolean])[] = [
   ['notes', 'Notas', true]
 ];
 
-export function Studio() {
+export function Studio({ ai = false }: { ai?: boolean }) {
   const [series, setSeries] = useState<Series[]>([]);
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
@@ -69,9 +69,14 @@ export function Studio() {
       setError('No se pudo cargar el Studio.');
       return;
     }
-    setSeries(s.data as Series[]);
-    setPieces(p.data as Piece[]);
-    const list = sc.data as Scene[];
+    const mine = (s.data as Series[]).filter((x) => (x.kind === 'ai_series') === ai);
+    const ids = new Set(mine.map((x) => x.id));
+    setSeries(mine);
+    if (ai && mine.length === 1) setSerie(mine[0].id);
+    const myPieces = (p.data as Piece[]).filter((x) => (x.series_id ? ids.has(x.series_id) : !ai));
+    setPieces(myPieces);
+    const pieceIds = new Set(myPieces.map((x) => x.id));
+    const list = (sc.data as Scene[]).filter((x) => pieceIds.has(x.piece_id));
     setScenes(list);
     const paths = list.map((x) => x.image_path).filter((x): x is string => Boolean(x));
     if (paths.length) {
@@ -83,7 +88,7 @@ export function Studio() {
       setUrls(map);
     }
     setLoaded(true);
-  }, []);
+  }, [ai]);
 
   useEffect(() => {
     void load();
@@ -205,8 +210,12 @@ export function Studio() {
 
   return (
     <>
-      <h1 className="h1">Studio</h1>
-      <p className="lead">Tus series y piezas, de la idea a publicado. Toca una pieza para editarla.</p>
+      <h1 className="h1">{ai ? 'Series IA' : 'Studio'}</h1>
+      <p className="lead">
+        {ai
+          ? 'Tus series animadas con IA, aparte del resto. Sube las imágenes de cada escena desde su episodio.'
+          : 'Tus series y piezas, de la idea a publicado. Toca una pieza para editarla.'}
+      </p>
       {error && <div className="error">{error}</div>}
       {msg && (
         <div className="card" onClick={() => setMsg(null)}>

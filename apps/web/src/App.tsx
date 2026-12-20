@@ -62,6 +62,7 @@ export function App() {
             <Route path="edicion" element={<EditRoom />} />
             <Route path="montaje" element={<Montage />} />
             <Route path="studio" element={<Studio />} />
+            <Route path="series-ia" element={<Studio ai />} />
             <Route path="mas" element={<More />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
