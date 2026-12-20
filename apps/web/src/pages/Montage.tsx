@@ -6,6 +6,7 @@ import { fmtDur } from '../lib/clipmeta';
 import { autoSegments, stamp, type Seg } from '../lib/segments';
 import { loadPrefs, pushPrefs } from '../lib/prefs';
 import { useToast } from '../lib/toast';
+import { autoEdit, drawHeadline, montageTime, type Check } from '../lib/autoedit';
 import { DEFAULT_STYLE, FONT_LABELS, FORMATS, PRESETS, drawCaption, loadStyle, saveStyle, type SubStyle } from '../lib/substyle';
 
 type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; transcript: Transcript | null };
@@ -28,6 +29,8 @@ export function Montage() {
   const [exporting, setExporting] = useState(false);
   const [outUrl, setOutUrl] = useState('');
   const [outName, setOutName] = useState('montaje.mp4');
+  const [headline, setHeadline] = useState('');
+  const [report, setReport] = useState<Check[]>([]);
 
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -40,11 +43,13 @@ export function Montage() {
   const styleRef = useRef(style);
   const fmtRef = useRef(FORMATS[0]);
   const fitRef = useRef(fit);
+  const headlineRef = useRef('');
   const fmt = FORMATS.find((f) => f.id === fmtId) ?? FORMATS[0];
   itemsRef.current = items;
   styleRef.current = style;
   fmtRef.current = fmt;
   fitRef.current = fit;
+  headlineRef.current = headline;
 
   useEffect(() => {
     void supabase
@@ -81,23 +86,39 @@ export function Montage() {
     });
   }
 
-  async function prepare() {
+  async function prepare(ids: string[] = order, auto = false) {
     setError('');
+    setReport([]);
     setMsg('');
     setOutUrl('');
     setItems([]);
     try {
       if (!driveConnected()) await connectDrive();
       const out: Item[] = [];
-      for (let n = 0; n < order.length; n++) {
-        const a = byId(order[n]);
-        if (!a?.transcript || !a.drive_file_id) continue;
-        setStatus(`Bajando clip ${n + 1} de ${order.length}…`);
+      let skipped = 0;
+      for (let n = 0; n < ids.length; n++) {
+        const a = byId(ids[n]);
+        if (!a?.transcript || !a.drive_file_id) {
+          skipped++;
+          continue;
+        }
+        setStatus(`Bajando clip ${n + 1} de ${ids.length}…`);
         const { data: prev } = await supabase.from('video_projects').select('timeline').eq('timeline->>asset_id', a.id).maybeSingle();
         const stored = (prev?.timeline as { segments?: Seg[] } | undefined)?.segments;
         const segs = stored && stored.length ? stored : autoSegments(a.transcript, a.duration_seconds);
         const buf = await downloadDriveFile(a.drive_file_id);
         out.push({ asset: a, url: URL.createObjectURL(new Blob([buf], { type: 'video/mp4' })), segs });
+      }
+      if (auto && out.length) {
+        const res = autoEdit({ segs: out.map((it) => it.segs), durations: out.map((it) => it.asset.duration_seconds), fmt: FORMATS[0], skipped });
+        out.forEach((it, i) => {
+          it.segs = res.segs[i];
+        });
+        setStyle(res.style);
+        setFmtId(FORMATS[0].id);
+        setFit('cover');
+        setHeadline(res.headline);
+        setReport(res.checks);
       }
       setItems(out);
       setStatus('');
@@ -183,6 +204,7 @@ export function Montage() {
       const t = v.currentTime;
       const seg = it.segs.find((s) => s.keep && t >= s.start && t < s.end);
       if (seg) drawCaption(g, styleRef.current, seg, t, W, H);
+      if (headlineRef.current.trim()) drawHeadline(g, headlineRef.current, montageTime(itemsRef.current, idx.current, t), W, H);
     }
   }
 
@@ -309,7 +331,7 @@ export function Montage() {
       title: `Montaje ${project}`,
       kind: 'edit',
       status: 'editing',
-      timeline: { montage: true, project, items: items.map((it) => ({ asset_id: it.asset.id, segments: it.segs })), style },
+      timeline: { montage: true, project, items: items.map((it) => ({ asset_id: it.asset.id, segments: it.segs })), style, headline },
       subtitles: items.flatMap((it) => keptOf(it).map((s) => ({ text: s.text })))
     };
     const { data: prev } = await supabase.from('video_projects').select('id').eq('timeline->>montage', 'true').eq('timeline->>project', project).maybeSingle();
@@ -321,12 +343,17 @@ export function Montage() {
   const patch = (i: number, k: number, keep: boolean) =>
     setItems((its) => its.map((it, a) => (a === i ? { ...it, segs: it.segs.map((s, b) => (b === k ? { ...s, keep } : s)) } : it)));
   const up = (p: Partial<SubStyle>) => setStyle((s) => ({ ...s, ...p }));
+  function autoEditAll() {
+    const ids = inProject.map((a) => a.id);
+    setOrder(ids);
+    void prepare(ids, true);
+  }
   const chip = (on: boolean) => (on ? 'btn dark small' : 'btn ghost small');
 
   return (
     <>
       <h1 className="h1">Montaje</h1>
-      <p className="lead">Junta varios clips, ponles subtítulos a tu estilo y descárgalos en el tamaño de cada red.</p>
+      <p className="lead">Toca “Editar por mí” y se encarga: junta los clips, quita silencios y muletillas, pone subtítulos y titular, y revisa todo. Luego lo ajustas a tu gusto.</p>
       {error && <div className="error">{error}</div>}
       {assets === null && !error && (
         <>
@@ -385,6 +412,11 @@ export function Montage() {
             </div>
           )}
           {project && inProject.length === 0 && <p className="muted">Este proyecto no tiene clips transcritos.</p>}
+          {project && inProject.length > 0 && (
+            <button className="btn pink" onClick={autoEditAll}>
+              Editar por mí ({inProject.length} clips)
+            </button>
+          )}
           {order.length > 0 && (
             <button className="btn dark" onClick={() => void prepare()}>
               Preparar montaje ({order.length} clips)
@@ -437,6 +469,25 @@ export function Montage() {
                 Copiar .srt
               </button>
             </div>
+          </div>
+
+          {report.length > 0 && (
+            <div className="card">
+              <h2 className="ov-h">Revisión final</h2>
+              {report.map((c) => (
+                <p key={c.text} style={{ margin: '6px 0' }}>
+                  {c.ok ? '✓' : '!'} {c.text}
+                </p>
+              ))}
+              <p className="muted">Todo se puede cambiar abajo antes de exportar.</p>
+            </div>
+          )}
+
+          <div className="card form">
+            <label>
+              Titular grande (primeros 3 segundos)
+              <input value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Déjalo vacío para no poner titular" />
+            </label>
           </div>
 
           <details className="card form" open>
