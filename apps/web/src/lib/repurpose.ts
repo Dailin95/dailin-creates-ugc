@@ -139,7 +139,10 @@ export function buildAll(src: Source, b: Brand, frames: string[]): Pieces {
 
 /** Saca cuadros del video (al 20 %, 50 % y 80 %) y los guarda en «Mis fotos». */
 export async function grabFrames(file: File, at = [0.2, 0.5, 0.8]): Promise<string[]> {
-  const url = URL.createObjectURL(file);
+  // Copia binaria del archivo: el video solo se lee como datos, nunca como texto ni HTML.
+  const data = file.slice(0, file.size, /^video\//.test(file.type) ? file.type : 'video/mp4');
+  const url = URL.createObjectURL(data);
+  if (!url.startsWith('blob:')) throw new Error('No pude abrir ese video.');
   const v = document.createElement('video');
   v.muted = true;
   v.playsInline = true;
