@@ -15,3 +15,12 @@ coverage/
 *.mov
 *.wav
 *.heic
+# Credenciales y llaves: nunca al repo
+*.p12
+*.pfx
+id_rsa*
+service-account*.json
+credentials*.json
+client_secret*.json
+.dev.vars
+supabase/.branches/

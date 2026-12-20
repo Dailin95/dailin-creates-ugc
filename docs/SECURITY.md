@@ -28,3 +28,21 @@ Contratos, tarifas, ingresos y archivos de marcas nunca son legibles por `anon`.
 
 ## Incidentes
 Si una llave se expone: rotar en Supabase/Make/GitHub de inmediato, revocar sesiones, revisar logs (`query_logs`).
+
+## Estado de la seguridad del repo
+**Implementado en el repo (revisado en código, no probado en producción):**
+- `gitleaks` en CI; `CodeQL` semanal y en cada PR; Dependabot semanal (npm y GitHub Actions); `CODEOWNERS`; `SECURITY.md` en la raíz.
+- Job `audit` en CI (`npm audit --omit=dev --audit-level=high`), informativo por ahora: no bloquea hasta corregir las vulnerabilidades altas abiertas.
+- Tiempos máximos y cancelación de ejecuciones duplicadas en CI.
+- Edge Functions `drive-auth` y `email`: CORS limitado a `creates.thelaunchera.com`, `dailin95.github.io` y `localhost:5173` (secret opcional `ALLOWED_ORIGINS`). Ambas exigen sesión válida. **Requiere volver a desplegar las funciones en Supabase para que aplique.**
+- `.gitignore` ampliado para llaves y credenciales; `referrer` restringido en `index.html`.
+
+**Pendiente (acciones manuales de Dailin en GitHub → Settings):**
+- Branch protection de `main`: *Require a pull request*, *Require status checks* (`web`, `sql`, `secrets-scan`), *Do not allow bypassing*, bloquear force-push y borrado.
+- Activar *Secret scanning*, *Push protection*, *Dependabot alerts* y *Private vulnerability reporting*.
+- Activar 2FA en GitHub, Supabase, Google y Resend.
+
+**Pendiente (técnico):**
+- Content-Security-Policy: no se añadió porque la app usa fuentes de Google, Whisper desde CDN, workers y WASM, y una CSP sin probar puede romperla. Se hará probando en iPhone/iPad.
+- Fijar las acciones de GitHub por SHA.
+- Corregir las vulnerabilidades de `npm audit` (requiere red para `npm`).

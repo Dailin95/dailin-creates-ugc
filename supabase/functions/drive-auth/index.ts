@@ -9,7 +9,6 @@ const CLIENT_ID = Deno.env.get('GOOGLE_CLIENT_ID') ?? '723198921859-pv7a4bfed56o
 const CLIENT_SECRET = Deno.env.get('GOOGLE_CLIENT_SECRET') ?? '';
 
 const cors = {
-  'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
@@ -25,7 +24,7 @@ async function google(params: Record<string, string>) {
   return { ok: res.ok, data: data as { access_token?: string; expires_in?: number; refresh_token?: string; error?: string; error_description?: string } };
 }
 
-Deno.serve(async (req) => {
+const handle = async (req: Request): Promise<Response> => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
 
@@ -75,4 +74,15 @@ Deno.serve(async (req) => {
   }
 
   return json({ error: 'unknown_action' }, 400);
+};
+
+// CORS limitado a los orígenes de la app (secret opcional ALLOWED_ORIGINS, separado por comas).
+const ALLOWED = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://creates.thelaunchera.com,https://dailin95.github.io,http://localhost:5173')
+  .split(',').map((x) => x.trim()).filter(Boolean);
+Deno.serve(async (req) => {
+  const res = await handle(req);
+  const origin = req.headers.get('Origin') ?? '';
+  res.headers.set('Access-Control-Allow-Origin', ALLOWED.includes(origin) ? origin : ALLOWED[0]);
+  res.headers.set('Vary', 'Origin');
+  return res;
 });
