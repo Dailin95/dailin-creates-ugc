@@ -28,6 +28,7 @@ export const MODULES: Module[] = [
   { group: 'Studio', label: 'Bandeja', to: '/centro/bandeja', icon: 'M3 13l3-8h12l3 8v7H3zM3 13h5l1 3h6l1-3h5' },
   { group: 'Studio', label: 'Publicaciones', to: '/centro/publicaciones', icon: 'M4 4h16v4H4zM4 10h16v4H4zM4 16h10v4H4z' },
   { group: 'Studio', label: 'Photo Studio (portadas y carruseles)', to: '/centro/portadas', icon: 'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
+  { group: 'Studio', label: '1 video → 6 piezas', to: '/centro/reutilizar', icon: 'M4 4h7v10H4zM14 4h6v4h-6zM14 11h6v4h-6zM4 17h16v3H4z' },
   { group: 'Marca', label: 'Portafolio', to: '/centro/portafolio', icon: 'M3 3h18v18H3zM3 9h18M9 21V9' },
   { group: 'Marca', label: 'Media Kit', to: '/centro/media-kit', icon: 'M3 5h18v14H3zM7 10h4M7 14h10' },
   { group: 'Sistema', label: 'Ajustes', to: '/centro/ajustes', icon: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6' },

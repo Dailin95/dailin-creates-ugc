@@ -16,6 +16,7 @@ import { Library } from './pages/Library';
 import { EditRoom } from './pages/EditRoom';
 import { Montage } from './pages/Montage';
 import { DesignStudio } from './pages/DesignStudio';
+import { Repurpose } from './pages/Repurpose';
 import { Publicaciones } from './pages/Publicaciones';
 import { Grabar } from './pages/Grabar';
 import { Plan } from './pages/Plan';
@@ -85,6 +86,7 @@ export function App() {
             <Route path="edicion" element={<EditRoom />} />
             <Route path="montaje" element={<Montage />} />
             <Route path="portadas" element={<DesignStudio />} />
+            <Route path="reutilizar" element={<Repurpose />} />
             <Route path="publicaciones" element={<Publicaciones />} />
             <Route path="grabar" element={<Grabar />} />
             <Route path="plan" element={<Plan />} />
