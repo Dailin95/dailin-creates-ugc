@@ -1,0 +1,172 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+
+type Pub = {
+  id: string;
+  title: string;
+  format: string | null;
+  status: string;
+  hook: string | null;
+  cover_text: string | null;
+  cover_note: string | null;
+  hooks_alt: string | null;
+  story: string | null;
+  cover_done: boolean;
+};
+
+const COLS = 'id,title,format,status,hook,cover_text,cover_note,hooks_alt,story,cover_done';
+
+const PLAYBOOK: readonly (readonly [string, string[]])[] = [
+  ['Portada', [
+    'Texto corto con un solo beneficio o curiosidad. Máximo 6 palabras por línea.',
+    'Mantén el texto en el cuadro central: la cuadrícula del perfil recorta los bordes.',
+    'Alto contraste (texto claro sobre fondo oscuro o al revés) y tu cara visible con una emoción clara.',
+    'La portada debe coincidir con los primeros 3 segundos del video.',
+    'Revísala en tu teléfono antes de publicar.'
+  ]],
+  ['Gancho (0 a 3 s)', [
+    'Pon texto en pantalla desde el primer segundo: mucha gente ve sin sonido.',
+    'Empieza en medio de la acción, sin saludo ni presentación.',
+    'Las listas con número (3 errores, 5 cosas) funcionan bien.',
+    'Cambia algo en pantalla cada 2 o 3 segundos para mantener la atención.'
+  ]],
+  ['Estructura de la historia', [
+    'Gancho → problema → solución → prueba real → cierre con una acción.',
+    'Video de 15 s: gancho 0–3, mensaje 3–12, cierre 12–15.',
+    'Video de 30 s: gancho 0–3, problema 3–10, solución 10–22, prueba 22–27, cierre 27–30.',
+    'El cierre debe responder lo que abrió el gancho: pregunta, guardar o comentar.'
+  ]]
+];
+
+export function Publicaciones() {
+  const nav = useNavigate();
+  const [rows, setRows] = useState<Pub[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Partial<Pub>>({});
+  const [filter, setFilter] = useState<'all' | 'todo' | 'done'>('all');
+  const [msg, setMsg] = useState('');
+  const [showPlay, setShowPlay] = useState(false);
+
+  useEffect(() => {
+    void supabase
+      .from('studio_pieces')
+      .select(COLS)
+      .order('sort_order')
+      .then(({ data, error }) => {
+        if (error) setMsg(error.message);
+        else setRows((data ?? []) as Pub[]);
+      });
+  }, []);
+
+  const list = useMemo(
+    () => rows.filter((r) => (filter === 'all' ? true : filter === 'done' ? r.cover_done : !r.cover_done)),
+    [rows, filter]
+  );
+  const cur = rows.find((r) => r.id === open) ?? null;
+
+  function openRow(r: Pub) {
+    setOpen(r.id === open ? null : r.id);
+    setDraft({ cover_text: r.cover_text, cover_note: r.cover_note, hook: r.hook, hooks_alt: r.hooks_alt, story: r.story });
+    setMsg('');
+  }
+
+  async function save(extra: Partial<Pub> = {}) {
+    if (!cur) return;
+    const patch = { ...draft, ...extra };
+    const { error } = await supabase.from('studio_pieces').update(patch).eq('id', cur.id);
+    if (error) return setMsg(error.message);
+    setRows((rs) => rs.map((r) => (r.id === cur.id ? { ...r, ...patch } : r)));
+    setMsg('Guardado');
+  }
+
+  async function makeCover() {
+    if (!cur) return;
+    await save();
+    try {
+      sessionStorage.setItem('dc_cover_seed', (draft.cover_text ?? '').trim() || cur.title);
+    } catch {
+      /* sin almacenamiento */
+    }
+    nav('/centro/portadas');
+  }
+
+  const hooksList = (t: string | null | undefined) => (t ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+
+  return (
+    <div>
+      <h1 className="h1">Publicaciones</h1>
+      <p className="lead">Portada, ganchos y estructura de cada pieza en un solo lugar. Todo se puede editar.</p>
+
+      <div className="actions" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
+        {(['all', 'todo', 'done'] as const).map((k) => (
+          <button key={k} className={filter === k ? 'btn dark small' : 'btn ghost small'} onClick={() => setFilter(k)}>
+            {k === 'all' ? `Todas (${rows.length})` : k === 'todo' ? `Portada pendiente (${rows.filter((r) => !r.cover_done).length})` : `Portada lista (${rows.filter((r) => r.cover_done).length})`}
+          </button>
+        ))}
+        <button className="btn ghost small" onClick={() => setShowPlay((v) => !v)}>{showPlay ? 'Ocultar guía' : 'Guía rápida'}</button>
+      </div>
+
+      {showPlay && (
+        <div className="card" style={{ padding: 14 }}>
+          {PLAYBOOK.map(([t, items]) => (
+            <div key={t}>
+              <h2>{t}</h2>
+              <ul style={{ margin: '0 0 10px', paddingLeft: 20 }}>
+                {items.map((i) => <li key={i}>{i}</li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {msg && <p className="muted">{msg}</p>}
+      {list.length === 0 && <p className="muted">No hay piezas en este filtro.</p>}
+
+      {list.map((r) => (
+        <div key={r.id} className="card" style={{ padding: 14 }}>
+          <div className="row" style={{ cursor: 'pointer' }} onClick={() => openRow(r)}>
+            <b>{r.title}</b>
+            <small>{r.cover_done ? 'portada lista' : r.cover_text ? 'portada por hacer' : 'sin portada'}</small>
+          </div>
+          {open === r.id && (
+            <div>
+              <label>
+                Texto de la portada
+                <textarea rows={3} value={draft.cover_text ?? ''} onChange={(e) => setDraft({ ...draft, cover_text: e.target.value })} style={{ width: '100%', fontSize: 16 }} />
+              </label>
+              <label>
+                Nota de la portada
+                <textarea rows={2} value={draft.cover_note ?? ''} onChange={(e) => setDraft({ ...draft, cover_note: e.target.value })} style={{ width: '100%', fontSize: 16 }} />
+              </label>
+              <label>
+                Gancho principal
+                <textarea rows={2} value={draft.hook ?? ''} onChange={(e) => setDraft({ ...draft, hook: e.target.value })} style={{ width: '100%', fontSize: 16 }} />
+              </label>
+              <label>
+                Otros ganchos (uno por línea)
+                <textarea rows={4} value={draft.hooks_alt ?? ''} onChange={(e) => setDraft({ ...draft, hooks_alt: e.target.value })} style={{ width: '100%', fontSize: 16 }} />
+              </label>
+              {hooksList(draft.hooks_alt).length > 0 && (
+                <div className="actions" style={{ flexWrap: 'wrap' }}>
+                  {hooksList(draft.hooks_alt).map((h) => (
+                    <button key={h} className="btn ghost small" onClick={() => setDraft({ ...draft, cover_text: h })}>Usar en portada: {h.slice(0, 28)}</button>
+                  ))}
+                </div>
+              )}
+              <label>
+                Historia / estructura
+                <textarea rows={4} value={draft.story ?? ''} onChange={(e) => setDraft({ ...draft, story: e.target.value })} style={{ width: '100%', fontSize: 16 }} />
+              </label>
+              <div className="actions" style={{ flexWrap: 'wrap' }}>
+                <button className="btn dark small" onClick={() => void save()}>Guardar</button>
+                <button className="btn pink small" onClick={() => void makeCover()}>Hacer portada</button>
+                <button className="btn ghost small" onClick={() => void save({ cover_done: !r.cover_done })}>{r.cover_done ? 'Marcar pendiente' : 'Marcar portada lista'}</button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
