@@ -49,6 +49,7 @@ export function EmailStudio() {
   const [imgs, setImgs] = useState<Img[]>([]);
   const [versions, setVersions] = useState<Version[] | null>(null);
   const [up, setUp] = useState(false);
+  const [busy, setBusy] = useState('');
   const dirty = useRef(false);
   const lastSnap = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -208,6 +209,66 @@ export function EmailStudio() {
     toast(status === 'approved' ? 'Aprobado. Todavía no se envía nada.' : `Estado: ${STATUS[status]}`);
   }
 
+  async function call(action: 'test' | 'send' | 'sync', id?: string): Promise<Record<string, unknown> | null> {
+    const { data, error } = await supabase.functions.invoke('email', { body: { action, id } });
+    if (error) {
+      let msg = error.message;
+      try {
+        const ctx = (error as { context?: Response }).context;
+        if (ctx) msg = ((await ctx.json()) as { error?: string }).error ?? msg;
+      } catch {
+        /* sin detalle */
+      }
+      toast(msg, 'error');
+      return null;
+    }
+    return data as Record<string, unknown>;
+  }
+
+  async function sendTest() {
+    if (!d) return;
+    await flush();
+    setBusy('test');
+    const r = await call('test', d.id);
+    setBusy('');
+    if (r) {
+      toast(`Prueba enviada a ${String(r.to)}`);
+      setD({ ...d, test_sent_at: new Date().toISOString() });
+    }
+  }
+
+  async function sendNow() {
+    if (!d) return;
+    await flush();
+    if (!window.confirm(`¿Enviar ahora a ${d.to_email}?\n\nAsunto: ${d.subject}\n\nEsto no se puede deshacer.`)) return;
+    setBusy('send');
+    const r = await call('send', d.id);
+    setBusy('');
+    if (r) {
+      toast('Enviado');
+      setD({ ...d, status: 'sent' });
+      void loadRows();
+    }
+  }
+
+  async function syncStates() {
+    setBusy('sync');
+    const r = await call('sync');
+    setBusy('');
+    if (r) {
+      toast(Number(r.changed) > 0 ? `${String(r.changed)} correo(s) actualizados` : 'Sin cambios');
+      void loadRows();
+    }
+  }
+
+  async function markReplied() {
+    if (!d) return;
+    const { error } = await supabase.from('email_drafts').update({ status: 'replied', follow_up_on: null }).eq('id', d.id);
+    if (error) return toast('No se pudo cambiar', 'error');
+    setD({ ...d, status: 'replied', follow_up_on: null });
+    toast('Marcado como respondido. Sin más seguimientos.');
+  }
+
   async function loadVersions() {
     if (!d) return;
     const { data } = await supabase.from('email_versions').select('id,created_at,snapshot').eq('draft_id', d.id).order('created_at', { ascending: false }).limit(20);
@@ -290,6 +351,7 @@ export function EmailStudio() {
         <p className="lead">Todo empieza como borrador. Nada se envía sin que lo apruebes tú.</p>
         <div className="actions" style={{ marginBottom: 12 }}>
           <button className="btn pink" onClick={() => void create()}>Nuevo borrador</button>
+          <button className={`btn ghost${busy === 'sync' ? ' busy' : ''}`} onClick={() => void syncStates()}>Actualizar estados</button>
         </div>
         <div className="es-filter">
           {([['open', 'Activos'], ['all', 'Todos'], ['archived', 'Archivados']] as const).map(([k, l]) => (
@@ -449,6 +511,13 @@ export function EmailStudio() {
       {!locked && pr.block.length > 0 && <p className="es-note muted">Para aprobar falta: {pr.block.join(' · ')}.</p>}
 
       <div className="actions es-actions">
+        {EDITABLE.includes(d.status) && (
+          <button className={`btn ghost${busy === 'test' ? ' busy' : ''}`} onClick={() => void sendTest()}>Enviar prueba a mi correo</button>
+        )}
+        {d.status === 'approved' && (
+          <button className={`btn pink${busy === 'send' ? ' busy' : ''}`} onClick={() => void sendNow()}>Enviar ahora</button>
+        )}
+        {['sent', 'delivered', 'opened'].includes(d.status) && <button className="btn ghost" onClick={() => void markReplied()}>Marcar respondido</button>}
         {d.status === 'draft' && <button className="btn dark" onClick={() => void setStatus('pending_review')}>Listo para revisar</button>}
         {(d.status === 'draft' || d.status === 'pending_review') && (
           <button className="btn pink" disabled={pr.block.length > 0} onClick={() => void setStatus('approved')}>Aprobar</button>
@@ -459,7 +528,8 @@ export function EmailStudio() {
         <button className="btn ghost" onClick={() => void loadVersions()}>Versiones anteriores</button>
         {d.status !== 'archived' && <button className="btn ghost" onClick={() => { if (window.confirm('¿Archivar? Ya no saldrá como pendiente ni tendrá seguimiento.')) void setStatus('archived'); }}>Archivar</button>}
       </div>
-      {d.status === 'approved' && <p className="es-note">Aprobado y guardado. El envío por Resend y los estados con Make aún no están conectados: por ahora no sale nada.</p>}
+      {d.status === 'approved' && <p className="es-note">Aprobado. No sale nada hasta que toques "Enviar ahora".</p>}
+      {d.test_sent_at && <p className="es-note muted">Última prueba enviada: {stamp(d.test_sent_at)}</p>}
 
       {versions && (
         <div className="card">
