@@ -8,6 +8,7 @@ import { Icon } from './Icon';
 import { RefreshButton } from './RefreshButton';
 import '../motion.css';
 import '../wide.css';
+import './collapse.css';
 
 type Glide = { x: number; y: number; w: number; h: number; show: boolean; ready: boolean };
 
@@ -80,6 +81,22 @@ export function Shell() {
   const gSide = useGlide(side, '.item.active', pathname);
   const gTabs = useGlide(tabs, '.tab.active', pathname);
   const [rev, setRev] = useState(0);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('dc-side-collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleSide = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem('dc-side-collapsed', c ? '0' : '1');
+      } catch {
+        /* sin almacenamiento: solo dura esta sesión */
+      }
+      return !c;
+    });
   useReveal(content, pathname + rev);
 
   // Ajustes de este usuario: movimiento reducido y preferencias guardadas en la nube.
@@ -116,9 +133,21 @@ export function Shell() {
         <i />
         <i />
       </div>
-      <div className="shell">
+      {collapsed && (
+        <button type="button" className="side-open" onClick={toggleSide} aria-label="Mostrar menú">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+      )}
+      <div className={`shell${collapsed ? ' collapsed' : ''}`}>
         <nav className={`side${gSide.show ? ' has-glide' : ''}`} aria-label="Navegación" ref={side}>
           <span className={`glide${gSide.ready ? ' ready' : ''}`} style={glideStyle(gSide)} aria-hidden="true" />
+          <button type="button" className="side-toggle" onClick={toggleSide} aria-label="Ocultar menú">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
           <div className="brand">
             <span className="logo">d</span>
             <span className="brand-name">
