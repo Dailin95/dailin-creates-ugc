@@ -114,12 +114,13 @@ async function daily() {
     const ideas = (p.count ?? 0) + (c.count ?? 0);
     if (ideas > 0) await notify(owner, { title: `El agente dejó ${plural(ideas, 'idea nueva', 'ideas nuevas')}`, body: 'Revísalas en la Bandeja: acepta las que te gusten y descarta el resto.', url: `${SITE}/centro/bandeja`, tag: 'ideas' });
 
-    const [camps, dels, opps, mails, cal] = await Promise.all([
+    const [camps, dels, opps, mails, cal, invs] = await Promise.all([
       admin.from('campaigns').select('title,due_on').eq('owner_id', owner).not('status', 'in', '(delivered,paid,cancelled)').not('due_on', 'is', null).lte('due_on', soon),
       admin.from('deliverables').select('title,due_on,status').eq('owner_id', owner).not('due_on', 'is', null).lte('due_on', soon),
       admin.from('opportunities').select('title,deadline').eq('owner_id', owner).in('status', ['found', 'applied', 'replied']).gte('deadline', today).lte('deadline', soon),
       admin.from('email_drafts').select('subject,follow_up_on').eq('owner_id', owner).in('status', ['sent', 'delivered', 'opened']).not('follow_up_on', 'is', null).lte('follow_up_on', today),
-      admin.from('calendar_items').select('title,starts_at').eq('owner_id', owner).eq('done', false).gte('starts_at', new Date(Date.now() - 86_400_000).toISOString()).lte('starts_at', new Date(Date.now() + 2 * 86_400_000).toISOString())
+      admin.from('calendar_items').select('title,starts_at').eq('owner_id', owner).eq('done', false).gte('starts_at', new Date(Date.now() - 86_400_000).toISOString()).lte('starts_at', new Date(Date.now() + 2 * 86_400_000).toISOString()),
+      admin.from('documents').select('number,due_on').eq('owner_id', owner).eq('kind', 'invoice').eq('status', 'sent').not('due_on', 'is', null).lte('due_on', soon)
     ]);
     const openDel = (dels.data ?? []).filter((d) => !/deliver|entreg|done|approved|aprob|paid|cancel/i.test(d.status ?? ''));
     const items: string[] = [];
@@ -127,6 +128,7 @@ async function daily() {
     for (const x of camps.data ?? []) items.push(`Campaña «${x.title}» (${tag(x.due_on)})`);
     for (const x of openDel) items.push(`Entrega «${x.title}» (${tag(x.due_on)})`);
     for (const x of opps.data ?? []) items.push(`Oportunidad «${x.title}» cierra ${tag(x.deadline)}`);
+    for (const x of invs.data ?? []) items.push(`Cobro: factura ${x.number} (${tag(x.due_on)})`);
     for (const x of mails.data ?? []) items.push(`Seguimiento: «${x.subject ?? 'correo'}»`);
     for (const x of (cal.data ?? []).filter((c) => ymd(new Date(c.starts_at)) === today)) items.push(`Hoy: ${x.title}`);
     if (items.length) await notify(owner, { title: `Tienes ${plural(items.length, 'pendiente', 'pendientes')} cerca`, body: items.slice(0, 4).join(' · ') + (items.length > 4 ? ` · y ${items.length - 4} más` : ''), url: `${SITE}/centro`, tag: 'daily' });

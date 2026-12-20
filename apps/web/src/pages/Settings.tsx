@@ -1,4 +1,5 @@
 import { PushCard } from '../components/PushCard';
+import { BackupCard } from '../components/BackupCard';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { connectDrive, disconnectDrive, driveConnected } from '../lib/drive';
@@ -121,6 +122,8 @@ export function Settings() {
       </div>
 
       <PushCard />
+
+      <BackupCard />
 
       <div className="card form">
         <h2>Instalar en el iPad o iPhone</h2>

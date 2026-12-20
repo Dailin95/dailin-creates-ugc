@@ -7,6 +7,7 @@ export const MODULES: Module[] = [
   { group: 'Negocio', label: 'Marcas', to: '/centro/marcas', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
   { group: 'Negocio', label: 'Oportunidades', to: '/centro/oportunidades', icon: 'M22 2 11 13M22 2l-7 20-4-9-9-4z' },
   { group: 'Negocio', label: 'Campañas', to: '/centro/campanas', icon: 'M2 7h20v13H2zM16 7V4H8v3' },
+  { group: 'Negocio', label: 'Documentos (cotizar, facturar)', to: '/centro/documentos', icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 12h6M9 16h4M9 8h2' },
   { group: 'Negocio', label: 'Contratos', to: '/centro/contratos', icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6' },
   { group: 'Negocio', label: 'Tarifas', to: '/centro/tarifas', icon: 'M5 2h14v20H5zM8 6h8M8 11h2M14 11h2M8 15h2M14 15h2' },
   { group: 'Negocio', label: 'Ingresos y gastos', to: '/centro/finanzas', icon: 'M3 7h18v13H3zM3 7l2-4h14l2 4M16 13h2' },

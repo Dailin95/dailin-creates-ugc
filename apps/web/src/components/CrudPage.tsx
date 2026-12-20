@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 
 export type Field = {
@@ -11,7 +12,7 @@ export type Field = {
   defaultValue?: string;
 };
 
-type Row = Record<string, unknown> & { id: string };
+export type Row = Record<string, unknown> & { id: string };
 
 export type CrudConfig = {
   table: string;
@@ -34,6 +35,8 @@ export type CrudConfig = {
   /** Filtro por chips sobre el valor de una columna, y buscador de texto */
   filter?: { key: string; options: readonly (readonly [string, string])[] };
   search?: boolean;
+  /** Botones que llevan a otra pantalla con esta fila (ej. «Cotizar»). */
+  links?: (r: Row) => { label: string; to: string }[];
 };
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
@@ -283,6 +286,9 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
                   ))}
                 </select>
               )}
+              {cfg.links?.(r).map((l) => (
+                <Link key={l.label} className="btn dark small" to={l.to}>{l.label}</Link>
+              ))}
               <button className="btn ghost small" onClick={() => edit(r)}>
                 Editar
               </button>
