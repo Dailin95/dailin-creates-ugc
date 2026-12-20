@@ -22,6 +22,7 @@ export const MODULES: Module[] = [
   { group: 'Producir', label: 'Edit room', to: '/centro/edicion', icon: 'M6 3v18M18 3v18M3 8h6M15 16h6M3 16h6M15 8h6' },
   { group: 'Producir', label: 'Montaje', to: '/centro/montaje', icon: 'M2 6h6v12H2zM9 6h6v12H9zM16 6h6v12h-6z' },
   { group: 'Producir', label: 'Skills de edición', to: '/centro/skills', icon: 'M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.8 5.5 21l2-7.5L2 9h7z' },
+  { group: 'Studio', label: 'Solicitudes', to: '/centro/solicitudes', icon: 'M3 5h18v14H3zM3 7l9 6 9-6M18 3v4M16 5h4' },
   { group: 'Studio', label: 'Series y piezas', to: '/centro/studio', icon: 'M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z' },
   { group: 'Studio', label: 'Series IA', to: '/centro/series-ia', icon: 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' },
   { group: 'Studio', label: 'Bandeja', to: '/centro/bandeja', icon: 'M3 13l3-8h12l3 8v7H3zM3 13h5l1 3h6l1-3h5' },

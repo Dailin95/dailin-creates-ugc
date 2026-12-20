@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { pieceToScript } from '../lib/pieceScript';
+import { Link } from 'react-router-dom';
 
 type P = { id: string; title: string; hook: string | null; story: string | null; script: string | null; status: string; hooks_alt: string | null; created_at: string; updated_at: string };
 
@@ -11,6 +12,7 @@ export function Bandeja() {
   const [rows, setRows] = useState<P[]>([]);
   const [msg, setMsg] = useState('');
   const [loaded, setLoaded] = useState(false);
+  const [inq, setInq] = useState(0);
 
   const load = useCallback(async () => {
     const { data, error } = await supabase
@@ -26,6 +28,7 @@ export function Bandeja() {
 
   useEffect(() => {
     void load();
+    void supabase.from('inquiries').select('id', { count: 'exact', head: true }).eq('status', 'nueva').then(({ count }) => setInq(count ?? 0));
   }, [load]);
 
   const now = Date.now();
@@ -57,6 +60,12 @@ export function Bandeja() {
     <div>
       <h1 className="h1">Bandeja</h1>
       <p className="lead">Lo nuevo de las últimas dos semanas. Al aceptar una idea se crea su guion, pasa a la etapa que toca y se suma a la próxima grabación.</p>
+      {inq > 0 && (
+        <Link to="/centro/solicitudes" className="card" style={{ padding: 14, display: 'block', borderLeft: '4px solid var(--pink, #FF4FA3)' }}>
+          <b>{inq} solicitud{inq > 1 ? 'es' : ''} nueva{inq > 1 ? 's' : ''} de marcas</b>
+          <p className="muted" style={{ margin: '4px 0 0' }}>Toca para verlas y responder.</p>
+        </Link>
+      )}
       {msg && <p className="muted">{msg}</p>}
       {loaded && nuevas.length === 0 && conGanchos.length === 0 && <p className="muted">No hay nada nuevo por revisar.</p>}
 
