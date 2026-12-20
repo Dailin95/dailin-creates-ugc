@@ -179,6 +179,8 @@ export function Overview() {
         <Link to="/centro/biblioteca">Biblioteca<small>Sube tu material</small></Link>
         <Link to="/centro/edicion">Edit room<small>Transcribe y corta</small></Link>
         <Link to="/centro/montaje">Montaje<small>Une clips y exporta</small></Link>
+        <Link to="/centro/desarrollar">Idea a guion<small>Escribe y programa</small></Link>
+        <Link to="/centro/grabacion">Días de grabación<small>Tus videos por etapa</small></Link>
         <Link to="/centro/teleprompter">Teleprompter<small>Graba con guion</small></Link>
         <Link to="/centro/calendario">Calendario<small>Planea la semana</small></Link>
         <Link to="/centro/recursos">Recursos y Skills<small>Técnicas de edición</small></Link>
