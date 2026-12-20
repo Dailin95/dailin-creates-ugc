@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  web:
+    runs-on: ubuntu-latest
+    if: hashFiles('apps/web/package.json') != ''
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint --if-present
+      - run: npm run typecheck --if-present
+      - run: npm test --if-present
+      - run: npm run build --if-present
+
+  sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar migraciones en Postgres limpio
+        run: |
+          docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:15
+          for i in $(seq 1 30); do docker exec pg pg_isready -U postgres && break; sleep 1; done
+          # Stubs mínimos de Supabase para validar sintaxis y RLS
+          docker exec -i pg psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          create schema auth; create schema storage;
+          create table auth.users (id uuid primary key);
+          create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
+          create role anon; create role authenticated;
+          create table storage.buckets (id text primary key, name text, public boolean);
+          create table storage.objects (id uuid default gen_random_uuid(), bucket_id text, name text);
+          create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name,'/') $$;
+          alter table storage.objects enable row level security;
+          SQL
+          for f in supabase/migrations/*.sql; do
+            docker exec -i pg psql -U postgres -v ON_ERROR_STOP=1 < "$f"
+          done
+          # Toda tabla de public debe tener RLS
+          docker exec -i pg psql -U postgres -tA -c "select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity" | tee /tmp/norls
+          test ! -s /tmp/norls
