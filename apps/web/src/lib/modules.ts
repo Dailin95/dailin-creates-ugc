@@ -11,6 +11,7 @@ export const MODULES: Module[] = [
   { group: 'Negocio', label: 'Tarifas', to: '/centro/tarifas', icon: 'M5 2h14v20H5zM8 6h8M8 11h2M14 11h2M8 15h2M14 15h2' },
   { group: 'Negocio', label: 'Ingresos y gastos', to: '/centro/finanzas', icon: 'M3 7h18v13H3zM3 7l2-4h14l2 4M16 13h2' },
   { group: 'Crear', label: 'Ideas', to: '/centro/ideas', icon: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z' },
+  { group: 'Crear', label: 'Idea a guion', to: '/centro/desarrollar', icon: 'M5 12h14M13 6l6 6-6 6' },
   { group: 'Crear', label: 'Hooks y guiones', to: '/centro/guiones', icon: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z' },
   { group: 'Crear', label: 'Teleprompter', to: '/centro/teleprompter', icon: 'M5 3l14 9-14 9z' },
   { group: 'Crear', label: 'Email Studio', icon: 'M3 5h18v14H3zM3 7l9 6 9-6' },

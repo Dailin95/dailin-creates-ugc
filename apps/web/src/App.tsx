@@ -8,6 +8,7 @@ import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
 import { Brands } from './pages/Brands';
 import { Teleprompter } from './pages/Teleprompter';
+import { Develop } from './pages/Develop';
 import { PortfolioAdmin } from './pages/PortfolioAdmin';
 import { Library } from './pages/Library';
 import { EditRoom } from './pages/EditRoom';
@@ -56,6 +57,7 @@ export function App() {
             <Route path="campanas" element={<Campaigns />} />
             <Route path="ideas" element={<Ideas />} />
             <Route path="calendario" element={<CalendarMonth />} />
+            <Route path="desarrollar" element={<Develop />} />
             <Route path="guiones" element={<Scripts />} />
             <Route path="contratos" element={<Contracts />} />
             <Route path="tarifas" element={<Rates />} />
