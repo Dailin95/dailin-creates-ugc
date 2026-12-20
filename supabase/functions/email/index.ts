@@ -25,8 +25,11 @@ Deno.serve(async (req) => {
   const { data: u } = await sb.auth.getUser();
   if (!u.user) return json({ error: 'Sesión vencida' }, 401);
 
-  const key = Deno.env.get('RESEND_API_KEY');
-  if (!key) return json({ error: 'Falta el secreto RESEND_API_KEY en Supabase' }, 500);
+  // Acepta RESEND_API_KEY o TECH_UGC_API_KEY (sin importar mayúsculas), el nombre que se usó en los secretos.
+  const env = Deno.env.toObject();
+  const keyName = Object.keys(env).find((n) => ['RESEND_API_KEY', 'TECH_UGC_API_KEY'].includes(n.toUpperCase()));
+  const key = keyName ? env[keyName] : undefined;
+  if (!key) return json({ error: 'Falta el secreto de Resend en Supabase (RESEND_API_KEY)' }, 500);
 
   let body: { action?: string; id?: string };
   try {
