@@ -24,7 +24,7 @@ Dueña y única usuaria: Dailin. Idioma de la UI: español (con soporte EN para 
 - **Documentar.** Cada cambio relevante actualiza `docs/` y la sección “Estado actual” de este archivo.
 
 ## 3. Stack (ver `docs/DECISIONS.md` para el porqué)
-- Frontend: **Vite + React + TypeScript** (reescrito sobre la v0.1 en JS nativo; ADR-006 queda obsoleto hasta actualizarlo), PWA táctil. `supabase-js` como dependencia npm.
+- Frontend: **Vite + React + TypeScript** (reescrito sobre la v0.1 en JS nativo; ver ADR-010; el ADR de JS nativo es ahora ADR-009, obsoleto), PWA táctil. `supabase-js` como dependencia npm.
 - Backend: Supabase (Postgres + Auth + Storage + Edge Functions) con RLS.
 - Estado/sync: TanStack Query + cola offline (IndexedDB) + autoguardado con debounce.
 - Video/foto: ffmpeg.wasm y Canvas/WebCodecs en el navegador; render pesado vía worker opcional (pendiente de aprobar, ver ROADMAP).

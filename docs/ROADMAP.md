@@ -8,7 +8,7 @@
 - [ ] Carpetas de Google Drive (ver `drive/DRIVE-STRUCTURE.md`).
 - [ ] Cuenta nueva de Make + webhook de prueba.
 
-## Fase 1 — Diseño y shell (hecho en v0.1)
+## Fase 1 — Diseño y shell (hecho; reescrito en Vite + React + TS)
 - [x] Dirección de arte documentada.
 - [x] Tokens en CSS, shell táctil, PWA instalable, login, sesión persistente.
 
@@ -31,3 +31,16 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 ## Pendientes que requieren decisión/autorización de Dailin
 - Cualquier servicio de pago (render, transcripción, IA de video).
 - Dominio propio para el portfolio.
+
+## Estado a 20 dic 2026
+- [x] Supabase, Pages, CI y dominio `creates.thelaunchera.com` funcionando.
+- [x] Studio, Series IA (`/centro/series-ia`), biblioteca de material con Drive, edit room.
+- [x] Guiones y prompts de Higgsfield de The UGC Delusion cargados en Series IA (viven en Supabase, no en el repo).
+- [ ] Subir las imágenes de escenas desde el iPad: EP02 y EP03 (EP03 escenas 5 y 6 aún por generar) y fotos del portafolio.
+- [ ] Conectar redes (Metricool) — en curso por otro agente.
+- [ ] Make nuevo.
+- [ ] Pruebas automatizadas nuevas (hoy solo typecheck y build en CI).
+- [ ] AI Video Lab y Photo Studio: "Próximamente".
+
+## Notas técnicas
+- Hay dos migraciones con prefijo `0002_` (`0002_footage_library.sql` y `0002_public_portfolio_media.sql`). Ambas ya están aplicadas y no se renombran para no romper el historial. Desde `0003` la numeración es única; la siguiente migración usa `0005`.
