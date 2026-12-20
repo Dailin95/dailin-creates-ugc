@@ -31,6 +31,10 @@ export async function transcribeDriveClip(
   const raw = await downloadDriveFile(driveId);
   onStatus('Preparando el audio…');
   const audio = await toMono16k(raw);
+  let sum = 0;
+  for (let i = 0; i < audio.length; i += 16) sum += audio[i] * audio[i];
+  const rms = Math.sqrt(sum / Math.max(1, Math.floor(audio.length / 16)));
+  if (rms < 0.002) throw new Error('Este clip casi no tiene audio. Revisa que el video se haya grabado con sonido.');
 
   return new Promise<Transcript>((resolve, reject) => {
     const worker = new Worker(new URL('./whisper.worker.ts', import.meta.url), { type: 'module' });

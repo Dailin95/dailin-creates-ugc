@@ -304,6 +304,9 @@ export function Library() {
                   )}
                   {open === c.id && c.transcript && (
                     <div style={{ marginTop: 10 }}>
+                      <p className="muted">
+                        Transcrito en {c.transcript.language === 'english' ? 'English' : 'Español'} · {c.transcript.chunks.length} frases. Si salió casi vacío, cambia el idioma arriba y toca Volver a transcribir.
+                      </p>
                       <p style={{ fontSize: 14, lineHeight: 1.5 }}>{c.transcript.text || '(No se escuchó voz en este clip)'}</p>
                       <div className="actions" style={{ flexWrap: 'wrap' }}>
                         <button className="btn ghost small" onClick={() => void copy(c.transcript!.text)}>
@@ -311,6 +314,9 @@ export function Library() {
                         </button>
                         <button className="btn ghost small" onClick={() => void copy(toSrt(c.transcript!))}>
                           Copiar .srt
+                        </button>
+                        <button className="btn ghost small" onClick={() => void transcribe(c)}>
+                          Volver a transcribir ({lang === 'spanish' ? 'Español' : 'English'})
                         </button>
                       </div>
                     </div>
