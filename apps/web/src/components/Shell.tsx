@@ -6,6 +6,7 @@ import { ToastProvider } from '../lib/toast';
 import { Palette } from './Palette';
 import { Icon } from './Icon';
 import '../motion.css';
+import '../wide.css';
 
 type Glide = { x: number; y: number; w: number; h: number; show: boolean; ready: boolean };
 
@@ -107,6 +108,11 @@ export function Shell() {
     <ToastProvider>
       <div className="scroll-bar" ref={bar} aria-hidden="true" />
       <Palette />
+      <div className="glow" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
       <div className="shell">
         <nav className={`side${gSide.show ? ' has-glide' : ''}`} aria-label="Navegación" ref={side}>
           <span className={`glide${gSide.ready ? ' ready' : ''}`} style={glideStyle(gSide)} aria-hidden="true" />
@@ -139,8 +145,7 @@ export function Shell() {
           ))}
         </nav>
         <main className="main">
-          <div className="aura" aria-hidden="true" />
-          <div className="content page" key={pathname} ref={content}>
+                    <div className="content page" key={pathname} ref={content}>
             <Outlet />
           </div>
         </main>

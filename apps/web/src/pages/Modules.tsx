@@ -54,6 +54,8 @@ const ideas: CrudConfig = {
   order: { column: 'created_at', ascending: false },
   statusKey: 'status',
   statusOptions: [['idea', 'Idea'], ['scripted', 'Con guion'], ['filmed', 'Grabada'], ['edited', 'Editada'], ['published', 'Publicada'], ['archived', 'Archivada']],
+  filter: { key: 'status', options: [['idea', 'Ideas'], ['scripted', 'Con guion'], ['filmed', 'Grabadas'], ['edited', 'Editadas'], ['published', 'Publicadas']] },
+  search: true,
   fields: [
     { key: 'title', label: 'Idea', type: 'text', required: true },
     { key: 'body', label: 'Detalle', type: 'textarea' },
@@ -82,8 +84,8 @@ DURACIÓN RECOMENDADA:`;
 
 const scripts: CrudConfig = {
   table: 'scripts',
-  title: 'Hooks y guiones',
-  lead: 'Cada video listo para grabar por fragmentos: hook, tomas, cámara, texto y edición.',
+  title: 'Guiones',
+  lead: 'Cada video listo para grabar por fragmentos: hook, tomas, cámara, texto y edición. Filtra por idioma o busca por título.',
   newLabel: 'Nuevo guion',
   empty: 'Aún no tienes guiones. Crea el primero.',
   order: { column: 'created_at', ascending: false },
@@ -94,6 +96,8 @@ const scripts: CrudConfig = {
     { key: 'cta', label: 'Caption y CTA', type: 'textarea' },
     { key: 'language', label: 'Idioma', type: 'select', required: true, defaultValue: 'es', options: [['es', 'Español'], ['en', 'English']] }
   ],
+  filter: { key: 'language', options: [['es', 'Español'], ['en', 'English']] },
+  search: true,
   show: ['hook', 'language', 'body', 'cta']
 };
 
