@@ -151,3 +151,12 @@ export async function trashDriveFile(id: string) {
     body: JSON.stringify({ trashed: true })
   });
 }
+
+export async function downloadDriveFile(id: string): Promise<ArrayBuffer> {
+  if (!driveConnected()) throw new Error('Drive no está conectado. Toca "Conectar Drive".');
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, {
+    headers: { Authorization: `Bearer ${token!.value}` }
+  });
+  if (!res.ok) throw new Error(`No pude bajar el clip de Drive (${res.status})`);
+  return res.arrayBuffer();
+}

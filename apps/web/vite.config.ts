@@ -6,6 +6,7 @@ const base = process.env.VITE_BASE_PATH || '/';
 
 export default defineConfig({
   base,
+  worker: { format: 'es' },
   plugins: [
     react(),
     VitePWA({
@@ -23,7 +24,7 @@ export default defineConfig({
         theme_color: '#14110E',
         icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }]
       },
-      workbox: { navigateFallback: base + 'index.html' }
+      workbox: { navigateFallback: base + 'index.html', globIgnores: ['**/whisper*', '**/ort-*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
     })
   ]
 });

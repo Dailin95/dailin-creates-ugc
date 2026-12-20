@@ -63,3 +63,6 @@ input,select,textarea{display:block;width:100%;min-height:48px;margin-top:6px;pa
 .public-head{position:relative;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 20px) 24px 0}
 .public-main{position:relative;padding:48px 24px 80px;max-width:1000px;margin:0 auto}
 @media (min-width:900px){.side{display:flex}.tabs{display:none}.content{padding:36px 28px 60px}}
+.row{flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
+.row>span{min-width:0;flex:1 1 180px;word-break:break-all}
+label.btn{text-align:center;line-height:1.2}

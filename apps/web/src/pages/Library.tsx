@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { connectDrive, driveConnected, ensureProjectFolder, trashDriveFile, uploadFile } from '../lib/drive';
 import { autoName, fmtDur, fmtSize, readMeta } from '../lib/clipmeta';
+import { toSrt, transcribeDriveClip, type Transcript } from '../lib/transcribe';
 
 type Clip = {
   id: string;
@@ -17,6 +18,7 @@ type Clip = {
   thumbnail: string | null;
   shot_at: string | null;
   notes: string | null;
+  transcript: Transcript | null;
 };
 
 type Job = { name: string; state: 'pending' | 'working' | 'done' | 'error'; progress: number; message?: string };
@@ -28,11 +30,14 @@ export function Library() {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('');
+  const [busy, setBusy] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<string | null>(null);
+  const [lang, setLang] = useState<'spanish' | 'english'>('spanish');
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase
       .from('media_assets')
-      .select('id,kind,filename,project_name,duration_seconds,size_bytes,width,height,drive_file_id,drive_web_link,thumbnail,shot_at,notes')
+      .select('id,kind,filename,project_name,duration_seconds,size_bytes,width,height,drive_file_id,drive_web_link,thumbnail,shot_at,notes,transcript')
       .not('drive_file_id', 'is', null)
       .order('shot_at', { ascending: false, nullsFirst: false });
     if (e) setError(e.message);
@@ -112,6 +117,38 @@ export function Library() {
     await load();
   }
 
+  async function transcribe(c: Clip) {
+    if (!c.drive_file_id) return;
+    setError('');
+    const setStatus = (t: string) => setBusy((b) => ({ ...b, [c.id]: t }));
+    try {
+      if (!driveConnected()) await connectDrive();
+      setConnected(true);
+      setStatus('Empezando…');
+      const t = await transcribeDriveClip(c.drive_file_id, lang, setStatus);
+      const { error: e } = await supabase.from('media_assets').update({ transcript: t }).eq('id', c.id);
+      if (e) throw new Error(e.message);
+      await load();
+      setOpen(c.id);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy((b) => {
+        const n = { ...b };
+        delete n[c.id];
+        return n;
+      });
+    }
+  }
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      setError('No pude copiar. Mantén presionado el texto para copiarlo.');
+    }
+  }
+
   async function remove(c: Clip) {
     if (!confirm(`¿Quitar "${c.filename}"? Se manda a la papelera de tu Drive.`)) return;
     try {
@@ -160,7 +197,7 @@ export function Library() {
                 ))}
               </datalist>
             </label>
-            <label className="btn pink" style={{ cursor: 'pointer' }}>
+            <label className="btn pink" style={{ cursor: 'pointer', width: '100%' }}>
               Elegir videos o fotos
               <input
                 type="file"
@@ -172,6 +209,13 @@ export function Library() {
                   e.target.value = '';
                 }}
               />
+            </label>
+            <label>
+              Idioma para transcribir
+              <select value={lang} onChange={(e) => setLang(e.target.value as 'spanish' | 'english')}>
+                <option value="spanish">Español</option>
+                <option value="english">English</option>
+              </select>
             </label>
             <p className="muted">Mantén esta pantalla abierta mientras sube. Los videos pesados van directo a Drive, no a la app.</p>
           </>
@@ -243,6 +287,34 @@ export function Library() {
                       Quitar
                     </button>
                   </div>
+                  {c.kind === 'video' && (
+                    <div style={{ marginTop: 8 }}>
+                      {busy[c.id] ? (
+                        <p className="muted">{busy[c.id]}</p>
+                      ) : c.transcript ? (
+                        <button className="btn dark small" onClick={() => setOpen(open === c.id ? null : c.id)}>
+                          {open === c.id ? 'Ocultar texto' : 'Ver texto y subtítulos'}
+                        </button>
+                      ) : (
+                        <button className="btn dark small" onClick={() => void transcribe(c)}>
+                          Transcribir
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {open === c.id && c.transcript && (
+                    <div style={{ marginTop: 10 }}>
+                      <p style={{ fontSize: 14, lineHeight: 1.5 }}>{c.transcript.text || '(No se escuchó voz en este clip)'}</p>
+                      <div className="actions" style={{ flexWrap: 'wrap' }}>
+                        <button className="btn ghost small" onClick={() => void copy(c.transcript!.text)}>
+                          Copiar texto
+                        </button>
+                        <button className="btn ghost small" onClick={() => void copy(toSrt(c.transcript!))}>
+                          Copiar .srt
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
           </div>
