@@ -25,6 +25,8 @@ export type CrudConfig = {
   statusOptions?: readonly (readonly [string, string])[];
   /** Columna booleana con casilla "hecho" */
   doneKey?: string;
+  /** Columna que hace de título (por defecto 'title') */
+  titleKey?: string;
   /** Campos mostrados como detalle en cada fila (además del título) */
   show: string[];
 };
@@ -131,7 +133,7 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
   }
 
   async function remove(r: Row) {
-    if (!window.confirm(`¿Borrar "${str(r.title)}"? No se puede deshacer.`)) return;
+    if (!window.confirm(`¿Borrar "${str(r[cfg.titleKey ?? 'title'])}"? No se puede deshacer.`)) return;
     const { error: err } = await supabase.from(cfg.table).delete().eq('id', r.id);
     if (err) setError('No se pudo borrar.');
     await load();
@@ -225,7 +227,7 @@ export function CrudPage({ cfg }: { cfg: CrudConfig }) {
                   onChange={(e) => void patch(r.id, { [cfg.doneKey as string]: e.target.checked })}
                 />
               )}{' '}
-              <b>{str(r.title)}</b>
+              <b>{str(r[cfg.titleKey ?? 'title'])}</b>
               {cfg.show.map((k) => {
                 const f = byKey.get(k);
                 const t = f ? display(f, r[k], brands) : str(r[k]);

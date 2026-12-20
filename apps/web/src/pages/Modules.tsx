@@ -80,6 +80,100 @@ const calendar: CrudConfig = {
   show: ['kind', 'starts_at', 'notes']
 };
 
+const GUION = `CONCEPTO Y OBJETIVO:
+
+TOMAS (en orden, una por línea):
+1.
+2.
+3.
+
+DÓNDE PONER EL TELÉFONO / ENCUADRE / LUZ:
+
+PRODUCTO, ROPA Y ACCESORIOS:
+
+TEXTO EN PANTALLA:
+
+EDICIÓN:
+
+DURACIÓN RECOMENDADA:`;
+
+const scripts: CrudConfig = {
+  table: 'scripts',
+  title: 'Hooks y guiones',
+  lead: 'Cada video listo para grabar por fragmentos: hook, tomas, cámara, texto y edición.',
+  newLabel: 'Nuevo guion',
+  empty: 'Aún no tienes guiones. Crea el primero.',
+  order: { column: 'created_at', ascending: false },
+  fields: [
+    { key: 'title', label: 'Título del video', type: 'text', required: true },
+    { key: 'hook', label: 'Hook exacto', type: 'textarea' },
+    { key: 'body', label: 'Guion y plan de grabación', type: 'textarea', required: true, defaultValue: GUION },
+    { key: 'cta', label: 'Caption y CTA', type: 'textarea' },
+    { key: 'language', label: 'Idioma', type: 'select', required: true, defaultValue: 'es', options: [['es', 'Español'], ['en', 'English']] }
+  ],
+  show: ['hook', 'language', 'body', 'cta']
+};
+
+const contracts: CrudConfig = {
+  table: 'contracts',
+  title: 'Contratos y entregables',
+  lead: 'Estado de cada contrato y qué derechos de uso aceptaste. No subas aquí datos bancarios.',
+  newLabel: 'Nuevo contrato',
+  empty: 'Aún no tienes contratos.',
+  order: { column: 'created_at', ascending: false },
+  statusKey: 'status',
+  statusOptions: [['draft', 'Borrador'], ['sent', 'Enviado'], ['signed', 'Firmado'], ['expired', 'Vencido']],
+  fields: [
+    { key: 'title', label: 'Título', type: 'text', required: true },
+    { key: 'brand_id', label: 'Marca', type: 'brand' },
+    { key: 'signed_on', label: 'Fecha de firma', type: 'date' },
+    { key: 'usage_terms', label: 'Derechos de uso (dónde, cuánto tiempo)', type: 'textarea' }
+  ],
+  show: ['brand_id', 'signed_on', 'usage_terms']
+};
+
+const rates: CrudConfig = {
+  table: 'rate_cards',
+  title: 'Tarifas',
+  lead: 'Tus precios base por tipo de entrega. Los tuyos, no inventados.',
+  newLabel: 'Nueva tarifa',
+  empty: 'Aún no tienes tarifas. Agrega la primera cuando decidas tu precio.',
+  titleKey: 'name',
+  order: { column: 'created_at', ascending: false },
+  fields: [
+    { key: 'name', label: 'Nombre (ej. 1 video de 30 s)', type: 'text', required: true },
+    { key: 'base_rate', label: 'Precio base', type: 'number' },
+    { key: 'currency', label: 'Moneda', type: 'select', options: CUR, defaultValue: 'USD', required: true }
+  ],
+  show: ['base_rate', 'currency']
+};
+
+const money: CrudConfig = {
+  table: 'transactions',
+  title: 'Ingresos y gastos',
+  lead: 'Lo que entra y lo que sale de Dailin Creates, solo de este negocio.',
+  newLabel: 'Nuevo movimiento',
+  empty: 'Aún no hay movimientos.',
+  titleKey: 'description',
+  order: { column: 'occurred_on', ascending: false },
+  statusKey: 'status',
+  statusOptions: [['pending', 'Pendiente'], ['paid', 'Pagado']],
+  fields: [
+    { key: 'description', label: 'Descripción', type: 'text', required: true },
+    { key: 'kind', label: 'Tipo', type: 'select', required: true, defaultValue: 'income', options: [['income', 'Ingreso'], ['expense', 'Gasto']] },
+    { key: 'amount', label: 'Monto', type: 'number', required: true },
+    { key: 'currency', label: 'Moneda', type: 'select', options: CUR, defaultValue: 'USD', required: true },
+    { key: 'category', label: 'Categoría', type: 'text' },
+    { key: 'occurred_on', label: 'Fecha', type: 'date', required: true, defaultValue: new Date().toISOString().slice(0, 10) },
+    { key: 'brand_id', label: 'Marca', type: 'brand' }
+  ],
+  show: ['kind', 'amount', 'currency', 'category', 'occurred_on', 'brand_id']
+};
+
+export const Scripts = () => <CrudPage cfg={scripts} />;
+export const Contracts = () => <CrudPage cfg={contracts} />;
+export const Rates = () => <CrudPage cfg={rates} />;
+export const Money = () => <CrudPage cfg={money} />;
 export const Opportunities = () => <CrudPage cfg={opportunities} />;
 export const Campaigns = () => <CrudPage cfg={campaigns} />;
 export const Ideas = () => <CrudPage cfg={ideas} />;
