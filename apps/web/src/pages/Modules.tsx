@@ -63,23 +63,6 @@ const ideas: CrudConfig = {
   show: ['pillar', 'platform', 'body']
 };
 
-const calendar: CrudConfig = {
-  table: 'calendar_items',
-  title: 'Calendario editorial',
-  lead: 'Publicaciones, grabaciones, ediciones y entregas por fecha.',
-  newLabel: 'Nuevo evento',
-  empty: 'Tu calendario está vacío. Agrega el primer evento.',
-  order: { column: 'starts_at', ascending: true },
-  doneKey: 'done',
-  fields: [
-    { key: 'title', label: 'Título', type: 'text', required: true },
-    { key: 'kind', label: 'Tipo', type: 'select', required: true, defaultValue: 'post', options: [['post', 'Publicación'], ['shoot', 'Grabación'], ['edit', 'Edición'], ['deadline', 'Entrega'], ['follow_up', 'Seguimiento'], ['other', 'Otro']] },
-    { key: 'starts_at', label: 'Fecha y hora', type: 'datetime', required: true },
-    { key: 'notes', label: 'Notas', type: 'textarea' }
-  ],
-  show: ['kind', 'starts_at', 'notes']
-};
-
 const GUION = `CONCEPTO Y OBJETIVO:
 
 TOMAS (en orden, una por línea):
@@ -177,4 +160,3 @@ export const Money = () => <CrudPage cfg={money} />;
 export const Opportunities = () => <CrudPage cfg={opportunities} />;
 export const Campaigns = () => <CrudPage cfg={campaigns} />;
 export const Ideas = () => <CrudPage cfg={ideas} />;
-export const CalendarPage = () => <CrudPage cfg={calendar} />;

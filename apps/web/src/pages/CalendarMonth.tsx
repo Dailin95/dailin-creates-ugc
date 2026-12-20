@@ -1,0 +1,273 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
+import './calendar.css';
+
+type Item = { id: string; title: string; kind: string; starts_at: string; done: boolean; notes: string | null };
+
+const KINDS: readonly (readonly [string, string])[] = [
+  ['post', 'Publicación'],
+  ['shoot', 'Grabación'],
+  ['edit', 'Edición'],
+  ['deadline', 'Entrega'],
+  ['follow_up', 'Seguimiento'],
+  ['other', 'Otro']
+];
+const KIND_LABEL = new Map(KINDS);
+const DOW = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+const p2 = (n: number) => String(n).padStart(2, '0');
+const key = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const timeOf = (iso: string) => {
+  const d = new Date(iso);
+  return `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+};
+const at = (day: string, time: string) => {
+  const [y, m, d] = day.split('-').map(Number);
+  const [h, mi] = time.split(':').map(Number);
+  return new Date(y, m - 1, d, h, mi).toISOString();
+};
+
+type Form = { id: string | null; title: string; kind: string; day: string; time: string; notes: string };
+
+export function CalendarMonth() {
+  const toast = useToast();
+  const today = key(new Date());
+  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const [sel, setSel] = useState(today);
+  const [items, setItems] = useState<Item[] | null>(null);
+  const [form, setForm] = useState<Form | null>(null);
+  const [moving, setMoving] = useState<Item | null>(null);
+  const [error, setError] = useState('');
+
+  const days = useMemo(() => {
+    const first = new Date(month.getFullYear(), month.getMonth(), 1);
+    const lead = (first.getDay() + 6) % 7;
+    const start = new Date(first.getFullYear(), first.getMonth(), 1 - lead);
+    return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+  }, [month]);
+
+  const load = useCallback(async () => {
+    const from = days[0].toISOString();
+    const to = new Date(days[41].getFullYear(), days[41].getMonth(), days[41].getDate() + 1).toISOString();
+    const { data, error: e } = await supabase.from('calendar_items').select('id,title,kind,starts_at,done,notes').gte('starts_at', from).lt('starts_at', to).order('starts_at');
+    if (e) setError('No se pudo cargar el calendario.');
+    else {
+      setError('');
+      setItems(data as Item[]);
+    }
+  }, [days]);
+
+  useEffect(() => {
+    setItems(null);
+    void load();
+  }, [load]);
+
+  const byDay = useMemo(() => {
+    const m = new Map<string, Item[]>();
+    for (const it of items ?? []) {
+      const k = key(new Date(it.starts_at));
+      m.set(k, [...(m.get(k) ?? []), it]);
+    }
+    return m;
+  }, [items]);
+
+  const list = byDay.get(sel) ?? [];
+  const selDate = new Date(`${sel}T00:00:00`);
+  const title = month.toLocaleDateString('es', { month: 'long', year: 'numeric' });
+
+  function pickDay(k: string) {
+    if (moving) {
+      void move(moving, k);
+      return;
+    }
+    setSel(k);
+    const d = new Date(`${k}T00:00:00`);
+    if (d.getMonth() !== month.getMonth()) setMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+  }
+
+  async function move(it: Item, day: string) {
+    const iso = at(day, timeOf(it.starts_at));
+    setMoving(null);
+    const { error: e } = await supabase.from('calendar_items').update({ starts_at: iso }).eq('id', it.id);
+    if (e) {
+      toast('No se pudo mover', 'error');
+      return;
+    }
+    toast('Movido');
+    setSel(day);
+    await load();
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!form) return;
+    const payload = { title: form.title.trim(), kind: form.kind, starts_at: at(form.day, form.time), notes: form.notes.trim() || null };
+    const res = form.id ? await supabase.from('calendar_items').update(payload).eq('id', form.id) : await supabase.from('calendar_items').insert(payload);
+    if (res.error) {
+      toast('No se pudo guardar. Revisa los campos.', 'error');
+      return;
+    }
+    toast('Guardado');
+    setSel(form.day);
+    setForm(null);
+    await load();
+  }
+
+  async function toggle(it: Item) {
+    setItems((xs) => xs?.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)) ?? xs);
+    const { error: e } = await supabase.from('calendar_items').update({ done: !it.done }).eq('id', it.id);
+    if (e) {
+      toast('No se pudo actualizar', 'error');
+      await load();
+    }
+  }
+
+  async function remove(it: Item) {
+    if (!window.confirm(`¿Borrar "${it.title}"? No se puede deshacer.`)) return;
+    const { error: e } = await supabase.from('calendar_items').delete().eq('id', it.id);
+    if (e) toast('No se pudo borrar', 'error');
+    await load();
+  }
+
+  const blank = (): Form => ({ id: null, title: '', kind: 'post', day: sel, time: '10:00', notes: '' });
+  const edit = (it: Item): Form => ({ id: it.id, title: it.title, kind: it.kind, day: key(new Date(it.starts_at)), time: timeOf(it.starts_at), notes: it.notes ?? '' });
+
+  return (
+    <>
+      <h1 className="h1">Calendario editorial</h1>
+      <p className="lead">Publicaciones, grabaciones, ediciones y entregas por fecha.</p>
+      {error && <div className="error">{error}</div>}
+
+      <div className="card cal">
+        <div className="cal-head">
+          <button type="button" className="btn ghost small" aria-label="Mes anterior" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
+            ‹
+          </button>
+          <h2 style={{ textTransform: 'capitalize', margin: 0 }}>{title}</h2>
+          <button type="button" className="btn ghost small" aria-label="Mes siguiente" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
+            ›
+          </button>
+        </div>
+        <button
+          type="button"
+          className="btn ghost small"
+          style={{ margin: '0 0 10px' }}
+          onClick={() => {
+            setMonth(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+            setSel(today);
+          }}
+        >
+          Hoy
+        </button>
+        {moving && <div className="cal-moving">Toca el día nuevo para "{moving.title}". <button type="button" onClick={() => setMoving(null)}>Cancelar</button></div>}
+        <div className="cal-grid">
+          {DOW.map((d, i) => (
+            <b key={i} className="cal-dow">
+              {d}
+            </b>
+          ))}
+          {days.map((d) => {
+            const k = key(d);
+            const its = byDay.get(k) ?? [];
+            const cls = ['cal-day', d.getMonth() !== month.getMonth() ? 'out' : '', k === today ? 'today' : '', k === sel ? 'sel' : ''].join(' ');
+            return (
+              <button type="button" key={k} className={cls} onClick={() => pickDay(k)} aria-label={`${d.getDate()}, ${its.length} eventos`}>
+                <span>{d.getDate()}</span>
+                <span className="cal-dots">
+                  {its.slice(0, 4).map((it) => (
+                    <i key={it.id} className={`k-${it.kind}${it.done ? ' done' : ''}`} />
+                  ))}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="cal-legend">
+          {KINDS.map(([k, l]) => (
+            <span key={k}>
+              <i className={`k-${k}`} /> {l}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="brand-row" style={{ alignItems: 'center' }}>
+          <h2 style={{ textTransform: 'capitalize', margin: 0 }}>{selDate.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</h2>
+          {!form && (
+            <button type="button" className="btn pink small" onClick={() => setForm(blank())}>
+              Nuevo evento
+            </button>
+          )}
+        </div>
+
+        {form && (
+          <form className="form" onSubmit={save}>
+            <label>
+              Título
+              <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
+            </label>
+            <label>
+              Tipo
+              <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+                {KINDS.map(([k, l]) => (
+                  <option key={k} value={k}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="cal-two">
+              <label>
+                Día
+                <input required type="date" value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} />
+              </label>
+              <label>
+                Hora
+                <input required type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
+              </label>
+            </div>
+            <label>
+              Notas
+              <textarea rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+            </label>
+            <div className="actions">
+              <button className="btn pink">Guardar</button>
+              <button type="button" className="btn ghost" onClick={() => setForm(null)}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+
+        {items === null && !error && <div className="skeleton" />}
+        {items !== null && list.length === 0 && !form && <p className="muted">Nada este día. Toca "Nuevo evento".</p>}
+        {list.map((it) => (
+          <div className="cal-item" key={it.id}>
+            <input type="checkbox" checked={it.done} onChange={() => void toggle(it)} aria-label="Hecho" style={{ width: 24, minHeight: 24, margin: 0 }} />
+            <div style={{ flex: 1, minWidth: 0, opacity: it.done ? 0.5 : 1 }}>
+              <b style={{ textDecoration: it.done ? 'line-through' : 'none' }}>{it.title}</b>
+              <br />
+              <small className="muted">
+                {timeOf(it.starts_at)} · <i className={`k-${it.kind} dot`} /> {KIND_LABEL.get(it.kind) ?? it.kind}
+              </small>
+              {it.notes && <p className="muted" style={{ margin: '4px 0 0' }}>{it.notes}</p>}
+            </div>
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              <button type="button" className="btn ghost small" onClick={() => setForm(edit(it))}>
+                Editar
+              </button>
+              <button type="button" className="btn ghost small" onClick={() => setMoving(it)}>
+                Mover
+              </button>
+              <button type="button" className="btn ghost small" onClick={() => void remove(it)}>
+                Borrar
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

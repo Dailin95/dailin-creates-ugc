@@ -16,7 +16,8 @@ import { Studio } from './pages/Studio';
 import { Settings } from './pages/Settings';
 import { Resources } from './pages/Resources';
 import { More } from './pages/More';
-import { Opportunities, Campaigns, Ideas, CalendarPage, Scripts, Contracts, Rates, Money } from './pages/Modules';
+import { CalendarMonth } from './pages/CalendarMonth';
+import { Opportunities, Campaigns, Ideas, Scripts, Contracts, Rates, Money } from './pages/Modules';
 
 function Protected({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();
@@ -53,7 +54,7 @@ export function App() {
             <Route path="oportunidades" element={<Opportunities />} />
             <Route path="campanas" element={<Campaigns />} />
             <Route path="ideas" element={<Ideas />} />
-            <Route path="calendario" element={<CalendarPage />} />
+            <Route path="calendario" element={<CalendarMonth />} />
             <Route path="guiones" element={<Scripts />} />
             <Route path="contratos" element={<Contracts />} />
             <Route path="tarifas" element={<Rates />} />
