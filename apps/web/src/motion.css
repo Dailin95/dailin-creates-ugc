@@ -125,3 +125,13 @@ html[data-motion='reduced'] *, html[data-motion='reduced'] *::before, html[data-
   animation: none !important; transition: none !important; scroll-behavior: auto !important;
 }
 html[data-motion='reduced'] .reveal { opacity: 1 !important; transform: none !important; }
+
+/* ---------- Menú: iPad vertical ya usa la barra lateral; el menú inferior no arrastra la página ---------- */
+html, body { overscroll-behavior-y: none; }
+.side { overscroll-behavior: contain; }
+.tabs { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (min-width: 740px) {
+  .side { display: flex; }
+  .tabs { display: none; }
+  .content { padding: 36px 28px 60px; }
+}
