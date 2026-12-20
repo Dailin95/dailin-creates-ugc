@@ -60,7 +60,10 @@ jobs:
       - name: Validar migraciones en Postgres limpio
         run: |
           docker run -d --name pg -e POSTGRES_PASSWORD=pw -p 5432:5432 postgres:15
-          for i in $(seq 1 30); do docker exec pg pg_isready -U postgres && break; sleep 1; done
+          # Durante la inicialización la imagen levanta un servidor temporal solo por socket y luego lo reinicia.
+          # Esperar conexión por TCP evita correr las migraciones contra ese servidor temporal.
+          for i in $(seq 1 60); do docker exec pg psql -U postgres -h 127.0.0.1 -tAc 'select 1' >/dev/null 2>&1 && break; sleep 1; done
+          docker exec pg psql -U postgres -h 127.0.0.1 -tAc 'select 1'
           # Stubs mínimos de Supabase para validar sintaxis y RLS
           docker exec -i pg psql -U postgres -v ON_ERROR_STOP=1 <<'SQL'
           create schema auth; create schema storage;
