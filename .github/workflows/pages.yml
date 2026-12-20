@@ -33,16 +33,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
-      - run: npm ci
+      - run: npm install --no-audit --no-fund
         working-directory: apps/web
       - run: npm run build
         working-directory: apps/web
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || '/' }}
       - run: cp apps/web/dist/index.html apps/web/dist/404.html   # fallback SPA en Pages
       - uses: actions/upload-pages-artifact@v3
         with:

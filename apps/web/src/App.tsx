@@ -1,0 +1,51 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import type { ReactNode } from 'react';
+import { AuthProvider, useAuth } from './lib/auth';
+import { configured } from './lib/supabase';
+import { Shell } from './components/Shell';
+import { Portfolio } from './pages/Portfolio';
+import { Login } from './pages/Login';
+import { Overview } from './pages/Overview';
+import { Brands } from './pages/Brands';
+import { More } from './pages/More';
+
+function Protected({ children }: { children: ReactNode }) {
+  const { session, loading } = useAuth();
+  if (loading) return <div className="splash">Cargando…</div>;
+  if (!session) return <Navigate to="/centro/login" replace />;
+  return <>{children}</>;
+}
+
+export function App() {
+  const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
+  if (!configured) {
+    return (
+      <div className="splash">
+        Falta configurar Supabase (VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY).
+      </div>
+    );
+  }
+  return (
+    <BrowserRouter basename={basename}>
+      <AuthProvider>
+        <Routes>
+          <Route path="/" element={<Portfolio />} />
+          <Route path="/centro/login" element={<Login />} />
+          <Route
+            path="/centro"
+            element={
+              <Protected>
+                <Shell />
+              </Protected>
+            }
+          >
+            <Route index element={<Overview />} />
+            <Route path="marcas" element={<Brands />} />
+            <Route path="mas" element={<More />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
