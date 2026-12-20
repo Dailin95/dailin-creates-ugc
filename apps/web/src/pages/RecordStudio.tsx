@@ -4,6 +4,7 @@ import { connectDrive, driveConnected } from '../lib/drive';
 import { saveClipToDrive } from '../lib/ingest';
 import { fmtSize } from '../lib/clipmeta';
 import { useToast } from '../lib/toast';
+import { findSlots } from '../lib/slots';
 
 type Script = { id: string; idea_id: string | null; title: string; hook: string | null; body: string; teleprompter_wpm: number };
 type Job = { name: string; state: 'working' | 'done' | 'error'; progress: number; message?: string };
@@ -51,6 +52,7 @@ export function RecordStudio({ onSaved }: { onSaved: () => void }) {
   const timer = useRef<number | undefined>(undefined);
 
   const current = scripts.find((s) => s.id === scriptId);
+  const slots = findSlots(current ? `${current.hook ?? ''}\n${current.body}` : '');
 
   useEffect(() => {
     void supabase
@@ -273,6 +275,7 @@ export function RecordStudio({ onSaved }: { onSaved: () => void }) {
                   ))}
                 </select>
               </label>
+              {slots.length > 0 && <div className="error">Faltan por rellenar: {slots.join(', ')}. Edítalos en Guiones.</div>}
               {current && (
                 <>
                   <label>

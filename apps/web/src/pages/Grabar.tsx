@@ -1,0 +1,95 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { findSlots } from '../lib/slots';
+
+type Piece = { id: string; title: string; hook: string | null; cover_text: string | null; status: string; sort_order: number | null };
+type Script = { id: string; title: string; hook: string | null; body: string };
+
+export function Grabar() {
+  const [pieces, setPieces] = useState<Piece[]>([]);
+  const [scripts, setScripts] = useState<Script[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [done, setDone] = useState<string[]>([]);
+  const [msg, setMsg] = useState('');
+  const [loaded, setLoaded] = useState(false);
+
+  const load = useCallback(async () => {
+    const [p, s] = await Promise.all([
+      supabase.from('studio_pieces').select('id,title,hook,cover_text,status,sort_order').in('status', ['script', 'shoot']).order('sort_order'),
+      supabase.from('scripts').select('id,title,hook,body')
+    ]);
+    if (p.error) setMsg(p.error.message);
+    else setPieces((p.data ?? []) as Piece[]);
+    if (!s.error) setScripts((s.data ?? []) as Script[]);
+    setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const scriptOf = (p: Piece) => scripts.find((s) => s.title === p.title);
+  const pending = useMemo(() => pieces.filter((p) => !done.includes(p.id)), [pieces, done]);
+  const doneList = useMemo(() => pieces.filter((p) => done.includes(p.id)), [pieces, done]);
+
+  async function mark(p: Piece, recorded: boolean) {
+    // Grabado pasa a Edición; deshacer vuelve a Grabación.
+    const { error } = await supabase.from('studio_pieces').update({ status: recorded ? 'edit' : 'shoot' }).eq('id', p.id);
+    if (error) return setMsg(error.message);
+    setMsg('');
+    setDone((d) => (recorded ? [...d, p.id] : d.filter((x) => x !== p.id)));
+  }
+
+  const row = (p: Piece, i: number, isDone: boolean) => {
+    const sc = scriptOf(p);
+    const slots = findSlots(sc?.body);
+    return (
+      <div key={p.id} className="card" style={{ padding: 14, opacity: isDone ? 0.6 : 1 }}>
+        <div className="row" style={{ cursor: 'pointer' }} onClick={() => setOpen(open === p.id ? null : p.id)}>
+          <b>
+            {i + 1}. {p.title}
+          </b>
+          <small>{isDone ? 'grabado' : !sc ? 'sin guion' : slots.length > 0 ? `faltan ${slots.length} espacios` : 'listo'}</small>
+        </div>
+        {open === p.id && (
+          <div>
+            {p.hook && <p><b>Gancho:</b> {p.hook}</p>}
+            {p.cover_text && <p><b>Portada:</b> {p.cover_text}</p>}
+            {sc ? (
+              <p style={{ whiteSpace: 'pre-wrap' }}>{sc.body}</p>
+            ) : (
+              <p className="muted">Esta pieza aún no tiene guion. Créalo desde Publicaciones con «Pasar a guion».</p>
+            )}
+            {slots.length > 0 && <div className="error">Rellena antes de grabar: {slots.join(', ')}. Se editan en Guiones.</div>}
+          </div>
+        )}
+        <div className="actions" style={{ flexWrap: 'wrap', marginTop: 8 }}>
+          {!isDone ? (
+            <button className="btn pink small" onClick={() => void mark(p, true)}>Ya lo grabé</button>
+          ) : (
+            <button className="btn ghost small" onClick={() => void mark(p, false)}>Deshacer</button>
+          )}
+          {sc && <Link className="btn ghost small" to={`/centro/teleprompter?s=${sc.id}`}>Abrir teleprompter</Link>}
+          <Link className="btn ghost small" to="/centro/guiones">Editar guion</Link>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div>
+      <h1 className="h1">Grabar</h1>
+      <p className="lead">Las piezas que toca grabar, en orden. Toca una para ver el guion; al terminar, márcala y pasa a Edición.</p>
+      {msg && <p className="error">{msg}</p>}
+      {loaded && pieces.length === 0 && <p className="muted">No hay piezas en etapa Guion o Grabación. Pasa una idea a guion desde Publicaciones o la Bandeja.</p>}
+      {pending.map((p, i) => row(p, i, false))}
+      {doneList.length > 0 && (
+        <>
+          <h2>Grabadas hoy ({doneList.length})</h2>
+          {doneList.map((p, i) => row(p, i, true))}
+        </>
+      )}
+    </div>
+  );
+}

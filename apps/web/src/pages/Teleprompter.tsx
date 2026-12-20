@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { findSlots } from '../lib/slots';
 import { supabase } from '../lib/supabase';
 
 type Script = { id: string; title: string; hook: string | null; body: string; teleprompter_wpm: number };
 
 export function Teleprompter() {
   const [scripts, setScripts] = useState<Script[] | null>(null);
-  const [id, setId] = useState('');
+  const [params] = useSearchParams();
+  const [id, setId] = useState(params.get('s') ?? '');
   const [wpm, setWpm] = useState(140);
   const [size, setSize] = useState(40);
   const [mirror, setMirror] = useState(false);
@@ -21,6 +24,7 @@ export function Teleprompter() {
   }, []);
 
   const current = scripts?.find((s) => s.id === id);
+  const slots = findSlots(current ? `${current.hook ?? ''}\n${current.body}` : '');
 
   useEffect(() => {
     if (current) setWpm(current.teleprompter_wpm);
@@ -89,6 +93,10 @@ export function Teleprompter() {
             </button>
           </div>
         </div>
+      )}
+
+      {slots.length > 0 && (
+        <div className="error">Faltan por rellenar: {slots.join(', ')}. Edítalos en Guiones antes de grabar.</div>
       )}
 
       {current && (

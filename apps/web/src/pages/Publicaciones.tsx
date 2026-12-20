@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { pieceToScript } from '../lib/pieceScript';
 
 type Pub = {
   id: string;
@@ -47,6 +48,7 @@ export function Publicaciones() {
   const [filter, setFilter] = useState<'all' | 'todo' | 'done'>('all');
   const [msg, setMsg] = useState('');
   const [showPlay, setShowPlay] = useState(false);
+  const [withScript, setWithScript] = useState<string[]>([]);
 
   useEffect(() => {
     void supabase
@@ -57,6 +59,10 @@ export function Publicaciones() {
         if (error) setMsg(error.message);
         else setRows((data ?? []) as Pub[]);
       });
+    void supabase
+      .from('scripts')
+      .select('title')
+      .then(({ data }) => setWithScript((data ?? []).map((x: { title: string }) => x.title)));
   }, []);
 
   const list = useMemo(
@@ -78,6 +84,17 @@ export function Publicaciones() {
     if (error) return setMsg(error.message);
     setRows((rs) => rs.map((r) => (r.id === cur.id ? { ...r, ...patch } : r)));
     setMsg('Guardado');
+  }
+
+  async function toScript() {
+    if (!cur) return;
+    await save();
+    const r = await pieceToScript({ id: cur.id, title: cur.title, hook: draft.hook ?? cur.hook, story: draft.story ?? cur.story, status: cur.status });
+    setMsg(r.msg);
+    if (r.ok) {
+      setWithScript((w) => (w.includes(cur.title) ? w : [...w, cur.title]));
+      if (cur.status === 'idea') setRows((rs) => rs.map((x) => (x.id === cur.id ? { ...x, status: 'script' } : x)));
+    }
   }
 
   async function makeCover() {
@@ -127,7 +144,7 @@ export function Publicaciones() {
         <div key={r.id} className="card" style={{ padding: 14 }}>
           <div className="row" style={{ cursor: 'pointer' }} onClick={() => openRow(r)}>
             <b>{r.title}</b>
-            <small>{r.cover_done ? 'portada lista' : r.cover_text ? 'portada por hacer' : 'sin portada'}</small>
+            <small>{withScript.includes(r.title) ? 'con guion · ' : ''}{r.cover_done ? 'portada lista' : r.cover_text ? 'portada por hacer' : 'sin portada'}</small>
           </div>
           {open === r.id && (
             <div>
@@ -161,6 +178,7 @@ export function Publicaciones() {
               <div className="actions" style={{ flexWrap: 'wrap' }}>
                 <button className="btn dark small" onClick={() => void save()}>Guardar</button>
                 <button className="btn pink small" onClick={() => void makeCover()}>Hacer portada</button>
+                <button className="btn dark small" disabled={withScript.includes(r.title)} onClick={() => void toScript()}>{withScript.includes(r.title) ? 'Ya tiene guion' : 'Pasar a guion'}</button>
                 <button className="btn ghost small" onClick={() => void save({ cover_done: !r.cover_done })}>{r.cover_done ? 'Marcar pendiente' : 'Marcar portada lista'}</button>
               </div>
             </div>

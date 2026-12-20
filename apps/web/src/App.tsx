@@ -16,6 +16,8 @@ import { EditRoom } from './pages/EditRoom';
 import { Montage } from './pages/Montage';
 import { DesignStudio } from './pages/DesignStudio';
 import { Publicaciones } from './pages/Publicaciones';
+import { Grabar } from './pages/Grabar';
+import { Bandeja } from './pages/Bandeja';
 import { Studio } from './pages/Studio';
 import { Skills } from './pages/Skills';
 import { Settings } from './pages/Settings';
@@ -76,6 +78,8 @@ export function App() {
             <Route path="montaje" element={<Montage />} />
             <Route path="portadas" element={<DesignStudio />} />
             <Route path="publicaciones" element={<Publicaciones />} />
+            <Route path="grabar" element={<Grabar />} />
+            <Route path="bandeja" element={<Bandeja />} />
             <Route path="studio" element={<Studio />} />
             <Route path="skills" element={<Skills />} />
             <Route path="series-ia" element={<Studio ai />} />

@@ -11,6 +11,12 @@ Pantalla `/centro/studio`. Reemplaza al estudio anterior y lo organiza por **ser
 Tablas: `studio_series`, `studio_pieces`, `studio_scenes` (RLS por `owner_id`). Migración `0003_studio.sql`.
 Los datos reales (guiones, marcas, pitches) viven solo en Supabase, nunca en el repo.
 
+## Flujo de grabación
+- **Publicaciones → «Pasar a guion»**: crea el guion de la pieza en `scripts` (título igual al de la pieza, cuerpo = estructura de la historia) y la pasa a la etapa Guion. Si el guion ya existe, no lo duplica.
+- **Grabar** (`/centro/grabar`): lista las piezas en Guion y Grabación; «Ya lo grabé» las pasa a Edición (se puede deshacer).
+- **Bandeja** (`/centro/bandeja`): ideas creadas en los últimos 14 días (aceptar = pasar a guion; descartar = borrar con confirmación) y ganchos alternativos para sustituir el gancho principal.
+- Los guiones pueden llevar espacios `[ASÍ]`; el teleprompter, la grabación y Grabar avisan de los que faltan.
+
 ## Pendiente
 - Subir las imágenes de las escenas (44 imágenes del respaldo) desde el iPad.
 - Referencias visuales y fotos de portafolio recuperadas: llevarlas a Portafolio.
