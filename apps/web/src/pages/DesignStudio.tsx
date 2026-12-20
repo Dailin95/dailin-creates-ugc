@@ -1,214 +1,36 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
+import { Link } from 'react-router-dom';
 import { useToast } from '../lib/toast';
 import { CUSTOM_FONTS, FONT_LABELS, fontOf, registerCustomFont } from '../lib/substyle';
 import { cutoutFlat, cutoutPerson } from '../lib/segment';
 import { deleteFile, getFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
+import {
+  SIZES, applyBrand, boundsOf, brandFromText, brandText, exportPngs, loadBrand, loadDoc, makeImgCache, newSlide, order, peekOpen,
+  renderSlide, saveBrand, saveDoc, slideImgIds, swatchesFor, takeOpen,
+  type Bg, type Brand, type DesignMode, type Doc, type GetImg, type ImgL, type Layer, type SizeKey, type Slide, type TextL
+} from '../lib/design';
+import { carouselFromScript } from '../lib/repurpose';
 
-type TextL = {
-  id: string;
-  type: 'text';
-  text: string;
-  font: string;
-  size: number; // % del ancho
-  color: string;
-  x: number; // % del ancho (centro)
-  y: number; // % del alto (centro)
-  rot: number;
-  upper: boolean;
-  outline: boolean;
-  shadow: boolean;
-  bg: 'none' | 'pill' | 'box';
-  bgColor: string;
-  behind: boolean;
-};
-type ImgL = { id: string; type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean };
-type Layer = TextL | ImgL;
-type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number };
-type Slide = { id: string; bg: Bg; layers: Layer[] };
 type Patch = Partial<Omit<TextL, 'type'> & Omit<ImgL, 'type'>>;
-type SizeKey = '916' | '45' | '11';
-type Doc = { size: SizeKey; slides: Slide[]; cur: number };
-
-const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {
-  '916': { w: 1080, h: 1920, label: 'Reel / TikTok 9:16' },
-  '45': { w: 1080, h: 1350, label: 'Instagram 4:5' },
-  '11': { w: 1080, h: 1080, label: 'Cuadrado 1:1' }
-};
-const SWATCHES = ['#F4EEE2', '#E6DFCB', '#A9B88A', '#6B7A3A', '#2B2A26', '#111111', '#FFFFFF', '#F3C6D3'];
 const PREVIEW = 0.5;
-
-const newBg = (): Bg => ({ kind: 'color', color: '#F4EEE2', color2: '#E6DFCB', fileId: '', zoom: 1, ox: 0, oy: 0 });
-const newSlide = (): Slide => ({ id: uid(), bg: newBg(), layers: [] });
-const newText = (text = 'Tu título aquí'): TextL => ({
-  id: uid(), type: 'text', text, font: 'playfair', size: 10, color: '#2B2A26', x: 50, y: 50, rot: 0,
-  upper: false, outline: false, shadow: false, bg: 'none', bgColor: '#F4EEE2', behind: false
-});
+const newText = (text = 'Tu título aquí', b: Brand = loadBrand()): TextL => brandText(b, 'title', text, { size: 10 });
 const newImg = (fileId: string, cut = false): ImgL => ({ id: uid(), type: 'img', fileId, origId: fileId, x: 50, y: 50, w: 80, rot: 0, opacity: 1, flip: false, cut });
 
-const KEY = (m: string) => `dc_design_v1_${m}`;
-function loadDoc(mode: string): Doc {
-  try {
-    const raw = localStorage.getItem(KEY(mode));
-    if (raw) {
-      const d = JSON.parse(raw) as Doc;
-      if (d && Array.isArray(d.slides) && d.slides.length) return { ...d, cur: Math.min(d.cur ?? 0, d.slides.length - 1) };
-    }
-  } catch {
-    /* sin almacenamiento */
-  }
-  return { size: mode === 'cover' ? '916' : '45', slides: [newSlide()], cur: 0 };
-}
-function saveDoc(mode: string, d: Doc) {
-  try {
-    localStorage.setItem(KEY(mode), JSON.stringify(d));
-  } catch {
-    /* ignorar */
-  }
-}
-
-/** Los textos «detrás de mí» se dibujan justo antes del primer recorte. */
-function order(layers: Layer[]): Layer[] {
-  if (!layers.some((l) => l.type === 'img' && l.cut)) return layers;
-  const behind = layers.filter((l) => l.type === 'text' && l.behind);
-  const rest = layers.filter((l) => !(l.type === 'text' && l.behind));
-  const i = rest.findIndex((l) => l.type === 'img' && l.cut);
-  rest.splice(i, 0, ...behind);
-  return rest;
-}
-
-type Lay = { lines: string[]; fs: number; lh: number; w: number; h: number };
-function layoutText(g: CanvasRenderingContext2D, l: TextL, W: number): Lay {
-  const fs = (W * l.size) / 100;
-  const f = fontOf(l.font);
-  g.font = `${f.weight} ${fs}px ${f.css}`;
-  const raw = (l.upper ? l.text.toUpperCase() : l.text).split('\n');
-  const maxW = W * 0.9;
-  const lines: string[] = [];
-  for (const para of raw) {
-    const words = para.split(/\s+/).filter(Boolean);
-    if (!words.length) {
-      lines.push('');
-      continue;
-    }
-    let cur = '';
-    for (const w of words) {
-      const t = cur ? `${cur} ${w}` : w;
-      if (cur && g.measureText(t).width > maxW) {
-        lines.push(cur);
-        cur = w;
-      } else cur = t;
-    }
-    lines.push(cur);
-  }
-  const lh = fs * 1.18;
-  let w = 0;
-  for (const ln of lines) w = Math.max(w, g.measureText(ln).width);
-  return { lines, fs, lh, w, h: lines.length * lh };
-}
-
-type GetImg = (id: string) => HTMLImageElement | undefined;
-
-function boundsOf(g: CanvasRenderingContext2D, l: Layer, W: number, getImg: GetImg): { w: number; h: number } {
-  if (l.type === 'text') {
-    const t = layoutText(g, l, W);
-    return { w: t.w + t.fs * 0.6, h: t.h + t.fs * 0.3 };
-  }
-  const im = getImg(l.fileId);
-  const w = (l.w * W) / 100;
-  return { w, h: im ? (w * im.naturalHeight) / im.naturalWidth : w };
-}
-
-function renderSlide(g: CanvasRenderingContext2D, s: Slide, W: number, H: number, getImg: GetImg, selId: string | null) {
-  // fondo
-  if (s.bg.kind === 'color') {
-    g.fillStyle = s.bg.color;
-    g.fillRect(0, 0, W, H);
-  } else if (s.bg.kind === 'grad') {
-    const gr = g.createLinearGradient(0, 0, 0, H);
-    gr.addColorStop(0, s.bg.color);
-    gr.addColorStop(1, s.bg.color2);
-    g.fillStyle = gr;
-    g.fillRect(0, 0, W, H);
-  } else {
-    g.fillStyle = s.bg.color;
-    g.fillRect(0, 0, W, H);
-    const im = getImg(s.bg.fileId);
-    if (im) {
-      const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * s.bg.zoom;
-      const w = im.naturalWidth * k;
-      const h = im.naturalHeight * k;
-      g.drawImage(im, (W - w) / 2 + (s.bg.ox / 100) * W, (H - h) / 2 + (s.bg.oy / 100) * H, w, h);
-    }
-  }
-  const list = order(s.layers);
-  for (const l of list) {
-    g.save();
-    g.translate((l.x / 100) * W, (l.y / 100) * H);
-    g.rotate((l.rot * Math.PI) / 180);
-    if (l.type === 'img') {
-      const im = getImg(l.fileId);
-      if (im) {
-        const w = (l.w * W) / 100;
-        const h = (w * im.naturalHeight) / im.naturalWidth;
-        g.globalAlpha = l.opacity;
-        if (l.flip) g.scale(-1, 1);
-        g.drawImage(im, -w / 2, -h / 2, w, h);
-      }
-    } else {
-      const t = layoutText(g, l, W);
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.lineJoin = 'round';
-      const top = -t.h / 2;
-      t.lines.forEach((ln, i) => {
-        const y = top + (i + 0.5) * t.lh;
-        if (l.bg !== 'none' && ln) {
-          const mw = g.measureText(ln).width;
-          const pad = t.fs * 0.3;
-          g.fillStyle = l.bgColor;
-          if (l.bg === 'pill') {
-            g.beginPath();
-            g.roundRect(-mw / 2 - pad, y - t.lh / 2 + t.fs * 0.05, mw + pad * 2, t.lh - t.fs * 0.1, t.fs * 0.4);
-            g.fill();
-          } else g.fillRect(-mw / 2 - pad, y - t.lh / 2 + t.fs * 0.05, mw + pad * 2, t.lh - t.fs * 0.1);
-        }
-        if (l.outline) {
-          g.lineWidth = t.fs * 0.16;
-          g.strokeStyle = '#000';
-          g.strokeText(ln, 0, y);
-        }
-        if (l.shadow) {
-          g.shadowColor = 'rgba(0,0,0,0.6)';
-          g.shadowBlur = t.fs * 0.2;
-          g.shadowOffsetY = t.fs * 0.05;
-        }
-        g.fillStyle = l.color;
-        g.fillText(ln, 0, y);
-        g.shadowColor = 'transparent';
-        g.shadowBlur = 0;
-        g.shadowOffsetY = 0;
-      });
-    }
-    g.restore();
-  }
-  // marco de selección (solo en la vista previa)
-  const sel = selId ? s.layers.find((l) => l.id === selId) : undefined;
-  if (sel) {
-    const b = boundsOf(g, sel, W, getImg);
-    g.save();
-    g.translate((sel.x / 100) * W, (sel.y / 100) * H);
-    g.rotate((sel.rot * Math.PI) / 180);
-    g.lineWidth = 5;
-    g.strokeStyle = '#E6247C';
-    g.setLineDash([18, 12]);
-    g.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
-    g.restore();
-  }
-}
-
-function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
+function Editor({ mode }: { mode: DesignMode }) {
   const toast = useToast();
-  const [doc, setDoc] = useState<Doc>(() => loadDoc(mode));
+  const [doc, setDoc] = useState<Doc>(() => {
+    const queued = takeOpen(mode);
+    if (queued && Array.isArray(queued.slides) && queued.slides.length) {
+      const prev = loadDoc(mode);
+      try {
+        sessionStorage.setItem(`dc_design_prev_${mode}`, JSON.stringify(prev));
+      } catch {
+        /* ignorar */
+      }
+      return { ...queued, cur: 0 };
+    }
+    return loadDoc(mode);
+  });
   const [selId, setSelId] = useState<string | null>(null);
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
@@ -217,8 +39,12 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
   const [tol, setTol] = useState(40);
   const [exporting, setExporting] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null);
-  const imgs = useRef(new Map<string, HTMLImageElement>());
-  const loading = useRef(new Map<string, Promise<HTMLImageElement | null>>());
+  const cache = useMemo(() => makeImgCache(), []);
+  const [brand, setBrandState] = useState<Brand>(() => loadBrand());
+  const setBrand = (b: Brand) => {
+    setBrandState(b);
+    saveBrand(b);
+  };
   const hist = useRef<string[]>([]);
   const lastSnap = useRef(0);
   const docRef = useRef(doc);
@@ -232,28 +58,8 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
   const sel = slide.layers.find((l) => l.id === selId) ?? null;
   const chip = (on: boolean) => (on ? 'btn dark small' : 'btn ghost small');
 
-  function loadImg(id: string): Promise<HTMLImageElement | null> {
-    if (!id) return Promise.resolve(null);
-    let p = loading.current.get(id);
-    if (!p) {
-      p = (async () => {
-        const f = await getFile(id);
-        if (!f) return null;
-        const im = new Image();
-        im.src = URL.createObjectURL(f.blob);
-        try {
-          await im.decode();
-        } catch {
-          return null;
-        }
-        imgs.current.set(id, im);
-        return im;
-      })();
-      loading.current.set(id, p);
-    }
-    return p;
-  }
-  const getImg: GetImg = (id) => imgs.current.get(id);
+  const loadImg = (id: string) => cache.load(id);
+  const getImg: GetImg = cache.get;
 
   async function refreshFiles() {
     const fs = await listFiles('img');
@@ -295,10 +101,7 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
   // guarda y precarga las imágenes de esta diapositiva
   useEffect(() => {
     saveDoc(mode, doc);
-    const ids = new Set<string>();
-    if (slide.bg.kind === 'img' && slide.bg.fileId) ids.add(slide.bg.fileId);
-    for (const l of slide.layers) if (l.type === 'img') ids.add(l.fileId);
-    void Promise.all([...ids].map(loadImg)).then(() => setTick((n) => n + 1));
+    void Promise.all(slideImgIds(slide).map(loadImg)).then(() => setTick((n) => n + 1));
   }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // dibuja la vista previa
@@ -342,7 +145,7 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
   }
   /** Ancho (en % del lienzo) para que la foto llene todo el cuadro, o quepa entera. */
   function fitW(fileId: string, mode: 'cover' | 'contain'): number {
-    const im = imgs.current.get(fileId);
+    const im = cache.get(fileId);
     if (!im) return 100;
     const kc = Math.max(W / im.naturalWidth, H / im.naturalHeight);
     const kn = Math.min(W / im.naturalWidth, H / im.naturalHeight);
@@ -374,7 +177,7 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
   // Slides
   function addSlide() {
     if (doc.slides.length >= 10) return toast('Instagram permite hasta 10 diapositivas.');
-    patchDoc((d) => ({ ...d, slides: [...d.slides, { ...newSlide(), bg: { ...slide.bg } }], cur: d.slides.length }), true);
+    patchDoc((d) => ({ ...d, slides: [...d.slides, { ...newSlide(brand), bg: slide.bg.kind === 'img' ? newSlide(brand).bg : { ...slide.bg } }], cur: d.slides.length }), true);
     setSelId(null);
   }
   function dupSlide() {
@@ -418,8 +221,7 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
   async function removeFile(id: string) {
     if (!window.confirm('¿Borrar esta foto de tu biblioteca? Se quitará también de los diseños donde esté.')) return;
     await deleteFile(id);
-    imgs.current.delete(id);
-    loading.current.delete(id);
+    cache.forget(id);
     setDoc((d) => ({
       ...d,
       slides: d.slides.map((s) => ({
@@ -561,50 +363,68 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
   }
 
   // Exportar
-  async function renderBlob(s: Slide): Promise<Blob> {
-    const ids = new Set<string>();
-    if (s.bg.kind === 'img' && s.bg.fileId) ids.add(s.bg.fileId);
-    for (const l of s.layers) if (l.type === 'img') ids.add(l.fileId);
-    await Promise.all([...ids].map(loadImg));
-    await document.fonts?.ready;
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    const g = c.getContext('2d') as CanvasRenderingContext2D;
-    renderSlide(g, s, W, H, getImg, null);
-    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('No se pudo crear la imagen.'))), 'image/png'));
-  }
   async function exportSlides(list: Slide[]) {
     setExporting(true);
     try {
-      const base = mode === 'cover' ? 'portada' : 'carrusel';
-      const blobs = await Promise.all(list.map(renderBlob));
-      const fs = blobs.map((b, i) => new File([b], `${base}-${i + 1}.png`, { type: 'image/png' }));
-      const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-      if (nav.canShare && nav.canShare({ files: fs })) {
-        try {
-          await nav.share({ files: fs });
-          setExporting(false);
-          return;
-        } catch (e) {
-          if (e instanceof DOMException && e.name === 'AbortError') {
-            setExporting(false);
-            return;
-          }
-        }
-      }
-      fs.forEach((f, i) => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(f);
-        a.download = f.name;
-        setTimeout(() => a.click(), i * 400);
-      });
-      toast('Descargando las imágenes.');
+      const r = await exportPngs(list, doc.size, mode === 'cover' ? 'portada' : 'carrusel', cache);
+      if (r === 'downloaded') toast('Descargando las imágenes.');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'No se pudo exportar.');
     }
     setExporting(false);
   }
+
+  // Mi estilo
+  function applyMine() {
+    snap(true);
+    setDoc((d) => applyBrand(d, brand));
+    toast('Tu estilo quedó aplicado en todo el diseño.');
+  }
+  function takeStyle() {
+    if (!sel || sel.type !== 'text') return toast('Toca primero un texto que te guste.');
+    setBrand(brandFromText(brand, sel, slide));
+    toast('Guardé ese estilo como el tuyo. Los diseños nuevos salen así.');
+  }
+  // Guion del carrusel
+  const fullScript = doc.script ?? '';
+  function buildFromScript() {
+    const d = carouselFromScript(fullScript, brand, doc.size);
+    if (!d) return toast('Escribe el guion primero: un bloque por diapositiva, separados por una línea en blanco.');
+    if (d.slides.length > 10) d.slides = [...d.slides.slice(0, 9), d.slides[d.slides.length - 1]];
+    snap(true);
+    setDoc({ ...d, script: fullScript });
+    setSelId(null);
+    toast(`Listo: ${d.slides.length} diapositivas con tu estilo. Cada una lleva su parte del guion.`);
+  }
+  async function copyScript() {
+    const t = doc.slides.map((s, i) => `${i + 1}. ${(s.script ?? '').trim() || '(sin guion)'}`).join('\n\n');
+    try {
+      await navigator.clipboard.writeText(t);
+      toast('Guion copiado.');
+    } catch {
+      toast('No pude copiar. Mantén presionado el texto para copiarlo.');
+    }
+  }
+  function restorePrev() {
+    try {
+      const raw = sessionStorage.getItem(`dc_design_prev_${mode}`);
+      if (!raw) return;
+      snap(true);
+      setDoc(JSON.parse(raw) as Doc);
+      sessionStorage.removeItem(`dc_design_prev_${mode}`);
+      setSelId(null);
+      toast('Volviste a tu diseño anterior.');
+    } catch {
+      /* ignorar */
+    }
+  }
+  const hasPrev = (() => {
+    try {
+      return Boolean(sessionStorage.getItem(`dc_design_prev_${mode}`));
+    } catch {
+      return false;
+    }
+  })();
 
   const fontOptions = useMemo(
     () => [...Object.entries(FONT_LABELS), ...Object.entries(CUSTOM_FONTS).map(([k, v]) => [k, `Mía: ${v.label}`] as [string, string])],
@@ -627,7 +447,7 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
         </div>
         <p className="muted">Toca un elemento y arrástralo. Con dos dedos lo haces más grande o más pequeño.</p>
         <div className="actions" style={{ flexWrap: 'wrap', marginBottom: 6 }}>
-          <button className="btn dark small" onClick={() => addLayer(newText(''))}>+ Texto</button>
+          <button className="btn dark small" onClick={() => addLayer(newText('', brand))}>+ Texto</button>
           {slide.layers.filter((l) => l.type === 'text').length > 0 && !sel && <small className="muted">Toca un texto para editarlo.</small>}
         </div>
         {sel && sel.type === 'text' && (
@@ -687,6 +507,84 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
         )}
       </div>
 
+      {mode === 'carousel' && (
+        <div className="card" style={{ padding: 14 }}>
+          <h2>Guion del carrusel</h2>
+          <label>
+            Guion de la diapositiva {doc.cur + 1}
+            <textarea
+              rows={3}
+              placeholder="Lo que explicas o dices en esta diapositiva. No sale en la imagen."
+              value={slide.script ?? ''}
+              onChange={(e) => patchSlide((s) => ({ ...s, script: e.target.value }))}
+              style={{ width: '100%', fontSize: 16 }}
+            />
+          </label>
+          <label>
+            Guion completo
+            <textarea
+              rows={7}
+              placeholder={'Gancho de la portada\n\nPunto 1\n\nPunto 2\n\nPunto 3\n\nCierre (CTA)'}
+              value={fullScript}
+              onChange={(e) => patchDoc((d) => ({ ...d, script: e.target.value }))}
+              style={{ width: '100%', fontSize: 16 }}
+            />
+          </label>
+          <p className="muted">Un bloque por diapositiva, separados por una línea en blanco. El primero es la portada y el último el cierre. Máximo 10.</p>
+          <div className="actions" style={{ flexWrap: 'wrap' }}>
+            <button className="btn pink small" onClick={buildFromScript}>Crear diapositivas con mi estilo</button>
+            <button className="btn ghost small" onClick={() => void copyScript()}>Copiar guion</button>
+          </div>
+        </div>
+      )}
+
+      <div className="card" style={{ padding: 14 }}>
+        <h2>Mi estilo</h2>
+        <p className="muted" style={{ marginTop: 0 }}>Todo lo nuevo sale con estas letras y colores. Se guarda en este dispositivo.</p>
+        <div className="actions" style={{ flexWrap: 'wrap' }}>
+          <button className="btn pink small" onClick={applyMine}>Aplicar mi estilo a todo</button>
+          {sel && sel.type === 'text' && <button className="btn dark small" onClick={takeStyle}>Usar este texto como mi estilo</button>}
+          {hasPrev && <button className="btn ghost small" onClick={restorePrev}>Volver a mi diseño anterior</button>}
+        </div>
+        <label>
+          Letra de títulos
+          <select value={brand.titleFont} onChange={(e) => setBrand({ ...brand, titleFont: e.target.value })}>
+            {fontOptions.map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Letra de textos
+          <select value={brand.bodyFont} onChange={(e) => setBrand({ ...brand, bodyFont: e.target.value })}>
+            {fontOptions.map(([k, v]) => (
+              <option key={k} value={k}>{v}</option>
+            ))}
+          </select>
+        </label>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+          <label>Fondo<input type="color" value={brand.bg} onChange={(e) => setBrand({ ...brand, bg: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
+          <label>Segundo color<input type="color" value={brand.bg2} onChange={(e) => setBrand({ ...brand, bg2: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
+          <label>Texto<input type="color" value={brand.ink} onChange={(e) => setBrand({ ...brand, ink: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
+          <label>Acento<input type="color" value={brand.accent} onChange={(e) => setBrand({ ...brand, accent: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
+        </div>
+        <label>
+          Fondo de los títulos
+          <select value={brand.textBg} onChange={(e) => setBrand({ ...brand, textBg: e.target.value as Brand['textBg'] })}>
+            <option value="none">Sin fondo</option>
+            <option value="pill">Burbuja</option>
+            <option value="box">Caja recta</option>
+          </select>
+        </label>
+        <label>
+          Tu usuario
+          <input value={brand.handle} onChange={(e) => setBrand({ ...brand, handle: e.target.value })} style={{ fontSize: 16 }} />
+        </label>
+        <div className="actions" style={{ flexWrap: 'wrap' }}>
+          <button className={chip(brand.upper)} onClick={() => setBrand({ ...brand, upper: !brand.upper })}>Títulos en MAYÚSCULAS</button>
+        </div>
+      </div>
+
       <div className="card" style={{ padding: 14 }}>
         <h2>Fondo</h2>
         <div className="actions" style={{ flexWrap: 'wrap' }}>
@@ -697,7 +595,7 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
         {slide.bg.kind !== 'img' && (
           <>
             <div className="actions" style={{ flexWrap: 'wrap', marginTop: 10 }}>
-              {SWATCHES.map((c) => (
+              {swatchesFor(brand).map((c) => (
                 <button key={c} aria-label={`Color ${c}`} onClick={() => patchBg({ color: c })} style={{ width: 44, height: 44, borderRadius: 999, background: c, border: slide.bg.color === c ? '3px solid #111' : '1.5px solid #cfc8b8' }} />
               ))}
               <input type="color" value={slide.bg.color} onChange={(e) => patchBg({ color: e.target.value })} style={{ width: 52, height: 44 }} />
@@ -723,7 +621,7 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
       <div className="card" style={{ padding: 14 }}>
         <h2>Capas</h2>
         <div className="actions" style={{ flexWrap: 'wrap' }}>
-          <button className="btn dark small" onClick={() => addLayer(newText())}>+ Texto</button>
+          <button className="btn dark small" onClick={() => addLayer(newText('Tu título aquí', brand))}>+ Texto</button>
         </div>
         {slide.layers.length === 0 && <p className="muted">Aún no hay nada. Agrega un texto o toca una foto de «Mis fotos».</p>}
         {[...slide.layers].reverse().map((l) => (
@@ -850,11 +748,11 @@ function Editor({ mode }: { mode: 'cover' | 'carousel' }) {
 }
 
 export function DesignStudio() {
-  const [mode, setMode] = useState<'cover' | 'carousel'>('cover');
+  const [mode, setMode] = useState<DesignMode>(() => peekOpen()?.mode ?? 'cover');
   return (
     <div>
       <h1 className="h1">Portadas y carruseles</h1>
-      <p className="lead">Diseña la portada de tus videos y los carruseles de Instagram con tus fotos, tus letras y texto detrás de ti.</p>
+      <p className="lead">Portadas y carruseles con tu estilo, tus fotos y texto detrás de ti. Para sacar 6 piezas de un video usa <Link to="/centro/reutilizar" style={{ textDecoration: 'underline' }}>1 video → 6 piezas</Link>.</p>
       <div className="actions" style={{ marginBottom: 14 }}>
         <button className={mode === 'cover' ? 'btn dark small' : 'btn ghost small'} onClick={() => setMode('cover')}>Cover Studio</button>
         <button className={mode === 'carousel' ? 'btn dark small' : 'btn ghost small'} onClick={() => setMode('carousel')}>Carrusel Studio</button>

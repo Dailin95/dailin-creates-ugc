@@ -1,6 +1,6 @@
 import type { Seg } from './segments';
 
-export type FontKey = 'moderna' | 'editorial' | 'impacto' | 'maquina' | 'anton' | 'bebas' | 'oswald' | 'montserrat' | 'poppins' | 'playfair' | 'abril' | 'archivo' | 'pacifico' | 'dancing' | 'caveat' | 'marker' | 'bangers' | 'lobster';
+export type FontKey = 'moderna' | 'editorial' | 'impacto' | 'maquina' | 'anton' | 'bebas' | 'oswald' | 'montserrat' | 'poppins' | 'playfair' | 'abril' | 'archivo' | 'pacifico' | 'dancing' | 'caveat' | 'marker' | 'bangers' | 'lobster' | 'fraunces' | 'dmsans';
 
 export type SubStyle = {
   font: string; // clave de FONTS o 'custom:<id>' para una letra que subiste
@@ -62,7 +62,9 @@ export const FONTS: Record<FontKey, { css: string; weight: number }> = {
   caveat: { css: 'Caveat, cursive', weight: 700 },
   marker: { css: '"Permanent Marker", cursive', weight: 400 },
   bangers: { css: 'Bangers, Impact, sans-serif', weight: 400 },
-  lobster: { css: 'Lobster, cursive', weight: 400 }
+  lobster: { css: 'Lobster, cursive', weight: 400 },
+  fraunces: { css: 'Fraunces, Georgia, serif', weight: 500 },
+  dmsans: { css: '"DM Sans", "Helvetica Neue", sans-serif', weight: 700 }
 };
 
 /** Pide al navegador las letras de Google para que el canvas no dibuje con una de respaldo. */
@@ -74,7 +76,7 @@ export function preloadFonts(): Promise<unknown> {
 }
 if (typeof document !== 'undefined') void preloadFonts();
 export const FONT_LABELS: Record<FontKey, string> = {
-  moderna: 'Moderna', editorial: 'Editorial', impacto: 'Impacto', maquina: 'Máquina', anton: 'Anton (fuerte)', bebas: 'Bebas (alta y fina)', oswald: 'Oswald', montserrat: 'Montserrat', poppins: 'Poppins', playfair: 'Playfair (elegante)', abril: 'Abril (revista)', archivo: 'Archivo Black', pacifico: 'Pacifico (cursiva)', dancing: 'Dancing (manuscrita)', caveat: 'Caveat (a mano)', marker: 'Marcador', bangers: 'Bangers (cómic)', lobster: 'Lobster'
+  moderna: 'Moderna', editorial: 'Editorial', impacto: 'Impacto', maquina: 'Máquina', anton: 'Anton (fuerte)', bebas: 'Bebas (alta y fina)', oswald: 'Oswald', montserrat: 'Montserrat', poppins: 'Poppins', playfair: 'Playfair (elegante)', abril: 'Abril (revista)', archivo: 'Archivo Black', pacifico: 'Pacifico (cursiva)', dancing: 'Dancing (manuscrita)', caveat: 'Caveat (a mano)', marker: 'Marcador', bangers: 'Bangers (cómic)', lobster: 'Lobster', fraunces: 'Fraunces (mi marca)', dmsans: 'DM Sans (mi marca)'
 };
 
 type PresetBase = Omit<SubStyle, 'x' | 'layer'>;

@@ -1,0 +1,273 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
+import { SIZES, exportPngs, loadBrand, makeImgCache, queueOpen, renderSlide, slideImgIds, type DesignMode, type Doc, type ImgCache, type Slide } from '../lib/design';
+import { buildAll, grabFrames, type Pieces, type Source } from '../lib/repurpose';
+import { getFile } from '../lib/mediastore';
+
+type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
+type Saved = { src: Source; frames: string[]; pieces: Pieces | null };
+const KEY = 'dc_repurpose_v1';
+
+function loadSaved(): Saved {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw) as Saved;
+  } catch {
+    /* sin almacenamiento */
+  }
+  return { src: { title: '', hook: '', body: '', cta: '' }, frames: [], pieces: null };
+}
+
+function Thumb({ slide, size, cache, w = 120 }: { slide: Slide; size: Doc['size']; cache: ImgCache; w?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let live = true;
+    const { w: W, h: H } = SIZES[size];
+    const k = (w * 2) / W;
+    void Promise.all(slideImgIds(slide).map(cache.load)).then(async () => {
+      await document.fonts?.ready;
+      const c = ref.current;
+      if (!live || !c) return;
+      c.width = Math.round(W * k);
+      c.height = Math.round(H * k);
+      const g = c.getContext('2d');
+      if (!g) return;
+      g.setTransform(k, 0, 0, k, 0, 0);
+      renderSlide(g, slide, W, H, cache.get, null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [slide, size, cache, w]);
+  return <canvas ref={ref} style={{ width: w, borderRadius: 10, boxShadow: '0 2px 10px rgba(0,0,0,.12)', background: '#fff', flex: '0 0 auto' }} />;
+}
+
+export function Repurpose() {
+  const toast = useToast();
+  const nav = useNavigate();
+  const cache = useMemo(() => makeImgCache(), []);
+  const init = useMemo(loadSaved, []);
+  const [src, setSrc] = useState<Source>(init.src);
+  const [frames, setFrames] = useState<string[]>(init.frames);
+  const [frameUrls, setFrameUrls] = useState<string[]>([]);
+  const [pieces, setPieces] = useState<Pieces | null>(init.pieces);
+  const [scripts, setScripts] = useState<Script[]>([]);
+  const [busy, setBusy] = useState('');
+
+  useEffect(() => {
+    void supabase
+      .from('scripts')
+      .select('id,title,hook,body,cta')
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (error) toast(`No pude cargar tus guiones: ${error.message}`);
+        else setScripts((data ?? []) as Script[]);
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ src, frames, pieces }));
+    } catch {
+      /* ignorar */
+    }
+  }, [src, frames, pieces]);
+
+  // miniaturas de los cuadros del video
+  useEffect(() => {
+    let live = true;
+    const urls: string[] = [];
+    void Promise.all(frames.map((id) => getFile(id))).then((fs) => {
+      if (!live) return;
+      for (const f of fs) if (f) urls.push(URL.createObjectURL(f.blob));
+      setFrameUrls(urls);
+    });
+    return () => {
+      live = false;
+      urls.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [frames]);
+
+  function pick(id: string) {
+    const s = scripts.find((x) => x.id === id);
+    if (!s) return;
+    setSrc({ title: s.title, hook: s.hook ?? '', body: s.body, cta: s.cta ?? '' });
+    setPieces(null);
+  }
+
+  async function addVideo(f: File | undefined) {
+    if (!f) return;
+    setBusy('Sacando 3 cuadros de tu video…');
+    try {
+      const ids = await grabFrames(f);
+      setFrames(ids);
+      setPieces(null);
+      toast(ids.length ? `Listo: ${ids.length} cuadros guardados en «Mis fotos».` : 'No pude sacar cuadros de ese video.');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'No pude leer ese video.');
+    }
+    setBusy('');
+  }
+
+  function create() {
+    if (!src.body.trim() && !src.hook.trim()) return toast('Elige un guion o pega lo que dices en el video.');
+    setPieces(buildAll(src, loadBrand(), frames));
+    toast('Tus 6 piezas están listas abajo.');
+  }
+
+  async function save(d: Doc, base: string, slides = d.slides) {
+    setBusy('Preparando las imágenes…');
+    try {
+      const r = await exportPngs(slides, d.size, base, cache);
+      if (r === 'downloaded') toast('Descargando las imágenes.');
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'No se pudo guardar.');
+    }
+    setBusy('');
+  }
+  function edit(mode: DesignMode, d: Doc) {
+    queueOpen(mode, d);
+    nav('/centro/portadas');
+  }
+  async function copy(t: string) {
+    try {
+      await navigator.clipboard.writeText(t);
+      toast('Caption copiado.');
+    } catch {
+      toast('No pude copiar. Mantén presionado el texto para copiarlo.');
+    }
+  }
+  const setCap = (k: keyof Pieces['captions'], v: string) => setPieces((p) => (p ? { ...p, captions: { ...p.captions, [k]: v } } : p));
+
+  const capBox = (k: keyof Pieces['captions']) =>
+    pieces && (
+      <>
+        <label>
+          Caption
+          <textarea rows={4} value={pieces.captions[k]} onChange={(e) => setCap(k, e.target.value)} style={{ width: '100%', fontSize: 16 }} />
+        </label>
+        <button className="btn ghost small" onClick={() => void copy(pieces.captions[k])}>Copiar caption</button>
+      </>
+    );
+  const strip = (d: Doc, w = 120) => (
+    <div style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '4px 2px 10px', WebkitOverflowScrolling: 'touch' }}>
+      {d.slides.map((s) => (
+        <Thumb key={s.id} slide={s} size={d.size} cache={cache} w={w} />
+      ))}
+    </div>
+  );
+
+  return (
+    <div>
+      <h1 className="h1">1 video → 6 piezas</h1>
+      <p className="lead">De un solo video salen la portada del reel, un post, un carrusel con guion y 3 historias, todo con tu estilo. El texto sale de tu guion; revísalo antes de publicar.</p>
+
+      <div className="card" style={{ padding: 14 }}>
+        <h2>1. El video</h2>
+        {scripts.length > 0 && (
+          <label>
+            Usar un guion que ya tengo
+            <select value="" onChange={(e) => pick(e.target.value)}>
+              <option value="">Elige un guion…</option>
+              {scripts.map((s) => (
+                <option key={s.id} value={s.id}>{s.title}</option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label>
+          Título
+          <input value={src.title} onChange={(e) => setSrc({ ...src, title: e.target.value })} style={{ fontSize: 16 }} />
+        </label>
+        <label>
+          Gancho (la primera frase)
+          <input value={src.hook} onChange={(e) => setSrc({ ...src, hook: e.target.value })} style={{ fontSize: 16 }} />
+        </label>
+        <label>
+          Lo que dices en el video
+          <textarea rows={8} placeholder="Pega el guion o la transcripción. Separa las ideas con una línea en blanco." value={src.body} onChange={(e) => setSrc({ ...src, body: e.target.value })} style={{ width: '100%', fontSize: 16 }} />
+        </label>
+        <label>
+          Cierre (CTA)
+          <input value={src.cta} placeholder="Guárdalo para cuando lo necesites." onChange={(e) => setSrc({ ...src, cta: e.target.value })} style={{ fontSize: 16 }} />
+        </label>
+        <label className="btn ghost small" style={{ cursor: 'pointer', marginTop: 8 }}>
+          {frames.length ? 'Cambiar video (para fondos)' : 'Subir el video (para fondos)'}
+          <input type="file" accept="video/*" hidden onChange={(e) => { void addVideo(e.target.files?.[0]); e.target.value = ''; }} />
+        </label>
+        <p className="muted">Opcional. Saco 3 cuadros del video y los uso de fondo en la portada, el carrusel y las historias. El video no se sube a ningún lado.</p>
+        {frameUrls.length > 0 && (
+          <div style={{ display: 'flex', gap: 8, margin: '8px 0' }}>
+            {frameUrls.map((u, i) => (
+              <img key={u} src={u} alt={`Cuadro ${i + 1}`} style={{ width: 64, height: 96, objectFit: 'cover', borderRadius: 8 }} />
+            ))}
+            <button className="btn ghost small" onClick={() => { setFrames([]); setPieces(null); }}>Sin fondos</button>
+          </div>
+        )}
+        {busy && <p className="muted">{busy}</p>}
+        <div className="actions" style={{ flexWrap: 'wrap', marginTop: 8 }}>
+          <button className="btn pink" onClick={create}>{pieces ? 'Volver a crear las 6 piezas' : 'Crear las 6 piezas'}</button>
+          <Link className="btn ghost small" to="/centro/portadas">Cambiar mi estilo</Link>
+        </div>
+      </div>
+
+      {pieces && (
+        <>
+          <div className="card" style={{ padding: 14 }}>
+            <h2>1 · Reel: portada</h2>
+            {strip(pieces.reel, 140)}
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.reel, 'reel-portada')}>Guardar portada</button>
+              <button className="btn dark small" onClick={() => edit('cover', pieces.reel)}>Editar</button>
+            </div>
+            {capBox('reel')}
+          </div>
+
+          <div className="card" style={{ padding: 14 }}>
+            <h2>2 · Post</h2>
+            {strip(pieces.post, 150)}
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.post, 'post')}>Guardar post</button>
+              <button className="btn dark small" onClick={() => edit('cover', pieces.post)}>Editar</button>
+            </div>
+            {capBox('post')}
+          </div>
+
+          <div className="card" style={{ padding: 14 }}>
+            <h2>3 · Carrusel ({pieces.carousel.slides.length} diapositivas)</h2>
+            {strip(pieces.carousel)}
+            <details>
+              <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>Ver el guion de cada diapositiva</summary>
+              <ol style={{ paddingLeft: 20 }}>
+                {pieces.carousel.slides.map((s) => (
+                  <li key={s.id} style={{ marginBottom: 6 }}>{s.script}</li>
+                ))}
+              </ol>
+            </details>
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.carousel, 'carrusel')}>Guardar las {pieces.carousel.slides.length}</button>
+              <button className="btn dark small" onClick={() => edit('carousel', pieces.carousel)}>Editar y cambiar guion</button>
+            </div>
+            {capBox('carousel')}
+          </div>
+
+          {pieces.stories.slides.map((s, i) => (
+            <div key={s.id} className="card" style={{ padding: 14 }}>
+              <h2>{4 + i} · Historia {i + 1}: {['avance', 'tip', 'pregunta'][i]}</h2>
+              <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                <Thumb slide={s} size={pieces.stories.size} cache={cache} w={110} />
+                <p className="muted" style={{ flex: '1 1 160px' }}>{s.script}</p>
+              </div>
+              <div className="actions" style={{ flexWrap: 'wrap' }}>
+                <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.stories, `historia-${i + 1}`, [s])}>Guardar historia</button>
+                <button className="btn dark small" onClick={() => edit('carousel', { ...pieces.stories, cur: i })}>Editar las 3</button>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
