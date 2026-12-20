@@ -1,12 +1,13 @@
 // Conexión permanente con Google Drive (cuenta UGC).
 // Guarda el token de renovación en public.drive_tokens (solo accesible con service role)
 // y entrega tokens de acceso de 1 hora al navegador. El secreto de Google vive solo en
-// los Secrets de esta función (GOOGLE_CLIENT_SECRET); nunca llega al navegador.
+// los Secrets de esta función; nunca llega al navegador.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 // El ID de cliente es público por diseño (viaja en el navegador). Puede sobrescribirse con el secret GOOGLE_CLIENT_ID.
 const CLIENT_ID = Deno.env.get('GOOGLE_CLIENT_ID') ?? '723198921859-pv7a4bfed56o73fb5qb4r8s32u6rarhu.apps.googleusercontent.com';
-const CLIENT_SECRET = Deno.env.get('GOOGLE_CLIENT_SECRET') ?? '';
+// Acepta el nombre estándar o el que Dailin creó en Supabase.
+const CLIENT_SECRET = (Deno.env.get('GOOGLE_CLIENT_SECRET') ?? Deno.env.get('DRIVE_SECRET_CLIENT_KEY') ?? '').trim();
 
 const cors = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -40,26 +41,30 @@ const handle = async (req: Request): Promise<Response> => {
     body = await req.json();
   } catch { /* vacío */ }
 
-  if (!CLIENT_SECRET) return json({ error: 'missing_secret' }, 503);
+  // Los errores esperados van con 200 y {error} para que la app pueda mostrar el motivo.
+  if (!CLIENT_SECRET) return json({ error: 'missing_secret' });
 
   if (body.action === 'exchange') {
-    if (!body.code) return json({ error: 'no_code' }, 400);
+    if (!body.code) return json({ error: 'no_code' });
     const r = await google({ code: body.code, grant_type: 'authorization_code', redirect_uri: 'postmessage' });
-    if (!r.ok || !r.data.access_token) return json({ error: r.data.error ?? 'exchange_failed', detail: r.data.error_description }, 400);
+    if (!r.ok || !r.data.access_token) {
+      console.error('exchange', r.data.error, r.data.error_description);
+      return json({ error: r.data.error ?? 'exchange_failed', detail: r.data.error_description });
+    }
     if (r.data.refresh_token) {
       const { error } = await admin.from('drive_tokens').upsert({ owner_id: u.user.id, refresh_token: r.data.refresh_token, updated_at: new Date().toISOString() });
-      if (error) return json({ error: 'store_failed' }, 500);
+      if (error) return json({ error: 'store_failed' });
     }
     return json({ access_token: r.data.access_token, expires_in: r.data.expires_in ?? 3600, permanent: Boolean(r.data.refresh_token) });
   }
 
   if (body.action === 'refresh') {
     const { data: row } = await admin.from('drive_tokens').select('refresh_token').eq('owner_id', u.user.id).maybeSingle();
-    if (!row) return json({ error: 'not_connected' }, 404);
+    if (!row) return json({ error: 'not_connected' });
     const r = await google({ refresh_token: row.refresh_token as string, grant_type: 'refresh_token' });
     if (!r.ok || !r.data.access_token) {
       if (r.data.error === 'invalid_grant') await admin.from('drive_tokens').delete().eq('owner_id', u.user.id);
-      return json({ error: r.data.error ?? 'refresh_failed' }, 401);
+      return json({ error: r.data.error ?? 'refresh_failed' });
     }
     return json({ access_token: r.data.access_token, expires_in: r.data.expires_in ?? 3600 });
   }
