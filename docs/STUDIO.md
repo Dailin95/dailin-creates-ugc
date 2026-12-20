@@ -33,3 +33,7 @@ Higgsfield no está conectado a la app: la generación se hace en su app y gasta
 
 ## Guiones
 `/centro/guiones` muestra cada guion en bloques cortos: Guion (lo que se dice), Preparación, Tomas (lista numerada), Edición y Caption y CTA. Se abre al tocarlo. El cuerpo (`scripts.body`) usa los títulos `GUION`, `PREPARACIÓN`, `TOMAS` y `EDICIÓN`; un guion sin esos títulos se muestra completo. El teleprompter lee solo la sección GUION. Los episodios de la serie IA no aparecen en Grabar: se producen en Series IA.
+
+
+## Plan de la semana
+`/centro/plan` arma 7 días desde `studio_pieces` (etapas Guion y Grabación, sin episodios de la serie IA), hasta 2 por día, primero las que tienen guion, y una fila diaria «Aplicar a gigs». Tabla `plan_items` (RLS por dueña). Marcar «Grabar» pasa la pieza a Edición; deshacer la vuelve a Grabación. La ropa y la toma son recomendaciones generales por tipo de video (`lib/outfit.ts`), no datos.

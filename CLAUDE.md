@@ -71,6 +71,7 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [x] Series IA con producción por escena (prompts de Higgsfield, subida y aprobación de clips; migración `0007`). Falta generar las imágenes de EP03 escenas 5 y 6 y los clips.
 - [x] Guiones en bloques cortos (Guion, Tomas, Edición, Caption y CTA); el teleprompter lee solo el guion; Grabar sin episodios de la serie IA.
 - [x] Botón «Actualizar» (arriba a la derecha, `RefreshButton.tsx`): recarga los datos de la pantalla y busca versión nueva de la app. Sin probar en iPad.
+- [x] Plan de la semana (`/centro/plan`, migración `0008`): arma 2 piezas por día + aplicar a gigs; ropa y toma por tipo de video; marcar una pieza actualiza su etapa. Sin probar en iPad.
 - [ ] Subir las 44 imágenes del respaldo (escenas IA y portafolio) desde el iPad; conectar redes; AI Video Lab y Photo Studio: “Próximamente”.
 - [x] Dominio `creates.thelaunchera.com` funcionando; carpeta Drive del proyecto creada (01 Material, 02 Series IA, 03 Portafolio).
 - [x] Portadas y carruseles (`/centro/portadas`), quitar fondo en el dispositivo, texto detrás de ti en foto y en video (sin probar en el teléfono de Dailin; ver ROADMAP).
