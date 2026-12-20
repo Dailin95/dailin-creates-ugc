@@ -4,6 +4,7 @@ import { connectDrive, downloadDriveFile, driveConnected } from '../lib/drive';
 import type { Transcript } from '../lib/transcribe';
 import { fmtDur } from '../lib/clipmeta';
 import { autoSegments, stamp, type Seg } from '../lib/segments';
+import { DEFAULT_STYLE, FONT_LABELS, FORMATS, PRESETS, drawCaption, loadStyle, saveStyle, type SubStyle } from '../lib/substyle';
 
 type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; transcript: Transcript | null };
 type Item = { asset: Asset; url: string; segs: Seg[] };
@@ -11,23 +12,34 @@ type Item = { asset: Asset; url: string; segs: Seg[] };
 export function Montage() {
   const [assets, setAssets] = useState<Asset[] | null>(null);
   const [project, setProject] = useState('');
-  const [order, setOrder] = useState<string[]>([]); // ids elegidos, en orden
+  const [order, setOrder] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
-  const [caption, setCaption] = useState('');
-  const video = useRef<HTMLVideoElement>(null);
-  const idx = useRef(-1); // clip que se está reproduciendo
-  const playing = useRef(false);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const capRef = useRef('');
-  const audio = useRef<{ ctx: AudioContext; dest: MediaStreamAudioDestinationNode } | null>(null);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const raf = useRef(0);
+  const [style, setStyle] = useState<SubStyle>(loadStyle);
+  const [fmtId, setFmtId] = useState(FORMATS[0].id);
+  const [fit, setFit] = useState<'cover' | 'contain'>('cover');
   const [exporting, setExporting] = useState(false);
   const [outUrl, setOutUrl] = useState('');
-  const [outExt, setOutExt] = useState('mp4');
+  const [outName, setOutName] = useState('montaje.mp4');
+
+  const video = useRef<HTMLVideoElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const idx = useRef(-1);
+  const playing = useRef(false);
+  const audio = useRef<{ ctx: AudioContext; dest: MediaStreamAudioDestinationNode } | null>(null);
+  const recorder = useRef<MediaRecorder | null>(null);
+  // Copias vivas para el bucle de dibujo (que no se vuelve a crear en cada cambio).
+  const itemsRef = useRef<Item[]>([]);
+  const styleRef = useRef(style);
+  const fmtRef = useRef(FORMATS[0]);
+  const fitRef = useRef(fit);
+  const fmt = FORMATS.find((f) => f.id === fmtId) ?? FORMATS[0];
+  itemsRef.current = items;
+  styleRef.current = style;
+  fmtRef.current = fmt;
+  fitRef.current = fit;
 
   useEffect(() => {
     void supabase
@@ -42,16 +54,13 @@ export function Montage() {
       });
   }, []);
 
-  useEffect(
-    () => () => {
-      items.forEach((i) => URL.revokeObjectURL(i.url));
-    },
-    [items]
-  );
+  useEffect(() => () => items.forEach((i) => URL.revokeObjectURL(i.url)), [items]);
+  useEffect(() => saveStyle(style), [style]);
 
   const projects = Array.from(new Set((assets ?? []).map((a) => a.project_name).filter((p): p is string => Boolean(p))));
   const inProject = (assets ?? []).filter((a) => a.project_name === project);
   const byId = (id: string) => assets?.find((a) => a.id === id);
+  const keptOf = (it: Item) => it.segs.filter((s) => s.keep);
 
   function toggle(id: string) {
     setOrder((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
@@ -70,9 +79,9 @@ export function Montage() {
   async function prepare() {
     setError('');
     setMsg('');
+    setOutUrl('');
     setItems([]);
     try {
-      // Drive primero, antes de cualquier otra espera (Safari solo abre la ventana dentro del toque).
       if (!driveConnected()) await connectDrive();
       const out: Item[] = [];
       for (let n = 0; n < order.length; n++) {
@@ -93,18 +102,18 @@ export function Montage() {
     }
   }
 
-  const keptOf = (it: Item) => it.segs.filter((s) => s.keep);
   const total = items.reduce((a, it) => a + keptOf(it).reduce((x, s) => x + (s.end - s.start), 0), 0);
 
+  // --- reproducción en secuencia (usa solo refs) ---
   function startClip(i: number) {
     const v = video.current;
-    const it = items[i];
+    const it = itemsRef.current[i];
     if (!v || !it) return;
     const first = keptOf(it)[0];
     idx.current = i;
     const go = () => {
       v.currentTime = first ? first.start : 0;
-      void v.play();
+      if (playing.current) void v.play();
     };
     if (v.src !== it.url) {
       v.src = it.url;
@@ -121,73 +130,80 @@ export function Montage() {
     startClip(0);
   }
 
-  function onTime() {
+  function stopAll() {
+    playing.current = false;
+    video.current?.pause();
+    if (recorder.current && recorder.current.state !== 'inactive') recorder.current.stop();
+  }
+
+  function tick() {
     const v = video.current;
-    const it = items[idx.current];
-    if (!v || !it) return;
+    const it = itemsRef.current[idx.current];
+    if (!v || !it || !playing.current || v.seeking || v.readyState < 2) return;
     const t = v.currentTime;
     const inside = it.segs.find((s) => t >= s.start && t < s.end);
-    const cap = inside && inside.keep ? inside.text : '';
-    capRef.current = cap;
-    setCaption(cap);
-    if (!playing.current) return;
     if (inside && inside.keep) return;
     const next = it.segs.find((s) => s.keep && s.start > t);
     if (next) v.currentTime = next.start;
-    else if (idx.current + 1 < items.length) startClip(idx.current + 1);
+    else if (idx.current + 1 < itemsRef.current.length) startClip(idx.current + 1);
     else {
-      v.pause();
       playing.current = false;
-      if (recorder.current && recorder.current.state !== 'inactive') setTimeout(() => recorder.current?.stop(), 400);
+      v.pause();
+      if (recorder.current && recorder.current.state !== 'inactive') setTimeout(() => recorder.current?.stop(), 500);
     }
   }
 
-  const W = 1080;
-  const H = 1920;
-
-  function drawFrame() {
+  function draw() {
     const c = canvas.current;
     const v = video.current;
     const g = c?.getContext('2d');
     if (!c || !v || !g) return;
-    g.fillStyle = '#000';
+    const { w: W, h: H } = fmtRef.current;
+    if (c.width !== W || c.height !== H) {
+      c.width = W;
+      c.height = H;
+    }
+    g.fillStyle = '#0b0b0b';
     g.fillRect(0, 0, W, H);
     if (v.videoWidth) {
-      const sc = Math.max(W / v.videoWidth, H / v.videoHeight);
+      const sx = W / v.videoWidth;
+      const sy = H / v.videoHeight;
+      const sc = fitRef.current === 'cover' ? Math.max(sx, sy) : Math.min(sx, sy);
       const w = v.videoWidth * sc;
       const h = v.videoHeight * sc;
       g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h);
     }
-    const text = capRef.current;
-    if (text) {
-      g.font = '800 58px -apple-system, Helvetica, Arial, sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      const lines: string[] = [];
-      let line = '';
-      for (const word of text.split(/\s+/)) {
-        const t = line ? line + ' ' + word : word;
-        if (g.measureText(t).width > 920 && line) {
-          lines.push(line);
-          line = word;
-        } else line = t;
-      }
-      if (line) lines.push(line);
-      const lh = 82;
-      let y = 1450 - ((lines.length - 1) * lh) / 2;
-      for (const l of lines) {
-        const tw = g.measureText(l).width + 44;
-        g.fillStyle = 'rgba(20,17,14,0.78)';
-        g.beginPath();
-        g.roundRect((W - tw) / 2, y - 38, tw, 76, 20);
-        g.fill();
-        g.fillStyle = '#fff';
-        g.fillText(l, W / 2, y + 2);
-        y += lh;
-      }
+    const it = itemsRef.current[idx.current];
+    if (it) {
+      const t = v.currentTime;
+      const seg = it.segs.find((s) => s.keep && t >= s.start && t < s.end);
+      if (seg) drawCaption(g, styleRef.current, seg, t, W, H);
     }
-    raf.current = requestAnimationFrame(drawFrame);
   }
+
+  // Bucle: dibuja el cuadro con subtítulos y vigila los cortes en cada cuadro (no solo 4 veces por segundo).
+  useEffect(() => {
+    if (!items.length) return undefined;
+    idx.current = 0;
+    const v = video.current;
+    if (v) {
+      v.src = items[0].url;
+      v.onloadedmetadata = () => {
+        v.onloadedmetadata = null;
+        const first = items[0].segs.find((s) => s.keep);
+        v.currentTime = first ? first.start : 0;
+      };
+      v.load();
+    }
+    let id = 0;
+    const loop = () => {
+      tick();
+      draw();
+      id = requestAnimationFrame(loop);
+    };
+    loop();
+    return () => cancelAnimationFrame(id);
+  }, [items]);
 
   async function exportMp4() {
     const v = video.current;
@@ -203,7 +219,7 @@ export function Montage() {
       return;
     }
     try {
-      // Todo lo que pide permiso del navegador va primero, dentro del toque.
+      // Lo que pide permiso del navegador va primero, dentro del toque.
       if (!audio.current) {
         const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
         const ctx = new Ctx();
@@ -214,28 +230,24 @@ export function Montage() {
         audio.current = { ctx, dest };
       }
       await audio.current.ctx.resume();
-      c.width = W;
-      c.height = H;
       const stream = c.captureStream(30);
       audio.current.dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
       const chunks: Blob[] = [];
-      const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 16_000_000, audioBitsPerSecond: 192_000 });
+      const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: fmt.w >= 1920 ? 20_000_000 : 16_000_000, audioBitsPerSecond: 192_000 });
       mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      const ext = mime.includes('mp4') ? 'mp4' : 'webm';
       mr.onstop = () => {
-        cancelAnimationFrame(raf.current);
         setExporting(false);
         const blob = new Blob(chunks, { type: mime.split(';')[0] });
-        setOutExt(mime.includes('mp4') ? 'mp4' : 'webm');
+        setOutName(`${project || 'montaje'}_${fmt.id}.${ext}`);
         setOutUrl(URL.createObjectURL(blob));
-        setMsg(`Listo: ${(blob.size / 1048576).toFixed(1)} MB. Toca "Guardar video".`);
+        setMsg(`Listo (${fmt.note}): ${(blob.size / 1048576).toFixed(1)} MB. Toca "Guardar video".`);
       };
       recorder.current = mr;
       setExporting(true);
       mr.start(1000);
-      drawFrame();
       playAll();
     } catch (e) {
-      cancelAnimationFrame(raf.current);
       setExporting(false);
       setError((e as Error).message);
     }
@@ -243,7 +255,7 @@ export function Montage() {
 
   async function saveOut() {
     const blob = await (await fetch(outUrl)).blob();
-    const file = new File([blob], `${project || 'montaje'}.${outExt}`, { type: blob.type });
+    const file = new File([blob], outName, { type: blob.type });
     const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
     try {
       if (nav.canShare?.({ files: [file] })) {
@@ -251,11 +263,11 @@ export function Montage() {
         return;
       }
     } catch {
-      return; // la persona cerró el menú de compartir
+      return;
     }
     const a = document.createElement('a');
     a.href = outUrl;
-    a.download = file.name;
+    a.download = outName;
     a.click();
   }
 
@@ -287,7 +299,7 @@ export function Montage() {
       title: `Montaje ${project}`,
       kind: 'edit',
       status: 'editing',
-      timeline: { montage: true, project, items: items.map((it) => ({ asset_id: it.asset.id, segments: it.segs })) },
+      timeline: { montage: true, project, items: items.map((it) => ({ asset_id: it.asset.id, segments: it.segs })), style },
       subtitles: items.flatMap((it) => keptOf(it).map((s) => ({ text: s.text })))
     };
     const { data: prev } = await supabase.from('video_projects').select('id').eq('timeline->>montage', 'true').eq('timeline->>project', project).maybeSingle();
@@ -298,11 +310,13 @@ export function Montage() {
 
   const patch = (i: number, k: number, keep: boolean) =>
     setItems((its) => its.map((it, a) => (a === i ? { ...it, segs: it.segs.map((s, b) => (b === k ? { ...s, keep } : s)) } : it)));
+  const up = (p: Partial<SubStyle>) => setStyle((s) => ({ ...s, ...p }));
+  const chip = (on: boolean) => (on ? 'btn dark small' : 'btn ghost small');
 
   return (
     <>
       <h1 className="h1">Montaje</h1>
-      <p className="lead">Junta varios clips de un proyecto en el orden que quieras. Cada clip conserva sus cortes automáticos.</p>
+      <p className="lead">Junta varios clips, ponles subtítulos a tu estilo y descárgalos en el tamaño de cada red.</p>
       {error && <div className="error">{error}</div>}
       {assets?.length === 0 && <div className="empty">Primero sube y transcribe tus clips en la Biblioteca.</div>}
 
@@ -367,25 +381,140 @@ export function Montage() {
       {items.length > 0 && (
         <>
           <div className="card" style={{ padding: 12 }}>
-            <div style={{ position: 'relative' }}>
-              <video ref={video} controls playsInline onTimeUpdate={onTime} style={{ width: '100%', maxHeight: '60vh', borderRadius: 16, background: '#000' }} />
-              {caption && (
-                <div style={{ position: 'absolute', left: 8, right: 8, bottom: 56, textAlign: 'center', pointerEvents: 'none' }}>
-                  <span style={{ background: 'rgba(20,17,14,.75)', color: '#fff', padding: '4px 10px', borderRadius: 10, fontWeight: 700, fontSize: 16 }}>{caption}</span>
-                </div>
-              )}
+            <p className="muted" style={{ marginTop: 0 }}>Tamaño del video</p>
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              {FORMATS.map((f) => (
+                <button key={f.id} className={chip(f.id === fmtId)} disabled={exporting} onClick={() => setFmtId(f.id)}>
+                  {f.label}
+                  <br />
+                  <small>{f.note}</small>
+                </button>
+              ))}
             </div>
+            <div className="actions" style={{ flexWrap: 'wrap', marginTop: 8 }}>
+              <button className={chip(fit === 'cover')} disabled={exporting} onClick={() => setFit('cover')}>
+                Llenar el cuadro
+              </button>
+              <button className={chip(fit === 'contain')} disabled={exporting} onClick={() => setFit('contain')}>
+                Ajustar (con barras)
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 12 }}>
+              <canvas ref={canvas} style={{ width: '100%', maxWidth: fmt.h > fmt.w ? 300 : 640, aspectRatio: `${fmt.w} / ${fmt.h}`, borderRadius: 14, background: '#000' }} />
+            </div>
+            <video ref={video} playsInline preload="auto" style={{ position: 'absolute', width: 2, height: 2, opacity: 0, pointerEvents: 'none' }} />
             <p className="muted">Montaje total: {fmtDur(total)} · {items.length} clips</p>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
-              <button className="btn pink small" onClick={playAll}>
+              <button className="btn pink small" disabled={exporting} onClick={playAll}>
                 Ver el montaje
+              </button>
+              <button className="btn ghost small" onClick={stopAll}>
+                Parar
               </button>
               <button className="btn dark small" onClick={() => void save()}>
                 Guardar
               </button>
               <button className="btn ghost small" onClick={() => void copy(srt())}>
-                Copiar .srt del montaje
+                Copiar .srt
               </button>
+            </div>
+          </div>
+
+          <details className="card form" open>
+            <summary style={{ fontWeight: 700 }}>Estilo de subtítulos</summary>
+            <p className="muted">Se ve al instante en el cuadro de arriba.</p>
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              {PRESETS.map((p) => (
+                <button key={p.name} className="btn ghost small" onClick={() => setStyle(p.style)}>
+                  {p.name}
+                </button>
+              ))}
+              <button className="btn ghost small" onClick={() => setStyle(DEFAULT_STYLE)}>
+                Restablecer
+              </button>
+            </div>
+            <label>
+              Letra
+              <select value={style.font} onChange={(e) => up({ font: e.target.value as SubStyle['font'] })}>
+                {Object.entries(FONT_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Tamaño
+              <input type="range" min={3} max={10} step={0.2} value={style.size} onChange={(e) => up({ size: Number(e.target.value) })} />
+            </label>
+            <label>
+              Posición (arriba ↔ abajo)
+              <input type="range" min={8} max={94} step={1} value={style.y} onChange={(e) => up({ y: Number(e.target.value) })} />
+            </label>
+            <label>
+              Capa
+              <select value="delante" onChange={() => undefined}>
+                <option value="delante">Delante de mí</option>
+                <option value="detras" disabled>
+                  Detrás de mí (próximamente)
+                </option>
+              </select>
+            </label>
+            <label>
+              Efecto
+              <select value={style.effect} onChange={(e) => up({ effect: e.target.value as SubStyle['effect'] })}>
+                <option value="none">Ninguno</option>
+                <option value="pop">Pop (aparece con rebote)</option>
+                <option value="karaoke">Karaoke (palabra por palabra)</option>
+              </select>
+            </label>
+            <div className="row">
+              <label style={{ flex: 1 }}>
+                Color del texto
+                <input type="color" value={style.color} onChange={(e) => up({ color: e.target.value })} style={{ width: '100%', height: 44 }} />
+              </label>
+              <label style={{ flex: 1 }}>
+                Color de la palabra activa
+                <input type="color" value={style.hl} onChange={(e) => up({ hl: e.target.value })} style={{ width: '100%', height: 44 }} />
+              </label>
+            </div>
+            <label>
+              Fondo
+              <select value={style.bgMode} onChange={(e) => up({ bgMode: e.target.value as SubStyle['bgMode'], bgOp: e.target.value !== 'none' && style.bgOp === 0 ? 0.8 : style.bgOp })}>
+                <option value="none">Sin fondo</option>
+                <option value="pill">Burbuja</option>
+                <option value="bar">Barra de lado a lado</option>
+              </select>
+            </label>
+            {style.bgMode !== 'none' && (
+              <>
+                <label>
+                  Color del fondo
+                  <input type="color" value={style.bgColor} onChange={(e) => up({ bgColor: e.target.value })} style={{ width: '100%', height: 44 }} />
+                </label>
+                <label>
+                  Transparencia del fondo
+                  <input type="range" min={0.1} max={1} step={0.05} value={style.bgOp} onChange={(e) => up({ bgOp: Number(e.target.value) })} />
+                </label>
+              </>
+            )}
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              <button className={chip(style.outline)} onClick={() => up({ outline: !style.outline })}>
+                Contorno negro
+              </button>
+              <button className={chip(style.shadow)} onClick={() => up({ shadow: !style.shadow })}>
+                Sombra
+              </button>
+              <button className={chip(style.upper)} onClick={() => up({ upper: !style.upper })}>
+                MAYÚSCULAS
+              </button>
+            </div>
+          </details>
+
+          <div className="card" style={{ padding: 12 }}>
+            <p className="muted" style={{ marginTop: 0 }}>Descargar: {fmt.label} ({fmt.note})</p>
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={exporting} onClick={() => void exportMp4()}>
                 {exporting ? 'Grabando…' : 'Exportar video (MP4)'}
               </button>
@@ -395,13 +524,13 @@ export function Montage() {
                 </button>
               )}
             </div>
-            {exporting && <p className="muted">Grabando el montaje con subtítulos. Dura lo mismo que el video. Deja la pantalla abierta y no cambies de app.</p>}
-            <canvas ref={canvas} style={{ width: 90, height: 160, borderRadius: 10, background: '#000', display: exporting ? 'block' : 'none', marginTop: 8 }} />
+            {exporting && <p className="muted">Grabando con subtítulos. Dura lo mismo que el video. Deja la pantalla abierta y no cambies de app.</p>}
+            <p className="muted">Para otro tamaño: elígelo arriba y vuelve a exportar.</p>
             {msg && <p className="muted">{msg}</p>}
           </div>
 
           {items.map((it, i) => (
-            <details className="card" key={it.asset.id} open={items.length === 1}>
+            <details className="card" key={it.asset.id}>
               <summary style={{ fontWeight: 700 }}>
                 {i + 1}. {it.asset.filename}
               </summary>
