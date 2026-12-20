@@ -62,11 +62,12 @@ export function EditRoom() {
     setUrl('');
     if (!a.transcript || !a.drive_file_id) return;
     try {
+      // Primero Drive, antes de cualquier otra espera: Safari solo abre la ventana de Google dentro del toque.
+      if (!driveConnected()) await connectDrive();
       // ¿Ya hay una edición guardada de este clip?
       const { data: prev } = await supabase.from('video_projects').select('timeline').eq('timeline->>asset_id', a.id).maybeSingle();
       const stored = (prev?.timeline as { segments?: Seg[] } | undefined)?.segments;
       setSegs(stored && stored.length ? stored : autoSegments(a.transcript, a.duration_seconds));
-      if (!driveConnected()) await connectDrive();
       setStatus('Bajando el clip para previsualizar…');
       const buf = await downloadDriveFile(a.drive_file_id);
       setUrl(URL.createObjectURL(new Blob([buf], { type: 'video/mp4' })));
