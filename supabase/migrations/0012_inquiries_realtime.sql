@@ -1,6 +1,7 @@
--- Solicitudes en vivo en la pantalla Solicitudes.
+-- Solicitudes en vivo en la pantalla Solicitudes (solo si existe la publicación de Realtime).
 do $$ begin
-  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='inquiries') then
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='inquiries') then
     alter publication supabase_realtime add table public.inquiries;
   end if;
 end $$;

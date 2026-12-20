@@ -64,7 +64,7 @@ export function Solicitudes() {
         brandId = (made as { id: string }).id;
       }
     }
-    const notes = [`Contacto: ${r.name} <${r.email}>`, r.kind && `Tipo: ${r.kind}`, r.budget && `Presupuesto: ${r.budget}`, r.timeline && `Plazo: ${r.timeline}`, '', r.message].filter((x) => x !== null && x !== undefined && x !== false).join('\n');
+    const notes = [`Contacto: ${r.name} <${r.email}>`, r.kind ? `Tipo: ${r.kind}` : '', r.budget ? `Presupuesto: ${r.budget}` : '', r.timeline ? `Plazo: ${r.timeline}` : ''].filter(Boolean).join('\n') + `\n\n${r.message}`;
     const { data: opp, error } = await supabase
       .from('opportunities')
       .insert({ title: `${r.brand ?? r.name} · ${r.kind ?? 'Solicitud'}`, source: 'Portafolio (formulario)', url: r.website ? link(r.website) : null, status: 'replied', brand_id: brandId, notes })
