@@ -15,6 +15,7 @@ import { Montage } from './pages/Montage';
 import { Studio } from './pages/Studio';
 import { Settings } from './pages/Settings';
 import { Resources } from './pages/Resources';
+import { MediaKit } from './pages/MediaKit';
 import { More } from './pages/More';
 import { CalendarMonth } from './pages/CalendarMonth';
 import { Opportunities, Campaigns, Ideas, Scripts, Contracts, Rates, Money } from './pages/Modules';
@@ -68,6 +69,7 @@ export function App() {
             <Route path="series-ia" element={<Studio ai />} />
             <Route path="ajustes" element={<Settings />} />
             <Route path="recursos" element={<Resources />} />
+            <Route path="media-kit" element={<MediaKit />} />
             <Route path="mas" element={<More />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
