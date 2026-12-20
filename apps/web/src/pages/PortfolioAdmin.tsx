@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } fr
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import { faqToText, handle, lines, mediaUrl, readContent, textToFaq, writeContent } from '../lib/portfolio';
+import { faqToText, handle, lines, mediaUrl, packagesToText, readContent, textToFaq, textToPackages, writeContent } from '../lib/portfolio';
 import './portfolio.css';
 
 type Item = {
@@ -27,12 +27,17 @@ type Form = {
   contact_email: string;
   instagram: string;
   tiktok: string;
+  kicker: string;
+  portrait: string;
   specialties: string;
+  formats: string;
   services: string;
+  packages: string;
+  process: string;
   faq: string;
   is_published: boolean;
 };
-const EMPTY: Form = { display_name: '', headline: '', bio: '', contact_email: '', instagram: '', tiktok: '', specialties: '', services: '', faq: '', is_published: false };
+const EMPTY: Form = { display_name: '', headline: '', bio: '', contact_email: '', instagram: '', tiktok: '', kicker: '', portrait: '', specialties: '', formats: '', services: '', packages: '', process: '', faq: '', is_published: false };
 
 function ItemRow({ it, first, last, onChange, onMove, onDelete }: { it: Item; first: boolean; last: boolean; onChange: (id: string, p: Partial<Item>) => void; onMove: (id: string, d: -1 | 1) => void; onDelete: (it: Item) => void }) {
   const [t, setT] = useState(it.title);
@@ -101,8 +106,13 @@ export function PortfolioAdmin() {
           contact_email: d.contact_email ?? '',
           instagram: d.socials?.instagram ?? '',
           tiktok: d.socials?.tiktok ?? '',
+          kicker: c.kicker,
+          portrait: c.portrait,
           specialties: c.specialties.join('\n'),
+          formats: c.formats.join('\n'),
           services: c.services.join('\n'),
+          packages: packagesToText(c.packages),
+          process: c.process.join('\n'),
           faq: faqToText(c.faq),
           is_published: d.is_published
         });
@@ -126,13 +136,31 @@ export function PortfolioAdmin() {
         bio: f.bio.trim() || null,
         contact_email: f.contact_email.trim() || null,
         socials: { instagram: handle(f.instagram), tiktok: handle(f.tiktok) },
-        sections: writeContent({ specialties: lines(f.specialties), services: lines(f.services), faq: textToFaq(f.faq) }),
+        sections: writeContent({ kicker: f.kicker.trim(), portrait: f.portrait, specialties: lines(f.specialties), formats: lines(f.formats), services: lines(f.services), packages: textToPackages(f.packages), process: lines(f.process), faq: textToFaq(f.faq) }),
         is_published: f.is_published
       },
       { onConflict: 'owner_id' }
     );
     setBusy(false);
     toast(error ? 'No se pudo guardar' : 'Guardado', error ? 'error' : undefined);
+  }
+
+  async function uploadPortrait(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) return toast('Debe ser una foto', 'error');
+    if (file.size > MAX_MB * 1024 * 1024) return toast(`Máximo ${MAX_MB} MB`, 'error');
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return toast('Sesión vencida. Entra de nuevo.', 'error');
+    setUp('retrato');
+    const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const path = `${u.user.id}/portrait/${Date.now()}-${safe}`;
+    const { error } = await supabase.storage.from('portfolio').upload(path, file, { contentType: file.type });
+    setUp(null);
+    if (error) return toast('No se pudo subir', 'error');
+    setF((x) => ({ ...x, portrait: path }));
+    toast('Retrato subido. Toca "Guardar textos" para aplicarlo.');
   }
 
   async function upload(e: ChangeEvent<HTMLInputElement>) {
@@ -243,12 +271,39 @@ export function PortfolioAdmin() {
           <input value={f.headline} onChange={set('headline')} />
         </label>
         <label>
-          Especialidades (una por línea)
+          Línea pequeña sobre el nombre (ej: UGC y dirección creativa)
+          <input value={f.kicker} onChange={set('kicker')} />
+        </label>
+        <div>
+          <span className="muted">Tu retrato (opcional)</span>
+          {f.portrait && <img src={mediaUrl(f.portrait)} alt="Retrato" style={{ display: 'block', width: 120, borderRadius: 16, margin: '8px 0' }} />}
+          <div className="pa-bar">
+            <label className={`btn ghost small${up ? ' busy' : ''}`}>
+              {f.portrait ? 'Cambiar retrato' : 'Subir retrato'}
+              <input type="file" accept="image/*" hidden disabled={!!up} onChange={(e) => void uploadPortrait(e)} />
+            </label>
+            {f.portrait && <button type="button" className="btn ghost small" onClick={() => setF({ ...f, portrait: '' })}>Quitar</button>}
+          </div>
+        </div>
+        <label>
+          Especialidades (una por línea; salen como chips, tarjetas numeradas y cinta)
           <textarea rows={3} value={f.specialties} onChange={set('specialties')} />
+        </label>
+        <label>
+          Lo que creo (una por línea: tipos de video o foto)
+          <textarea rows={4} value={f.formats} onChange={set('formats')} />
         </label>
         <label>
           Qué hago (uno por línea)
           <textarea rows={4} value={f.services} onChange={set('services')} />
+        </label>
+        <label>
+          Paquetes (uno por línea: Nombre | descripción). Sin precios si no quieres
+          <textarea rows={4} value={f.packages} onChange={set('packages')} placeholder="Nombre | qué incluye" />
+        </label>
+        <label>
+          Proceso (un paso por línea, en orden)
+          <textarea rows={4} value={f.process} onChange={set('process')} />
         </label>
         <label>
           Sobre mí

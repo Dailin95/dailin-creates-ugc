@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { handle, mediaUrl, readContent, type Content, type Socials } from '../lib/portfolio';
+import { EMPTY_CONTENT, handle, mediaUrl, readContent, type Content, type Socials } from '../lib/portfolio';
 import './portfolio.css';
 
 type Settings = {
@@ -23,6 +23,9 @@ type Item = {
   media_kind: 'video' | 'image' | null;
 };
 
+const GLYPHS = ['▣', '✦', '≋', '◐'];
+const num = (i: number) => String(i + 1).padStart(2, '0');
+
 function Reveal({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(false);
@@ -39,7 +42,7 @@ function Reveal({ children, className = '' }: { children: React.ReactNode; class
           io.disconnect();
         }
       },
-      { threshold: 0.12 }
+      { threshold: 0.1 }
     );
     io.observe(el);
     return () => io.disconnect();
@@ -51,7 +54,23 @@ function Reveal({ children, className = '' }: { children: React.ReactNode; class
   );
 }
 
-// Página pública: solo lee lo publicado (RLS anon). Con ?preview=1 y sesión iniciada, la dueña ve también lo no publicado.
+function Head({ kicker, children, sub }: { kicker: string; children: React.ReactNode; sub?: string }) {
+  return (
+    <Reveal className="pfx-head">
+      <p className="pfx-kick">{kicker}</p>
+      <h2>{children}</h2>
+      {sub && <p className="pfx-sub">{sub}</p>}
+    </Reveal>
+  );
+}
+
+const Wave = () => (
+  <svg className="pfx-wave" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 22 C 100 4, 200 38, 300 20 S 500 4, 600 22 S 800 38, 900 20 S 1100 6, 1200 22" fill="none" stroke="currentColor" strokeWidth="3" />
+  </svg>
+);
+
+// Página pública: solo lee lo publicado (RLS anon). Con ?preview=1 y sesión, o dentro del centro, la dueña ve también lo no publicado.
 export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) {
   const [params] = useSearchParams();
   const wantsPreview = forcePreview || params.get('preview') === '1';
@@ -60,6 +79,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const [ready, setReady] = useState(false);
   const [preview, setPreview] = useState(false);
   const [cat, setCat] = useState('Todo');
+  const [kind, setKind] = useState<'all' | 'video' | 'image'>('all');
   const [box, setBox] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -68,13 +88,8 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       let owner = false;
       if (wantsPreview) owner = Boolean((await supabase.auth.getSession()).data.session);
       setPreview(owner);
-      let sq = supabase
-        .from('portfolio_settings')
-        .select('display_name,headline,bio,contact_email,socials,sections,is_published');
-      let iq = supabase
-        .from('portfolio_items')
-        .select('id,title,description,brand_name,category,media_path,media_kind')
-        .order('sort_order');
+      let sq = supabase.from('portfolio_settings').select('display_name,headline,bio,contact_email,socials,sections,is_published');
+      let iq = supabase.from('portfolio_items').select('id,title,description,brand_name,category,media_path,media_kind').order('sort_order');
       if (!owner) {
         sq = sq.eq('is_published', true);
         iq = iq.eq('is_published', true);
@@ -90,13 +105,18 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     if (settings?.display_name) document.title = `${settings.display_name}${settings.headline ? ' · ' + settings.headline : ''}`;
   }, [settings]);
 
-  const content: Content = useMemo(() => readContent(settings?.sections), [settings]);
-  const cats = useMemo(() => ['Todo', ...Array.from(new Set(items.map((i) => i.category).filter((c): c is string => !!c)))], [items]);
-  const shown = cat === 'Todo' ? items : items.filter((i) => i.category === cat);
+  const c: Content = useMemo(() => (settings ? readContent(settings.sections) : EMPTY_CONTENT), [settings]);
+  const cats = useMemo(() => ['Todo', ...Array.from(new Set(items.map((i) => i.category).filter((x): x is string => !!x)))], [items]);
+  const hasVideo = items.some((i) => i.media_kind === 'video');
+  const hasImage = items.some((i) => i.media_kind === 'image');
+  const shown = items.filter((i) => (cat === 'Todo' || i.category === cat) && (kind === 'all' || i.media_kind === kind));
   const ig = handle(settings?.socials?.instagram);
   const tt = handle(settings?.socials?.tiktok);
   const email = settings?.contact_email ?? '';
-  const [first, ...rest] = (settings?.display_name ?? '').split(' ');
+  const name = (settings?.display_name ?? '').replace(/\s+UGC$/i, '').trim();
+  const [first, ...rest] = name.split(' ');
+  const portrait = c.portrait ? mediaUrl(c.portrait) : '';
+  const mail = (subject: string) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
 
   async function copy() {
     try {
@@ -110,161 +130,239 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
   if (ready && !settings) {
     return (
-      <div className="public">
-        <div className="aura" aria-hidden="true" />
-        <main className="pf">
-          <div className="pf-hero">
-            <h1>Muy pronto.</h1>
-            <p>Este portafolio se está preparando.</p>
-          </div>
-        </main>
+      <div className="pfx">
+        <div className="pfx-soon">
+          <h1>Muy <i>pronto.</i></h1>
+          <p>Este portafolio se está preparando.</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="public">
-      <div className="aura" aria-hidden="true" />
+    <div className="pfx" id="inicio">
       {preview && (
-        <div className="pf-prev">
+        <div className="pfx-prev">
           Vista previa: {settings?.is_published ? 'publicado' : 'aún NO publicado'}
           {forcePreview && <> · <Link to="/centro/portafolio">← Volver al editor</Link></>}
         </div>
       )}
-      <div className="pf">
-        <nav className="pf-nav">
-          <span className="brand-name">
-            Dailin <i>Creates</i>
-          </span>
-          {email && <a href={`mailto:${email}`}>Hablemos</a>}
+      <header className="pfx-nav">
+        <a className="pfx-brand" href="#inicio">Dailin <i>Creates</i> UGC</a>
+        <nav aria-label="Principal">
+          <a href="#trabajo">Trabajo</a>
+          <a href="#servicios">Servicios</a>
+          <a href="#proceso">Proceso</a>
+          <a href="#sobre-mi">Sobre mí</a>
         </nav>
+        {email && <a className="pfx-pill ghost" href="#contacto">Hablemos</a>}
+      </header>
 
-        <header className="pf-hero">
-          <small>UGC · Creación de contenido</small>
-          <h1>
-            {first || '…'}
-            {rest.length > 0 && <i>{rest.join(' ')}</i>}
-          </h1>
-          {settings?.headline && <p>{settings.headline}</p>}
-          <div className="pf-cta">
-            {items.length > 0 && <a className="btn dark" href="#trabajo">Ver trabajo</a>}
-            {email && <a className="btn ghost" href={`mailto:${email}`}>Escríbeme</a>}
+      <section className="pfx-hero">
+        {(c.kicker || preview) && <p className="pfx-kick">{c.kicker || 'UGC y dirección creativa'}</p>}
+        <h1>
+          <span>{first || '…'}</span>
+          {rest.length > 0 && <i>{rest.join(' ')}.</i>}
+        </h1>
+        {settings?.headline && <p className="pfx-tag">{settings.headline}</p>}
+        <div className="pfx-cta">
+          <a className="pfx-pill solid" href="#trabajo">Ver mi trabajo <span aria-hidden="true">↓</span></a>
+        </div>
+        {portrait && (
+          <figure className="pfx-portrait">
+            <img src={portrait} alt={`Retrato de ${first ?? 'Dailin'}`} />
+          </figure>
+        )}
+        {c.specialties.length > 0 && (
+          <div className="pfx-chips" aria-label="Especialidades">
+            {c.specialties.map((s, i) => (
+              <span key={s} className="pfx-chip"><b aria-hidden="true">{GLYPHS[i % GLYPHS.length]}</b>{s}</span>
+            ))}
           </div>
-          {content.specialties.length > 0 && (
-            <div className="pf-chips">
-              {content.specialties.map((s) => (
-                <span key={s} className="pf-chip">{s}</span>
-              ))}
-            </div>
-          )}
-        </header>
+        )}
+        <Wave />
+      </section>
 
-        <section id="trabajo" className="pf-sec">
-          <Reveal>
-            <h2>Trabajo</h2>
-            <p className="sub">Videos y fotos reales, hechos por mí.</p>
-          </Reveal>
-          {ready && items.length === 0 && <div className="pf-empty">{preview ? 'Aquí irán tus muestras. Súbelas en Portafolio, sección Muestras.' : 'Pronto publicaré mis primeras muestras.'}</div>}
-          {cats.length > 2 && (
-            <div className="pf-filter">
-              {cats.map((c) => (
-                <button key={c} className={c === cat ? 'on' : ''} onClick={() => setCat(c)}>
-                  {c}
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="pf-grid">
-            {shown.map((it) => (
-              <Reveal key={it.id}>
-                <article className="pf-work">
-                  {it.media_path && it.media_kind === 'video' && (
-                    <div className="pf-media">
-                      <video src={`${mediaUrl(it.media_path)}#t=0.1`} controls playsInline preload="metadata" />
-                    </div>
-                  )}
-                  {it.media_path && it.media_kind === 'image' && (
-                    <button className="pf-media" onClick={() => setBox(mediaUrl(it.media_path as string))} aria-label={`Ampliar ${it.title}`}>
-                      <img src={mediaUrl(it.media_path)} alt={it.title} loading="lazy" />
-                    </button>
-                  )}
-                  <div className="cap">
-                    <b>{it.title}</b>
-                    {(it.brand_name || it.category) && <span>{[it.brand_name, it.category].filter(Boolean).join(' · ')}</span>}
-                    {it.description && <p>{it.description}</p>}
-                  </div>
-                </article>
+      {c.specialties.length > 0 && (
+        <section className="pfx-sec">
+          <Head kicker="La edición creativa" sub="Distintos productos. Infinitas posibilidades creativas.">
+            Hecha para <i>conectar.</i>
+          </Head>
+          <div className="pfx-spec">
+            {c.specialties.map((s, i) => (
+              <Reveal key={s}>
+                <a className="pfx-spec-card" href="#trabajo" onClick={() => setCat(cats.includes(s) ? s : 'Todo')}>
+                  <em>{num(i)}</em>
+                  <strong>{s}</strong>
+                </a>
               </Reveal>
             ))}
           </div>
         </section>
+      )}
 
-        {(content.services.length > 0 || preview) && (
-          <section className="pf-sec">
-            <Reveal>
-              <h2>Qué hago</h2>
-              {preview && content.services.length === 0 && <div className="pf-empty">Vacío. Se llena en Portafolio, sección Qué hago.</div>}
-              <ul className="pf-list">
-                {content.services.map((s) => (
-                  <li key={s}>{s}</li>
+      {c.specialties.length > 1 && (
+        <div className="pfx-marquee" aria-hidden="true">
+          <div>
+            {[0, 1].map((k) => (
+              <span key={k}>
+                {c.specialties.map((s) => (
+                  <i key={s + k}>{s}<b>·</b></i>
                 ))}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <section id="trabajo" className="pfx-sec">
+        <Head kicker="Biblioteca" sub="Videos y fotos reales, hechos por mí.">
+          Historias <i>en movimiento.</i>
+        </Head>
+        {hasVideo && hasImage && (
+          <div className="pfx-filter">
+            {([['all', 'Todo'], ['video', 'Videos'], ['image', 'Fotos']] as const).map(([k, l]) => (
+              <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>
+            ))}
+          </div>
+        )}
+        {cats.length > 2 && (
+          <div className="pfx-filter">
+            {cats.map((x) => (
+              <button key={x} className={x === cat ? 'on' : ''} onClick={() => setCat(x)}>{x}</button>
+            ))}
+          </div>
+        )}
+        {ready && items.length === 0 && (
+          <div className="pfx-empty">{preview ? 'Aquí irán tus muestras. Súbelas en Portafolio, sección Muestras.' : 'Pronto publicaré mis primeras muestras.'}</div>
+        )}
+        <div className="pfx-grid">
+          {shown.map((it) => (
+            <Reveal key={it.id}>
+              <article className="pfx-work">
+                {it.media_path && it.media_kind === 'video' && (
+                  <div className="pfx-media"><video src={`${mediaUrl(it.media_path)}#t=0.1`} controls playsInline preload="metadata" /></div>
+                )}
+                {it.media_path && it.media_kind === 'image' && (
+                  <button className="pfx-media" onClick={() => setBox(mediaUrl(it.media_path as string))} aria-label={`Ampliar ${it.title}`}>
+                    <img src={mediaUrl(it.media_path)} alt={it.title} loading="lazy" />
+                  </button>
+                )}
+                <div className="cap">
+                  <b>{it.title}</b>
+                  {(it.brand_name || it.category) && <span>{[it.brand_name, it.category].filter(Boolean).join(' · ')}</span>}
+                  {it.description && <p>{it.description}</p>}
+                </div>
+              </article>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      {(c.formats.length > 0 || preview) && (
+        <section className="pfx-sec">
+          <Head kicker="Lo que creo">Hecho para <i>el momento.</i></Head>
+          {c.formats.length === 0 && <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Lo que creo.</div>}
+          <Reveal>
+            <div className="pfx-tags">
+              {c.formats.map((f) => (<span key={f}>{f}</span>))}
+            </div>
+          </Reveal>
+        </section>
+      )}
+
+      {(c.services.length > 0 || c.packages.length > 0 || preview) && (
+        <section id="servicios" className="pfx-sec">
+          <Head kicker="Servicios y paquetes">Creemos <i>juntos.</i></Head>
+          {c.services.length === 0 && c.packages.length === 0 && <div className="pfx-empty">Vacío. Se llena en Portafolio, secciones Qué hago y Paquetes.</div>}
+          {c.services.length > 0 && (
+            <Reveal>
+              <ul className="pfx-services">
+                {c.services.map((s, i) => (<li key={s}><em>{num(i)}</em>{s}</li>))}
               </ul>
             </Reveal>
-          </section>
-        )}
+          )}
+          {c.packages.length > 0 && (
+            <div className="pfx-packs">
+              {c.packages.map((p) => (
+                <Reveal key={p.name}>
+                  <article className="pfx-pack">
+                    <h3>{p.name}</h3>
+                    {p.text && <p>{p.text}</p>}
+                    {email && <a className="pfx-pill ghost" href={mail(`Cotización: ${p.name}`)}>Pedir cotización</a>}
+                  </article>
+                </Reveal>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
-        {(settings?.bio || preview) && (
-          <section className="pf-sec">
+      {(c.process.length > 0 || c.faq.length > 0 || preview) && (
+        <section id="proceso" className="pfx-sec">
+          <Head kicker="Mi proceso">De la idea <i>a la entrega.</i></Head>
+          {c.process.length === 0 && <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Proceso.</div>}
+          {c.process.length > 0 && (
             <Reveal>
-              <h2>Sobre mí</h2>
-              {settings?.bio ? <p className="pf-about">{settings.bio}</p> : <div className="pf-empty">Vacío. Se llena en Portafolio, sección Sobre mí.</div>}
+              <ol className="pfx-steps">
+                {c.process.map((s, i) => (<li key={s}><span aria-hidden="true">▸</span><em>{num(i)}</em><b>{s}</b></li>))}
+              </ol>
             </Reveal>
-          </section>
-        )}
-
-        {(content.faq.length > 0 || preview) && (
-          <section className="pf-sec">
-            <Reveal>
-              <h2>Preguntas frecuentes</h2>
-              {preview && content.faq.length === 0 && <div className="pf-empty">Vacío. Se llena en Portafolio, sección Preguntas frecuentes.</div>}
-              {content.faq.map((f) => (
+          )}
+          {(c.faq.length > 0 || preview) && (
+            <Reveal className="pfx-faq">
+              <h3>Preguntas frecuentes</h3>
+              {c.faq.length === 0 && <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Preguntas frecuentes.</div>}
+              {c.faq.map((f) => (
                 <details key={f.q}>
-                  <summary>{f.q}</summary>
+                  <summary>{f.q}<span aria-hidden="true" /></summary>
                   <p>{f.a}</p>
                 </details>
               ))}
             </Reveal>
-          </section>
-        )}
+          )}
+        </section>
+      )}
 
-        <Reveal>
-          <section className="pf-contact" id="contacto">
-            <h2>Creemos algo juntos.</h2>
-            <p>¿Tienes un producto o una idea? Cuéntame.</p>
-            {email && (
-              <>
-                <a className="mail" href={`mailto:${email}`}>{email}</a>
-                <div>
-                  <button className="btn pink small" onClick={() => void copy()}>{copied ? 'Copiado' : 'Copiar correo'}</button>
-                </div>
-              </>
-            )}
-            {(ig || tt) && (
-              <div className="soc">
-                {ig && <a href={`https://instagram.com/${ig}`} target="_blank" rel="noreferrer">Instagram</a>}
-                {tt && <a href={`https://tiktok.com/@${tt}`} target="_blank" rel="noreferrer">TikTok</a>}
-              </div>
-            )}
-          </section>
-        </Reveal>
+      {(settings?.bio || preview) && (
+        <section id="sobre-mi" className="pfx-sec pfx-about-wrap">
+          <Reveal>
+            <p className="pfx-kick">Sobre mí</p>
+            <h2>Hola, soy <i>{first || 'Dailin'}.</i></h2>
+            {settings?.bio ? <p className="pfx-about">{settings.bio}</p> : <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Sobre mí.</div>}
+          </Reveal>
+        </section>
+      )}
 
-        <footer className="pf-foot">
-          © {new Date().getFullYear()} {settings?.display_name ?? 'Dailin Creates'} · <Link to="/centro">Entrar</Link>
-        </footer>
-      </div>
+      <Reveal>
+        <section className="pfx-contact" id="contacto">
+          <p className="pfx-kick">Colaboraciones</p>
+          <h2>Tu próxima idea.<i>Mi toque creativo.</i></h2>
+          <p>¿Tienes un brief o una idea? Me encantaría escucharla.</p>
+          {email && (
+            <div className="pfx-cta">
+              <a className="pfx-pill light" href={mail('Hablemos')}>Creemos juntos</a>
+              <button className="pfx-pill outline" onClick={() => void copy()}>{copied ? 'Copiado' : 'Copiar correo'}</button>
+            </div>
+          )}
+          {email && <a className="mail" href={`mailto:${email}`}>{email}</a>}
+          {(ig || tt) && (
+            <div className="soc">
+              {ig && <a href={`https://instagram.com/${ig}`} target="_blank" rel="noreferrer">Instagram</a>}
+              {tt && <a href={`https://tiktok.com/@${tt}`} target="_blank" rel="noreferrer">TikTok</a>}
+            </div>
+          )}
+        </section>
+      </Reveal>
+
+      <footer className="pfx-foot">
+        <span>Dailin <i>Creates</i> UGC</span>
+        <span>Creadora independiente</span>
+        <span><a href="#inicio">Volver arriba</a> · <Link to="/centro">Entrar</Link></span>
+      </footer>
 
       {box && (
-        <button className="pf-box" onClick={() => setBox(null)} aria-label="Cerrar">
+        <button className="pfx-box" onClick={() => setBox(null)} aria-label="Cerrar">
           <img src={box} alt="" />
         </button>
       )}
