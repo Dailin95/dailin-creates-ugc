@@ -29,8 +29,8 @@ export function PushCard({ compact = false }: { compact?: boolean }) {
     'needs-install': 'Para recibir avisos en el iPhone o iPad, primero instala la app: Safari → Compartir → "Añadir a pantalla de inicio". Ábrela desde el ícono y vuelve aquí.',
     unsupported: 'Este navegador no admite notificaciones push.',
     denied: 'Las notificaciones están bloqueadas. Actívalas en Ajustes del iPhone/iPad → Notificaciones → Dailin Creates.',
-    off: 'Recibe un aviso en este dispositivo cada vez que una marca te escriba desde el portafolio.',
-    on: 'Activas en este dispositivo. Te aviso al instante cuando llegue una solicitud.'
+    off: 'Recibe un aviso cuando una marca te escriba desde el portafolio, y cada mañana a las 8: ideas nuevas del agente y entregas o fechas que se acercan.',
+    on: 'Activas en este dispositivo. Te aviso al instante cuando llegue una solicitud, y cada mañana a las 8 con ideas nuevas y pendientes cercanos.'
   };
 
   return (
