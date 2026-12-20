@@ -37,6 +37,8 @@ Si una llave se expone: rotar en Supabase/Make/GitHub de inmediato, revocar sesi
 - Edge Functions `drive-auth` y `email`: CORS limitado a `creates.thelaunchera.com`, `dailin95.github.io` y `localhost:5173` (secret opcional `ALLOWED_ORIGINS`). Ambas exigen sesión válida. **Requiere volver a desplegar las funciones en Supabase para que aplique.**
 - `.gitignore` ampliado para llaves y credenciales; `referrer` restringido en `index.html`.
 
+**Desplegado en Supabase el 2026-12-20:** `drive-auth` v5 y `email` v6 con el CORS limitado. No probado en vivo desde el sandbox.
+
 **Pendiente (acciones manuales de Dailin en GitHub → Settings):**
 - Branch protection de `main`: *Require a pull request*, *Require status checks* (`web`, `sql`, `secrets-scan`), *Do not allow bypassing*, bloquear force-push y borrado.
 - Activar *Secret scanning*, *Push protection*, *Dependabot alerts* y *Private vulnerability reporting*.
