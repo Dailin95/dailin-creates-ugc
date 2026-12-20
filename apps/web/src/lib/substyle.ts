@@ -1,18 +1,22 @@
 import type { Seg } from './segments';
 
+export type FontKey = 'moderna' | 'editorial' | 'impacto' | 'maquina' | 'anton' | 'bebas' | 'oswald' | 'montserrat' | 'poppins' | 'playfair' | 'abril' | 'archivo' | 'pacifico' | 'dancing' | 'caveat' | 'marker' | 'bangers' | 'lobster';
+
 export type SubStyle = {
-  font: 'moderna' | 'editorial' | 'impacto' | 'maquina';
+  font: string; // clave de FONTS o 'custom:<id>' para una letra que subiste
   size: number; // % del lado corto del video
+  x: number; // % del ancho (centro del texto)
+  layer: 'front' | 'behind'; // delante o detrás de la persona
   y: number; // % de la altura (centro del texto)
   color: string;
   hl: string; // color de la palabra activa
-  bgMode: 'none' | 'pill' | 'bar';
+  bgMode: 'none' | 'pill' | 'bar' | 'box';
   bgColor: string;
   bgOp: number; // 0 a 1
   outline: boolean;
   shadow: boolean;
   upper: boolean;
-  effect: 'none' | 'pop' | 'karaoke';
+  effect: 'none' | 'pop' | 'karaoke' | 'fade' | 'type' | 'marker';
 };
 
 export type Format = { id: string; label: string; note: string; w: number; h: number };
@@ -23,21 +27,65 @@ export const FORMATS: Format[] = [
   { id: 'youtube', label: 'YouTube / Facebook', note: '16:9 · 1920×1080', w: 1920, h: 1080 }
 ];
 
-const FONTS: Record<SubStyle['font'], { css: string; weight: number }> = {
+export const CUSTOM_FONTS: Record<string, { css: string; weight: number; label: string }> = {};
+
+export function fontOf(key: string): { css: string; weight: number } {
+  return (FONTS as Record<string, { css: string; weight: number }>)[key] ?? CUSTOM_FONTS[key] ?? FONTS.moderna;
+}
+
+/** Registra una letra subida (ttf, otf, woff) para usarla en canvas. */
+export async function registerCustomFont(id: string, label: string, blob: Blob): Promise<void> {
+  const key = `custom:${id}`;
+  if (CUSTOM_FONTS[key]) return;
+  const buf = await blob.arrayBuffer();
+  const face = new FontFace(`dcfont${id}`, buf);
+  await face.load();
+  document.fonts.add(face);
+  CUSTOM_FONTS[key] = { css: `dcfont${id}, sans-serif`, weight: 400, label };
+}
+
+export const FONTS: Record<FontKey, { css: string; weight: number }> = {
   moderna: { css: '-apple-system, "Helvetica Neue", Arial, sans-serif', weight: 800 },
   editorial: { css: 'Georgia, "Times New Roman", serif', weight: 700 },
   impacto: { css: 'Impact, "Arial Black", sans-serif', weight: 400 },
-  maquina: { css: '"Courier New", monospace', weight: 700 }
+  maquina: { css: '"Courier New", monospace', weight: 700 },
+  anton: { css: 'Anton, Impact, sans-serif', weight: 400 },
+  bebas: { css: '"Bebas Neue", Impact, sans-serif', weight: 400 },
+  oswald: { css: 'Oswald, "Arial Narrow", sans-serif', weight: 700 },
+  montserrat: { css: 'Montserrat, "Helvetica Neue", sans-serif', weight: 800 },
+  poppins: { css: 'Poppins, "Helvetica Neue", sans-serif', weight: 700 },
+  playfair: { css: '"Playfair Display", Georgia, serif', weight: 700 },
+  abril: { css: '"Abril Fatface", Georgia, serif', weight: 400 },
+  archivo: { css: '"Archivo Black", "Arial Black", sans-serif', weight: 400 },
+  pacifico: { css: 'Pacifico, cursive', weight: 400 },
+  dancing: { css: '"Dancing Script", cursive', weight: 700 },
+  caveat: { css: 'Caveat, cursive', weight: 700 },
+  marker: { css: '"Permanent Marker", cursive', weight: 400 },
+  bangers: { css: 'Bangers, Impact, sans-serif', weight: 400 },
+  lobster: { css: 'Lobster, cursive', weight: 400 }
 };
-export const FONT_LABELS: Record<SubStyle['font'], string> = { moderna: 'Moderna', editorial: 'Editorial', impacto: 'Impacto', maquina: 'Máquina' };
 
-export const PRESETS: { name: string; style: SubStyle }[] = [
+/** Pide al navegador las letras de Google para que el canvas no dibuje con una de respaldo. */
+export function preloadFonts(): Promise<unknown> {
+  if (typeof document === 'undefined' || !document.fonts) return Promise.resolve();
+  return Promise.all(
+    (Object.values(FONTS) as { css: string; weight: number }[]).map((f) => document.fonts.load(`${f.weight} 40px ${f.css}`).catch(() => []))
+  );
+}
+if (typeof document !== 'undefined') void preloadFonts();
+export const FONT_LABELS: Record<FontKey, string> = {
+  moderna: 'Moderna', editorial: 'Editorial', impacto: 'Impacto', maquina: 'Máquina', anton: 'Anton (fuerte)', bebas: 'Bebas (alta y fina)', oswald: 'Oswald', montserrat: 'Montserrat', poppins: 'Poppins', playfair: 'Playfair (elegante)', abril: 'Abril (revista)', archivo: 'Archivo Black', pacifico: 'Pacifico (cursiva)', dancing: 'Dancing (manuscrita)', caveat: 'Caveat (a mano)', marker: 'Marcador', bangers: 'Bangers (cómic)', lobster: 'Lobster'
+};
+
+type PresetBase = Omit<SubStyle, 'x' | 'layer'>;
+const RAW_PRESETS: { name: string; style: PresetBase }[] = [
   { name: 'Editorial', style: { font: 'editorial', size: 5.2, y: 76, color: '#ffffff', hl: '#ffffff', bgMode: 'pill', bgColor: '#14110e', bgOp: 0.78, outline: false, shadow: false, upper: false, effect: 'none' } },
   { name: 'Amarillo TikTok', style: { font: 'moderna', size: 6.2, y: 70, color: '#ffe14a', hl: '#ffffff', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: true, shadow: false, upper: false, effect: 'pop' } },
   { name: 'Rosa', style: { font: 'moderna', size: 5.4, y: 76, color: '#ffffff', hl: '#ffffff', bgMode: 'pill', bgColor: '#e6247c', bgOp: 0.92, outline: false, shadow: false, upper: false, effect: 'pop' } },
   { name: 'Karaoke', style: { font: 'impacto', size: 7, y: 68, color: '#ffffff', hl: '#ffe14a', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: true, shadow: false, upper: true, effect: 'karaoke' } },
   { name: 'Minimal', style: { font: 'moderna', size: 4.6, y: 82, color: '#ffffff', hl: '#ffffff', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: false, shadow: true, upper: false, effect: 'none' } }
 ];
+export const PRESETS: { name: string; style: SubStyle }[] = RAW_PRESETS.map((p) => ({ name: p.name, style: { ...p.style, x: 50, layer: 'front' as const } }));
 export const DEFAULT_STYLE = PRESETS[0].style;
 
 const KEY = 'dc_sub_style_v1';
@@ -71,7 +119,7 @@ type Line = { words: Word[]; width: number };
 export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number) {
   const base = Math.min(W, H);
   const fs = Math.round((base * st.size) / 100);
-  const f = FONTS[st.font];
+  const f = fontOf(st.font);
   g.font = `${f.weight} ${fs}px ${f.css}`;
   g.textAlign = 'left';
   g.textBaseline = 'middle';
@@ -97,22 +145,25 @@ export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg,
 
   const lh = fs * 1.32;
   const cy = (H * st.y) / 100;
+  const cx = (W * st.x) / 100;
   const top = cy - (lines.length * lh) / 2;
   const dur = Math.max(0.2, seg.end - seg.start);
   const progress = Math.min(1, Math.max(0, (t - seg.start) / dur));
   const active = Math.min(words.length - 1, Math.floor(progress * words.length));
+  const fadeK = st.effect === 'fade' ? Math.min(1, Math.max(0, (t - seg.start) / 0.3)) : 1;
 
   g.save();
+  g.globalAlpha = fadeK;
   if (st.effect === 'pop') {
     const k = Math.min(1, Math.max(0, (t - seg.start) / 0.18));
     const sc = 0.72 + 0.28 * (1 - Math.pow(1 - k, 3));
-    g.translate(W / 2, cy);
+    g.translate(cx, cy);
     g.scale(sc, sc);
-    g.translate(-W / 2, -cy);
+    g.translate(-cx, -cy);
   }
   lines.forEach((ln, li) => {
     const y = top + (li + 0.5) * lh;
-    const x0 = (W - ln.width) / 2;
+    const x0 = cx - ln.width / 2;
     if (st.bgMode !== 'none' && st.bgOp > 0) {
       g.fillStyle = rgba(st.bgColor, st.bgOp);
       if (st.bgMode === 'pill') {
@@ -120,11 +171,22 @@ export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg,
         g.beginPath();
         g.roundRect(x0 - pad, y - lh / 2 + fs * 0.06, ln.width + pad * 2, lh - fs * 0.12, fs * 0.38);
         g.fill();
+      } else if (st.bgMode === 'box') {
+        const pad = fs * 0.3;
+        g.fillRect(x0 - pad, y - lh / 2 + fs * 0.06, ln.width + pad * 2, lh - fs * 0.12);
       } else g.fillRect(0, y - lh / 2, W, lh);
     }
     ln.words.forEach((w) => {
+      if (st.effect === 'type' && w.i > active) return;
       const x = x0 + w.x;
       g.lineJoin = 'round';
+      const marked = st.effect === 'marker' && w.i === active;
+      if (marked) {
+        g.fillStyle = st.hl;
+        g.beginPath();
+        g.roundRect(x - fs * 0.16, y - lh / 2 + fs * 0.1, w.w + fs * 0.32, lh - fs * 0.2, fs * 0.22);
+        g.fill();
+      }
       if (st.outline) {
         g.lineWidth = fs * 0.2;
         g.strokeStyle = '#000';
@@ -135,7 +197,7 @@ export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg,
         g.shadowBlur = fs * 0.22;
         g.shadowOffsetY = fs * 0.06;
       }
-      g.fillStyle = st.effect === 'karaoke' && w.i <= active ? st.hl : st.color;
+      g.fillStyle = marked ? '#111111' : st.effect === 'karaoke' && w.i <= active ? st.hl : st.color;
       g.fillText(w.t, x, y);
       g.shadowColor = 'transparent';
       g.shadowBlur = 0;
