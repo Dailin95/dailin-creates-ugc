@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { restoreDrive } from './lib/drive';
 import { AuthProvider, useAuth } from './lib/auth';
 import { configured } from './lib/supabase';
 import { Shell } from './components/Shell';
@@ -32,6 +33,10 @@ import { Scripts } from './pages/Scripts';
 
 function Protected({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();
+  const signedIn = Boolean(session);
+  useEffect(() => {
+    if (signedIn) void restoreDrive();
+  }, [signedIn]);
   if (loading) return <div className="splash">Cargando…</div>;
   if (!session) return <Navigate to="/centro/login" replace />;
   return <>{children}</>;

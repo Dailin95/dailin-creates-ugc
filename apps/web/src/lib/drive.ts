@@ -11,9 +11,17 @@ const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const FOLDER = 'application/vnd.google-apps.folder';
 
 type TokenClient = { requestAccessToken: (o?: { prompt?: string }) => void };
+type CodeClient = { requestCode: () => void };
 type GIS = {
   accounts: {
     oauth2: {
+      initCodeClient: (c: {
+        client_id: string;
+        scope: string;
+        ux_mode: 'popup';
+        callback: (r: { code?: string; error?: string }) => void;
+        error_callback?: (e: { type: string }) => void;
+      }) => CodeClient;
       initTokenClient: (c: {
         client_id: string;
         scope: string;
@@ -47,23 +55,77 @@ export function driveConnected() {
   return Boolean(token && token.exp > Date.now() + 30_000);
 }
 
-/** Debe llamarse desde un toque del usuario (Safari bloquea ventanas si no). */
+const FN = 'drive-auth';
+const KEY = 'dc-drive-linked';
+let timer: number | undefined;
+
+function remember(access: string, expiresIn: number) {
+  token = { value: access, exp: Date.now() + expiresIn * 1000 };
+  if (timer) window.clearTimeout(timer);
+  // Se renueva solo unos minutos antes de vencer.
+  timer = window.setTimeout(() => void silentDrive(), Math.max(60, expiresIn - 300) * 1000);
+}
+
+/** Pide a la función del servidor un token nuevo con el permiso guardado. Sin ventanas. */
+export async function silentDrive(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.functions.invoke(FN, { body: { action: 'refresh' } });
+    if (error || !data?.access_token) {
+      if (data?.error === 'not_connected' || data?.error === 'invalid_grant') {
+        try { localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
+      }
+      return false;
+    }
+    remember(data.access_token as string, (data.expires_in as number) ?? 3600);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Al abrir la app: si Drive ya quedó enlazado antes, lo reconecta solo. También deja listo el script de Google. */
+export async function restoreDrive(): Promise<boolean> {
+  void loadGis().catch(() => undefined);
+  let linked = false;
+  try { linked = localStorage.getItem(KEY) === '1'; } catch { /* sin almacenamiento */ }
+  if (!linked || driveConnected()) return driveConnected();
+  return silentDrive();
+}
+
+/** Desconecta y borra el permiso guardado. */
+export async function disconnectDrive() {
+  token = null;
+  if (timer) window.clearTimeout(timer);
+  try { localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
+  await supabase.functions.invoke(FN, { body: { action: 'disconnect' } });
+}
+
+/** Si hay permiso guardado se reconecta sin ventana. Si no, abre Google (debe llamarse desde un toque). */
 export async function connectDrive(): Promise<string> {
   if (driveConnected()) return token!.value;
+  if (await silentDrive()) return token!.value;
   const g = await loadGis();
-  return new Promise((resolve, reject) => {
-    const client = g.accounts.oauth2.initTokenClient({
-      client_id: GOOGLE_CLIENT_ID,
-      scope: SCOPE,
-      callback: (r) => {
-        if (r.error || !r.access_token) return reject(new Error(r.error ?? 'Google no dio acceso'));
-        token = { value: r.access_token, exp: Date.now() + (r.expires_in ?? 3600) * 1000 };
-        resolve(token.value);
-      },
-      error_callback: (e) => reject(new Error(e.type === 'popup_closed' ? 'Cerraste la ventana de Google.' : `Google: ${e.type}`))
-    });
-    client.requestAccessToken({ prompt: '' });
+  const code = await new Promise<string>((resolve, reject) => {
+    g.accounts.oauth2
+      .initCodeClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: SCOPE,
+        ux_mode: 'popup',
+        callback: (r) => (r.code ? resolve(r.code) : reject(new Error(r.error ?? 'Google no dio acceso'))),
+        error_callback: (e) => reject(new Error(e.type === 'popup_closed' ? 'Cerraste la ventana de Google.' : `Google: ${e.type}`))
+      })
+      .requestCode();
   });
+  const { data, error } = await supabase.functions.invoke(FN, { body: { action: 'exchange', code } });
+  if (error || !data?.access_token) {
+    if (data?.error === 'missing_secret') throw new Error('Falta poner el secreto de Google en Supabase (GOOGLE_CLIENT_SECRET).');
+    throw new Error('No se pudo enlazar Drive. Inténtalo otra vez.');
+  }
+  remember(data.access_token as string, (data.expires_in as number) ?? 3600);
+  if (data.permanent) {
+    try { localStorage.setItem(KEY, '1'); } catch { /* sin almacenamiento */ }
+  }
+  return token!.value;
 }
 
 async function api<T>(url: string, init: RequestInit = {}): Promise<T> {

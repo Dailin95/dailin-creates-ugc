@@ -77,6 +77,8 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [x] Dominio `creates.thelaunchera.com` funcionando; carpeta Drive del proyecto creada (01 Material, 02 Series IA, 03 Portafolio).
 - [x] Portadas y carruseles (`/centro/portadas`), quitar fondo en el dispositivo, texto detrás de ti en foto y en video (sin probar en el teléfono de Dailin; ver ROADMAP).
 - [x] Pantalla grande (panel derecho en Inicio), resplandor animado, menú reordenado, Guiones/Ideas con filtros y Skills agrupadas en `/centro/skills`. Pendiente: probar en iPad/pantalla grande.
+- [x] Drive permanente (`docs/DRIVE.md`): Edge Function `drive-auth` + tabla `drive_tokens` (migración `0009`). Falta que Dailin ponga `GOOGLE_CLIENT_SECRET` en Supabase → Edge Functions → Secrets y conecte Drive una vez en Ajustes.
+- [x] Ingresos y gastos con resumen por moneda, Ideas del Studio agrupadas, Plan de la semana editable (mover/agregar/quitar) y Media Kit con fotos y videos.
 - [ ] Make nuevo.
 - [x] Supabase Auth (registro público y plantilla del correo): verificado por Dailin el 2026-12-20.
 - Pruebas: CI corre typecheck y build (`npm run build`). Las pruebas de la v0.1 (`build.test.mjs`, `ui_test.py`) se eliminaron junto con el código viejo; faltan pruebas nuevas.

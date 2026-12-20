@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
-import { connectDrive, driveConnected } from '../lib/drive';
+import { connectDrive, disconnectDrive, driveConnected } from '../lib/drive';
 import { applyMotion, loadPrefs, pullPrefs, pushPrefs, type Prefs } from '../lib/prefs';
 import { loadStyle } from '../lib/substyle';
 import { useToast } from '../lib/toast';
@@ -91,7 +91,7 @@ export function Settings() {
           <span>
             Google Drive (cuenta UGC)
             <br />
-            <small style={{ marginLeft: 0, fontWeight: 400 }}>{drive ? 'Conectado en esta sesión.' : 'No conectado. Se conecta cuando lo necesitas.'}</small>
+            <small style={{ marginLeft: 0, fontWeight: 400 }}>{drive ? 'Conectado. Se reconecta solo cada vez que abres la app.' : 'No conectado. Conéctalo una sola vez y queda permanente.'}</small>
           </span>
           {!drive && (
             <button
@@ -102,6 +102,18 @@ export function Settings() {
               }}
             >
               Conectar
+            </button>
+          )}
+          {drive && (
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={() => {
+                if (!window.confirm('¿Desconectar Drive? Tendrás que volver a conectarlo.')) return;
+                disconnectDrive().then(() => { setDrive(false); toast('Drive desconectado'); }).catch((e: Error) => setError(e.message));
+              }}
+            >
+              Desconectar
             </button>
           )}
         </div>
