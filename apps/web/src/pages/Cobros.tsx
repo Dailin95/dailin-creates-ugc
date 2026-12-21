@@ -7,6 +7,7 @@ import { pay, type PayStatus } from '../lib/pay';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import './docs.css';
+import './emailstudio.css';
 
 const NEW_ITEM: Item = { desc: '', qty: 1, price: 0 };
 const NO_CLIENT = { name: '', company: '', email: '', address: '' };
@@ -100,6 +101,18 @@ export function Cobros() {
     await load();
   }
 
+  async function thanks(d: Doc) {
+    if (!window.confirm(`¿Enviar el correo de gracias por la factura ${d.number} a ${d.data.client.email}?`)) return;
+    setBusy(d.id);
+    try {
+      toast(`Gracias enviado a ${(await pay('thanks', d.id)).to}`);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+    setBusy('');
+    await load();
+  }
+
   const sums = (status: string) => {
     const m = new Map<string, number>();
     for (const r of rows ?? []) if (r.status === status) m.set(r.currency, (m.get(r.currency) ?? 0) + Number(r.total));
@@ -158,6 +171,8 @@ export function Cobros() {
         </div>
       </form>
 
+      <Link className="card doc-mails" to="/centro/cobros/correos" style={{ marginTop: 18 }}><b>Editar mis correos</b><span className="muted">La factura y el gracias por el pago: textos, colores, logo y foto</span></Link>
+
       <h2 className="pay-h">Tus facturas</h2>
       <p className="muted">Por cobrar: <b>{sums('sent')}</b> · Cobrado: <b>{sums('paid')}</b></p>
       {rows !== null && list.length === 0 && <div className="empty">Aquí verás a quién le cobraste y quién ya pagó.</div>}
@@ -171,12 +186,13 @@ export function Cobros() {
                 <div>
                   <b>{c.company || c.name || c.email || 'Sin cliente'}</b> <span className={`chip st-${r.status}${late ? ' late' : ''}`}>{late ? 'Vencida' : STATUS_ES[r.status]}</span>
                   <div className="muted">{r.number}{r.data.items[0]?.desc ? ` · ${r.data.items[0].desc}` : ''}</div>
-                  <div className="muted">{r.status === 'paid' ? `Pagada el ${fmtDate(r.paid_on, 'es')}` : r.emailed_at ? `Correo enviado el ${new Date(r.emailed_at).toLocaleDateString('es', { day: 'numeric', month: 'long' })}` : 'Sin enviar por correo'}</div>
+                  <div className="muted">{r.status === 'paid' ? `Pagada el ${fmtDate(r.paid_on, 'es')}${r.thanks_at ? ' · correo de gracias enviado' : ''}` : r.emailed_at ? `Correo enviado el ${new Date(r.emailed_at).toLocaleDateString('es', { day: 'numeric', month: 'long' })}` : 'Sin enviar por correo'}</div>
                 </div>
                 <b className="doc-amt">{money(Number(r.total), r.currency, 'es')}</b>
               </div>
               <div className="doc-actions">
                 <Link className="btn ghost small" to={`/centro/documentos/${r.id}`}>Ver factura</Link>
+                {r.status === 'paid' && c.email && <button className="btn ghost small" disabled={Boolean(busy)} onClick={() => void thanks(r)}>{busy === r.id ? 'Enviando…' : r.thanks_at ? 'Reenviar gracias' : 'Enviar gracias'}</button>}
                 {r.status === 'sent' && r.stripe_link_url && <button className="btn ghost small" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>Link de pago</button>}
                 {r.status === 'sent' && c.email && <button className="btn ghost small" disabled={!canSend || Boolean(busy)} onClick={() => void again(r)}>{busy === r.id ? 'Enviando…' : r.emailed_at ? 'Reenviar' : 'Enviar por correo'}</button>}
               </div>

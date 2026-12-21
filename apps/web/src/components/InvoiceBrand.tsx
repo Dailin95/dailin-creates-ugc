@@ -4,19 +4,19 @@ import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 
 /** PNG de máximo 900 px: así cualquier foto o logo del teléfono se ve en Gmail, Outlook y Apple Mail. */
-async function toPng(f: File): Promise<Blob> {
+export async function toPng(f: File, max = 900, type = 'image/png'): Promise<Blob> {
   const src = URL.createObjectURL(f);
   try {
     const img = new Image();
     img.src = src;
     await img.decode();
     const w = img.naturalWidth || 900, h = img.naturalHeight || 900;
-    const k = Math.min(1, 900 / Math.max(w, h));
+    const k = Math.min(1, max / Math.max(w, h));
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(w * k));
     c.height = Math.max(1, Math.round(h * k));
     c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('vacío'))), 'image/png'));
+    return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('vacío'))), type, 0.86));
   } finally {
     URL.revokeObjectURL(src);
   }

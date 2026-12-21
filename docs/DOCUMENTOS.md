@@ -31,6 +31,11 @@ en cada factura. Edge Function `pay` (`verify_jwt` apagado: valida sesión o la 
 - **Correo:** sale por Resend desde creates@thelaunchera.com; las respuestas van al correo de «Mis datos en los documentos».
 - **Pago:** Stripe avisa (webhook) → factura Pagada, ingreso Pagado con el monto real y notificación push. Al abrir Cobros
   también se consulta a Stripe por si un aviso no llegó.
+- **Gracias por tu pago:** al pagar con Stripe el cliente recibe solo el comprobante (`documents.thanks_at`); en facturas marcadas
+  pagadas a mano se manda con «Enviar gracias» en Cobros.
+- **Plantillas:** `/centro/cobros/correos` edita factura y gracias (ES/EN): textos, colores, logo y foto, con vista previa y prueba.
+  Se guardan en `settings.pay_mails` (migración `0028`, solo lo cambiado). El mismo código (`supabase/functions/pay/mail.ts`) arma la
+  vista previa y el correo real. Datos automáticos: `{nombre}` `{numero}` `{total}` `{servicio}` `{vence}`.
 - **Conectar:** secreto `STRIPE_SECRET_KEY` en Supabase. El aviso de pagos se registra solo la primera vez y su firma queda en
   `app_tokens`. Con una llave de prueba (`sk_test_`) los correos solo le llegan a la dueña.
 
