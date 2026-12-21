@@ -14,7 +14,10 @@ import { sendPush, type VapidKeys } from './webpush.ts';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } });
-const KEY = (Deno.env.get('STRIPE_SECRET_KEY') ?? '').trim();
+// STRIPE_SECRET_KEY o, si se guardó con otro nombre, la llave secreta que esté en un secreto con «stripe» o que sea de cobro real.
+const SECRET = /^(sk|rk)_(live|test)_\w+$/;
+const vars = Object.entries(Deno.env.toObject()).map(([n, v]) => [n, v.trim()] as const);
+const KEY = [vars.find(([n]) => n === 'STRIPE_SECRET_KEY'), ...vars.filter(([n]) => /stripe/i.test(n)), ...vars.filter(([, v]) => /^(sk|rk)_live_/.test(v))].find((x) => x && SECRET.test(x[1]))?.[1] ?? '';
 const LIVE = /^(sk|rk)_live_/.test(KEY);
 const HOOK = `${url}/functions/v1/pay`;
 const VERSION = '2026-05-27.dahlia';
@@ -178,7 +181,8 @@ async function handle(req: Request): Promise<Response> {
   if (b.action === 'check') {
     const t = must(await admin.from('app_tokens').select('token').eq('name', 'cron').maybeSingle()) as { token: string } | null;
     if (!t?.token || b.token !== t.token) throw new Fail('No autorizado', 401);
-    return json(await status());
+    // Solo nombres, nunca valores: ayuda a ver si se guardó la llave pública por error.
+    return json({ ...(await status()), names: vars.filter(([n, v]) => /stripe/i.test(n) || /^(sk|rk|pk)_/.test(v)).map(([n, v]) => `${n}:${/^(sk|rk|pk)_(live|test)_/.exec(v)?.[0] ?? 'otro formato'}`) });
   }
   const { data: u } = await sb.auth.getUser();
   if (!u.user) throw new Fail('Sesión vencida', 401);
