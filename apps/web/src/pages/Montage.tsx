@@ -17,6 +17,7 @@ import { decodeVoice, loadVoice, removeVoice, startMic, storeVoice, storeVoiceTe
 import { deleteFile, listFiles, putFile } from '../lib/mediastore';
 import { drawWithFx, frameFx, shotAt, type FxMode, type Kind } from '../lib/motion';
 import { dropRetakes, loudness, snapToSound, trimBroll } from '../lib/cleancut';
+import { LAYOUTS, decorate, isStep, keepsPerson, listTotal, newMem, placeFrame, stepLabel, type Layout, type Mem } from '../lib/layouts';
 import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../lib/recipes';
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
 
@@ -108,10 +109,18 @@ export function Montage() {
   const [report, setReport] = useState<Check[]>([]);
   // Tipo de video: decide qué Skills sigue «Editar por mí» (ver lib/recipes.ts).
   const [vtype, setVtype] = useState<VideoType | null>(null);
+  // Diseño del cuadro (pantalla dividida, cristal, diario, producto, datos).
+  const [layout, setLayout] = useState<Layout>('full');
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  const viewMem = useRef<Mem>(newMem());
+  const renderMem = useRef<Mem>(newMem());
   /** Aplica la receta a lo que ya está en pantalla: efectos, subtítulos y estilo (sin cambiar tu estilo guardado). */
   function applyRecipe(r: Recipe) {
     setVtype(r.id);
     setFx(r.fx);
+    setLayout(r.layout);
+    viewMem.current = newMem();
     setStyle((st) => {
       return { ...st, ...(r.look ? pickLookStyle(captionForLook(withLook(brandRef.current, r.look))) : {}), effect: r.effect };
     });
@@ -239,6 +248,8 @@ export function Montage() {
     setPieces((data ?? []) as LinkPiece[]);
   }
   const linked = pieceFor(project, pieces);
+  const linkedRef = useRef(linked);
+  linkedRef.current = linked;
   // Al elegir un proyecto con pieza conectada, sus ganchos llegan solos.
   useEffect(() => {
     const h = hooksOf(linked);
@@ -384,6 +395,8 @@ export function Montage() {
         res.style = { ...res.style, effect: r.effect };
         setVtype(r.id);
         setFx(r.fx);
+        setLayout(r.layout);
+        viewMem.current = newMem();
         list.forEach((it, i) => {
           it.segs = res.segs[i];
         });
@@ -589,8 +602,24 @@ export function Montage() {
   }
 
   const kindOf = (it: Item): Kind => (it.asset.clip_type === 'pantalla' ? 'screen' : it.asset.transcript && it.segs.some((s) => s.keep && s.text.trim()) ? 'talk' : 'broll');
-  const fxAt = (i: number, t: number, W: number, H: number) =>
-    frameFx(shotAt(itemsRef.current.map((it) => ({ segs: it.segs, kind: kindOf(it) })), i, t), fxRef.current, W, H);
+  const shotOf = (i: number, t: number) => shotAt(itemsRef.current.map((it) => ({ segs: it.segs, kind: kindOf(it) })), i, t);
+  const fxAt = (i: number, t: number, W: number, H: number) => frameFx(shotOf(i, t), fxRef.current, W, H);
+  const ctxAt = (i: number, t: number, W: number, H: number, mem: Mem) => ({ layout: layoutRef.current, shot: shotOf(i, t), W, H, brand: brandRef.current, mem, now: montageTime(itemsRef.current, i, t) });
+  /** Paso de la lista que va sonando: cuenta las frases que empiezan con «primero», «número dos», «3.»… */
+  function stepAt(i: number, t: number) {
+    let n = 0;
+    let label = '';
+    for (let a = 0; a <= i && a < itemsRef.current.length; a++)
+      for (const sg of itemsRef.current[a].segs) {
+        if (!sg.keep || (a === i && sg.start > t)) continue;
+        if (isStep(sg.text)) {
+          n++;
+          label = stepLabel(sg.text);
+        }
+      }
+    const total = listTotal(`${linkedRef.current?.title ?? ''} ${linkedRef.current?.hook ?? ''} ${headlineRef.current}`);
+    return { n: total ? Math.min(n, total) : n, total, label };
+  }
 
   /** Subtítulos, persona delante del texto y titular, igual en la vista previa y en el video final. */
   function overlay(g: CanvasRenderingContext2D, src: HTMLVideoElement | HTMLCanvasElement, vr: { x: number; y: number; w: number; h: number }, i: number, t: number, vt: number | null, W: number, H: number) {
@@ -598,10 +627,14 @@ export function Montage() {
     if (!it) return;
     const seg = it.segs.find((s) => s.keep && t >= s.start && t < s.end);
     const said = vt == null ? undefined : voiceSegs.current.find((s) => vt >= s.start && vt < s.end);
+    if (layoutRef.current !== 'full') {
+      const text = (said && vt != null ? said.text : seg && !voiceRef.current ? seg.text : '') ?? '';
+      decorate(g, ctxAt(i, t, W, H, exportingRef.current ? renderMem.current : viewMem.current), { text, style: styleRef.current, step: layoutRef.current === 'data' ? stepAt(i, t) : null });
+    }
     // Con voz encima, los subtítulos son los de la voz.
     if (said && vt != null) drawCaption(g, styleRef.current, said, vt, W, H);
     else if (seg && !voiceRef.current) drawCaption(g, styleRef.current, seg, t, W, H);
-    if ((said || seg) && styleRef.current.layer === 'behind' && cutout.current) {
+    if ((said || seg) && styleRef.current.layer === 'behind' && cutout.current && keepsPerson(layoutRef.current)) {
       const person = cutout.current.frame(src, W, H, vr.x, vr.y, vr.w, vr.h);
       if (person) g.drawImage(person, 0, 0);
     }
@@ -634,7 +667,8 @@ export function Montage() {
     const h = v.videoHeight * sc;
     const vr = { x: (W - w) / 2, y: (H - h) / 2, w, h };
     const f = fxAt(idx.current, v.currentTime, W, H);
-    const behind = styleRef.current.layer === 'behind';
+    const behind = styleRef.current.layer === 'behind' && keepsPerson(layoutRef.current);
+    const c0 = ctxAt(idx.current, v.currentTime, W, H, viewMem.current);
     if (behind) {
       // El recorte de la persona se hace sobre el cuadro ya con zoom, para que coincida.
       const cl = clean.current;
@@ -645,10 +679,9 @@ export function Montage() {
       const cg = cl.getContext('2d')!;
       cg.fillStyle = '#0b0b0b';
       cg.fillRect(0, 0, W, H);
-      drawWithFx(cg, v, vr, { ...f, flash: 0 }, W, H);
+      placeFrame(cg, v, vr, { ...f, flash: 0 }, c0);
       g.drawImage(cl, 0, 0);
-    }
-    else drawWithFx(g, v, vr, f, W, H);
+    } else placeFrame(g, v, vr, f, c0);
     drawn.current = true;
     overlay(g, behind ? clean.current : v, behind ? { x: 0, y: 0, w: W, h: H } : vr, idx.current, v.currentTime, voiceTime(), W, H);
   }
@@ -700,6 +733,7 @@ export function Montage() {
   async function render(suffix: string): Promise<Out | null> {
     const { w: W, h: H } = fmt;
     setProg(0);
+    renderMem.current = newMem();
     const blob = await renderMontage({
       items: itemsRef.current.map((it) => ({ blob: it.blob, url: it.url, name: it.asset.filename ?? '', segs: it.segs })),
       W,
@@ -708,7 +742,7 @@ export function Montage() {
       voice: voiceRef.current?.buffer ?? null,
       clipVol,
       overlay: (g, frame, i, t, vt) => overlay(g, frame, { x: 0, y: 0, w: W, h: H }, i, t, vt, W, H),
-      place: (g, src, i, t) => drawWithFx(g, src, { x: 0, y: 0, w: W, h: H }, fxAt(i, t, W, H), W, H),
+      place: (g, src, i, t) => placeFrame(g, src, { x: 0, y: 0, w: W, h: H }, fxAt(i, t, W, H), ctxAt(i, t, W, H, renderMem.current)),
       onProgress: (p) => setProg(Math.round(p * 100)),
       isCancelled: () => cancelled.current
     });
@@ -1165,6 +1199,13 @@ export function Montage() {
                 <option value="none">Ninguno</option>
               </select>
             </label>
+            <label>
+              Diseño del cuadro
+              <select value={layout} onChange={(e) => { setLayout(e.target.value as Layout); viewMem.current = newMem(); }}>
+                {LAYOUTS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+              </select>
+            </label>
+            {!keepsPerson(layout) && style.layer === 'behind' && <p className="muted">Con este diseño el texto va delante de ti.</p>}
             <label>
               Efecto de los subtítulos
               <select value={style.effect} onChange={(e) => up({ effect: e.target.value as SubStyle['effect'] })}>

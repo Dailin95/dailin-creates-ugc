@@ -1,6 +1,7 @@
 import type { FxMode, Kind } from './motion';
 import type { SubStyle } from './substyle';
 import type { Look } from './design';
+import type { Layout } from './layouts';
 
 /**
  * Recetas por tipo de video: qué Skills de edición sigue cada una y qué aplica el Centro.
@@ -15,6 +16,8 @@ export type Recipe = {
   skills: string[];
   fx: FxMode;
   effect: SubStyle['effect'];
+  /** Diseño del cuadro que pide su Skill principal. */
+  layout: Layout;
   /** Estilo de tus referencias que le va mejor; si no hay, se queda el tuyo. */
   look?: Look;
   /** Lo que el Centro hace con esta receta. */
@@ -31,8 +34,8 @@ export const RECIPES: Recipe[] = [
     skills: ['dc-facecammaxxing', 'dc-herk-edit-kit', 'dc-glass-edit'],
     fx: 'auto',
     effect: 'destacar',
-    does: ['Corta muletillas y tomas repetidas', 'Plano abierto y cerca, alternados, para que no se caiga la atención', 'Subtítulos con la palabra clave grande', 'Puedes poner el texto detrás de ti en «Estilo de subtítulos»'],
-    soon: 'Paneles de cristal (Glass Edit)'
+    layout: 'glass',
+    does: ['Corta muletillas y tomas repetidas', 'Plano abierto y cerca, alternados, para que no se caiga la atención', 'Subtítulos con la palabra clave grande', 'Subtítulos en un panel de cristal y tu usuario arriba (Glass Edit)', 'O texto detrás de ti en «Estilo de subtítulos» (Facecammaxxing)']
   },
   {
     id: 'tutorial',
@@ -41,8 +44,8 @@ export const RECIPES: Recipe[] = [
     skills: ['dc-split-card', 'dc-motion-studio', 'dc-hyperframes'],
     fx: 'auto',
     effect: 'marker',
-    does: ['Se acerca a donde pasa la acción en la pantalla', 'Subtítulos con marcador en cada paso', 'Tú hablando entre pasos con cortes al sonido'],
-    soon: 'Pantalla dividida: la app arriba y tú abajo (Split Card)'
+    layout: 'split',
+    does: ['Se acerca a donde pasa la acción en la pantalla', 'Subtítulos con marcador en cada paso', 'Pantalla dividida: la app en una tarjeta arriba y tu cara en una burbuja (Split Card)', 'Tú a pantalla completa entre pasos']
   },
   {
     id: 'lugar',
@@ -51,6 +54,7 @@ export const RECIPES: Recipe[] = [
     skills: ['dc-frontend-design', 'dc-theme-factory', 'dc-animate-edit'],
     fx: 'auto',
     effect: 'fade',
+    layout: 'full',
     look: 'editorial',
     does: ['Cada toma en su mejor parte, unos 3 segundos', 'Zoom lento y un destello corto al cambiar de toma', 'Tu guion como texto en pantalla, que aparece suave', 'Titular editorial al inicio']
   },
@@ -61,9 +65,9 @@ export const RECIPES: Recipe[] = [
     skills: ['dc-split-journal', 'dc-animation-styles', 'dc-herk-edit-kit'],
     fx: 'suave',
     effect: 'type',
+    layout: 'journal',
     look: 'scrapbook',
-    does: ['Movimiento suave, sin saltos', 'Texto que aparece palabra a palabra, como si escribieras', 'Estilo Libreta: notas y letra a mano'],
-    soon: 'Collage con fotos y papel por escena (Split Journal)'
+    does: ['Movimiento suave, sin saltos', 'Texto que aparece palabra a palabra, como si escribieras', 'Collage de diario: cada toma en una polaroid con cinta sobre papel de libreta, con la foto anterior detrás (Split Journal)']
   },
   {
     id: 'producto',
@@ -72,9 +76,9 @@ export const RECIPES: Recipe[] = [
     skills: ['dc-motion-studio', 'dc-theme-factory', 'dc-remotion'],
     fx: 'auto',
     effect: 'pop',
+    layout: 'product',
     look: 'pop',
-    does: ['Tomas cortas con acercamiento al producto', 'Subtítulos que entran con rebote', 'Estilo Rosa pop con etiquetas y estrellitas'],
-    soon: 'Gráficos animados del producto (Motion Studio)'
+    does: ['Tomas cortas con acercamiento al producto', 'Subtítulos que entran con rebote', 'El producto en una tarjeta animada sobre fondo en movimiento, con la palabra clave en etiqueta (Motion Studio)']
   },
   {
     id: 'lista',
@@ -83,8 +87,8 @@ export const RECIPES: Recipe[] = [
     skills: ['dc-hyperframes', 'dc-herk-edit-kit', 'dc-remotion'],
     fx: 'auto',
     effect: 'destacar',
-    does: ['Un corte por punto de la lista', 'Los números salen grandes con marcador', 'Plano abierto y cerca, alternados'],
-    soon: 'Tarjetas de datos animadas (HyperFrames)'
+    layout: 'data',
+    does: ['Un corte por punto de la lista', 'Los números salen grandes con marcador', 'Tarjeta de datos: número del paso, «de 3» y barra de avance (HyperFrames)']
   }
 ];
 
