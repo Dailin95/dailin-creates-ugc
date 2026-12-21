@@ -71,6 +71,11 @@ Cuando Dailin aprueba, el agente que creó el archivo cambia solo `estado` y `ap
 
 El silencio no es aprobación. Se puede preparar trabajo a partir de un borrador si Dailin lo pide, y el handoff debe decirlo.
 
+## Dos formas de trabajar
+
+- **Automática:** en el turno programado, los agentes se pasan el trabajo y lo dejan en el Centro para que Dailin apruebe. Ver `docs/EQUIPO.md`.
+- **Manual:** Dailin activa a un agente con su comando o en su Project. El trabajo va a `work/` y el siguiente paso a `handoffs/`.
+
 ## Qué no se guarda aquí
 
 Este repositorio es público: cualquiera puede leerlo. Los briefs, guiones y planes también se verán antes de publicarse.

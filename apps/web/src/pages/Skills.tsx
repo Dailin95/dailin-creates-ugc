@@ -46,7 +46,7 @@ export function Skills() {
         const slug = path.split('/').slice(-2)[0];
         if (slug.startsWith('_')) continue;
         const p = parse(await read(), slug);
-        rows.push({ owner_id: owner, slug, name: p.name, description: p.description, content_md: p.body, category: slug.startsWith('dc-') ? 'ugc-edicion' : 'video-editing' });
+        rows.push({ owner_id: owner, slug, name: p.name, description: p.description, content_md: p.body, category: slug.startsWith('dc-') ? 'ugc-edicion' : groupOf(slug) === 'equipo' ? 'equipo' : 'video-editing' });
       }
       const { error: e } = await supabase.from('resources_skills').upsert(rows, { onConflict: 'owner_id,slug' });
       if (e) throw new Error(e.message);

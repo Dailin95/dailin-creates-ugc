@@ -21,6 +21,7 @@ import { Publicaciones } from './pages/Publicaciones';
 import { Grabar } from './pages/Grabar';
 import { Plan } from './pages/Plan';
 import { Bandeja } from './pages/Bandeja';
+import { Equipo } from './pages/Equipo';
 import { Solicitudes } from './pages/Solicitudes';
 import { Documents } from './pages/Documents';
 import { DocEditor } from './pages/DocEditor';
@@ -93,6 +94,7 @@ export function App() {
             <Route path="grabar" element={<Grabar />} />
             <Route path="plan" element={<Plan />} />
             <Route path="bandeja" element={<Bandeja />} />
+            <Route path="equipo" element={<Equipo />} />
             <Route path="solicitudes" element={<Solicitudes />} />
             <Route path="documentos" element={<Documents />} />
             <Route path="documentos/:id" element={<DocEditor />} />

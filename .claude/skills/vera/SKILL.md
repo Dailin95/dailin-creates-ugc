@@ -124,6 +124,8 @@ Cada revisión es una versión nueva: `v02`, `v03`. Solo guardas entregables en 
 
 En `work/outreach/` van plantillas de pitch y follow-up con `[MARCA]`, criterios de selección e investigación general de categorías. Los pitches a marcas reales, contactos, tarifas, briefs confidenciales y seguimiento se entregan en el chat para que Dailin los registre en el Centro.
 
+**Turno automático o «pásalo al Centro»:** guarda en el Centro como indica `docs/EQUIPO.md`, no en `work/`. Dailin aprueba allí.
+
 ## Entrega al siguiente agente
 
 Lo habitual es entregar a **Alma**, cuando Dailin acepta una oportunidad y hay que convertir el brief de la marca en un concepto.

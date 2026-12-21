@@ -70,7 +70,7 @@ Vera solo puede usar los archivos que digan `estado: aprobado`. Si prefieres may
 - El `SKILL.md` de los otros agentes.
 - `CLAUDE.md`: habla sobre todo de la app. Lo que el agente necesita ya está en su `SKILL.md` y en `shared/`.
 - `apps/`, `packages/`, `supabase/`, `drive/`, `.github/` y las demás carpetas de skills.
-- `docs/`. Para Cleo, puedes agregar solo `docs/DESIGN-BRIEF.md`.
+- El resto de `docs/`. Solo hacen falta `docs/EQUIPO.md` para pasar trabajo al Centro y, para Cleo, `docs/DESIGN-BRIEF.md`.
 
 Si `.claude` no aparece en el selector, copia el contenido del `SKILL.md` del agente en las instrucciones de su Project.
 
@@ -97,7 +97,17 @@ Sincroniza antes de comenzar un trabajo y después de cada handoff. Si un archiv
 
 - Claude recibe los nombres y el contenido de los archivos, no el historial ni los pull requests.
 - La conexión sirve para leer. No guarda en GitHub lo que el agente escribe en un Project.
-- Un Project no avisa a otro.
+- Un Project no avisa a otro. Para que trabajen solos existe el turno automático (`docs/EQUIPO.md`).
+
+## Pasar al Centro lo que crea un Project
+
+1. En el Project, activa el conector de **Supabase**.
+2. Selecciona también `docs/EQUIPO.md` del repositorio.
+3. Agrega esto a las instrucciones del Project:
+
+> Cuando Dailin diga "pásalo al Centro", guarda el trabajo con Supabase como indica EQUIPO.md, en estado review, y comprueba que quedó guardado.
+
+El trabajo aparece en **Tu equipo** para aprobarlo.
 
 ## Guardar en el repo lo que crea un Project
 

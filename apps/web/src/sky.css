@@ -1,0 +1,43 @@
+/* Estilo «Cielo»: cielo azul con nubes rosadas y paneles de cristal. Solo en el Centro; el portafolio no cambia.
+   El texto es azul muy oscuro para que se lea sobre cualquier parte del cielo. */
+html[data-look='cielo']{
+  --cream:rgba(255,255,255,.5);--ink:#121A3E;--ink2:#1D2858;--muted:#36416F;--pink:#FF7DB4;--pink-soft:#FFC4DF;
+  --butter:#FFE59A;--sage:#C6E3C4;--sky:#C3D6FF;--card:rgba(255,255,255,.58);--line:rgba(18,26,62,.14);background:#8DB6F7
+}
+html[data-look='cielo'] body{background:transparent}
+html[data-look='cielo'] .glow{background:linear-gradient(168deg,#6C9FF3 0%,#8FB8F8 34%,#BBD0FC 62%,#F3CBE6 88%,#FFDCD6 100%)}
+html[data-look='cielo'] .glow i{filter:blur(34px);opacity:.85;border-radius:0;background:none}
+html[data-look='cielo'] .glow i:nth-child(1){width:760px;height:420px;left:auto;right:-160px;top:20%;background:radial-gradient(closest-side at 32% 60%,#FFE3F0 0 45%,transparent),radial-gradient(closest-side at 60% 42%,#FFC9E1 0 50%,transparent),radial-gradient(closest-side at 78% 66%,#FFF1F6 0 40%,transparent)}
+html[data-look='cielo'] .glow i:nth-child(2){width:820px;height:460px;right:auto;left:-220px;top:52%;background:radial-gradient(closest-side at 30% 55%,#FFF4F8 0 42%,transparent),radial-gradient(closest-side at 56% 44%,#FFD6E8 0 48%,transparent),radial-gradient(closest-side at 76% 62%,#EBD6FF 0 42%,transparent)}
+html[data-look='cielo'] .glow i:nth-child(3){width:900px;height:380px;left:24%;bottom:-120px;background:radial-gradient(closest-side at 34% 60%,#FFFFFF 0 40%,transparent),radial-gradient(closest-side at 62% 50%,#FFDDE9 0 50%,transparent)}
+@media (prefers-reduced-motion:no-preference){
+  html[data-look='cielo'] .glow i:nth-child(1){animation:cloud 60s ease-in-out infinite alternate}
+  html[data-look='cielo'] .glow i:nth-child(2){animation:cloud 80s ease-in-out infinite alternate-reverse}
+  html[data-look='cielo'] .glow i:nth-child(3){animation:cloud 70s ease-in-out infinite alternate}
+}
+@keyframes cloud{from{transform:translateX(-5vw)}to{transform:translateX(9vw)}}
+
+html[data-look='cielo'] :is(.card,.ov-quick a,.row,.ov-layout .card,.skill-group .card){
+  background:linear-gradient(145deg,rgba(255,255,255,.72),rgba(255,255,255,.44));border:1px solid rgba(255,255,255,.75);
+  box-shadow:0 18px 40px -26px rgba(28,46,120,.55)
+}
+html[data-look='cielo'] :is(.card,.side,.tabs,.hero){-webkit-backdrop-filter:blur(18px) saturate(1.3);backdrop-filter:blur(18px) saturate(1.3)}
+html[data-look='cielo'] .empty{background:rgba(255,255,255,.42);border-color:rgba(18,26,62,.32)}
+html[data-look='cielo'] .tile{border:1px solid rgba(255,255,255,.7);box-shadow:0 18px 40px -26px rgba(28,46,120,.55)}
+html[data-look='cielo'] .tile.butter{background:linear-gradient(150deg,rgba(255,241,196,.92),rgba(255,229,154,.72))}
+html[data-look='cielo'] .tile.pink{background:linear-gradient(150deg,rgba(255,224,238,.92),rgba(255,184,215,.72))}
+html[data-look='cielo'] .tile.sage{background:linear-gradient(150deg,rgba(228,245,226,.92),rgba(190,224,190,.72))}
+html[data-look='cielo'] .tile.sky{background:linear-gradient(150deg,rgba(226,236,255,.92),rgba(178,203,255,.72))}
+html[data-look='cielo'] :is(input:not([type='range']):not([type='checkbox']):not([type='color']),select,textarea){background:rgba(255,255,255,.88);border-color:rgba(18,26,62,.2)}
+html[data-look='cielo'] :is(.chip-btn,.crud-search){background:rgba(255,255,255,.66)}
+html[data-look='cielo'] .chip-btn.on{background:var(--ink);color:#fff}
+html[data-look='cielo'] .btn.ghost:not(.light){background:rgba(255,255,255,.38)}
+html[data-look='cielo'] :is(.side,.tabs){background:rgba(20,32,84,.8);border:1px solid rgba(255,255,255,.22);color:#fff}
+html[data-look='cielo'] .tabs{background:rgba(20,32,84,.94)}
+html[data-look='cielo'] .group{color:#C9D5FF}
+html[data-look='cielo'] .item{color:#EDF1FF}
+html[data-look='cielo'] .item.active{color:var(--ink)}
+html[data-look='cielo'] .tab{color:#fff}
+html[data-look='cielo'] .tab.active{color:var(--ink)}
+html[data-look='cielo'] .hero{background:linear-gradient(150deg,rgba(24,40,108,.88),rgba(74,64,150,.82));border:1px solid rgba(255,255,255,.28)}
+html[data-look='cielo'] .scroll-bar{background:linear-gradient(90deg,#fff,var(--pink))}

@@ -3,7 +3,7 @@ import { BackupCard } from '../components/BackupCard';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { connectDrive, disconnectDrive, driveConnected } from '../lib/drive';
-import { applyMotion, loadPrefs, pullPrefs, pushPrefs, type Prefs } from '../lib/prefs';
+import { applyLook, applyMotion, loadPrefs, pullPrefs, pushPrefs, type Prefs } from '../lib/prefs';
 import { loadStyle } from '../lib/substyle';
 import { useToast } from '../lib/toast';
 
@@ -43,6 +43,7 @@ export function Settings() {
       return;
     }
     applyMotion(draft);
+    applyLook(draft);
     setSaved(draft);
     setPhase('done');
     toast('Ajustes guardados');
@@ -52,6 +53,7 @@ export function Settings() {
   function discard() {
     setDraft(saved);
     applyMotion(saved);
+    applyLook(saved);
   }
 
   return (
@@ -73,6 +75,16 @@ export function Settings() {
         <p className="muted" style={{ marginBottom: 0 }}>
           Idioma de la app: español. La versión en inglés es para el portfolio, el media kit y los correos a marcas. Cambiar el idioma de toda la app: Próximamente.
         </p>
+      </div>
+
+      <div className="card form">
+        <h2>Estilo del Centro</h2>
+        <div className="chips" role="group" aria-label="Estilo del Centro">
+          {([['cielo', 'Cielo'], ['crema', 'Crema']] as const).map(([k, l]) => (
+            <button key={k} type="button" className={`chip-btn${draft.look === k ? ' on' : ''}`} aria-pressed={draft.look === k} onClick={() => { up({ look: k }); applyLook({ ...draft, look: k }); }}>{l}</button>
+          ))}
+        </div>
+        <p className="muted" style={{ marginBottom: 0 }}>Solo cambia tu Centro. Tu portafolio público queda igual.</p>
       </div>
 
       <div className="card form">

@@ -7,9 +7,10 @@ export type Prefs = {
   fmtId: string;
   fit: 'cover' | 'contain';
   reduceMotion: boolean;
+  look: 'cielo' | 'crema';
 };
 
-export const DEFAULT_PREFS: Prefs = { name: '', lang: 'es', fmtId: 'reels', fit: 'cover', reduceMotion: false };
+export const DEFAULT_PREFS: Prefs = { name: '', lang: 'es', fmtId: 'reels', fit: 'cover', reduceMotion: false, look: 'cielo' };
 const KEY = 'dc_prefs_v1';
 
 export function loadPrefs(): Prefs {
@@ -34,6 +35,12 @@ export function applyMotion(p: Prefs) {
   document.documentElement.dataset.motion = p.reduceMotion ? 'reduced' : 'full';
 }
 
+/** Estilo del Centro. El portafolio público no lo usa. */
+export function applyLook(p: Prefs | null) {
+  if (p) document.documentElement.dataset.look = p.look;
+  else delete document.documentElement.dataset.look;
+}
+
 /** Trae los ajustes guardados en la nube (tabla `settings`) y los deja también en este dispositivo. */
 export async function pullPrefs(): Promise<Prefs | null> {
   const { data, error } = await supabase.from('settings').select('language,preferences').maybeSingle();
@@ -52,7 +59,7 @@ export async function pushPrefs(p: Prefs, sub: SubStyle): Promise<string | null>
   if (!id) return 'No hay sesión iniciada.';
   const { error } = await supabase
     .from('settings')
-    .upsert({ owner_id: id, language: p.lang, preferences: { name: p.name, fmtId: p.fmtId, fit: p.fit, reduceMotion: p.reduceMotion, sub } }, { onConflict: 'owner_id' });
+    .upsert({ owner_id: id, language: p.lang, preferences: { name: p.name, fmtId: p.fmtId, fit: p.fit, reduceMotion: p.reduceMotion, look: p.look, sub } }, { onConflict: 'owner_id' });
   if (error) return error.message;
   cachePrefs(p);
   saveStyle(sub);
