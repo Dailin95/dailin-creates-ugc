@@ -213,8 +213,8 @@ export class VideoCutout {
   }
 
   /** Devuelve un canvas W×H con solo la persona del cuadro actual, o null si no está lista. */
-  frame(v: HTMLVideoElement, W: number, H: number, x: number, y: number, w: number, h: number): HTMLCanvasElement | null {
-    if (!this.ready || !v.videoWidth) return null;
+  frame(v: HTMLVideoElement | HTMLCanvasElement, W: number, H: number, x: number, y: number, w: number, h: number): HTMLCanvasElement | null {
+    if (!this.ready || !(v instanceof HTMLVideoElement ? v.videoWidth : v.width)) return null;
     let ts = performance.now();
     if (ts <= this.last) ts = this.last + 1;
     this.last = ts;

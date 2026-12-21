@@ -1,0 +1,227 @@
+/**
+ * Crea el MP4 cuadro por cuadro en el dispositivo (WebCodecs), sin reproducir el video.
+ * No depende de que el iPhone cargue a tiempo cada clip: no quedan pantallazos negros ni se traba.
+ */
+import type { Seg } from './segments';
+import { extractAdts } from './audiotrack';
+
+export type RenderItem = { blob: Blob; url: string; name: string; segs: Seg[] };
+export type RenderInput = {
+  items: RenderItem[];
+  W: number;
+  H: number;
+  fit: 'cover' | 'contain';
+  voice: AudioBuffer | null;
+  clipVol: number;
+  /** Dibuja subtítulos y titular encima del cuadro ya colocado. */
+  overlay: (g: CanvasRenderingContext2D, frame: HTMLCanvasElement, idx: number, t: number, voiceT: number | null) => void;
+  onProgress: (p: number) => void;
+  isCancelled: () => boolean;
+};
+
+const FPS = 30;
+const RATE = 48000;
+type Source = { at: (times: number[]) => AsyncGenerator<CanvasImageSource | null, void, unknown>; close: () => void };
+
+/** Si el navegador no puede abrir el video cuadro por cuadro, se avanza un <video> a cada instante. */
+async function videoSource(it: RenderItem, W: number, H: number, fit: 'cover' | 'contain'): Promise<Source> {
+  const v = document.createElement('video');
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  const wait = (ev: string, ms: number) =>
+    new Promise<boolean>((res) => {
+      const end = (ok: boolean) => {
+        clearTimeout(timer);
+        v.removeEventListener(ev, yes);
+        res(ok);
+      };
+      const yes = () => end(true);
+      const timer = setTimeout(() => end(false), ms);
+      v.addEventListener(ev, yes);
+    });
+  const ready = wait('loadeddata', 15000);
+  v.src = it.url;
+  v.load();
+  if (!(await ready) || !v.videoWidth) throw new Error(`No pude abrir el clip ${it.name}. Quítalo del montaje o súbelo de nuevo.`);
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d')!;
+  const sc = (fit === 'cover' ? Math.max : Math.min)(W / v.videoWidth, H / v.videoHeight);
+  const w = v.videoWidth * sc;
+  const h = v.videoHeight * sc;
+  return {
+    async *at(times) {
+      for (const t of times) {
+        if (Math.abs(v.currentTime - t) > 0.001) {
+          const sought = wait('seeked', 4000);
+          v.currentTime = t;
+          await sought;
+        }
+        g.fillStyle = '#0b0b0b';
+        g.fillRect(0, 0, W, H);
+        g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h);
+        yield c;
+      }
+    },
+    close() {
+      v.removeAttribute('src');
+      v.load();
+    }
+  };
+}
+
+async function openClip(it: RenderItem, W: number, H: number, fit: 'cover' | 'contain'): Promise<Source> {
+  const mb = await import('mediabunny');
+  const input = new mb.Input({ source: new mb.BlobSource(it.blob), formats: mb.ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    if (track && (await track.canDecode())) {
+      const first = await track.getFirstTimestamp();
+      const sink = new mb.CanvasSink(track, { width: W, height: H, fit, poolSize: 2 });
+      return {
+        async *at(times) {
+          for await (const f of sink.canvasesAtTimestamps(times.map((t) => Math.max(t, first)))) yield f?.canvas ?? null;
+        },
+        close: () => input.dispose()
+      };
+    }
+  } catch { /* se intenta con el reproductor normal */ }
+  input.dispose();
+  return videoSource(it, W, H, fit);
+}
+
+async function clipAudio(ctx: OfflineAudioContext, blob: Blob): Promise<AudioBuffer | null> {
+  const buf = await blob.arrayBuffer();
+  const adts = extractAdts(buf);
+  for (const b of adts ? [adts, buf] : [buf]) {
+    try {
+      return await ctx.decodeAudioData(b);
+    } catch { /* clip sin sonido o formato que no se puede leer */ }
+  }
+  return null;
+}
+
+/** Devuelve null si se canceló. */
+export async function renderMontage(o: RenderInput): Promise<Blob | null> {
+  if (typeof VideoEncoder === 'undefined') throw new Error('Este navegador no puede crear el video. Actualiza tu iPhone o iPad e inténtalo otra vez.');
+  const mb = await import('mediabunny');
+  const cuts = o.items.flatMap((it, i) => it.segs.filter((s) => s.keep && s.end > s.start).map((s) => ({ i, start: s.start, end: s.end })));
+  const clipsDur = cuts.reduce((a, c) => a + (c.end - c.start), 0);
+  if (!cuts.length) throw new Error('No quedó ningún clip para exportar.');
+  const total = Math.max(clipsDur, o.voice?.duration ?? 0);
+  const frames = Math.max(1, Math.round(total * FPS));
+
+  const bitrate = 12_000_000;
+  if (!(await mb.canEncodeVideo('avc', { width: o.W, height: o.H, bitrate }))) throw new Error('Este dispositivo no puede crear el video en este tamaño. Elige otro tamaño arriba.');
+  if (!(await mb.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE, bitrate: 192_000 }))) {
+    const { registerAacEncoder } = await import('@mediabunny/aac-encoder');
+    registerAacEncoder();
+  }
+
+  // Sonido completo: clips (al volumen elegido) y voz.
+  const mix = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE);
+  if (o.clipVol > 0) {
+    const gain = mix.createGain();
+    gain.gain.value = o.clipVol;
+    gain.connect(mix.destination);
+    let off = 0;
+    for (let i = 0; i < o.items.length; i++) {
+      const mine = cuts.filter((c) => c.i === i);
+      const audio = mine.length ? await clipAudio(mix, o.items[i].blob) : null;
+      if (o.isCancelled()) return null;
+      for (const c of mine) {
+        if (audio && c.start < audio.duration) {
+          const n = mix.createBufferSource();
+          n.buffer = audio;
+          n.connect(gain);
+          n.start(off, c.start, c.end - c.start);
+        }
+        off += c.end - c.start;
+      }
+    }
+  }
+  if (o.voice) {
+    const n = mix.createBufferSource();
+    n.buffer = o.voice;
+    n.connect(mix.destination);
+    n.start();
+  }
+  const sound = await mix.startRendering();
+
+  const canvas = document.createElement('canvas');
+  canvas.width = o.W;
+  canvas.height = o.H;
+  const g = canvas.getContext('2d')!;
+  // Último cuadro limpio (sin textos): se repite si la voz dura más que los clips.
+  const hold = document.createElement('canvas');
+  hold.width = o.W;
+  hold.height = o.H;
+  const hg = hold.getContext('2d')!;
+  hg.fillStyle = '#0b0b0b';
+  hg.fillRect(0, 0, o.W, o.H);
+
+  const target = new mb.BufferTarget();
+  const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+  const video = new mb.CanvasSource(canvas, { codec: 'avc', bitrate });
+  const audio = new mb.AudioBufferSource({ codec: 'aac', bitrate: 192_000 });
+  output.addVideoTrack(video, { frameRate: FPS });
+  output.addAudioTrack(audio);
+
+  let n = 0;
+  let open: Source | null = null;
+  const put = async (src: CanvasImageSource | null, idx: number, t: number) => {
+    if (src) hg.drawImage(src, 0, 0, o.W, o.H);
+    g.drawImage(hold, 0, 0);
+    o.overlay(g, hold, idx, t, o.voice ? n / FPS : null);
+    await video.add(n / FPS, 1 / FPS);
+    n++;
+    if (n % 5 === 0) o.onProgress(Math.min(0.99, n / frames));
+  };
+  try {
+    await output.start();
+    const addSound = audio.add(sound).then(() => audio.close());
+    addSound.catch(() => undefined);
+    let off = 0;
+    let k = 0;
+    for (let i = 0; i < o.items.length; i++) {
+      const plan: number[] = [];
+      for (const c of cuts.filter((x) => x.i === i)) {
+        for (; k / FPS < off + (c.end - c.start) - 1e-6 && k < frames; k++) plan.push(c.start + Math.max(0, k / FPS - off));
+        off += c.end - c.start;
+      }
+      if (!plan.length) continue;
+      open = await openClip(o.items[i], o.W, o.H, o.fit);
+      let j = 0;
+      for await (const f of open.at(plan)) {
+        if (o.isCancelled()) {
+          await output.cancel();
+          return null;
+        }
+        await put(f, i, plan[j++]);
+      }
+      open.close();
+      open = null;
+    }
+    const last = cuts[cuts.length - 1];
+    while (n < frames) {
+      if (o.isCancelled()) {
+        await output.cancel();
+        return null;
+      }
+      await put(null, last.i, last.end);
+    }
+    video.close();
+    await addSound;
+    await output.finalize();
+  } catch (e) {
+    await output.cancel().catch(() => undefined);
+    throw e;
+  } finally {
+    open?.close();
+  }
+  if (!target.buffer) throw new Error('El video quedó vacío. Inténtalo otra vez.');
+  o.onProgress(1);
+  return new Blob([target.buffer], { type: 'video/mp4' });
+}
