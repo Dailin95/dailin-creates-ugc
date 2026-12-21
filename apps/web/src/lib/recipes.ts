@@ -2,6 +2,7 @@ import type { FxMode, Kind } from './motion';
 import type { SubStyle } from './substyle';
 import type { Look } from './design';
 import type { Layout } from './layouts';
+import type { Texture, Transition } from './vmotion';
 
 /**
  * Recetas por tipo de video: qué Skills de edición sigue cada una y qué aplica el Centro.
@@ -18,6 +19,9 @@ export type Recipe = {
   effect: SubStyle['effect'];
   /** Diseño del cuadro que pide su Skill principal. */
   layout: Layout;
+  /** Movimiento de la Biblioteca de Motion. */
+  transition: Transition;
+  texture: Texture;
   /** Estilo de tus referencias que le va mejor; si no hay, se queda el tuyo. */
   look?: Look;
   /** Lo que el Centro hace con esta receta. */
@@ -35,6 +39,8 @@ export const RECIPES: Recipe[] = [
     fx: 'auto',
     effect: 'destacar',
     layout: 'glass',
+    transition: 'none',
+    texture: 'none',
     does: ['Corta muletillas y tomas repetidas', 'Plano abierto y cerca, alternados, para que no se caiga la atención', 'Subtítulos con la palabra clave grande', 'Subtítulos en un panel de cristal y tu usuario arriba (Glass Edit)', 'O texto detrás de ti en «Estilo de subtítulos» (Facecammaxxing)']
   },
   {
@@ -45,7 +51,9 @@ export const RECIPES: Recipe[] = [
     fx: 'auto',
     effect: 'marker',
     layout: 'split',
-    does: ['Se acerca a donde pasa la acción en la pantalla', 'Subtítulos con marcador en cada paso', 'Pantalla dividida: la app en una tarjeta arriba y tu cara en una burbuja (Split Card)', 'Tú a pantalla completa entre pasos']
+    transition: 'push',
+    texture: 'none',
+    does: ['Se acerca a donde pasa la acción en la pantalla', 'Subtítulos con marcador en cada paso', 'Pantalla dividida: la app en una tarjeta arriba y tu cara en una burbuja (Split Card)', 'Tú a pantalla completa entre pasos, deslizando de una toma a otra']
   },
   {
     id: 'lugar',
@@ -53,10 +61,12 @@ export const RECIPES: Recipe[] = [
     hint: 'Tomas sin voz de un sitio: calles, murales, un viaje.',
     skills: ['dc-frontend-design', 'dc-theme-factory', 'dc-animate-edit'],
     fx: 'auto',
-    effect: 'fade',
+    effect: 'blur',
     layout: 'full',
+    transition: 'fade',
+    texture: 'beams',
     look: 'editorial',
-    does: ['Cada toma en su mejor parte, unos 3 segundos', 'Zoom lento y un destello corto al cambiar de toma', 'Tu guion como texto en pantalla, que aparece suave', 'Titular editorial al inicio']
+    does: ['Cada toma en su mejor parte, unos 3 segundos', 'Zoom lento, fundido con desenfoque entre tomas y rayos de luz', 'Tu guion como texto en pantalla, que aparece desde borroso', 'Titular editorial al inicio']
   },
   {
     id: 'diario',
@@ -66,8 +76,10 @@ export const RECIPES: Recipe[] = [
     fx: 'suave',
     effect: 'type',
     layout: 'journal',
+    transition: 'curtain',
+    texture: 'grain',
     look: 'scrapbook',
-    does: ['Movimiento suave, sin saltos', 'Texto que aparece palabra a palabra, como si escribieras', 'Collage de diario: cada toma en una polaroid con cinta sobre papel de libreta, con la foto anterior detrás (Split Journal)']
+    does: ['Movimiento suave, cortina entre tomas y grano de película', 'Texto que aparece palabra a palabra, como si escribieras', 'Collage de diario: cada toma en una polaroid con cinta sobre papel de libreta, con la foto anterior detrás (Split Journal)']
   },
   {
     id: 'producto',
@@ -75,10 +87,12 @@ export const RECIPES: Recipe[] = [
     hint: 'Muestras un producto o una app para una marca.',
     skills: ['dc-motion-studio', 'dc-theme-factory', 'dc-remotion'],
     fx: 'auto',
-    effect: 'pop',
+    effect: 'rise',
     layout: 'product',
+    transition: 'zoom',
+    texture: 'bokeh',
     look: 'pop',
-    does: ['Tomas cortas con acercamiento al producto', 'Subtítulos que entran con rebote', 'El producto en una tarjeta animada sobre fondo en movimiento, con la palabra clave en etiqueta (Motion Studio)']
+    does: ['Tomas cortas con acercamiento al producto', 'Subtítulos que suben palabra por palabra, zoom entre tomas y luces desenfocadas', 'El producto en una tarjeta animada sobre fondo en movimiento, con la palabra clave en etiqueta (Motion Studio)']
   },
   {
     id: 'lista',
@@ -88,7 +102,9 @@ export const RECIPES: Recipe[] = [
     fx: 'auto',
     effect: 'destacar',
     layout: 'data',
-    does: ['Un corte por punto de la lista', 'Los números salen grandes con marcador', 'Tarjeta de datos: número del paso, «de 3» y barra de avance (HyperFrames)']
+    transition: 'blinds',
+    texture: 'none',
+    does: ['Un corte por punto de la lista, con persianas entre puntos', 'Los números salen grandes con marcador', 'Tarjeta de datos: número del paso, «de 3» y barra de avance (HyperFrames)']
   }
 ];
 

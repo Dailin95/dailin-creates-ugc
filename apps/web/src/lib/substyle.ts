@@ -16,7 +16,7 @@ export type SubStyle = {
   outline: boolean;
   shadow: boolean;
   upper: boolean;
-  effect: 'none' | 'pop' | 'karaoke' | 'fade' | 'type' | 'marker' | 'destacar';
+  effect: 'none' | 'pop' | 'karaoke' | 'fade' | 'type' | 'marker' | 'destacar' | 'rise' | 'blur' | 'scramble' | 'shine' | 'wave' | 'underline';
 };
 
 export type Format = { id: string; label: string; note: string; w: number; h: number };
@@ -118,6 +118,19 @@ type Word = { t: string; x: number; w: number; i: number };
 type Line = { words: Word[]; width: number };
 
 /** Dibuja el subtítulo de un segmento sobre el canvas, con el estilo elegido. */
+const GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&*+';
+const easeOut3 = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+/** Los números cuentan desde cero al aparecer (Headline with a counter). */
+function countUp(word: string, since: number): string {
+  const m = /^(\D*?)(\d+(?:[.,]\d+)?)(\D*)$/.exec(word);
+  if (!m || since >= 0.6) return word;
+  const n = Number(m[2].replace(',', '.'));
+  if (!Number.isFinite(n) || n < 2) return word;
+  const v = n * easeOut3(since / 0.6);
+  const dec = (m[2].split(/[.,]/)[1] ?? '').length;
+  return `${m[1]}${dec ? v.toFixed(dec) : Math.round(v)}${m[3]}`;
+}
+
 export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number) {
   if (st.effect === 'destacar') return drawKeyCaption(g, st, seg, t, W, H);
   const base = Math.min(W, H);
@@ -179,8 +192,42 @@ export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg,
         g.fillRect(x0 - pad, y - lh / 2 + fs * 0.06, ln.width + pad * 2, lh - fs * 0.12);
       } else g.fillRect(0, y - lh / 2, W, lh);
     }
+    // Brillo que cruza la línea (Text shine sweep).
+    let shine: CanvasGradient | null = null;
+    if (st.effect === 'shine') {
+      const p = (((t - seg.start) * 0.9) % 1.4) - 0.2;
+      shine = g.createLinearGradient(x0, 0, x0 + Math.max(1, ln.width), 0);
+      const c = (v: number) => Math.min(1, Math.max(0, v));
+      shine.addColorStop(0, st.color);
+      shine.addColorStop(c(p - 0.12), st.color);
+      shine.addColorStop(c(p), '#ffffff');
+      shine.addColorStop(c(p + 0.12), st.color);
+      shine.addColorStop(1, st.color);
+    }
     ln.words.forEach((w) => {
       if (st.effect === 'type' && w.i > active) return;
+      // Entrada palabra por palabra (Split chars rise, Blur in, Scramble decode).
+      const lt = t - (seg.start + Math.min(w.i * 0.07, dur * 0.5));
+      const staggered = st.effect === 'rise' || st.effect === 'blur' || st.effect === 'scramble';
+      if (staggered && lt < 0) return;
+      let txt = countUp(w.t, t - seg.start);
+      let dy = 0;
+      g.save();
+      if (st.effect === 'rise') {
+        const e = easeOut3(lt / 0.35);
+        dy = (1 - e) * fs * 0.6;
+        g.globalAlpha *= e;
+      } else if (st.effect === 'blur') {
+        const e = easeOut3(lt / 0.4);
+        g.globalAlpha *= e;
+        if ('filter' in g) g.filter = `blur(${((1 - e) * fs * 0.22).toFixed(1)}px)`;
+      } else if (st.effect === 'scramble' && lt < 0.45) {
+        const done = Math.floor((txt.length * lt) / 0.45);
+        const f = Math.floor(t * 24);
+        txt = [...txt].map((ch, k) => (k < done || /\s/.test(ch) ? ch : GLYPHS[(f * 7 + k * 13 + w.i * 5) % GLYPHS.length])).join('');
+      } else if (st.effect === 'wave') {
+        dy = Math.sin(t * 5 + w.i * 0.8) * fs * 0.09;
+      }
       const x = x0 + w.x;
       g.lineJoin = 'round';
       const marked = st.effect === 'marker' && w.i === active;
@@ -200,11 +247,24 @@ export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg,
         g.shadowBlur = fs * 0.22;
         g.shadowOffsetY = fs * 0.06;
       }
-      g.fillStyle = marked ? '#111111' : st.effect === 'karaoke' && w.i <= active ? st.hl : st.color;
-      g.fillText(w.t, x, y);
+      g.fillStyle = marked ? '#111111' : st.effect === 'karaoke' && w.i <= active ? st.hl : shine ?? st.color;
+      g.fillText(txt, x, y + dy);
       g.shadowColor = 'transparent';
       g.shadowBlur = 0;
       g.shadowOffsetY = 0;
+      // Subrayado que se dibuja bajo la palabra que suena (Underline draw).
+      if (st.effect === 'underline' && w.i <= active) {
+        const wd = dur / words.length;
+        const u = w.i < active ? 1 : easeOut3((t - seg.start - w.i * wd) / Math.min(0.3, wd));
+        g.strokeStyle = st.hl === st.color ? '#FF3E8A' : st.hl;
+        g.lineWidth = fs * 0.12;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(x, y + fs * 0.62);
+        g.lineTo(x + w.w * u, y + fs * 0.62);
+        g.stroke();
+      }
+      g.restore();
     });
   });
   g.restore();

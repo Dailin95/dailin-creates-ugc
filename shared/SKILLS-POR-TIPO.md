@@ -52,6 +52,14 @@ Producto o app para una marca.
 - Diseño: Tarjetas de datos. Cada frase que empieza con «primero», «número dos», «3.» o «por último» sube el número y la barra; «de 3» sale si el título o gancho dice «3 errores».
 - Para las agentes: decir el número en el gancho («3 errores»); empezar cada punto con «primero», «segundo», «por último»; un punto por toma; cerrar con el más fuerte.
 
+## Movimiento (Biblioteca de Motion)
+Montaje también tiene transiciones entre tomas, texturas, cierre con tu usuario y efectos de texto. Cada tipo trae los suyos:
+- Hablando a cámara: corte directo (los saltos de plano ya dan ritmo).
+- Tutorial: deslizar. Lugar: fundido con desenfoque, rayos de luz y texto que aparece desde borroso.
+- Diario: cortina y grano de película. Producto: zoom hacia adentro, luces desenfocadas y texto que sube.
+- Lista: persianas entre puntos. Los números del guion cuentan desde cero al aparecer: escríbelos en cifras («3 errores»).
+Nova puede pedir otra transición o textura en el plan de edición con su nombre exacto.
+
 ## Siempre
 - `video-editing` es el flujo general (de la grabación al final).
 - Junto con esta guía aplica `shared/EDICION-Y-RETENCION.md`.

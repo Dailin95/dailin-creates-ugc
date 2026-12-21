@@ -18,6 +18,7 @@ import { deleteFile, listFiles, putFile } from '../lib/mediastore';
 import { drawWithFx, frameFx, shotAt, type FxMode, type Kind } from '../lib/motion';
 import { dropRetakes, loudness, snapToSound, trimBroll } from '../lib/cleancut';
 import { LAYOUTS, decorate, isStep, keepsPerson, listTotal, newMem, placeFrame, stepLabel, type Layout, type Mem } from '../lib/layouts';
+import { OUTRO, TEXTURES, TRANSITIONS, newMotionMem, outro, texture, transition, type MotionMem, type Texture, type Transition } from '../lib/vmotion';
 import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../lib/recipes';
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
 
@@ -115,12 +116,28 @@ export function Montage() {
   layoutRef.current = layout;
   const viewMem = useRef<Mem>(newMem());
   const renderMem = useRef<Mem>(newMem());
+  // Movimiento de la Biblioteca de Motion: transición entre tomas, textura y cierre con tu usuario.
+  const [trans, setTrans] = useState<Transition>('none');
+  const [tex, setTex] = useState<Texture>('none');
+  const [withOutro, setWithOutro] = useState(false);
+  const transRef = useRef(trans);
+  transRef.current = trans;
+  const texRef = useRef(tex);
+  texRef.current = tex;
+  const outroRef = useRef(withOutro);
+  outroRef.current = withOutro;
+  const viewMotion = useRef<MotionMem>(newMotionMem());
+  const totalRef = useRef(0);
+  const renderMotion = useRef<MotionMem>(newMotionMem());
   /** Aplica la receta a lo que ya está en pantalla: efectos, subtítulos y estilo (sin cambiar tu estilo guardado). */
   function applyRecipe(r: Recipe) {
     setVtype(r.id);
     setFx(r.fx);
     setLayout(r.layout);
+    setTrans(r.transition);
+    setTex(r.texture);
     viewMem.current = newMem();
+    viewMotion.current = newMotionMem();
     setStyle((st) => {
       return { ...st, ...(r.look ? pickLookStyle(captionForLook(withLook(brandRef.current, r.look))) : {}), effect: r.effect };
     });
@@ -396,7 +413,11 @@ export function Montage() {
         setVtype(r.id);
         setFx(r.fx);
         setLayout(r.layout);
+        setTrans(r.transition);
+        setTex(r.texture);
+        setWithOutro(true);
         viewMem.current = newMem();
+        viewMotion.current = newMotionMem();
         list.forEach((it, i) => {
           it.segs = res.segs[i];
         });
@@ -415,6 +436,7 @@ export function Montage() {
   }
 
   const total = items.reduce((a, it) => a + keptOf(it).reduce((x, s) => x + (s.end - s.start), 0), 0);
+  totalRef.current = total;
 
   // --- reproducción en secuencia (usa solo refs) ---
   function run(v: HTMLVideoElement) {
@@ -603,7 +625,18 @@ export function Montage() {
 
   const kindOf = (it: Item): Kind => (it.asset.clip_type === 'pantalla' ? 'screen' : it.asset.transcript && it.segs.some((s) => s.keep && s.text.trim()) ? 'talk' : 'broll');
   const shotOf = (i: number, t: number) => shotAt(itemsRef.current.map((it) => ({ segs: it.segs, kind: kindOf(it) })), i, t);
-  const fxAt = (i: number, t: number, W: number, H: number) => frameFx(shotOf(i, t), fxRef.current, W, H);
+  const fxAt = (i: number, t: number, W: number, H: number) => {
+    const f = frameFx(shotOf(i, t), fxRef.current, W, H);
+    // Con una transición elegida, el destello entre tomas sobra.
+    return transRef.current === 'none' ? f : { ...f, flash: 0 };
+  };
+  /** Cuadro completo: diseño, transición desde la toma anterior y textura. */
+  function placeAll(g: CanvasRenderingContext2D, src: CanvasImageSource, rect: { x: number; y: number; w: number; h: number }, i: number, t: number, W: number, H: number, render: boolean) {
+    const c = ctxAt(i, t, W, H, render ? renderMem.current : viewMem.current);
+    placeFrame(g, src, rect, fxAt(i, t, W, H), c);
+    transition(g, render ? renderMotion.current : viewMotion.current, c.shot, transRef.current, W, H);
+    texture(g, texRef.current, c.now, W, H, brandRef.current);
+  }
   const ctxAt = (i: number, t: number, W: number, H: number, mem: Mem) => ({ layout: layoutRef.current, shot: shotOf(i, t), W, H, brand: brandRef.current, mem, now: montageTime(itemsRef.current, i, t) });
   /** Paso de la lista que va sonando: cuenta las frases que empiezan con «primero», «número dos», «3.»… */
   function stepAt(i: number, t: number) {
@@ -643,6 +676,7 @@ export function Montage() {
       if (headLookRef.current === 'look') drawLookHeadline(g, headlineRef.current, ht, W, H, brandRef.current);
       else drawHeadline(g, headlineRef.current, ht, W, H);
     }
+    if (outroRef.current && totalRef.current > OUTRO + 1) outro(g, totalRef.current - montageTime(itemsRef.current, i, t), W, H, brandRef.current);
   }
 
   function draw() {
@@ -668,7 +702,6 @@ export function Montage() {
     const vr = { x: (W - w) / 2, y: (H - h) / 2, w, h };
     const f = fxAt(idx.current, v.currentTime, W, H);
     const behind = styleRef.current.layer === 'behind' && keepsPerson(layoutRef.current);
-    const c0 = ctxAt(idx.current, v.currentTime, W, H, viewMem.current);
     if (behind) {
       // El recorte de la persona se hace sobre el cuadro ya con zoom, para que coincida.
       const cl = clean.current;
@@ -679,9 +712,9 @@ export function Montage() {
       const cg = cl.getContext('2d')!;
       cg.fillStyle = '#0b0b0b';
       cg.fillRect(0, 0, W, H);
-      placeFrame(cg, v, vr, { ...f, flash: 0 }, c0);
+      placeAll(cg, v, vr, idx.current, v.currentTime, W, H, false);
       g.drawImage(cl, 0, 0);
-    } else placeFrame(g, v, vr, f, c0);
+    } else placeAll(g, v, vr, idx.current, v.currentTime, W, H, false);
     drawn.current = true;
     overlay(g, behind ? clean.current : v, behind ? { x: 0, y: 0, w: W, h: H } : vr, idx.current, v.currentTime, voiceTime(), W, H);
   }
@@ -734,6 +767,7 @@ export function Montage() {
     const { w: W, h: H } = fmt;
     setProg(0);
     renderMem.current = newMem();
+    renderMotion.current = newMotionMem();
     const blob = await renderMontage({
       items: itemsRef.current.map((it) => ({ blob: it.blob, url: it.url, name: it.asset.filename ?? '', segs: it.segs })),
       W,
@@ -742,7 +776,7 @@ export function Montage() {
       voice: voiceRef.current?.buffer ?? null,
       clipVol,
       overlay: (g, frame, i, t, vt) => overlay(g, frame, { x: 0, y: 0, w: W, h: H }, i, t, vt, W, H),
-      place: (g, src, i, t) => placeFrame(g, src, { x: 0, y: 0, w: W, h: H }, fxAt(i, t, W, H), ctxAt(i, t, W, H, renderMem.current)),
+      place: (g, src, i, t) => placeAll(g, src, { x: 0, y: 0, w: W, h: H }, i, t, W, H, true),
       onProgress: (p) => setProg(Math.round(p * 100)),
       isCancelled: () => cancelled.current
     });
@@ -1205,6 +1239,23 @@ export function Montage() {
                 {LAYOUTS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
               </select>
             </label>
+            <label>
+              Transición entre tomas
+              <select value={trans} onChange={(e) => { setTrans(e.target.value as Transition); viewMotion.current = newMotionMem(); }}>
+                {TRANSITIONS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+              </select>
+            </label>
+            <label>
+              Textura
+              <select value={tex} onChange={(e) => setTex(e.target.value as Texture)}>
+                {TEXTURES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+              </select>
+            </label>
+            <label className="row" style={{ alignItems: 'center', gap: 10 }}>
+              <input type="checkbox" checked={withOutro} onChange={(e) => setWithOutro(e.target.checked)} style={{ width: 24, height: 24 }} />
+              Cierre con tu usuario (últimos {OUTRO} s)
+            </label>
+            <p className="muted">Transiciones, texturas, efectos de texto y cierre sacados de tu Biblioteca de Motion.</p>
             {!keepsPerson(layout) && style.layer === 'behind' && <p className="muted">Con este diseño el texto va delante de ti.</p>}
             <label>
               Efecto de los subtítulos
@@ -1216,6 +1267,12 @@ export function Montage() {
                 <option value="fade">Aparece suave</option>
                 <option value="type">Máquina (palabra a palabra)</option>
                 <option value="marker">Marcador (resalta la palabra)</option>
+                <option value="rise">Suben palabra por palabra</option>
+                <option value="blur">Aparecen desde borroso</option>
+                <option value="scramble">Letras que se descifran</option>
+                <option value="shine">Brillo que cruza el texto</option>
+                <option value="wave">Ola suave</option>
+                <option value="underline">Subrayado que se dibuja</option>
               </select>
             </label>
             <div className="row">
