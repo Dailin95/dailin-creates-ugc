@@ -132,6 +132,17 @@ export const textToPackages = (t: string): Pack[] =>
 export const handle = (s: string | undefined): string =>
   (s ?? '').trim().replace(/^https?:\/\/(www\.)?(instagram|tiktok)\.com\/@?/i, '').replace(/^@/, '').replace(/\/.*$/, '');
 
+/** Descripción que marca una pieza como hecha con IA (el portafolio la muestra traducida). */
+export const AI_TAG = 'Concepto con IA';
+type Titled = { title: string; media_kind: 'video' | 'image' | null };
+/** Las fotos se titulan «Colección — toma». Sin guion largo, la foto queda suelta. */
+export const collectionOf = (i: Titled): string => (i.media_kind === 'image' && i.title.includes(' — ') ? i.title.split(' — ')[0].trim() : '');
+export const shotOf = (i: Titled): string => (collectionOf(i) ? i.title.split(' — ').slice(1).join(' — ').trim() : i.title);
+export const titleOf = (collection: string, shot: string): string => {
+  const s = shot.replace(/\s+—\s+/g, ' - ').trim() || 'Foto';
+  return collection ? `${collection} — ${s}` : s;
+};
+
 /** Foto de «Sobre mí»: la subida desde el editor o la incluida en el sitio. */
 export const aboutPhotoUrl = (path: string): string => (path ? mediaUrl(path) : `${import.meta.env.BASE_URL}sobre-mi.jpg`);
 
