@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { connectDrive, driveConnected, ensureProjectFolder, trashDriveFile, uploadFile } from '../lib/drive';
+import { connectDrive, driveConnected, ensureProjectFolder, restoreDrive, trashDriveFile, uploadFile } from '../lib/drive';
 import { autoName, fmtDur, fmtSize, readMeta } from '../lib/clipmeta';
 import { CLIP_TYPES, clipType } from '../lib/cliptype';
 import { toSrt, transcribeDriveClip, type Transcript } from '../lib/transcribe';
@@ -32,6 +32,9 @@ export function Library() {
   const [connected, setConnected] = useState(driveConnected());
   const [jobs, setJobs] = useState<Job[]>([]);
   const [error, setError] = useState('');
+  const [upError, setUpError] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [failed, setFailed] = useState<File[]>([]);
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
@@ -51,6 +54,8 @@ export function Library() {
 
   useEffect(() => {
     void load();
+    // Al abrir la app, Drive se reconecta unos instantes después: sin esto seguía pidiendo «Conectar Drive».
+    void restoreDrive().then((ok) => ok && setConnected(true));
   }, [load]);
 
   const projects = Array.from(new Set((clips ?? []).map((c) => c.project_name).filter((p): p is string => Boolean(p))));
@@ -65,15 +70,24 @@ export function Library() {
     }
   }
 
-  async function onFiles(list: FileList | null) {
-    if (!list || list.length === 0) return;
-    const name = project.trim();
-    if (!name) {
-      setError('Escribe primero el nombre del proyecto (por ejemplo: microfono).');
-      return;
+  async function onFiles(list: File[]) {
+    if (list.length === 0 || uploading) return;
+    // Sin nombre también se suben: nunca se pierde lo que ya elegiste.
+    const name = project.trim() || `Clips del ${new Date().toLocaleDateString('es', { day: 'numeric', month: 'short' })}`;
+    setProject(name);
+    setUpError('');
+    setFailed([]);
+    setUploading(true);
+    try {
+      await send(list, name);
+    } finally {
+      setUploading(false);
     }
-    setError('');
-    const files = Array.from(list).sort((a, b) => a.lastModified - b.lastModified);
+  }
+
+  async function send(list: File[], name: string) {
+    const files = [...list].sort((a, b) => a.lastModified - b.lastModified);
+    const lost: File[] = [];
     setJobs(files.map((f) => ({ name: f.name, state: 'pending', progress: 0 })));
     const set = (i: number, patch: Partial<Job>) => setJobs((js) => js.map((j, k) => (k === i ? { ...j, ...patch } : j)));
 
@@ -83,7 +97,8 @@ export function Library() {
       setConnected(true);
       folderId = await ensureProjectFolder(name);
     } catch (e) {
-      setError((e as Error).message);
+      setUpError((e as Error).message);
+      setFailed(files);
       setJobs([]);
       return;
     }
@@ -111,14 +126,18 @@ export function Library() {
           thumbnail: meta.thumb,
           project_name: name,
           title: finalName,
+          notes: `Archivo original: ${f.name}`,
           shot_at: new Date(f.lastModified || Date.now()).toISOString()
         });
         if (e) throw new Error(e.message);
         set(i, { state: 'done', progress: 1, message: finalName });
       } catch (e) {
+        lost.push(f);
         set(i, { state: 'error', message: (e as Error).message });
       }
     }
+    setFailed(lost);
+    if (lost.length) setUpError(`${lost.length === 1 ? 'Un clip no subió' : `${lost.length} clips no subieron`}. Revisa tu internet y toca «Reintentar».`);
     await load();
   }
 
@@ -207,24 +226,26 @@ export function Library() {
         {connected && (
           <>
             <label>
-              Proyecto
-              <input list="proyectos" value={project} onChange={(e) => setProject(e.target.value)} placeholder="ej. microfono" />
+              Nombre del video (opcional)
+              <input list="proyectos" value={project} onChange={(e) => setProject(e.target.value)} placeholder="Ejemplo: Wynwood" disabled={uploading} />
               <datalist id="proyectos">
                 {projects.map((p) => (
                   <option key={p} value={p} />
                 ))}
               </datalist>
             </label>
-            <label className="btn pink" style={{ cursor: 'pointer', width: '100%' }}>
-              Elegir videos o fotos
+            <label className="btn pink" style={{ cursor: 'pointer', width: '100%', opacity: uploading ? 0.6 : 1 }}>
+              {uploading ? 'Subiendo…' : 'Elegir videos o fotos'}
               <input
                 type="file"
                 accept="video/*,image/*"
                 multiple
+                disabled={uploading}
                 style={{ display: 'none' }}
                 onChange={(e) => {
-                  void onFiles(e.target.files);
+                  const picked = Array.from(e.target.files ?? []);
                   e.target.value = '';
+                  void onFiles(picked);
                 }}
               />
             </label>
@@ -235,8 +256,12 @@ export function Library() {
                 <option value="english">English</option>
               </select>
             </label>
-            <p className="muted">Mantén esta pantalla abierta mientras sube. Los videos pesados van directo a Drive, no a la app.</p>
+            <p className="muted">Al elegirlos, el iPhone puede tardar en prepararlos. Mantén esta pantalla abierta hasta ver ✓ en cada uno.</p>
           </>
+        )}
+        {upError && <div className="error" role="alert" style={{ marginTop: 12 }}>{upError}</div>}
+        {failed.length > 0 && !uploading && (
+          <button type="button" className="btn dark" onClick={() => void onFiles(failed)}>Reintentar ({failed.length})</button>
         )}
         {jobs.length > 0 && (
           <div className="list" style={{ marginTop: 12 }}>
