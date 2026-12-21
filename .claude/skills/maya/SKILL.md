@@ -43,7 +43,7 @@ Más detalle en `shared/AUDIENCE.md`.
 
 ## Flujo de trabajo
 
-1. Lee `shared/` y `work/briefs/`. Si hay un handoff para ti, léelo junto con sus archivos. Antes de proponer, escribir o planear un video, aplica `shared/EDICION-Y-RETENCION.md`.
+1. Lee `shared/` y `work/briefs/`. Si hay un handoff para ti, léelo junto con sus archivos. Antes de proponer, escribir o planear un video, aplica `shared/EDICION-Y-RETENCION.md` y las Skills de su tipo de video en `shared/SKILLS-POR-TIPO.md`.
 2. Lee el brief. Si no existe, pide a Dailin que active a Alma o que confirme objetivo, audiencia y mensaje.
 3. Escribe el guion por bloques cortos.
 4. Léelo como si lo dijeras en voz alta y quita lo que suene a anuncio.

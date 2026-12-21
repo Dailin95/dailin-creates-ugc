@@ -17,6 +17,7 @@ import { decodeVoice, loadVoice, removeVoice, startMic, storeVoice, storeVoiceTe
 import { deleteFile, listFiles, putFile } from '../lib/mediastore';
 import { drawWithFx, frameFx, shotAt, type FxMode, type Kind } from '../lib/motion';
 import { dropRetakes, loudness, snapToSound, trimBroll } from '../lib/cleancut';
+import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../lib/recipes';
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
 
 type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null; clip_type?: string | null };
@@ -59,6 +60,8 @@ function probeDuration(url: string): Promise<number> {
     v.src = url;
   });
 }
+
+const pickLookStyle = (b: SubStyle): Partial<SubStyle> => ({ font: b.font, color: b.color, hl: b.hl, bgMode: b.bgMode, bgColor: b.bgColor, bgOp: b.bgOp, outline: b.outline, shadow: b.shadow });
 
 export function Montage() {
   const [assets, setAssets] = useState<Asset[] | null>(null);
@@ -103,6 +106,20 @@ export function Montage() {
     setHeadLook('look');
   }
   const [report, setReport] = useState<Check[]>([]);
+  // Tipo de video: decide qué Skills sigue «Editar por mí» (ver lib/recipes.ts).
+  const [vtype, setVtype] = useState<VideoType | null>(null);
+  /** Aplica la receta a lo que ya está en pantalla: efectos, subtítulos y estilo (sin cambiar tu estilo guardado). */
+  function applyRecipe(r: Recipe) {
+    setVtype(r.id);
+    setFx(r.fx);
+    setStyle((st) => {
+      return { ...st, ...(r.look ? pickLookStyle(captionForLook(withLook(brandRef.current, r.look))) : {}), effect: r.effect };
+    });
+    if (r.look) {
+      setBrandState((b) => withLook(b, r.look as Look));
+      setHeadLook('look');
+    }
+  }
 
   // Dos reproductores: mientras uno suena, el otro ya tiene listo el clip que sigue.
   const vids = useRef<(HTMLVideoElement | null)[]>([null, null]);
@@ -357,7 +374,16 @@ export function Montage() {
         res.checks.push({ ok: true, text: 'Efectos de pantalla según cada toma y subtítulos que destacan la palabra clave' });
         if (lines.length) res.checks.push({ ok: true, text: `Puse ${li} frases del guion de «${piece?.title}» sobre las tomas sin voz` });
         if (piece?.cover_text || piece?.hook) res.headline = (piece.cover_text || piece.hook || '').trim();
-        setFx('auto');
+        const r = recipeOf(vtype ?? detectType(list.map(kindOf), list.map((it) => it.asset.clip_type), `${piece?.title ?? ''} ${lines.join(' ')} ${project}`));
+        res.checks.push({ ok: true, text: `Tipo de video: ${r.label}. Seguí ${r.skills.join(', ')}` });
+        if (r.look) {
+          res.style = { ...res.style, ...pickLookStyle(captionForLook(withLook(brandRef.current, r.look))) };
+          setBrandState((b) => withLook(b, r.look as Look));
+          setHeadLook('look');
+        }
+        res.style = { ...res.style, effect: r.effect };
+        setVtype(r.id);
+        setFx(r.fx);
         list.forEach((it, i) => {
           it.segs = res.segs[i];
         });
@@ -1026,6 +1052,27 @@ export function Montage() {
               <p className="muted">Todo se puede cambiar abajo antes de exportar.</p>
             </div>
           )}
+
+          {items.length > 0 && (() => {
+            const cur = recipeOf(vtype ?? detectType(items.map(kindOf), items.map((it) => it.asset.clip_type), `${linked?.title ?? ''} ${project}`));
+            return (
+              <div className="card form">
+                <p style={{ margin: 0, fontWeight: 700 }}>Tipo de video</p>
+                <div className="actions" style={{ flexWrap: 'wrap' }}>
+                  {RECIPES.map((r) => (
+                    <button key={r.id} className={cur.id === r.id ? 'btn dark small' : 'btn ghost small'} disabled={exporting} onClick={() => applyRecipe(r)}>
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="muted" style={{ margin: 0 }}>{vtype ? cur.hint : `Lo detecté por tus tomas: ${cur.hint.toLowerCase()}`} Sigue las Skills {cur.skills.join(', ')}.</p>
+                <ul className="muted" style={{ margin: 0, paddingLeft: 18 }}>
+                  {cur.does.map((d) => <li key={d}>{d}</li>)}
+                  {cur.soon && <li>Próximamente: {cur.soon}</li>}
+                </ul>
+              </div>
+            );
+          })()}
 
           <div className="card form">
             <label>

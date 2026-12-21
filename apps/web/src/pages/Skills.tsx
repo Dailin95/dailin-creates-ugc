@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { SKILL_GROUPS, groupOf } from '../lib/skillGroups';
+import { RECIPES, recipesForSkill } from '../lib/recipes';
 
 type Skill = { id: string; slug: string; name: string; description: string | null; content_md: string; category: string };
 
@@ -84,6 +85,17 @@ export function Skills() {
           <div className="skeleton" />
         </>
       )}
+      <details className="card">
+        <summary style={{ fontWeight: 700 }}>Qué Skills usa cada tipo de video</summary>
+        <p className="muted">En Montaje eliges el tipo de video (o lo detecto por tus tomas) y «Editar por mí» sigue estas Skills. Tus agentes usan la misma lista al planear y escribir.</p>
+        {RECIPES.map((r) => (
+          <div key={r.id} style={{ marginTop: 12 }}>
+            <b>{r.label}</b> <span className="muted">· {r.hint}</span>
+            <p style={{ margin: '4px 0' }}>{r.skills.join(' · ')}</p>
+            <p className="muted" style={{ margin: 0 }}>En el Centro: {r.does.join('; ')}.{r.soon ? ` Próximamente: ${r.soon}.` : ''}</p>
+          </div>
+        ))}
+      </details>
       {skills && (
         <div className="actions" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
           <input style={{ flex: '1 1 220px', margin: 0 }} placeholder="Buscar una skill…" aria-label="Buscar una skill" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -106,6 +118,7 @@ export function Skills() {
                 <span style={{ fontWeight: 700 }}>{s.name}</span>
               </summary>
               {s.description && <p className="muted">{s.description}</p>}
+              {recipesForSkill(s.slug).length > 0 && <p style={{ margin: '0 0 8px' }}>Para: {recipesForSkill(s.slug).map((r) => r.label).join(', ')}</p>}
               <button className="btn ghost small" onClick={() => void copy(s.content_md)}>
                 Copiar instrucciones
               </button>
