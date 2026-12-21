@@ -20,7 +20,7 @@ jobs:
     outputs:
       web: ${{ steps.d.outputs.web }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: d
         run: echo "web=$([ -f apps/web/package.json ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     if: needs.detect.outputs.web == 'true'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
