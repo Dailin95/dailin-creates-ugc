@@ -39,6 +39,13 @@
 .pfx-filter button.on{background:var(--g);color:#F9F7F2;border-color:var(--g)}
 .pfx-empty{margin-top:22px;padding:30px;text-align:center;opacity:.7;border:1.5px dashed var(--pl);border-radius:24px;background:rgba(255,255,255,.5)}
 .pfx-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-top:26px}
+.pfx-col{margin-top:40px}
+.pfx-col-h h3{font-size:clamp(28px,4.4vw,42px);font-weight:400}
+.pfx-col-h p{margin:6px 0 0;font-size:14px;opacity:.75}
+.pfx-row{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;margin:16px calc(-1*clamp(18px,4vw,40px)) 0;padding:0 clamp(18px,4vw,40px) 12px;scroll-padding-left:clamp(18px,4vw,40px)}
+.pfx-shot{flex:none;width:min(66vw,280px);aspect-ratio:4/5;padding:0;border:0;border-radius:22px;overflow:hidden;background:var(--sand);scroll-snap-align:start;cursor:zoom-in}
+.pfx-shot img{width:100%;height:100%;object-fit:cover;display:block}
+.pfx-shot:focus-visible,.pfx-row:focus-visible{outline:3px solid var(--g);outline-offset:2px}
 .pfx-work{background:#fff;border:1px solid var(--pl);border-radius:26px;overflow:hidden}
 .pfx-media{position:relative;aspect-ratio:9/16;background:#161616;display:block;width:100%;border:0;padding:0}
 .pfx-media video,.pfx-media img{width:100%;height:100%;object-fit:cover;display:block}

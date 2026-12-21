@@ -25,10 +25,12 @@ type Item = {
   media_kind: 'video' | 'image' | null;
 };
 
+/** Descripción que marca una pieza como concepto hecho con IA (se muestra traducida). */
+const AI_TAG = 'Concepto con IA';
 type Lang = 'es' | 'en';
 const L = {
-  es: { soon1: 'Muy', soon2: 'pronto.', soonP: 'Este portafolio se está preparando.', prev: 'Vista previa', pub: 'publicado', unpub: 'aún NO publicado', back: '← Volver al editor', work: 'Trabajo', services: 'Servicios', process: 'Proceso', about: 'Sobre mí', talk: 'Hablemos', kickerDefault: 'UGC y dirección creativa', see: 'Mira mi trabajo', note1: 'UGC', note2: 'que', note3: 'conecta', chip2: 'Contenido', chip3: 'Storytelling', portrait: 'Retrato de', specs: 'Especialidades', editK: 'La edición creativa', editS: 'Distintos productos. Infinitas posibilidades creativas.', editH1: 'Hecha para', editH2: 'conectar.', libK: 'Biblioteca', libS: 'Videos y fotos reales, hechos por mí.', libH1: 'Historias', libH2: 'en movimiento.', all: 'Todo', videos: 'Videos', photos: 'Fotos', emptyPub: 'Pronto publicaré mis primeras muestras.', enlarge: 'Ampliar', createK: 'Lo que creo', createH1: 'Hecho para', createH2: 'el momento.', servK: 'Servicios y paquetes', servH1: 'Creemos', servH2: 'juntos.', quote: 'Pedir cotización', quoteSubj: 'Cotización', procK: 'Mi proceso', procH1: 'De la idea', procH2: 'a la entrega.', faq: 'Preguntas frecuentes', hi: 'Hola, soy', collabK: 'Colaboraciones', collabH1: 'Tu próxima idea.', collabH2: 'Mi toque creativo.', collabP: '¿Tienes un brief o una idea? Me encantaría escucharla.', preferMail: '¿Prefieres correo?', copy: 'Copiar', copied: 'Copiado', footRole: 'Creadora independiente', top: 'Volver arriba', enter: 'Entrar', close: 'Cerrar' },
-  en: { soon1: 'Coming', soon2: 'soon.', soonP: 'This portfolio is being prepared.', prev: 'Preview', pub: 'published', unpub: 'NOT published yet', back: '← Back to editor', work: 'Work', services: 'Services', process: 'Process', about: 'About', talk: "Let's talk", kickerDefault: 'UGC & creative direction', see: 'Explore my work', note1: 'UGC', note2: 'that', note3: 'connects', chip2: 'Content Creation', chip3: 'Brand Storytelling', portrait: 'Portrait of', specs: 'Specialties', editK: 'Creative edit', editS: 'Different products. Endless creative possibilities.', editH1: 'Made to', editH2: 'connect.', libK: 'Library', libS: 'Real videos and photos, made by me.', libH1: 'Stories', libH2: 'in motion.', all: 'All', videos: 'Videos', photos: 'Photos', emptyPub: 'My first samples are coming soon.', enlarge: 'Enlarge', createK: 'What I create', createH1: 'Made for', createH2: 'the moment.', servK: 'Services & packages', servH1: "Let's create", servH2: 'together.', quote: 'Request a quote', quoteSubj: 'Quote', procK: 'My process', procH1: 'From idea', procH2: 'to delivery.', faq: 'FAQ', hi: "Hi, I'm", collabK: 'Collaborations', collabH1: 'Your next idea.', collabH2: 'My creative touch.', collabP: 'Have a brief or an idea? I’d love to hear it.', preferMail: 'Prefer email?', copy: 'Copy', copied: 'Copied', footRole: 'Independent creator', top: 'Back to top', enter: 'Log in', close: 'Close' }
+  es: { soon1: 'Muy', soon2: 'pronto.', soonP: 'Este portafolio se está preparando.', prev: 'Vista previa', pub: 'publicado', unpub: 'aún NO publicado', back: '← Volver al editor', work: 'Trabajo', services: 'Servicios', process: 'Proceso', about: 'Sobre mí', talk: 'Hablemos', kickerDefault: 'UGC y dirección creativa', see: 'Mira mi trabajo', note1: 'UGC', note2: 'que', note3: 'conecta', chip2: 'Contenido', chip3: 'Storytelling', portrait: 'Retrato de', specs: 'Especialidades', editK: 'La edición creativa', editS: 'Distintos productos. Infinitas posibilidades creativas.', editH1: 'Hecha para', editH2: 'conectar.', libK: 'Biblioteca', ai: 'Concepto creado con IA', libS: 'Conceptos creativos dirigidos por mí.', libH1: 'Historias', libH2: 'en movimiento.', all: 'Todo', videos: 'Videos', photos: 'Fotos', emptyPub: 'Pronto publicaré mis primeras muestras.', enlarge: 'Ampliar', createK: 'Lo que creo', createH1: 'Hecho para', createH2: 'el momento.', servK: 'Servicios y paquetes', servH1: 'Creemos', servH2: 'juntos.', quote: 'Pedir cotización', quoteSubj: 'Cotización', procK: 'Mi proceso', procH1: 'De la idea', procH2: 'a la entrega.', faq: 'Preguntas frecuentes', hi: 'Hola, soy', collabK: 'Colaboraciones', collabH1: 'Tu próxima idea.', collabH2: 'Mi toque creativo.', collabP: '¿Tienes un brief o una idea? Me encantaría escucharla.', preferMail: '¿Prefieres correo?', copy: 'Copiar', copied: 'Copiado', footRole: 'Creadora independiente', top: 'Volver arriba', enter: 'Entrar', close: 'Cerrar' },
+  en: { soon1: 'Coming', soon2: 'soon.', soonP: 'This portfolio is being prepared.', prev: 'Preview', pub: 'published', unpub: 'NOT published yet', back: '← Back to editor', work: 'Work', services: 'Services', process: 'Process', about: 'About', talk: "Let's talk", kickerDefault: 'UGC & creative direction', see: 'Explore my work', note1: 'UGC', note2: 'that', note3: 'connects', chip2: 'Content Creation', chip3: 'Brand Storytelling', portrait: 'Portrait of', specs: 'Specialties', editK: 'Creative edit', editS: 'Different products. Endless creative possibilities.', editH1: 'Made to', editH2: 'connect.', libK: 'Library', ai: 'AI-created concept', libS: 'Creative concepts directed by me.', libH1: 'Stories', libH2: 'in motion.', all: 'All', videos: 'Videos', photos: 'Photos', emptyPub: 'My first samples are coming soon.', enlarge: 'Enlarge', createK: 'What I create', createH1: 'Made for', createH2: 'the moment.', servK: 'Services & packages', servH1: "Let's create", servH2: 'together.', quote: 'Request a quote', quoteSubj: 'Quote', procK: 'My process', procH1: 'From idea', procH2: 'to delivery.', faq: 'FAQ', hi: "Hi, I'm", collabK: 'Collaborations', collabH1: 'Your next idea.', collabH2: 'My creative touch.', collabP: 'Have a brief or an idea? I’d love to hear it.', preferMail: 'Prefer email?', copy: 'Copy', copied: 'Copied', footRole: 'Independent creator', top: 'Back to top', enter: 'Log in', close: 'Close' }
 } as const;
 
 function startLang(q: string | null): Lang {
@@ -138,6 +140,10 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const hasVideo = items.some((i) => i.media_kind === 'video');
   const hasImage = items.some((i) => i.media_kind === 'image');
   const shown = items.filter((i) => (cat === 'Todo' || i.category === cat) && (kind === 'all' || i.media_kind === kind));
+  // Una foto titulada «Colección — toma» se agrupa con las demás de su colección.
+  const colName = (i: Item) => (i.media_kind === 'image' && i.media_path && i.title.includes(' — ') ? i.title.split(' — ')[0].trim() : '');
+  const groups = Array.from(new Set(shown.map(colName).filter(Boolean))).map((n) => ({ name: n, items: shown.filter((i) => colName(i) === n) }));
+  const singles = shown.filter((i) => !colName(i));
   const ig = handle(settings?.socials?.instagram);
   const tt = handle(settings?.socials?.tiktok);
   const email = settings?.contact_email ?? '';
@@ -291,8 +297,9 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         {ready && items.length === 0 && (
           <div className="pfx-empty">{preview ? 'Aquí irán tus muestras. Súbelas en Portafolio, sección Muestras.' : t.emptyPub}</div>
         )}
+        {singles.length > 0 && (
         <div className="pfx-grid">
-          {shown.map((it) => (
+          {singles.map((it) => (
             <Reveal key={it.id}>
               <article className="pfx-work">
                 {it.media_path && it.media_kind === 'video' && (
@@ -306,12 +313,28 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
                 <div className="cap">
                   <b>{it.title}</b>
                   {(it.brand_name || it.category) && <span>{[it.brand_name, it.category].filter(Boolean).join(' · ')}</span>}
-                  {it.description && <p>{it.description}</p>}
+                  {it.description && <p>{it.description === AI_TAG ? t.ai : it.description}</p>}
                 </div>
               </article>
             </Reveal>
           ))}
         </div>
+        )}
+        {groups.map((g) => (
+          <Reveal key={g.name} className="pfx-col">
+            <div className="pfx-col-h">
+              <h3>{g.name}</h3>
+              <p>{[g.items[0].category, g.items.every((i) => i.description === AI_TAG) ? t.ai : ''].filter(Boolean).join(' · ')}</p>
+            </div>
+            <div className="pfx-row" tabIndex={0} role="group" aria-label={g.name}>
+              {g.items.map((it) => (
+                <button key={it.id} className="pfx-shot" onClick={() => setBox(mediaUrl(it.media_path as string))} aria-label={`${t.enlarge} ${it.title}`}>
+                  <img src={mediaUrl(it.media_path as string)} alt={it.title} loading="lazy" />
+                </button>
+              ))}
+            </div>
+          </Reveal>
+        ))}
       </section>
 
       {(c.formats.length > 0 || preview) && (
