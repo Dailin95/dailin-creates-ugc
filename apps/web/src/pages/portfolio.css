@@ -22,12 +22,13 @@
 .pfx-sec{max-width:1120px;margin:0 auto;padding:clamp(54px,9vw,96px) clamp(18px,4vw,40px) 0}
 .pfx-head h2{font-size:clamp(40px,8vw,80px);line-height:.98}
 .pfx-sub{margin:14px 0 0;opacity:.72;font-size:17px;max-width:560px}
-.pfx-spec{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-top:30px}
-.pfx-spec-card{display:flex;flex-direction:column;justify-content:space-between;min-height:220px;padding:22px;border-radius:26px;background:var(--sand);border:1px solid var(--pl);transition:transform .25s ease,background .25s ease}
-.pfx-spec-card:hover{transform:translateY(-4px);background:#fff}
-.pfx-spec-card em{font-family:Fraunces,Georgia,serif;font-size:44px;color:var(--g);font-style:italic}
-.pfx-spec-card strong{font-family:Fraunces,Georgia,serif;font-weight:400;font-size:26px;letter-spacing:-.02em}
-.pfx-marquee{margin-top:clamp(54px,9vw,96px);background:var(--g);color:#F9F7F2;overflow:hidden;padding:18px 0}
+.pfx-picks{padding-top:clamp(38px,6vw,64px)}
+.pfx-picks .pfx-head h2{font-size:clamp(30px,5vw,48px)}
+.pfx-pick-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:640px;margin-top:18px}
+.pfx-pick img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:18px;background:var(--sand)}
+.pfx-pick strong{display:block;margin-top:8px;font-size:14px;line-height:1.25}
+.pfx-pick:focus-visible{outline:3px solid var(--g);outline-offset:4px;border-radius:18px}
+.pfx-marquee{margin-top:clamp(34px,5vw,56px);background:var(--g);color:#F9F7F2;overflow:hidden;padding:18px 0}
 .pfx-marquee>div{display:flex;width:max-content;animation:pfxm 30s linear infinite}
 .pfx-marquee span{display:flex}
 .pfx-marquee i{font-size:clamp(24px,4vw,40px);color:#F9F7F2;padding:0 20px;white-space:nowrap}
