@@ -2,65 +2,16 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import { aboutPhotoUrl, mediaUrl } from '../lib/portfolio';
+import { AI_TAG, aboutPhotoUrl, mediaUrl, titleOf } from '../lib/portfolio';
+import { Muestras, type Into, type Item } from './Muestras';
 import { EMPTY_FORM, formToRow, rowToForm, sig, type DraftForm, type SettingsRow } from '../lib/draft';
 import './portfolio.css';
-
-type Item = {
-  id: string;
-  title: string;
-  description: string | null;
-  brand_name: string | null;
-  category: string | null;
-  media_path: string | null;
-  media_kind: 'video' | 'image' | null;
-  sort_order: number;
-  is_published: boolean;
-};
 
 const MAX_MB = 50;
 const COLS = 'id,title,description,brand_name,category,media_path,media_kind,sort_order,is_published';
 
 type Form = DraftForm;
 const EMPTY: Form = EMPTY_FORM;
-
-function ItemRow({ it, first, last, onChange, onMove, onDelete }: { it: Item; first: boolean; last: boolean; onChange: (id: string, p: Partial<Item>) => void; onMove: (id: string, d: -1 | 1) => void; onDelete: (it: Item) => void }) {
-  const [t, setT] = useState(it.title);
-  const [b, setB] = useState(it.brand_name ?? '');
-  const [c, setC] = useState(it.category ?? '');
-  const [d, setD] = useState(it.description ?? '');
-  const flush = () => {
-    const p: Partial<Item> = {};
-    if (t.trim() && t.trim() !== it.title) p.title = t.trim();
-    if (b.trim() !== (it.brand_name ?? '')) p.brand_name = b.trim() || null;
-    if (c.trim() !== (it.category ?? '')) p.category = c.trim() || null;
-    if (d.trim() !== (it.description ?? '')) p.description = d.trim() || null;
-    if (Object.keys(p).length) onChange(it.id, p);
-  };
-  const src = it.media_path ? mediaUrl(it.media_path) : '';
-  return (
-    <div className="card pa-item">
-      <div className="pa-thumb">
-        {src && it.media_kind === 'video' && <video src={`${src}#t=0.1`} muted playsInline preload="metadata" />}
-        {src && it.media_kind === 'image' && <img src={src} alt="" />}
-      </div>
-      <div className="form">
-        <input value={t} onChange={(e) => setT(e.target.value)} onBlur={flush} placeholder="Título" aria-label="Título" />
-        <input value={b} onChange={(e) => setB(e.target.value)} onBlur={flush} placeholder="Marca (solo si fue colaboración real)" aria-label="Marca" />
-        <input value={c} onChange={(e) => setC(e.target.value)} onBlur={flush} placeholder="Categoría (ej. Perfumes)" aria-label="Categoría" />
-        <textarea rows={2} value={d} onChange={(e) => setD(e.target.value)} onBlur={flush} placeholder="Descripción corta" aria-label="Descripción" />
-        <div className="pa-actions">
-          <label>
-            <input type="checkbox" checked={it.is_published} onChange={(e) => onChange(it.id, { is_published: e.target.checked })} /> Publicado
-          </label>
-          <button type="button" className="btn ghost small" disabled={first} onClick={() => onMove(it.id, -1)} aria-label="Subir">↑</button>
-          <button type="button" className="btn ghost small" disabled={last} onClick={() => onMove(it.id, 1)} aria-label="Bajar">↓</button>
-          <button type="button" className="btn ghost small" onClick={() => onDelete(it)}>Borrar</button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export function PortfolioAdmin() {
   const toast = useToast();
@@ -273,9 +224,7 @@ export function PortfolioAdmin() {
     toast('Foto subida. Quedó en tu borrador; publica para que se vea.');
   }
 
-  async function upload(e: ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = '';
+  async function upload(files: File[], into: Into | null) {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return toast('Sesión vencida. Entra de nuevo.', 'error');
     let order = (items?.reduce((m, x) => Math.max(m, x.sort_order), -1) ?? -1) + 1;
@@ -298,7 +247,8 @@ export function PortfolioAdmin() {
         continue;
       }
       const title = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Sin título';
-      const ins = await supabase.from('portfolio_items').insert({ title, media_path: path, media_kind: kind, sort_order: order++, is_published: false });
+      const extra = into && kind === 'image' ? { title: titleOf(into.collection, title), category: into.category, description: into.ai ? AI_TAG : null } : { title };
+      const ins = await supabase.from('portfolio_items').insert({ ...extra, media_path: path, media_kind: kind, sort_order: order++, is_published: false });
       if (ins.error) {
         await supabase.storage.from('portfolio').remove([path]);
         toast('No se pudo guardar la pieza', 'error');
@@ -306,7 +256,7 @@ export function PortfolioAdmin() {
     }
     setUp(null);
     await loadItems();
-    toast('Listo. Ponle título y márcala "Publicado".');
+    toast('Listo. Quedó oculta: tócala y márcala para que se vea.');
   }
 
   async function change(id: string, p: Partial<Item>) {
@@ -318,16 +268,21 @@ export function PortfolioAdmin() {
     }
   }
 
-  async function move(id: string, d: -1 | 1) {
-    if (!items) return;
-    const i = items.findIndex((x) => x.id === id);
-    const j = i + d;
-    if (i < 0 || j < 0 || j >= items.length) return;
-    const next = [...items];
-    [next[i], next[j]] = [next[j], next[i]];
+  async function changeMany(cs: { id: string; p: Partial<Item> }[]) {
+    const by = new Map(cs.map((c) => [c.id, c.p]));
+    setItems((xs) => xs && xs.map((x) => ({ ...x, ...by.get(x.id) })));
+    const res = await Promise.all(cs.map((c) => supabase.from('portfolio_items').update(c.p).eq('id', c.id)));
+    if (res.some((r) => r.error)) {
+      toast('No se pudo guardar todo', 'error');
+      void loadItems();
+    }
+  }
+
+  async function reorder(next: Item[]) {
+    const old = new Map((items ?? []).map((x) => [x.id, x.sort_order]));
     const re = next.map((x, k) => ({ ...x, sort_order: k }));
     setItems(re);
-    const res = await Promise.all(re.map((x) => supabase.from('portfolio_items').update({ sort_order: x.sort_order }).eq('id', x.id)));
+    const res = await Promise.all(re.filter((x) => old.get(x.id) !== x.sort_order).map((x) => supabase.from('portfolio_items').update({ sort_order: x.sort_order }).eq('id', x.id)));
     if (res.some((r) => r.error)) {
       toast('No se pudo reordenar', 'error');
       void loadItems();
@@ -338,7 +293,7 @@ export function PortfolioAdmin() {
     if (!window.confirm(`¿Borrar "${it.title}" y su archivo? No se puede deshacer.`)) return;
     const { error } = await supabase.from('portfolio_items').delete().eq('id', it.id);
     if (error) return toast('No se pudo borrar', 'error');
-    if (it.media_path) await supabase.storage.from('portfolio').remove([it.media_path]);
+    if (it.media_path && !it.media_path.startsWith('site/')) await supabase.storage.from('portfolio').remove([it.media_path]);
     setItems((xs) => xs && xs.filter((x) => x.id !== it.id));
     toast('Borrado');
   }
@@ -368,21 +323,9 @@ export function PortfolioAdmin() {
         <a className="btn ghost small" href="/" target="_blank" rel="noreferrer">Ver página pública</a>
       </div>
 
-      <h2 className="ov-h">Muestras</h2>
-      <p className="muted">Sube videos o fotos tuyos (máx. {MAX_MB} MB cada uno). Aparecen en la página solo cuando marcas "Publicado".</p>
-      <div className="pa-bar">
-        <label className={`btn pink${up ? ' busy' : ''}`}>
-          {up ? `Subiendo ${up}…` : 'Subir video o foto'}
-          <input type="file" accept="video/*,image/*" multiple hidden disabled={!!up} onChange={(e) => void upload(e)} />
-        </label>
-      </div>
-      <div className="pa-grid">
-        {items === null && <div className="skeleton" />}
-        {items?.length === 0 && <p className="muted">Aún no hay muestras. Sube solo trabajo real tuyo.</p>}
-        {items?.map((it, i) => (
-          <ItemRow key={it.id} it={it} first={i === 0} last={i === items.length - 1} onChange={(id, p) => void change(id, p)} onMove={(id, d) => void move(id, d)} onDelete={(x) => void del(x)} />
-        ))}
-      </div>
+      <h2 className="ov-h">Colecciones y videos</h2>
+      <p className="muted">Toca una colección para ver sus fotos y toca una foto para editarla. Máx. {MAX_MB} MB por archivo.</p>
+      {items === null ? <div className="skeleton" /> : <Muestras items={items} uploading={up} onUpload={(fs, into) => void upload(fs, into)} onChange={(id, p) => void change(id, p)} onMany={(cs) => void changeMany(cs)} onOrder={(n) => void reorder(n)} onDelete={(x) => void del(x)} />}
 
       <form className="card form" onSubmit={(e) => e.preventDefault()} style={{ marginTop: 22 }}>
         <h2>Textos de la página</h2>

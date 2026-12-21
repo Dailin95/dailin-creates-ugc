@@ -1,0 +1,21 @@
+/* Botón «Atrás» del Centro */
+.back-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 18px 0 12px;margin:0 0 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.92);color:var(--ink2);font:inherit;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.back-btn:focus-visible,.mm-tile:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (max-width:743px){
+  .back-btn{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;z-index:50;margin:0}
+  .has-back .content{padding-top:calc(env(safe-area-inset-top,0px) + 70px)}
+}
+@media (min-width:744px){
+  .back-btn{position:relative;z-index:2;margin:20px 0 -14px 18px}
+  .shell.collapsed .back-btn{margin-left:68px;margin-top:10px}
+}
+/* Menú «Más»: un grupo a la vez, sin tener que bajar */
+.mm-find{width:100%;min-height:48px;margin:14px 0 12px;border-radius:999px;border:1.5px solid var(--line);padding:0 18px;font:inherit;font-size:16px}
+.mm-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.mm-tabs .chip-btn{padding:0 14px}
+.mm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (min-width:744px){.mm-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+.mm-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:92px;padding:10px 6px;border-radius:20px;border:1px solid rgba(255,255,255,.75);background:rgba(255,255,255,.62);color:var(--ink);text-align:center;font-size:12.5px;line-height:1.2;font-weight:600;overflow-wrap:anywhere}
+.mm-tile svg{width:24px;height:24px}
+.mm-tile.soon{opacity:.55}
+.mm-out{margin-top:22px}

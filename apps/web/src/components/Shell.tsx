@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { MODULES } from '../lib/modules';
 import { applyLook, applyMotion, loadPrefs, pullPrefs } from '../lib/prefs';
+import { usePlace } from '../lib/place';
 import { ToastProvider } from '../lib/toast';
 import { Palette } from './Palette';
 import { Icon } from './Icon';
@@ -10,6 +11,7 @@ import '../motion.css';
 import '../wide.css';
 import '../sky.css';
 import './collapse.css';
+import './phone.css';
 
 type Glide = { x: number; y: number; w: number; h: number; show: boolean; ready: boolean };
 
@@ -75,6 +77,9 @@ function useReveal(rootRef: RefObject<HTMLElement | null>, key: string) {
 export function Shell() {
   const groups = Array.from(new Set(MODULES.map((m) => m.group)));
   const { pathname } = useLocation();
+  const goBack = usePlace();
+  // La vista previa del portafolio ya trae su enlace para volver.
+  const showBack = pathname !== '/centro' && !pathname.endsWith('/portafolio/vista');
   const side = useRef<HTMLElement>(null);
   const tabs = useRef<HTMLElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -155,7 +160,7 @@ export function Shell() {
           </svg>
         </button>
       )}
-      <div className={`shell${collapsed ? ' collapsed' : ''}`}>
+      <div className={`shell${collapsed ? ' collapsed' : ''}${showBack ? ' has-back' : ''}`}>
         <nav className={`side${gSide.show ? ' has-glide' : ''}`} aria-label="Navegación" ref={side}>
           <span className={`glide${gSide.ready ? ' ready' : ''}`} style={glideStyle(gSide)} aria-hidden="true" />
           <button type="button" className="side-toggle" onClick={toggleSide} aria-label="Ocultar menú">
@@ -192,6 +197,14 @@ export function Shell() {
           ))}
         </nav>
         <main className="main">
+          {showBack && (
+            <button type="button" className="back-btn" onClick={goBack}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 6l-6 6 6 6" />
+              </svg>
+              Atrás
+            </button>
+          )}
           <div className="content page" key={`${pathname}:${rev}`} ref={content}>
             <Outlet />
           </div>
@@ -212,7 +225,7 @@ export function Shell() {
           </NavLink>
           <NavLink to="/centro/mas" className="tab">
             <Icon d="M5 12h.01M12 12h.01M19 12h.01" />
-            Más
+            Menú
           </NavLink>
         </nav>
       </div>

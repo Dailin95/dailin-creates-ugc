@@ -1,28 +1,70 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MODULES } from '../lib/modules';
+import { MODULES, type Module } from '../lib/modules';
 import { useAuth } from '../lib/auth';
 import { Icon } from '../components/Icon';
 
+const GROUPS = Array.from(new Set(MODULES.map((m) => m.group)));
+const KEY = 'dc-menu-group';
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+function Tile({ m }: { m: Module }) {
+  // El detalle entre paréntesis solo hace falta en el menú lateral.
+  const label = m.label.replace(/\s*\(.*\)$/, '');
+  return m.to ? (
+    <Link to={m.to} className="mm-tile">
+      <Icon d={m.icon} />
+      {label}
+    </Link>
+  ) : (
+    <span className="mm-tile soon" aria-disabled="true">
+      <Icon d={m.icon} />
+      {label}
+      <small>Pronto</small>
+    </span>
+  );
+}
+
 export function More() {
   const { signOut } = useAuth();
+  const [q, setQ] = useState('');
+  const [group, setGroupRaw] = useState(() => {
+    try {
+      const g = sessionStorage.getItem(KEY);
+      return g && GROUPS.includes(g) ? g : 'Crear';
+    } catch {
+      return 'Crear';
+    }
+  });
+  const setGroup = (g: string) => {
+    setQ('');
+    setGroupRaw(g);
+    try {
+      sessionStorage.setItem(KEY, g);
+    } catch {
+      /* sin almacenamiento */
+    }
+  };
+  const t = norm(q.trim());
+  const list = t ? MODULES.filter((m) => norm(`${m.label} ${m.group}`).includes(t)) : MODULES.filter((m) => m.group === group);
   return (
     <>
-      <h1 className="h1">Más</h1>
-      <p className="lead">Los módulos marcados como "Pronto" aún no están construidos.</p>
-      <div className="list">
-        {MODULES.map((m) =>
-          m.to ? (
-            <Link key={m.label} to={m.to} className="row">
-              <Icon d={m.icon} /> {m.label}
-            </Link>
-          ) : (
-            <div key={m.label} className="row soon" aria-disabled="true">
-              <Icon d={m.icon} /> {m.label} <small>Pronto</small>
-            </div>
-          )
-        )}
+      <h1 className="h1">Menú</h1>
+      <input className="mm-find" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar pantalla" aria-label="Buscar pantalla" />
+      <div className="mm-tabs">
+        {GROUPS.map((g) => (
+          <button key={g} type="button" className={`chip-btn${!t && g === group ? ' on' : ''}`} aria-pressed={!t && g === group} onClick={() => setGroup(g)}>
+            {g}
+          </button>
+        ))}
       </div>
-      <button className="btn dark" onClick={() => void signOut()}>
+      <div className="mm-grid">
+        {list.map((m) => (
+          <Tile key={m.label} m={m} />
+        ))}
+      </div>
+      {list.length === 0 && <p className="muted">Nada coincide.</p>}
+      <button className="btn ghost small mm-out" onClick={() => void signOut()}>
         Cerrar sesión
       </button>
     </>
