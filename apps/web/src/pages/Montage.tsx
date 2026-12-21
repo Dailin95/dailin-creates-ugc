@@ -19,6 +19,7 @@ import { drawWithFx, frameFx, shotAt, type FxMode, type Kind } from '../lib/moti
 import { dropRetakes, loudness, snapToSound, trimBroll } from '../lib/cleancut';
 import { LAYOUTS, decorate, isStep, keepsPerson, listTotal, newMem, placeFrame, stepLabel, type Layout, type Mem } from '../lib/layouts';
 import { OUTRO, TEXTURES, TRANSITIONS, newMotionMem, outro, texture, transition, type MotionMem, type Texture, type Transition } from '../lib/vmotion';
+import { bestMoment, clock, speakSecs, voiceTimeline, type Moment, type VoLine } from '../lib/bestshots';
 import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../lib/recipes';
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
 
@@ -108,6 +109,8 @@ export function Montage() {
     setHeadLook('look');
   }
   const [report, setReport] = useState<Check[]>([]);
+  // Guion para la voz en off cuando el video es casi todo tomas sin voz (null = no hace falta).
+  const [vo, setVo] = useState<VoLine[] | null>(null);
   // Tipo de video: decide qué Skills sigue «Editar por mí» (ver lib/recipes.ts).
   const [vtype, setVtype] = useState<VideoType | null>(null);
   // Diseño del cuadro (pantalla dividida, cristal, diario, producto, datos).
@@ -362,6 +365,13 @@ export function Montage() {
       const saved = auto ? null : (old?.timeline as Saved | undefined);
       if (saved?.headline) setHeadline(saved.headline);
       let skipped = 0;
+      // Para «Editar por mí»: cuánto debe durar cada toma sin voz para que quepa el guion de la voz.
+      const lines0 = auto ? scriptLines(pieceFor(project, pieces)) : [];
+      const nBroll = ids.filter((id) => !byId(id)?.transcript).length;
+      const voTotal = lines0.reduce((a, l) => a + speakSecs(l) + 0.25, 0.4);
+      const shotLen = nBroll && lines0.length ? Math.min(3.5, Math.max(1.8, voTotal / nBroll)) : 2.8;
+      const moments: { i: number; m: Moment; name: string }[] = [];
+      if (auto) setVo(null);
       for (let n = 0; n < ids.length; n++) {
         const a = byId(ids[n]);
         if (!a?.drive_file_id) {
@@ -382,9 +392,30 @@ export function Montage() {
         // Sin voz no hay frases que cortar: entra completo, o su mejor parte si es «Editar por mí».
         if (!segs.length) {
           const d = a.duration_seconds ?? (await probeDuration(url));
-          segs = auto ? trimBroll(d) : wholeClip(d);
+          if (auto) {
+            setStatus(`Buscando el mejor momento del clip ${n + 1} de ${ids.length}…`);
+            const m = await bestMoment({ blob, url, name: a.filename ?? '' }, d, shotLen).catch(() => null);
+            segs = m ? [{ start: m.start, end: m.end, text: '', keep: true }] : trimBroll(d);
+            if (m) moments.push({ i: list.length, m, name: a.filename ?? `clip ${n + 1}` });
+          } else segs = wholeClip(d);
         }
         list.push({ asset: a.duration_seconds ? a : { ...a, duration_seconds: await probeDuration(url) }, blob, url, segs });
+      }
+      // Se quitan las tomas borrosas, oscuras o movidas, y las que sobran para el guion (siempre quedan 3).
+      const dropped: string[] = [];
+      if (auto && moments.length > 3) {
+        const byQ = [...moments].sort((x, y) => x.m.quality - y.m.quality);
+        let left = moments.length;
+        let len = moments.reduce((a, x) => a + (x.m.end - x.m.start), 0);
+        for (const x of byQ) {
+          if (left <= 3) break;
+          const tooMuch = lines0.length > 0 && len - (x.m.end - x.m.start) >= voTotal + 1;
+          if (x.m.quality >= 0.3 && !tooMuch) continue;
+          list[x.i].segs = list[x.i].segs.map((sg) => ({ ...sg, keep: false }));
+          dropped.push(`${x.name} (${x.m.why})`);
+          left--;
+          len -= x.m.end - x.m.start;
+        }
       }
       if (auto && list.length) {
         // Tomas sin voz: llevan las frases del guion de su pieza como texto en pantalla.
@@ -392,11 +423,14 @@ export function Montage() {
         const lines = scriptLines(piece);
         let li = 0;
         if (lines.length) for (const it of list) if (!it.asset.transcript) it.segs = it.segs.map((s) => (s.keep && !s.text && li < lines.length ? { ...s, text: lines[li++] } : s));
+        if (moments.length) setVo(nBroll / Math.max(1, list.length) >= 0.5 ? voiceTimeline(lines0) : null);
         const res = autoEdit({ segs: list.map((it) => it.segs), durations: list.map((it) => it.asset.duration_seconds), fmt: FORMATS[0], skipped, base: captionForLook(brandRef.current) });
         const retakes = dropRetakes(res.segs);
         const kept = res.segs.flat().filter((s) => s.keep);
         const shots = kept.filter((s, k) => k === 0 || Math.abs(kept[k - 1].end - s.start) > 0.02).length;
         const len = kept.reduce((x, s) => x + s.end - s.start, 0);
+        if (moments.length) res.checks.push({ ok: true, text: `Elegí el mejor momento de ${moments.length} tomas sin voz: la parte más nítida, con mejor luz y sin temblor` });
+        if (dropped.length) res.checks.push({ ok: true, text: `Dejé fuera ${dropped.length} tomas: ${dropped.slice(0, 4).join('; ')}${dropped.length > 4 ? '…' : ''}. Puedes volver a marcarlas abajo` });
         res.checks.push({ ok: true, text: retakes ? `Quité ${retakes} tomas repetidas (dejé la última)` : 'Cortes ajustados al sonido, sin aire al inicio ni al final' });
         res.checks.push({ ok: len / Math.max(1, shots) <= 4, text: `Una toma nueva cada ${(len / Math.max(1, shots)).toFixed(1)} s${len / Math.max(1, shots) > 4 ? ': agrega más tomas para que no se caiga la atención' : ''}` });
         res.checks.push({ ok: true, text: 'Efectos de pantalla según cada toma y subtítulos que destacan la palabra clave' });
@@ -750,6 +784,12 @@ export function Montage() {
     return () => cancelAnimationFrame(id);
   }, [items]);
 
+  async function askVo() {
+    const shots = items.filter((it) => !it.asset.transcript && it.segs.some((sg) => sg.keep)).map((it) => it.asset.filename).filter(Boolean);
+    const { error: e } = await supabase.from('agent_packages').insert({ title: `Guion de voz para «${project}»: ${shots.length} tomas, unos ${Math.round(total)} s`.slice(0, 200), status: 'requested' });
+    toast(e ? 'No se pudo pedir' : 'Pedido. Maya lo escribe en el próximo turno del equipo.', e ? 'error' : 'ok');
+  }
+
   async function saveDefaults() {
     const err = await pushPrefs({ ...loadPrefs(), fmtId, fit }, style);
     setMsg(err ? 'No se pudo guardar.' : 'Guardado: se usará siempre que abras Montaje.');
@@ -1057,6 +1097,33 @@ export function Montage() {
               </button>
             </div>
           </div>
+
+          {vo && (
+            <div className="card form">
+              <h2>Guion para tu voz</h2>
+              {vo.length ? (
+                <>
+                  <p className="muted">Este video es casi todo tomas sin voz. Lee esto con «Grabar mi voz»: cada frase cae sobre su toma y salen los subtítulos solos.</p>
+                  <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6 }}>
+                    {vo.map((l, k) => (
+                      <li key={k}>
+                        <small className="muted">{clock(l.from)}–{clock(l.to)}</small> {l.text}
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="actions" style={{ flexWrap: 'wrap' }}>
+                    <button className="btn pink small" disabled={exporting || recVoice} onClick={() => void recordVoice()}>Grabar mi voz con este guion</button>
+                    <button className="btn ghost small" onClick={() => void copy(vo.map((l) => l.text).join('\n'))}>Copiar guion</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="muted">Este video es casi todo tomas sin voz y su pieza no tiene guion. Pídeselo a Maya: lo escribe con las tomas que elegí y lo ves en Tu equipo.</p>
+                  <button className="btn dark small" onClick={() => void askVo()}>Pedir guion de voz al equipo</button>
+                </>
+              )}
+            </div>
+          )}
 
           <div className="card form">
             <h2>Tu voz encima</h2>

@@ -133,7 +133,7 @@ export function autoEdit(input: { segs: Seg[][]; durations: (number | null)[]; f
     const cut = Math.max(0, orig - total);
     checks.push({ ok: true, text: `Quité ${Math.round(cut)} s de silencios y partes sin voz` });
   }
-  if (silent) checks.push({ ok: true, text: `${silent} clip(s) sin voz entran completos` });
+  if (silent) checks.push({ ok: true, text: `${silent} clip(s) sin voz van con su mejor parte` });
   if (phrases) checks.push({ ok: true, text: fillers ? `Quité ${fillers} muletillas sueltas` : 'No encontré muletillas sueltas' });
   checks.push({
     ok: true,

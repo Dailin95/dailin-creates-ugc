@@ -74,7 +74,7 @@ async function videoSource(it: RenderItem, W: number, H: number, fit: 'cover' | 
   };
 }
 
-async function openClip(it: RenderItem, W: number, H: number, fit: 'cover' | 'contain'): Promise<Source> {
+export async function openClip(it: RenderItem, W: number, H: number, fit: 'cover' | 'contain'): Promise<Source> {
   const mb = await import('mediabunny');
   const input = new mb.Input({ source: new mb.BlobSource(it.blob), formats: mb.ALL_FORMATS });
   try {
