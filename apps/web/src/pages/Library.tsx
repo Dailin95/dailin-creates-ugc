@@ -5,6 +5,7 @@ import { folderName, confirmPick, connectDrive, driveConnected, driveInfo, drive
 import { autoName, fmtDur, fmtSize, readMeta } from '../lib/clipmeta';
 import { CLIP_TYPES, clipType } from '../lib/cliptype';
 import { useToast } from '../lib/toast';
+import { extraCopies, findDuplicate, missingNumbers, originalName } from '../lib/dupes';
 import { renameProject } from '../lib/projectLink';
 import './library.css';
 import { toSrt, transcribeDriveClip, type Transcript } from '../lib/transcribe';
@@ -143,8 +144,9 @@ export function Library() {
           set(i, { state: 'error', message: f ? 'no es un video ni una foto' : 'no se pudo abrir' });
           continue;
         }
-        if (known.has(f.id)) {
-          set(i, { state: 'done', message: 'ya estaba en la Biblioteca' });
+        const same = findDuplicate(clips ?? [], f.name, f.size ? Number(f.size) : null);
+        if (known.has(f.id) || same) {
+          set(i, { state: 'done', message: same ? `ya estaba en «${same.project_name ?? NONE}»` : 'ya estaba en la Biblioteca' });
           continue;
         }
         set(i, { state: 'working', progress: 0.5 });
@@ -211,9 +213,10 @@ export function Library() {
       const f = files[i];
       set(i, { state: 'working', progress: 0 });
       // Si ese mismo archivo ya está en el proyecto, no se sube dos veces.
-      const dup = (clips ?? []).find((c) => c.project_name === name && c.size_bytes === f.size && (c.notes ?? '').includes(f.name));
+      // Mismo nombre y mismo tamaño en cualquier proyecto: ya está, no se sube otra vez.
+      const dup = findDuplicate(clips ?? [], f.name, f.size);
       if (dup) {
-        set(i, { state: 'done', progress: 1, message: `Ya estaba: ${dup.filename ?? f.name}` });
+        set(i, { state: 'done', progress: 1, message: `Ya estaba en «${dup.project_name ?? NONE}», no lo subí otra vez` });
         continue;
       }
       try {
@@ -273,6 +276,16 @@ export function Library() {
     } catch {
       toast('No se pudo cambiar el nombre.', 'error');
     }
+  }
+
+  /** Guarda aparte las copias repetidas del proyecto (deja una de cada una). No borra nada de Drive. */
+  async function dropCopies(name: string) {
+    const extra = extraCopies((clips ?? []).filter((c) => (c.project_name ?? NONE) === name && !c.archived_at));
+    if (!extra.length) return;
+    const { error: e } = await supabase.from('media_assets').update({ archived_at: new Date().toISOString() }).in('id', extra.map((c) => c.id));
+    if (e) return toast('No se pudo guardar. Prueba otra vez.', 'error');
+    toast(`Quité ${extra.length} ${extra.length === 1 ? 'copia repetida' : 'copias repetidas'}. Quedan en Archivados por si acaso.`);
+    await load();
   }
 
   async function archive(name: string, on: boolean) {
@@ -453,10 +466,19 @@ export function Library() {
                   <div className="actions" style={{ marginTop: 12 }}>
                     {videos > 0 && g !== NONE && <Link className="btn pink small" to={`/centro/montaje?p=${encodeURIComponent(g)}`}>Llevar a Montaje</Link>}
                     {g !== NONE && <button type="button" className="btn ghost small" onClick={() => addTo(g)}>Sumar videos</button>}
+                    {extraCopies(list).length > 0 && <button type="button" className="btn pink small" onClick={() => void dropCopies(g)}>Quitar {extraCopies(list).length} repetidos</button>}
                     <button type="button" className="btn ghost small" onClick={() => void rename(g)}>Cambiar nombre</button>
                     <button type="button" className="btn ghost small" onClick={() => void archive(g, true)}>Archivar</button>
                   </div>
                 )}
+                {view === 'proyecto' && (() => {
+                  const gaps = missingNumbers(list.map((x) => originalName(x).toUpperCase()));
+                  return gaps.length > 0 ? (
+                    <p className="muted" style={{ margin: '10px 0 0' }}>
+                      Faltan en la serie de tu cámara: <b>{gaps.join(', ')}</b>. Si son videos de este proyecto, súbelos con «Sumar videos». Pueden ser fotos o tomas que borraste.
+                    </p>
+                  ) : null;
+                })()}
                 <div className="lib-grid">
                   {list.map((x) => (
                     <button key={x.id} type="button" className={`lib-clip${x.id === sel ? ' on' : ''}`} aria-pressed={x.id === sel} aria-label={x.filename ?? 'clip'} onClick={() => setSel(x.id === sel ? null : x.id)}>
