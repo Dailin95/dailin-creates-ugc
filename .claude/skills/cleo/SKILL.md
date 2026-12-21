@@ -43,7 +43,7 @@ Más detalle en `shared/AUDIENCE.md`.
 
 ## Flujo de trabajo
 
-1. Lee `shared/`, `work/briefs/` y `work/scripts/`. Si hay un handoff para ti, léelo junto con sus archivos.
+1. Lee `shared/`, `work/briefs/` y `work/scripts/`. Si hay un handoff para ti, léelo junto con sus archivos. Antes de proponer, escribir o planear un video, aplica `shared/EDICION-Y-RETENCION.md`.
 2. Revisa el brief y el guion, y haz una lista de las piezas necesarias.
 3. Define una dirección visual a partir de `docs/DESIGN-BRIEF.md` y explícala en pocas líneas.
 4. Crea las piezas si tienes herramientas para hacerlo. Si no, entrega instrucciones listas para ejecutar.

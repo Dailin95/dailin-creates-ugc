@@ -118,7 +118,8 @@ export function autoEdit(input: { segs: Seg[][]; durations: (number | null)[]; f
   // Estilo: el tuyo (Mi estilo) si viene; si no, karaoke. Siempre dentro de la zona segura de Reels/TikTok.
   const base = input.base ?? PRESETS.find((p) => p.name === 'Karaoke')?.style ?? PRESETS[0].style;
   const reels = input.fmt.h / input.fmt.w > 1.5;
-  let style = base;
+  // Subtítulos que destacan la palabra clave de cada frase (grandes, de pocas palabras a la vez).
+  let style: SubStyle = { ...base, effect: 'destacar', size: Math.max(base.size, 6), upper: false };
   let moved = false;
   if (reels && (style.y < 14 || style.y > 76)) {
     style = { ...style, y: Math.min(76, Math.max(14, style.y)) };

@@ -300,10 +300,22 @@ export type DriveInfo = {
   webViewLink?: string;
   createdTime?: string;
   thumbnailLink?: string;
+  parents?: string[];
   videoMediaMetadata?: { width?: number; height?: number; durationMillis?: string };
   imageMediaMetadata?: { width?: number; height?: number };
 };
-export const driveInfo = (id: string) => api<DriveInfo>(`https://www.googleapis.com/drive/v3/files/${id}?fields=id,name,mimeType,size,webViewLink,createdTime,thumbnailLink,videoMediaMetadata(width,height,durationMillis),imageMediaMetadata(width,height)`);
+export const driveInfo = (id: string) => api<DriveInfo>(`https://www.googleapis.com/drive/v3/files/${id}?fields=id,name,mimeType,size,webViewLink,createdTime,thumbnailLink,parents,videoMediaMetadata(width,height,durationMillis),imageMediaMetadata(width,height)`);
+
+/** Nombre de la carpeta de Drive (para nombrar el proyecto igual). Null si no se puede leer. */
+export async function folderName(id?: string): Promise<string | null> {
+  if (!id) return null;
+  try {
+    const f = await api<{ name?: string }>(`https://www.googleapis.com/drive/v3/files/${id}?fields=name`);
+    return f.name?.trim() || null;
+  } catch {
+    return null;
+  }
+}
 
 /** Miniatura pequeña de Drive. Si Google no la da, el clip queda sin miniatura y funciona igual. */
 export async function driveThumb(link?: string): Promise<string | null> {

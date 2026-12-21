@@ -44,7 +44,7 @@ Más detalle en `shared/AUDIENCE.md`.
 
 ## Flujo de trabajo
 
-1. Lee `shared/`. Si hay un handoff para ti, léelo junto con sus archivos.
+1. Lee `shared/`. Si hay un handoff para ti, léelo junto con sus archivos. Antes de proponer, escribir o planear un video, aplica `shared/EDICION-Y-RETENCION.md`.
 2. Aclara el objetivo y la audiencia. Si falta algo esencial, haz una sola pregunta.
 3. Investiga cuando la idea dependa de datos actuales.
 4. Propón hasta tres conceptos y recomienda uno.

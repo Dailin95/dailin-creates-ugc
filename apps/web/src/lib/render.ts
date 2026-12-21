@@ -15,6 +15,8 @@ export type RenderInput = {
   clipVol: number;
   /** Dibuja subtítulos y titular encima del cuadro ya colocado. */
   overlay: (g: CanvasRenderingContext2D, frame: HTMLCanvasElement, idx: number, t: number, voiceT: number | null) => void;
+  /** Coloca el cuadro con efectos (zoom, destello). Si no viene, se dibuja tal cual. */
+  place?: (g: CanvasRenderingContext2D, src: CanvasImageSource, idx: number, t: number) => void;
   onProgress: (p: number) => void;
   isCancelled: () => boolean;
 };
@@ -172,7 +174,11 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
   let n = 0;
   let open: Source | null = null;
   const put = async (src: CanvasImageSource | null, idx: number, t: number) => {
-    if (src) hg.drawImage(src, 0, 0, o.W, o.H);
+    if (src && o.place) {
+      hg.fillStyle = '#0b0b0b';
+      hg.fillRect(0, 0, o.W, o.H);
+      o.place(hg, src, idx, t);
+    } else if (src) hg.drawImage(src, 0, 0, o.W, o.H);
     g.drawImage(hold, 0, 0);
     o.overlay(g, hold, idx, t, o.voice ? n / FPS : null);
     await video.add(n / FPS, 1 / FPS);

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { confirmPick, connectDrive, driveConnected, driveInfo, driveThumb, ensureProjectFolder, pickFromDrive, restoreDrive, takePicked, trashDriveFile, uploadFile, type Picked } from '../lib/drive';
+import { folderName, confirmPick, connectDrive, driveConnected, driveInfo, driveThumb, ensureProjectFolder, pickFromDrive, restoreDrive, takePicked, trashDriveFile, uploadFile, type Picked } from '../lib/drive';
 import { autoName, fmtDur, fmtSize, readMeta } from '../lib/clipmeta';
 import { CLIP_TYPES, clipType } from '../lib/cliptype';
 import { useToast } from '../lib/toast';
+import { renameProject } from '../lib/projectLink';
 import './library.css';
 import { toSrt, transcribeDriveClip, type Transcript } from '../lib/transcribe';
 
@@ -103,7 +104,7 @@ export function Library() {
 
   /** Agrega al proyecto lo elegido en Drive. No copia ni mueve nada: los archivos se quedan donde están. */
   async function bring(p: Picked) {
-    const name = p.project || defaultName();
+    let name = p.project || defaultName();
     setProject(name);
     setUploading(true);
     setJobs(p.ids.map((_, i) => ({ name: `Archivo ${i + 1}`, state: 'pending', progress: 0 })));
@@ -115,6 +116,14 @@ export function Library() {
       if (e0) throw new Error(e0.message);
       const known = new Set((had ?? []).map((x: { drive_file_id: string }) => x.drive_file_id));
       const infos = await Promise.all(p.ids.map((id) => driveInfo(id).catch(() => null)));
+      // Sin nombre escrito: el proyecto se llama como la carpeta de Drive donde estaban.
+      if (!p.project) {
+        const fn = await folderName(infos.find((f) => f?.parents?.length)?.parents?.[0]);
+        if (fn && fn !== 'My Drive' && fn !== 'Mi unidad') {
+          name = fn;
+          setProject(fn);
+        }
+      }
       // En orden de nombre (IMG_6008, IMG_6009…), que es el orden en que se grabaron.
       const order = infos.map((f, i) => ({ f, i })).sort((a, b) => (a.f?.name ?? '~').localeCompare(b.f?.name ?? '~', 'es', { numeric: true }));
       setJobs(order.map(({ f }, i) => ({ name: f?.name ?? `Archivo ${i + 1}`, state: 'pending', progress: 0 })));
@@ -232,6 +241,19 @@ export function Library() {
     if (bad === 0) setProject('');
     setView('proyecto');
     setGroup(name);
+  }
+
+  async function rename(from: string) {
+    const to = window.prompt('Nuevo nombre del proyecto', from === NONE ? '' : from)?.trim();
+    if (!to || to === from || from === NONE) return;
+    try {
+      await renameProject(from, to);
+      toast(`Ahora se llama «${to}»`);
+      setGroup(to);
+      await load();
+    } catch {
+      toast('No se pudo cambiar el nombre.', 'error');
+    }
   }
 
   async function archive(name: string, on: boolean) {
@@ -411,6 +433,7 @@ export function Library() {
                 {view === 'proyecto' && (
                   <div className="actions" style={{ marginTop: 12 }}>
                     {videos > 0 && g !== NONE && <Link className="btn pink small" to={`/centro/montaje?p=${encodeURIComponent(g)}`}>Llevar a Montaje</Link>}
+                    <button type="button" className="btn ghost small" onClick={() => void rename(g)}>Cambiar nombre</button>
                     <button type="button" className="btn ghost small" onClick={() => void archive(g, true)}>Archivar</button>
                   </div>
                 )}
