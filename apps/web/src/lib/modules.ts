@@ -12,7 +12,7 @@ export const MODULES: Module[] = [
   { group: 'Negocio', label: 'Cobros', to: '/centro/cobros', icon: 'M2 5h20v14H2zM2 10h20M6 15h4' },
   { group: 'Negocio', label: 'Documentos (cotizar, facturar)', to: '/centro/documentos', icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 12h6M9 16h4M9 8h2' },
   { group: 'Negocio', label: 'Contratos', to: '/centro/contratos', icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6' },
-  { group: 'Negocio', label: 'Tarifas', to: '/centro/tarifas', icon: 'M5 2h14v20H5zM8 6h8M8 11h2M14 11h2M8 15h2M14 15h2' },
+  { group: 'Negocio', label: 'Servicios y precios', to: '/centro/tarifas', icon: 'M5 2h14v20H5zM8 6h8M8 11h2M14 11h2M8 15h2M14 15h2' },
   { group: 'Negocio', label: 'Ingresos y gastos', to: '/centro/finanzas', icon: 'M3 7h18v13H3zM3 7l2-4h14l2 4M16 13h2' },
   { group: 'Crear', label: 'Ideas', to: '/centro/ideas', icon: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z' },
   { group: 'Crear', label: 'Idea a guion', to: '/centro/desarrollar', icon: 'M5 12h14M13 6l6 6-6 6' },

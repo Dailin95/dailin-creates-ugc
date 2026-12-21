@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { addService, loadServices, translateItems, type Service } from '../lib/services';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { DocPaper } from '../components/DocPaper';
@@ -23,6 +24,7 @@ export function DocEditor() {
   const [biz, setBiz] = useState<Business>(EMPTY_BUSINESS);
   const [brands, setBrands] = useState<{ id: string; name: string }[]>([]);
   const [saving, setSaving] = useState<'idle' | 'dirty' | 'saving' | 'saved'>('idle');
+  const [mine, setMine] = useState<Service[]>([]);
   const [stripe, setStripe] = useState(false);
   const [charging, setCharging] = useState(false);
   const timer = useRef<number | null>(null);
@@ -41,6 +43,7 @@ export function DocEditor() {
       setDoc(loaded);
       setBiz(b);
       if (loaded.kind === 'invoice') pay<PayStatus>('status').then((s) => setStripe(s.connected), () => undefined);
+      loadServices().then(setMine, () => undefined);
       setBrands((br.data ?? []) as { id: string; name: string }[]);
     })();
   }, [id, nav, toast]);
@@ -214,7 +217,7 @@ export function DocEditor() {
         <form className="card form doc-form" onSubmit={(e) => e.preventDefault()}>
           <div className="two">
             <label>Idioma del documento
-              <select value={doc.lang} onChange={(e) => update({ lang: e.target.value as Doc['lang'] })}>
+              <select value={doc.lang} onChange={(e) => { const l = e.target.value as Doc['lang']; update({ lang: l, data: { ...d, items: translateItems(d.items, mine, l) } }); }}>
                 <option value="en">English</option><option value="es">Español</option>
               </select>
             </label>
@@ -246,6 +249,14 @@ export function DocEditor() {
             </div>
           ))}
           <button type="button" className="btn ghost small" onClick={() => data({ items: [...d.items, { desc: '', qty: 1, price: 0 }] })}>+ Concepto</button>
+          {mine.length > 0 && (
+            <label>Agregar de mis servicios
+              <select value="" onChange={(e) => { const s = mine.find((x) => x.id === e.target.value); if (s) data({ items: addService(d.items, s, doc.lang, doc.currency) }); }}>
+                <option value="">— elegir —</option>
+                {mine.map((s) => <option key={s.id} value={s.id}>{s.name}{s.base_rate === null ? '' : ` · ${money(s.base_rate, s.currency, 'es')}`}</option>)}
+              </select>
+            </label>
+          )}
           <p className="doc-total">Total: <b>{money(totalOf(d), doc.currency, 'es')}</b></p>
 
           <label>Derechos de uso

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { InvoiceBrand } from '../components/InvoiceBrand';
+import { ServiceList } from '../components/ServiceList';
 import { PayLink } from '../components/PayLink';
 import { addDays, EMPTY_BUSINESS, EMPTY_DATA, flushPayment, fmtDate, loadBusiness, money, nextNumber, readData, STATUS_ES, today, totalOf, type Business, type Doc, type DocData, type Item, type Lang } from '../lib/docs';
 import { pay, type PayStatus } from '../lib/pay';
+import { addService, loadServices, translateItems, type Service } from '../lib/services';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import './docs.css';
@@ -18,6 +20,7 @@ export function Cobros() {
   const [st, setSt] = useState<PayStatus | null>(null);
   const [stErr, setStErr] = useState('');
   const [biz, setBiz] = useState<Business>(EMPTY_BUSINESS);
+  const [mine, setMine] = useState<Service[]>([]);
   const [rows, setRows] = useState<Doc[] | null>(null);
   const [items, setItems] = useState<Item[]>([{ ...NEW_ITEM }]);
   const [client, setClient] = useState({ ...NO_CLIENT });
@@ -38,17 +41,23 @@ export function Cobros() {
   useEffect(() => {
     void load();
     void loadBusiness().then(setBiz);
+    loadServices().then(setMine, (e: Error) => toast(e.message, 'error'));
     pay<PayStatus>('status').then(async (s) => {
       setSt(s);
       if (s.connected && (await pay('sync')).paid) await load();
     }).catch((e: Error) => setStErr(e.message));
-  }, [load]);
+  }, [load, toast]);
 
   const form: DocData = { ...EMPTY_DATA, client, items, netDays: Math.max(0, Math.round((Date.parse(due) - Date.parse(today())) / 86_400_000)) || 0, notes };
   const total = totalOf(form);
-  const services = [...new Set((rows ?? []).flatMap((r) => r.data.items.map((i) => i.desc.trim())).filter(Boolean))];
+  const services = [...new Set([...mine.map((s) => s.name), ...(rows ?? []).flatMap((r) => r.data.items.map((i) => i.desc.trim()))].filter(Boolean))];
   const people = new Map((rows ?? []).filter((r) => r.data.client.email).map((r) => [r.data.client.email.toLowerCase(), r.data.client]));
   const item = (i: number, p: Partial<Item>) => setItems(items.map((x, k) => (k === i ? { ...x, ...p } : x)));
+
+  function pick(s: Service) {
+    setItems(addService(items, s, lang, currency));
+    toast(s.base_rate === null || s.currency !== currency ? `Agregado: ${s.name}. Ponle el precio abajo.` : `Agregado: ${s.name}`);
+  }
 
   /** Guarda la factura una sola vez: si el envío falla, el siguiente intento usa la misma. */
   async function save(): Promise<string> {
@@ -126,12 +135,14 @@ export function Cobros() {
   return (
     <div className="docs cobros">
       <h1 className="h1">Cobros</h1>
-      <p className="lead">Pon el servicio y tu precio. Tu cliente recibe la factura por correo con tu logo.</p>
+      <p className="lead">Toca un servicio para agregarlo. Tu cliente recibe la factura por correo con tu logo.</p>
 
       {stErr && <p className="card pay-note" role="alert">{stErr}</p>}
       {st && !st.connected && <p className="card pay-note">Ya puedes enviar facturas. Hasta conectar Stripe, llevan tus formas de pago en vez del botón de pagar.</p>}
       {st?.connected && !st.charges && <p className="card pay-note">Stripe todavía no te deja cobrar. Termina de activar tu cuenta en <a href="https://dashboard.stripe.com" target="_blank" rel="noreferrer">Stripe</a>.</p>}
       {st?.connected && <p className="muted">Conectada a Stripe: <b>{st.name}</b>{st.live ? '' : ' · modo prueba: no cobra de verdad y los correos solo te llegan a ti'}{st.hook === false ? ' · los pagos se actualizan al abrir esta pantalla' : ''}</p>}
+
+      <ServiceList services={mine} onChange={setMine} onPick={pick} />
 
       <form className="card form doc-form" onSubmit={(e) => { e.preventDefault(); void submit('send'); }}>
         <h2>Nuevo cobro</h2>
@@ -158,7 +169,7 @@ export function Cobros() {
           <label>Empresa (opcional)<input value={client.company} onChange={(e) => setClient({ ...client, company: e.target.value })} /></label>
         </div>
         <div className="two">
-          <label>Idioma<select value={lang} onChange={(e) => setLang(e.target.value as Lang)}><option value="es">Español</option><option value="en">English</option></select></label>
+          <label>Idioma<select value={lang} onChange={(e) => { const l = e.target.value as Lang; setLang(l); setItems(translateItems(items, mine, l)); }}><option value="es">Español</option><option value="en">English</option></select></label>
           <label>Moneda<select value={currency} onChange={(e) => setCurrency(e.target.value)}>{['USD', 'EUR', 'MXN'].map((c) => <option key={c}>{c}</option>)}</select></label>
         </div>
         <label>Fecha límite de pago<input type="date" min={today()} value={due} onChange={(e) => setDue(e.target.value)} /></label>

@@ -27,6 +27,7 @@ import { MiMarca } from './pages/MiMarca';
 import { Resultados } from './pages/Resultados';
 import { Solicitudes } from './pages/Solicitudes';
 import { Cobros } from './pages/Cobros';
+import { Tarifas } from './pages/Tarifas';
 import { CorreosCobro } from './pages/CorreosCobro';
 import { Documents } from './pages/Documents';
 import { DocEditor } from './pages/DocEditor';
@@ -38,7 +39,7 @@ import { MediaKit } from './pages/MediaKit';
 import { EmailStudio } from './pages/EmailStudio';
 import { More } from './pages/More';
 import { CalendarMonth } from './pages/CalendarMonth';
-import { Opportunities, Campaigns, Ideas, Contracts, Rates, Money } from './pages/Modules';
+import { Opportunities, Campaigns, Ideas, Contracts, Money } from './pages/Modules';
 import { Scripts } from './pages/Scripts';
 
 function Protected({ children }: { children: ReactNode }) {
@@ -85,7 +86,7 @@ export function App() {
             <Route path="grabacion" element={<Board />} />
             <Route path="guiones" element={<Scripts />} />
             <Route path="contratos" element={<Contracts />} />
-            <Route path="tarifas" element={<Rates />} />
+            <Route path="tarifas" element={<Tarifas />} />
             <Route path="finanzas" element={<Money />} />
             <Route path="teleprompter" element={<Teleprompter />} />
             <Route path="portafolio" element={<PortfolioAdmin />} />
