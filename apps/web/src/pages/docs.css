@@ -21,6 +21,13 @@
 .doc-total{margin:4px 0 0;font-size:16px}
 .doc-preview{overflow-x:auto;padding-bottom:10px}
 
+.pay-link{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.pay-link a{flex:1 1 220px;min-width:0;overflow-wrap:anywhere;color:inherit;font-size:14px}
+.pay-note{margin:0 0 14px}
+.pay-h{margin:28px 0 4px}
+.cobros .doc-item{grid-template-columns:70px 1fr auto}
+@media (min-width:600px){.cobros .doc-item{grid-template-columns:1fr 70px 120px auto}}
+
 .doc-paper{--dp:#33452F;box-sizing:border-box;width:100%;max-width:816px;min-height:1000px;margin:0 auto;padding:56px 54px;background:#fff;color:#1B1B17;border-radius:6px;box-shadow:0 10px 40px rgba(22,19,15,.12);font-family:'DM Sans',system-ui,sans-serif;font-size:13.5px;line-height:1.55}
 @media (max-width:640px){.doc-paper{padding:30px 22px;min-height:0;font-size:12.5px}}
 .doc-paper .pre{white-space:pre-line}
