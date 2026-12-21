@@ -108,7 +108,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
       setError('No se pudo cambiar la etapa.');
       await load();
     } else if (status === 'ready') {
-      setMsg(await planPublish(p.title));
+      setMsg(await planPublish(p.id, p.title));
     }
   }
 

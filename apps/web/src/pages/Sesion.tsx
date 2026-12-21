@@ -53,11 +53,12 @@ export function Sesion() {
     loadTakes()
       .then((l) => {
         setAll(l);
-        const one = ids ? l.find((t) => t.id === ids && isReady(t)) : undefined;
-        const first = one ?? l.find(isReady);
+        const wanted = (ids ?? '').split(',').filter(Boolean);
+        const one = l.filter((t) => wanted.includes(t.id) && isReady(t));
+        const first = one[0] ?? l.find(isReady);
         if (!first) return;
         setTipo(first.tipo);
-        setChosen(one ? [one.id] : pickFor(l.filter((t) => isReady(t) && t.tipo === first.tipo), TIMES.includes(wantT) ? wantT : 60).map((t) => t.id));
+        setChosen(one.length ? one.filter((t) => t.tipo === first.tipo).map((t) => t.id) : pickFor(l.filter((t) => isReady(t) && t.tipo === first.tipo), TIMES.includes(wantT) ? wantT : 60).map((t) => t.id));
       })
       .catch(() => setError('No pude cargar tus guiones. Revisa tu internet y toca «Actualizar» arriba.'));
     // Solo al entrar.

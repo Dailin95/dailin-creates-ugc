@@ -1,32 +1,25 @@
 import { supabase } from './supabase';
 import { findSlots } from './slots';
+import { schedulePieces } from './schedule';
 
 export type PieceLite = { id: string; title: string; hook: string | null; story: string | null; status: string; script?: string | null };
 
 const fmt = (d: Date) => d.toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
 
-// Suma la pieza a la próxima grabación agendada; si no hay ninguna, agenda una para mañana a las 6 p. m.
-async function planShoot(title: string): Promise<string> {
-  const { data: next } = await supabase
-    .from('calendar_items')
-    .select('id,title,notes,starts_at')
-    .eq('kind', 'shoot')
-    .gte('starts_at', new Date().toISOString())
-    .order('starts_at')
-    .limit(1);
-  const it = next?.[0] as { id: string; title: string; notes: string | null; starts_at: string } | undefined;
-  if (it) {
-    if (!(it.notes ?? '').includes(title)) {
-      await supabase.from('calendar_items').update({ notes: `${it.notes ?? ''}\n+ ${title}`.trim() }).eq('id', it.id);
-    }
-    return `La sumé a la grabación del ${fmt(new Date(it.starts_at))}.`;
+// La pone en el próximo día de grabar con lugar, con su edición y su publicación.
+async function planShoot(id: string): Promise<string> {
+  try {
+    const { data } = await supabase.from('calendar_items').select('starts_at').eq('piece_id', id).eq('kind', 'shoot').eq('done', false).gte('starts_at', new Date().toISOString()).limit(1);
+    const has = data?.[0] as { starts_at: string } | undefined;
+    if (has) return `Ya está en tu plan: se graba el ${fmt(new Date(has.starts_at))}.`;
+    const slots = await schedulePieces([id]);
+    const shoot = slots.find((s) => s.kind === 'shoot');
+    const post = slots.find((s) => s.kind === 'post');
+    if (shoot && post) return `Se graba el ${fmt(shoot.at)} y se publica el ${fmt(post.at)}.`;
+    return post ? `Se publica el ${fmt(post.at)}.` : 'No le puse fecha.';
+  } catch {
+    return 'No pude ponerle fecha. Hazlo desde el Plan.';
   }
-  const start = new Date();
-  start.setDate(start.getDate() + 1);
-  start.setHours(18, 0, 0, 0);
-  const end = new Date(start.getTime() + 3_600_000);
-  await supabase.from('calendar_items').insert({ title: `Grabación: ${title}`, kind: 'shoot', starts_at: start.toISOString(), ends_at: end.toISOString() });
-  return `Agendé la grabación para el ${fmt(start)} a las 6:00 p. m.`;
 }
 
 // Acepta una pieza: crea su guion (si no existe), la pasa a la etapa que toca y la agenda para grabar.
@@ -48,7 +41,7 @@ export async function pieceToScript(p: PieceLite): Promise<{ ok: boolean; msg: s
   if (p.status === 'idea' || (p.status === 'script' && next === 'shoot')) {
     await supabase.from('studio_pieces').update({ status: next }).eq('id', p.id);
   }
-  const plan = await planShoot(p.title);
+  const plan = await planShoot(p.id);
   const pend = slots.length > 0 ? ` Faltan por rellenar: ${slots.join(', ')}.` : !hasFull ? ' Solo tiene la estructura: termina de escribir el guion en Guiones.' : '';
   return { ok: true, msg: `${created ? 'Guion creado.' : 'Ya tenía guion.'} ${plan}${pend}` };
 }

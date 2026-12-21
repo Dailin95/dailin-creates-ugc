@@ -73,3 +73,11 @@
   .ps-cover img,.ps-empty{margin:0 0 12px}
   .ps-cover .ps-row{justify-content:flex-start}
 }
+.ps{background:#FFFDF7;color:var(--ink)}
+.cal-dots{flex-wrap:wrap;justify-content:center;max-width:100%}
+@media (max-width:743px){
+  .cal-dots{gap:2px}
+  .cal-dots i{width:6px;height:6px}
+  .cal-item{flex-wrap:wrap}
+  .cal-item>.actions{flex:1 1 100%;min-width:0}
+}

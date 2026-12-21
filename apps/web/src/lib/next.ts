@@ -12,7 +12,7 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
   const today = localDay();
   const soon = new Date();
   soon.setDate(soon.getDate() + 2);
-  const [takes, inq, opp, pk, pcs, ai, clips, plan, notes, res, brands, seen] = await Promise.all([
+  const [takes, inq, opp, pk, pcs, ai, clips, plan, notes, res, brands, seen, posts] = await Promise.all([
     loadTakes(),
     supabase.from('inquiries').select('id,name,brand').eq('status', 'nueva').order('created_at'),
     supabase.from('opportunities').select('id,title,status,deadline').in('status', ['found', 'applied', 'replied']),
@@ -24,9 +24,10 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
     supabase.from('brand_notes').select('id', { count: 'exact', head: true }),
     supabase.from('video_results').select('id', { count: 'exact', head: true }),
     supabase.from('brands').select('id,name,stage').in('stage', ['contacted', 'negotiating']),
-    loadContacts()
+    loadContacts(),
+    supabase.from('calendar_items').select('piece_id,starts_at').eq('kind', 'post').eq('done', false).not('piece_id', 'is', null)
   ]);
-  const bad = inq.error ?? opp.error ?? pk.error ?? pcs.error ?? ai.error ?? clips.error ?? plan.error ?? notes.error ?? res.error ?? brands.error;
+  const bad = inq.error ?? opp.error ?? pk.error ?? pcs.error ?? ai.error ?? clips.error ?? plan.error ?? notes.error ?? res.error ?? brands.error ?? posts.error;
   if (bad) throw new Error(bad.message);
   const out: Step[] = [];
   const aiIds = new Set((ai.data ?? []).map((x: { id: string }) => x.id));
@@ -48,9 +49,13 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
   const clipRows = (clips.data ?? []) as { notes: string; project_name: string | null }[];
   const editing = pieces.filter((p) => p.status === 'edit' && !(p.series_id && aiIds.has(p.series_id)));
   const published = pieces.filter((p) => p.status === 'published').length;
+  const postDay = new Map(((posts.data ?? []) as { piece_id: string; starts_at: string }[]).map((x) => [x.piece_id, localDay(new Date(x.starts_at))]));
   for (const p of pieces.filter((x) => x.status === 'ready')) {
+    // Con fecha en el plan, se avisa ese día y no antes.
+    const on = postDay.get(p.id);
+    if (on && on > today) continue;
     const isAi = Boolean(p.series_id && aiIds.has(p.series_id));
-    out.push({ key: `pub-${p.id}`, score: 80, minutes: 10, verb: 'Publica', title: p.title, why: 'Está en Listas: solo falta subirla.', cta: 'Ver la pieza', to: isAi ? '/centro/series-ia' : '/centro/publicaciones', done: { table: 'studio_pieces', id: p.id, to: 'published', from: 'ready', title: p.title }, doneLabel: 'Ya la publiqué' });
+    out.push({ key: `pub-${p.id}`, score: on ? 92 : 80, minutes: 10, verb: 'Publica', title: p.title, why: on === today ? 'Toca publicarla hoy.' : on ? 'Se quedó pendiente en tu plan.' : 'Está en Listas: solo falta subirla.', cta: on ? 'Abrir en el plan' : 'Ver la pieza', to: on ? '/centro/plan' : isAi ? '/centro/series-ia' : '/centro/publicaciones', done: { table: 'studio_pieces', id: p.id, to: 'published', from: 'ready', title: p.title }, doneLabel: 'Ya la publiqué' });
   }
   for (const p of editing) {
     const clip = clipRows.find((c) => c.notes === `Guion: ${p.title}`);

@@ -16,7 +16,7 @@ export type Take = {
   /** Tipo de toma: decide la ropa y el lugar. */
   tipo: string;
   minutes: number;
-  /** Día en el plan de la semana, si lo tiene (aaaa-mm-dd). */
+  /** Día de grabar en el plan, si lo tiene (aaaa-mm-dd). */
   day: string | null;
 };
 
@@ -47,14 +47,14 @@ export async function loadTakes(): Promise<Take[]> {
     supabase.from('studio_pieces').select('id,series_id,title,hook,status,sort_order').in('status', ['script', 'shoot']),
     supabase.from('scripts').select('id,idea_id,title,hook,body,cta,language,teleprompter_wpm').order('created_at', { ascending: false }),
     supabase.from('studio_series').select('id').eq('kind', 'ai_series'),
-    supabase.from('plan_items').select('piece_id,day').eq('kind', 'grabar').eq('done', false).order('day')
+    supabase.from('calendar_items').select('piece_id,starts_at').eq('kind', 'shoot').eq('done', false).order('starts_at')
   ]);
   const bad = p.error ?? s.error ?? ai.error ?? pl.error;
   if (bad) throw new Error(bad.message);
   const aiIds = new Set((ai.data ?? []).map((x: { id: string }) => x.id));
   const scripts = (s.data ?? []) as Script[];
   const days = new Map<string, string>();
-  for (const x of (pl.data ?? []) as { piece_id: string | null; day: string }[]) if (x.piece_id && !days.has(x.piece_id)) days.set(x.piece_id, x.day);
+  for (const x of (pl.data ?? []) as { piece_id: string | null; starts_at: string }[]) if (x.piece_id && !days.has(x.piece_id)) days.set(x.piece_id, localDay(new Date(x.starts_at)));
   return ((p.data ?? []) as { id: string; series_id: string | null; title: string; hook: string | null; status: string; sort_order: number | null }[])
     .filter((x) => !(x.series_id && aiIds.has(x.series_id)))
     .map((x) => {

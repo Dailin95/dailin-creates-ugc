@@ -75,7 +75,7 @@ export function NowCard() {
     setBusy(true);
     if (await write(d, false)) {
       setLast(d);
-      if (d.table === 'studio_pieces' && d.to === 'ready') toast(await planPublish(d.title));
+      if (d.table === 'studio_pieces' && d.to === 'ready') toast(await planPublish(d.id, d.title));
       await load();
     }
     setBusy(false);
@@ -84,7 +84,6 @@ export function NowCard() {
     if (!last) return;
     setBusy(true);
     if (await write(last, true)) {
-      if (last.table === 'studio_pieces' && last.to === 'ready') await supabase.from('calendar_items').delete().eq('kind', 'post').eq('done', false).eq('title', `Publicar: ${last.title}`);
       await load();
     }
     setLast(null);
