@@ -3,11 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { DocPaper } from '../components/DocPaper';
+import { InvoiceBrand } from '../components/InvoiceBrand';
 import { PayLink } from '../components/PayLink';
-import { pay } from '../lib/pay';
+import { pay, type PayStatus } from '../lib/pay';
 import { createDoc } from './Documents';
 import {
-  addDays, EMPTY_BUSINESS, FLOW, KIND_ES, loadBusiness, money, readData, STATUS_ES, today, totalOf, USAGE,
+  addDays, EMPTY_BUSINESS, FLOW, flushPayment, KIND_ES, loadBusiness, money, readData, STATUS_ES, today, totalOf, USAGE,
   type Business, type Doc, type DocData, type Item, type Status, type Usage
 } from '../lib/docs';
 import './docs.css';
@@ -22,6 +23,7 @@ export function DocEditor() {
   const [biz, setBiz] = useState<Business>(EMPTY_BUSINESS);
   const [brands, setBrands] = useState<{ id: string; name: string }[]>([]);
   const [saving, setSaving] = useState<'idle' | 'dirty' | 'saving' | 'saved'>('idle');
+  const [stripe, setStripe] = useState(false);
   const [charging, setCharging] = useState(false);
   const timer = useRef<number | null>(null);
   const latest = useRef<Doc | null>(null);
@@ -38,6 +40,7 @@ export function DocEditor() {
       latest.current = loaded;
       setDoc(loaded);
       setBiz(b);
+      if (loaded.kind === 'invoice') pay<PayStatus>('status').then((s) => setStripe(s.connected), () => undefined);
       setBrands((br.data ?? []) as { id: string; name: string }[]);
     })();
   }, [id, nav, toast]);
@@ -102,6 +105,7 @@ export function DocEditor() {
     setCharging(true);
     if (timer.current) { window.clearTimeout(timer.current); timer.current = null; await persist(); }
     try {
+      await flushPayment(biz.payment);
       const r = await pay('send', doc.id);
       toast(r.paid ? 'Esta factura ya está pagada' : `Factura enviada a ${r.to}`);
     } catch (e) {
@@ -186,7 +190,7 @@ export function DocEditor() {
 
       <div className="doc-actions">
         <button className="btn dark" onClick={pdf}>Guardar PDF</button>
-        {doc.kind === 'invoice' && doc.status !== 'paid' && doc.status !== 'void' && <button className="btn pink" disabled={charging} onClick={() => void charge()}>{charging ? 'Enviando…' : doc.emailed_at ? 'Reenviar con link de pago' : 'Enviar por correo con link de pago'}</button>}
+        {doc.kind === 'invoice' && doc.status !== 'paid' && doc.status !== 'void' && <button className="btn pink" disabled={charging} onClick={() => void charge()}>{charging ? 'Enviando…' : `${doc.emailed_at ? 'Reenviar' : 'Enviar'} factura por correo`}</button>}
         {step && <button className={doc.kind === 'invoice' ? 'btn ghost small' : 'btn pink'} onClick={() => void setStatus(step.to)}>{step.label}</button>}
         {doc.kind === 'quote' && doc.status === 'sent' && <button className="btn ghost small" onClick={() => void setStatus('declined')}>La marca rechazó</button>}
         {doc.kind === 'quote' && (doc.status === 'accepted' || doc.status === 'approved' || doc.status === 'sent') && (
@@ -200,6 +204,7 @@ export function DocEditor() {
         <button className="btn ghost small" onClick={() => void remove()}>Borrar</button>
       </div>
       {doc.kind === 'invoice' && doc.status === 'sent' && doc.stripe_link_url && <PayLink url={doc.stripe_link_url} label={`Factura ${doc.number}`} />}
+      {doc.kind === 'invoice' && !stripe && doc.status !== 'paid' && doc.status !== 'void' && <p className="muted">Sin Stripe conectado, el correo lleva tus formas de pago en vez del botón de pagar.</p>}
       <ol className="doc-flow" aria-label="Etapas">
         {flow.map((s) => <li key={s} className={s === doc.status ? 'on' : ''}>{STATUS_ES[s]}</li>)}
       </ol>
@@ -282,7 +287,8 @@ export function DocEditor() {
             {doc.kind !== 'contract' && <label>{doc.kind === 'quote' ? 'Válida hasta' : 'Vence'}<input type="date" value={doc.due_on ?? ''} onChange={(e) => update({ due_on: e.target.value || null })} /></label>}
           </div>
           <label>{doc.kind === 'contract' ? 'Notas o cláusulas extra' : 'Notas'}<textarea rows={3} value={d.notes} onChange={(e) => data({ notes: e.target.value })} /></label>
-          {!biz.legalName && <p className="muted">Tip: pon tu nombre legal y formas de pago en Documentos → «Mis datos en los documentos».</p>}
+          <InvoiceBrand biz={biz} payment={doc.kind === 'invoice'} onChange={(p) => setBiz((b) => ({ ...b, ...p }))} />
+          {!biz.legalName && <p className="muted">Tip: pon tu nombre legal y tu correo en Documentos → «Mis datos en los documentos».</p>}
         </form>
 
         <div className="doc-preview">

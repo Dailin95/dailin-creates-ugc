@@ -23,6 +23,9 @@ Pantalla `/centro/cobros` (servicio, precio y correo → factura con link de pag
 en cada factura. Edge Function `pay` (`verify_jwt` apagado: valida sesión o la firma de Stripe), migración `0026`.
 
 - **Costo:** usa Payment Links, no Stripe Invoicing (que cobra aparte por factura). Queda solo la comisión por pago de Stripe.
+- **Sin Stripe:** la factura también sale por correo, con las formas de pago en vez del botón de pagar (son obligatorias en ese caso).
+- **Logo:** se sube en Cobros, en la factura o en «Mis datos en los documentos» (`components/InvoiceBrand.tsx`), se convierte a PNG,
+  vive en `portfolio/<uid>/brand/` y sale en la hoja, el PDF y el correo (`settings.business.logo` y `logoWidth`).
 - **Link:** uno por factura y sirve para un solo pago. Si cambia lo que se cobra, al reenviar se apaga el anterior y se crea otro.
   Anular, borrar, volver a borrador o marcar pagada a mano también lo apaga.
 - **Correo:** sale por Resend desde creates@thelaunchera.com; las respuestas van al correo de «Mis datos en los documentos».

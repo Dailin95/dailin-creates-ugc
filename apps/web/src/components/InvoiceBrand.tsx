@@ -1,0 +1,83 @@
+import { useEffect, useState, type ChangeEvent } from 'react';
+import { loadBusiness, logoUrl, saveBusiness, type Business } from '../lib/docs';
+import { supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
+
+/** PNG de máximo 900 px: así cualquier foto o logo del teléfono se ve en Gmail, Outlook y Apple Mail. */
+async function toPng(f: File): Promise<Blob> {
+  const src = URL.createObjectURL(f);
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const w = img.naturalWidth || 900, h = img.naturalHeight || 900;
+    const k = Math.min(1, 900 / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k));
+    c.height = Math.max(1, Math.round(h * k));
+    c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('vacío'))), 'image/png'));
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
+/** Logo y formas de pago de las facturas. Se guardan solos y valen para todos los documentos. */
+export function InvoiceBrand({ biz, onChange, payment = true }: { biz: Business; onChange: (b: Partial<Business>) => void; payment?: boolean }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [emailLogo, setEmailLogo] = useState('');
+
+  // El logo que ya subió en Email Studio, para no pedirlo otra vez.
+  useEffect(() => {
+    void supabase.from('email_drafts').select('design').order('updated_at', { ascending: false }).limit(30).then(({ data }) => {
+      const hit = ((data ?? []) as { design: { logo?: string } | null }[]).find((r) => r.design?.logo);
+      if (hit?.design?.logo) setEmailLogo(hit.design.logo);
+    });
+  }, []);
+
+  /** Guarda solo lo que cambió, sobre lo último que hay en el servidor. */
+  async function save(p: Partial<Business>, msg?: string) {
+    onChange(p);
+    const err = await saveBusiness({ ...(await loadBusiness()), ...p });
+    if (err) toast(err, 'error');
+    else if (msg) toast(msg);
+  }
+
+  async function upload(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setBusy(true);
+    try {
+      const png = await toPng(f).catch(() => { throw new Error('No pude leer esa imagen. Prueba con un PNG o JPG.'); });
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error('Sesión vencida');
+      const path = `${u.user.id}/brand/logo-${Date.now()}.png`;
+      const { error } = await supabase.storage.from('portfolio').upload(path, png, { contentType: 'image/png' });
+      if (error) throw new Error(error.message);
+      await save({ logo: path }, 'Logo guardado');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="inv-brand">
+      <h3>Tu logo</h3>
+      {biz.logo ? <div className="inv-logo"><img src={logoUrl(biz.logo)} alt="Tu logo" style={{ width: biz.logoWidth }} /></div> : <p className="muted">Sale arriba en tus facturas, cotizaciones, contratos y en el correo.</p>}
+      <div className="doc-actions">
+        <label className="btn dark small">{busy ? 'Subiendo…' : biz.logo ? 'Cambiar logo' : 'Subir mi logo'}<input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => void upload(e)} /></label>
+        {!biz.logo && emailLogo && <button type="button" className="btn ghost small" onClick={() => void save({ logo: emailLogo }, 'Logo guardado')}>Usar el de Email Studio</button>}
+        {biz.logo && <button type="button" className="btn ghost small" onClick={() => void save({ logo: '' }, 'Logo quitado')}>Quitar</button>}
+      </div>
+      {biz.logo && (
+        <label>Tamaño del logo
+          <input type="range" min={60} max={280} step={10} value={biz.logoWidth} onChange={(e) => onChange({ logoWidth: Number(e.target.value) })} onPointerUp={(e) => void save({ logoWidth: Number(e.currentTarget.value) })} onKeyUp={(e) => void save({ logoWidth: Number(e.currentTarget.value) })} />
+        </label>
+      )}
+      {payment && <label>Formas de pago (Zelle, PayPal…)<textarea rows={2} value={biz.payment} placeholder={'Zelle: …\nPayPal: …'} onChange={(e) => onChange({ payment: e.target.value })} onBlur={(e) => void save({ payment: e.target.value })} /></label>}
+    </div>
+  );
+}

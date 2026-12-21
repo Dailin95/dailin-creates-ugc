@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { InvoiceBrand } from '../components/InvoiceBrand';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import {
@@ -168,6 +169,7 @@ export function Documents() {
         {showBiz && (
           <>
             <p className="muted">Salen en tus cotizaciones, facturas y contratos. Solo tú los ves aquí.</p>
+            <InvoiceBrand biz={biz} payment={false} onChange={(p) => setBiz((b) => ({ ...b, ...p }))} />
             <label>Nombre legal (persona o empresa)<input value={biz.legalName} onChange={set('legalName')} /></label>
             <label>Correo para marcas<input type="email" value={biz.email} onChange={set('email')} /></label>
             <label>Teléfono (opcional)<input value={biz.phone} onChange={set('phone')} inputMode="tel" /></label>
