@@ -1,0 +1,19 @@
+/* Sala de edición en vivo */
+.live-room .live-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.live-canvas { width: auto; max-width: 100%; max-height: min(58vh, 620px); aspect-ratio: 9 / 16; border-radius: 16px; background: #000; box-shadow: 0 12px 40px rgba(20, 20, 60, .25); }
+.live-strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; scroll-snap-type: x proximity; }
+.live-clip { flex: 0 0 auto; width: 54px; text-align: center; scroll-snap-align: start; }
+.live-clip img, .live-clip i { display: block; width: 54px; height: 96px; object-fit: cover; border-radius: 10px; border: 3px solid rgba(255,255,255,.7); background: #ddd; }
+.live-clip span { display: block; font-size: 11px; font-weight: 700; margin-top: 3px; min-height: 14px; }
+.live-clip.work img, .live-clip.work i { border-color: #e6247c; animation: live-pulse 0.9s ease-in-out infinite alternate; }
+.live-clip.ok img, .live-clip.ok i { border-color: #2fae6a; }
+.live-clip.voice img, .live-clip.voice i { border-color: #6b7cff; }
+.live-clip.out img, .live-clip.out i { border-color: #c8283c; opacity: .4; filter: grayscale(1); }
+.live-clip.wait img, .live-clip.wait i { opacity: .55; }
+.live-line { display: flex; gap: 3px; height: 16px; border-radius: 8px; overflow: hidden; background: rgba(0,0,0,.06); margin-top: 6px; }
+.live-line b { display: block; min-width: 6px; border-radius: 4px; animation: live-in .4s ease-out; }
+.live-line b.ok { background: linear-gradient(90deg, #ff8fc4, #e6247c); }
+.live-line b.voice { background: linear-gradient(90deg, #9aa6ff, #6b7cff); }
+@keyframes live-pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+@keyframes live-in { from { opacity: 0; transform: scaleX(.3); transform-origin: left; } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .live-clip.work img, .live-line b { animation: none; } }

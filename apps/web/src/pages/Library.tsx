@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { folderName, confirmPick, connectDrive, driveConnected, driveInfo, driveThumb, ensureProjectFolder, pickFromDrive, restoreDrive, takePicked, trashDriveFile, uploadFile, type Picked } from '../lib/drive';
+import { downloadDriveFile, folderName, confirmPick, connectDrive, driveConnected, driveInfo, driveThumb, ensureProjectFolder, pickFromDrive, restoreDrive, takePicked, trashDriveFile, uploadFile, type Picked } from '../lib/drive';
 import { autoName, fmtDur, fmtSize, readMeta } from '../lib/clipmeta';
 import { CLIP_TYPES, clipType } from '../lib/cliptype';
 import { useToast } from '../lib/toast';
@@ -49,6 +49,26 @@ export function Library() {
   const [sel, setSel] = useState<string | null>(null);
   const shownDetail = useRef('');
   const upCard = useRef<HTMLDivElement>(null);
+  // Ver el video aquí mismo: se baja de Drive al tocar «Ver video».
+  const [play, setPlay] = useState<{ id: string; url: string } | null>(null);
+  const [loadingPlay, setLoadingPlay] = useState('');
+  async function watch(c: Clip) {
+    if (!c.drive_file_id) return;
+    setLoadingPlay(c.id);
+    try {
+      if (!driveConnected()) await connectDrive();
+      const buf = await downloadDriveFile(c.drive_file_id);
+      const url = URL.createObjectURL(new Blob([buf], { type: c.kind === 'photo' ? 'image/jpeg' : 'video/mp4' }));
+      setPlay((p) => {
+        if (p) URL.revokeObjectURL(p.url);
+        return { id: c.id, url };
+      });
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setLoadingPlay('');
+    }
+  }
   /** Pone el nombre del proyecto arriba: lo que subas o traigas de Drive entra a ese mismo proyecto. */
   function addTo(g: string) {
     setProject(g);
@@ -505,7 +525,13 @@ export function Library() {
                       {CLIP_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                     </select>
                   </label>
+                  {play?.id === c.id && (c.kind === 'photo' ? <img src={play.url} alt="" style={{ width: '100%', borderRadius: 14 }} /> : <video src={play.url} controls autoPlay playsInline style={{ width: '100%', maxHeight: '60vh', borderRadius: 14, background: '#000' }} />)}
                   <div className="actions" style={{ flexWrap: 'wrap', marginTop: 10 }}>
+                    {c.drive_file_id && play?.id !== c.id && (
+                      <button className={`btn pink small${loadingPlay === c.id ? ' busy' : ''}`} disabled={Boolean(loadingPlay)} onClick={() => void watch(c)}>
+                        {loadingPlay === c.id ? 'Cargando…' : c.kind === 'photo' ? 'Ver foto' : 'Ver video'}
+                      </button>
+                    )}
                     {c.drive_web_link && (
                       <a className="btn ghost small" href={c.drive_web_link} target="_blank" rel="noreferrer">
                         Abrir

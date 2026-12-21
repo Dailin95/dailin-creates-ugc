@@ -2,6 +2,10 @@
 // nitidez, luz, color y movimiento. Se queda el tramo con mejor puntaje y se descartan las tomas movidas u oscuras.
 import { openClip } from './render';
 
+/** Lo que se ve en vivo mientras se analiza un cuadro. */
+export type Look = { t: number; sharp: number; light: number; steady: number; score: number };
+export type Watch = (frame: CanvasImageSource, look: Look, all: Look[]) => void | Promise<void>;
+
 export type Moment = { start: number; end: number; score: number; quality: number; why: string };
 
 const SW = 72;
@@ -70,13 +74,13 @@ function scoreOf(s: Sample, maxSharp: number): number {
  * Busca el mejor tramo de `len` segundos del clip. `quality` sirve para comparar tomas entre sí
  * (nitidez absoluta, luz y estabilidad); `why` explica en palabras por qué se eligió.
  */
-export async function bestMoment(it: { blob: Blob; url: string; name: string }, dur: number, len: number): Promise<Moment> {
+export async function bestMoment(it: { blob: Blob; url: string; name: string }, dur: number, len: number, watch?: Watch): Promise<Moment> {
   const edge = Math.min(0.35, dur * 0.08);
   if (dur <= len + edge * 2) return { start: 0, end: Math.max(0.2, dur), score: 0.5, quality: 0.5, why: 'toma corta, entra completa' };
   const step = Math.max(0.2, (dur - edge * 2) / 50);
   const times: number[] = [];
   for (let t = edge; t <= dur - edge; t += step) times.push(+t.toFixed(3));
-  const src = await openClip({ ...it, segs: [] }, SW * 2, SH * 2, 'cover');
+  const src = await openClip({ ...it, segs: [] }, watch ? 270 : SW * 2, watch ? 480 : SH * 2, 'cover');
   const samples: Sample[] = [];
   let prev: Float32Array | null = null;
   try {
@@ -87,6 +91,11 @@ export async function bestMoment(it: { blob: Blob; url: string; name: string }, 
       const m = measure(c, prev);
       prev = m.gray;
       samples.push({ t, ...m.s });
+      if (watch) {
+        const mx = Math.max(...samples.map((x) => x.sharp));
+        const looks = samples.map((x) => ({ t: x.t, sharp: Math.min(1, x.sharp / 0.1), light: x.expo, steady: Math.max(0, 1 - Math.max(0, x.motion - 0.07) * 8), score: scoreOf(x, mx) }));
+        await watch(c, looks[looks.length - 1], looks);
+      }
     }
   } finally {
     src.close();
