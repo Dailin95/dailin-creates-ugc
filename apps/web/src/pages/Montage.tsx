@@ -9,6 +9,7 @@ import { loadPrefs, pushPrefs } from '../lib/prefs';
 import { useToast } from '../lib/toast';
 import { autoEdit, drawHeadline, montageTime, type Check } from '../lib/autoedit';
 import { CUSTOM_FONTS, DEFAULT_STYLE, FONT_LABELS, FORMATS, PRESETS, drawCaption, loadStyle, registerCustomFont, saveStyle, type SubStyle } from '../lib/substyle';
+import { renderMontage } from '../lib/render';
 import { VideoCutout } from '../lib/segment';
 import { LOOKS, loadBrand, saveBrand, withLook, type Brand, type Look } from '../lib/design';
 import { captionForLook, drawLookHeadline } from '../lib/videolook';
@@ -16,7 +17,8 @@ import { decodeVoice, loadVoice, removeVoice, startMic, storeVoice, storeVoiceTe
 import { deleteFile, listFiles, putFile } from '../lib/mediastore';
 
 type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null };
-type Item = { asset: Asset; url: string; segs: Seg[] };
+type Item = { asset: Asset; blob: Blob; url: string; segs: Seg[] };
+type Out = { file: File; url: string };
 
 /** Recorte de un clip sin voz: desde y hasta. Se aplica al soltar el dedo. */
 function Trim({ seg, max, disabled, onDone }: { seg: Seg; max: number; disabled: boolean; onDone: (start: number, end: number, shown: number) => void }) {
@@ -70,11 +72,12 @@ export function Montage() {
   const [fmtId, setFmtId] = useState(() => loadPrefs().fmtId);
   const [fit, setFit] = useState<'cover' | 'contain'>(() => loadPrefs().fit);
   const [exporting, setExporting] = useState(false);
-  const [outUrl, setOutUrl] = useState('');
-  const [outName, setOutName] = useState('montaje.mp4');
+  const [out, setOut] = useState<Out | null>(null);
+  const [prog, setProg] = useState(0);
+  const exportingRef = useRef(false);
   // Versiones del mismo video, cada una con otro gancho en pantalla.
   const [hooks, setHooks] = useState(['', '', '']);
-  const [versions, setVersions] = useState<{ hook: string; url: string; name: string }[]>([]);
+  const [versions, setVersions] = useState<(Out & { hook: string })[]>([]);
   const [verStep, setVerStep] = useState('');
   const [pieces, setPieces] = useState<{ id: string; title: string; hook: string | null; hooks_alt: string | null }[]>([]);
   const verHook = useRef<string | null>(null);
@@ -95,12 +98,16 @@ export function Montage() {
   }
   const [report, setReport] = useState<Check[]>([]);
 
-  const video = useRef<HTMLVideoElement>(null);
+  // Dos reproductores: mientras uno suena, el otro ya tiene listo el clip que sigue.
+  const vids = useRef<(HTMLVideoElement | null)[]>([null, null]);
+  const act = useRef(0);
+  const cur = () => vids.current[act.current];
+  const drawn = useRef(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const idx = useRef(-1);
   const showAt = useRef<{ i: number; t: number } | null>(null);
   const playing = useRef(false);
-  const audio = useRef<{ el: HTMLVideoElement; ctx: AudioContext; dest: MediaStreamAudioDestinationNode; gain: GainNode } | null>(null);
+  const audio = useRef<{ el: HTMLVideoElement; ctx: AudioContext; gain: GainNode } | null>(null);
   // Voz encima del montaje.
   const [params] = useSearchParams();
   const [voice, setVoice] = useState<Voice | null>(null);
@@ -116,7 +123,6 @@ export function Montage() {
   const projectRef = useRef('');
   voiceRef.current = voice;
   projectRef.current = project;
-  const recorder = useRef<MediaRecorder | null>(null);
   // Copias vivas para el bucle de dibujo (que no se vuelve a crear en cada cambio).
   const itemsRef = useRef<Item[]>([]);
   const styleRef = useRef(style);
@@ -271,11 +277,11 @@ export function Montage() {
     setError('');
     setReport([]);
     setMsg('');
-    setOutUrl('');
+    dropOut();
     setItems([]);
     try {
       if (!driveConnected()) await connectDrive();
-      const out: Item[] = [];
+      const list: Item[] = [];
       // Lo que guardaste con «Guardar» en este proyecto: recortes, frases quitadas y titular.
       type Saved = { headline?: string; items?: { asset_id: string; segments: Seg[] }[] };
       const { data: old } = await supabase.from('video_projects').select('timeline').eq('timeline->>montage', 'true').eq('timeline->>project', project).maybeSingle();
@@ -292,15 +298,16 @@ export function Montage() {
         const { data: prev } = await supabase.from('video_projects').select('timeline').eq('timeline->>asset_id', a.id).maybeSingle();
         const stored = saved?.items?.find((x) => x.asset_id === a.id)?.segments ?? (prev?.timeline as { segments?: Seg[] } | undefined)?.segments;
         const buf = await downloadDriveFile(a.drive_file_id);
-        const url = URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
+        const blob = new Blob([buf], { type: 'video/mp4' });
+        const url = URL.createObjectURL(blob);
         let segs = stored && stored.length ? stored : a.transcript ? autoSegments(a.transcript, a.duration_seconds) : [];
         // Sin voz no hay frases que cortar: el clip entra completo.
         if (!segs.length) segs = wholeClip(a.duration_seconds ?? (await probeDuration(url)));
-        out.push({ asset: a.duration_seconds ? a : { ...a, duration_seconds: await probeDuration(url) }, url, segs });
+        list.push({ asset: a.duration_seconds ? a : { ...a, duration_seconds: await probeDuration(url) }, blob, url, segs });
       }
-      if (auto && out.length) {
-        const res = autoEdit({ segs: out.map((it) => it.segs), durations: out.map((it) => it.asset.duration_seconds), fmt: FORMATS[0], skipped, base: captionForLook(brandRef.current) });
-        out.forEach((it, i) => {
+      if (auto && list.length) {
+        const res = autoEdit({ segs: list.map((it) => it.segs), durations: list.map((it) => it.asset.duration_seconds), fmt: FORMATS[0], skipped, base: captionForLook(brandRef.current) });
+        list.forEach((it, i) => {
           it.segs = res.segs[i];
         });
         setStyle(res.style);
@@ -309,7 +316,7 @@ export function Montage() {
         setHeadline(res.headline);
         setReport(res.checks);
       }
-      setItems(out);
+      setItems(list);
       setStatus('');
     } catch (e) {
       setStatus('');
@@ -320,45 +327,63 @@ export function Montage() {
   const total = items.reduce((a, it) => a + keptOf(it).reduce((x, s) => x + (s.end - s.start), 0), 0);
 
   // --- reproducción en secuencia (usa solo refs) ---
-  function startClip(i: number) {
-    const v = video.current;
-    const it = itemsRef.current[i];
-    if (!v || !it) return;
-    const first = keptOf(it)[0];
-    idx.current = i;
+  function run(v: HTMLVideoElement) {
+    v.muted = recVoiceRef.current;
+    v.play().catch((e: Error) => {
+      if (!playing.current || e.name === 'AbortError') return;
+      stopAll();
+      setError('Se detuvo la reproducción. Toca «Ver el montaje» otra vez.');
+    });
+  }
+  /** Pone un clip en su primer cuadro útil; con `play`, además arranca. */
+  function cue(v: HTMLVideoElement, it: Item, play: boolean) {
+    const start = keptOf(it)[0]?.start ?? 0;
     const go = () => {
-      v.currentTime = first ? first.start : 0;
-      if (playing.current) void v.play();
+      v.onloadedmetadata = null;
+      // El salto mínimo obliga al iPhone a preparar la imagen desde ya.
+      if (Math.abs(v.currentTime - start) > 0.05 || !play) v.currentTime = start + 0.01;
+      if (play && playing.current) run(v);
     };
     if (v.src !== it.url) {
+      v.onloadedmetadata = go;
       v.src = it.url;
-      v.onloadedmetadata = () => {
-        v.onloadedmetadata = null;
-        go();
-      };
       v.load();
-    } else go();
+    } else if (v.readyState >= 1) go();
+    else v.onloadedmetadata = go;
+  }
+  const nextKept = (i: number) => itemsRef.current.findIndex((it, k) => k >= i && keptOf(it).length > 0);
+  function startClip(i: number) {
+    const it = itemsRef.current[i];
+    const old = cur();
+    const other = vids.current[1 - act.current];
+    if (!it || !old || !other) return;
+    if (other.src === it.url && old.src !== it.url) {
+      old.pause();
+      act.current = 1 - act.current;
+    }
+    idx.current = i;
+    cue(cur()!, it, true);
+    const n = nextKept(i + 1);
+    if (n > 0) cue(vids.current[1 - act.current]!, itemsRef.current[n], false);
   }
 
-  /** Conecta el sonido del video (y la voz) a los parlantes y a la exportación. Llamar desde un toque. */
+  /** Conecta el sonido del video (y la voz) a los parlantes. Llamar desde un toque. */
   function ensureAudio() {
-    const v = video.current;
-    if (!v) return null;
-    if (audio.current && audio.current.el !== v) {
+    const [a, b] = vids.current;
+    if (!a || !b) return null;
+    if (audio.current && audio.current.el !== a) {
       void audio.current.ctx.close();
       audio.current = null;
     }
     if (!audio.current) {
       const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const ctx = new Ctx();
-      const src = ctx.createMediaElementSource(v);
-      const dest = ctx.createMediaStreamDestination();
       const gain = ctx.createGain();
       gain.gain.value = clipVol;
-      src.connect(gain);
-      gain.connect(dest);
+      ctx.createMediaElementSource(a).connect(gain);
+      ctx.createMediaElementSource(b).connect(gain);
       gain.connect(ctx.destination);
-      audio.current = { el: v, ctx, dest, gain };
+      audio.current = { el: a, ctx, gain };
     }
     return audio.current;
   }
@@ -375,7 +400,6 @@ export function Montage() {
     if (!a || !voiceRef.current) return;
     const node = a.ctx.createBufferSource();
     node.buffer = voiceRef.current.buffer;
-    node.connect(a.dest);
     node.connect(a.ctx.destination);
     node.start();
     voicePlay.current = { node, at: a.ctx.currentTime };
@@ -387,10 +411,11 @@ export function Montage() {
 
   function playAll() {
     stopVoice();
-    if (video.current) video.current.muted = recVoiceRef.current;
     if (voiceRef.current || clipVol < 1 || audio.current) void ensureAudio()?.ctx.resume();
+    const first = nextKept(0);
+    if (first < 0) return;
     playing.current = true;
-    startClip(0);
+    startClip(first);
   }
 
   async function takeVoice(blob: Blob) {
@@ -420,7 +445,6 @@ export function Montage() {
     stopAll();
     recVoiceRef.current = false;
     setRecVoice(false);
-    if (video.current) video.current.muted = false;
     try {
       await takeVoice(await m.stop());
     } catch (e) {
@@ -464,12 +488,11 @@ export function Montage() {
     cancelled.current = true;
     playing.current = false;
     stopVoice();
-    video.current?.pause();
-    if (recorder.current && recorder.current.state !== 'inactive') recorder.current.stop();
+    vids.current.forEach((v) => v?.pause());
   }
 
   function tick() {
-    const v = video.current;
+    const v = cur();
     const it = itemsRef.current[idx.current];
     if (!v || !it || !playing.current || v.seeking || v.readyState < 2) return;
     if (voiceRef.current && !recVoiceRef.current && !voicePlay.current && !v.paused) startVoice();
@@ -478,58 +501,60 @@ export function Montage() {
     if (inside && inside.keep && !v.ended) return;
     const next = it.segs.find((s) => s.keep && s.start > t);
     if (next) v.currentTime = next.start;
-    else if (idx.current + 1 < itemsRef.current.length) startClip(idx.current + 1);
+    else if (nextKept(idx.current + 1) > 0) startClip(nextKept(idx.current + 1));
     else {
       if (!v.paused) v.pause();
       // Si la voz es más larga que los clips, se queda la última imagen hasta que termine.
       const vt = voiceTime();
       if (vt != null && voiceRef.current && vt < voiceRef.current.buffer.duration) return;
       playing.current = false;
-      if (recorder.current && recorder.current.state !== 'inactive') setTimeout(() => recorder.current?.stop(), 500);
+    }
+  }
+
+  /** Subtítulos, persona delante del texto y titular, igual en la vista previa y en el video final. */
+  function overlay(g: CanvasRenderingContext2D, src: HTMLVideoElement | HTMLCanvasElement, vr: { x: number; y: number; w: number; h: number }, i: number, t: number, vt: number | null, W: number, H: number) {
+    const it = itemsRef.current[i];
+    if (!it) return;
+    const seg = it.segs.find((s) => s.keep && t >= s.start && t < s.end);
+    const said = vt == null ? undefined : voiceSegs.current.find((s) => vt >= s.start && vt < s.end);
+    // Con voz encima, los subtítulos son los de la voz.
+    if (said && vt != null) drawCaption(g, styleRef.current, said, vt, W, H);
+    else if (seg && !voiceRef.current) drawCaption(g, styleRef.current, seg, t, W, H);
+    if ((said || seg) && styleRef.current.layer === 'behind' && cutout.current) {
+      const person = cutout.current.frame(src, W, H, vr.x, vr.y, vr.w, vr.h);
+      if (person) g.drawImage(person, 0, 0);
+    }
+    if (headlineRef.current.trim()) {
+      const ht = montageTime(itemsRef.current, i, t);
+      if (headLookRef.current === 'look') drawLookHeadline(g, headlineRef.current, ht, W, H, brandRef.current);
+      else drawHeadline(g, headlineRef.current, ht, W, H);
     }
   }
 
   function draw() {
     const c = canvas.current;
-    const v = video.current;
+    const v = cur();
     const g = c?.getContext('2d');
     if (!c || !v || !g) return;
     const { w: W, h: H } = fmtRef.current;
     if (c.width !== W || c.height !== H) {
       c.width = W;
       c.height = H;
+      drawn.current = false;
     }
+    const ready = v.videoWidth > 0 && v.readyState >= 2 && !v.seeking;
+    // Mientras llega el siguiente clip se queda la última imagen, nunca negro.
+    if (!ready && drawn.current) return;
     g.fillStyle = '#0b0b0b';
     g.fillRect(0, 0, W, H);
-    let vr: { x: number; y: number; w: number; h: number } | null = null;
-    if (v.videoWidth) {
-      const sx = W / v.videoWidth;
-      const sy = H / v.videoHeight;
-      const sc = fitRef.current === 'cover' ? Math.max(sx, sy) : Math.min(sx, sy);
-      const w = v.videoWidth * sc;
-      const h = v.videoHeight * sc;
-      g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h);
-      vr = { x: (W - w) / 2, y: (H - h) / 2, w, h };
-    }
-    const it = itemsRef.current[idx.current];
-    if (it) {
-      const t = v.currentTime;
-      const seg = it.segs.find((s) => s.keep && t >= s.start && t < s.end);
-      const vt = voiceTime();
-      const said = vt == null ? undefined : voiceSegs.current.find((s) => vt >= s.start && vt < s.end);
-      // Con voz encima, los subtítulos son los de la voz.
-      if (said && vt != null) drawCaption(g, styleRef.current, said, vt, W, H);
-      else if (seg && !voiceRef.current) drawCaption(g, styleRef.current, seg, t, W, H);
-      if (seg && styleRef.current.layer === 'behind' && cutout.current && vr) {
-        const person = cutout.current.frame(v, W, H, vr.x, vr.y, vr.w, vr.h);
-        if (person) g.drawImage(person, 0, 0);
-      }
-      if (headlineRef.current.trim()) {
-        const ht = montageTime(itemsRef.current, idx.current, t);
-        if (headLookRef.current === 'look') drawLookHeadline(g, headlineRef.current, ht, W, H, brandRef.current);
-        else drawHeadline(g, headlineRef.current, ht, W, H);
-      }
-    }
+    if (!ready) return;
+    const sc = (fitRef.current === 'cover' ? Math.max : Math.min)(W / v.videoWidth, H / v.videoHeight);
+    const w = v.videoWidth * sc;
+    const h = v.videoHeight * sc;
+    const vr = { x: (W - w) / 2, y: (H - h) / 2, w, h };
+    g.drawImage(v, vr.x, vr.y, w, h);
+    drawn.current = true;
+    overlay(g, v, vr, idx.current, v.currentTime, voiceTime(), W, H);
   }
 
   // Bucle: dibuja el cuadro con subtítulos y vigila los cortes en cada cuadro (no solo 4 veces por segundo).
@@ -538,22 +563,25 @@ export function Montage() {
     // Tras un recorte se muestra ese punto del clip; si no, el inicio del montaje.
     const at = showAt.current;
     showAt.current = null;
-    const i0 = at && items[at.i] ? at.i : 0;
+    const i0 = at && items[at.i] ? at.i : Math.max(0, nextKept(0));
+    drawn.current = false;
     idx.current = i0;
-    const v = video.current;
+    const v = cur();
     if (v) {
       v.src = items[i0].url;
       v.onloadedmetadata = () => {
         v.onloadedmetadata = null;
         const first = items[i0].segs.find((s) => s.keep);
-        v.currentTime = at ? at.t : first ? first.start : 0;
+        v.currentTime = at ? at.t : (first?.start ?? 0) + 0.01;
       };
       v.load();
     }
     let id = 0;
     const loop = () => {
-      tick();
-      draw();
+      if (!exportingRef.current) {
+        tick();
+        draw();
+      }
       id = requestAnimationFrame(loop);
     };
     loop();
@@ -565,113 +593,85 @@ export function Montage() {
     setMsg(err ? 'No se pudo guardar.' : 'Guardado: se usará siempre que abras Montaje.');
   }
 
-  /** Deja el video quieto en el primer cuadro del montaje antes de grabar. */
-  function cueStart(): Promise<void> {
-    const v = video.current;
-    playing.current = false;
-    stopVoice();
-    v?.pause();
-    return new Promise((res) => {
-      if (!v) return res();
-      let done = false;
-      const ok = () => {
-        if (done) return;
-        done = true;
-        v.removeEventListener('seeked', ok);
-        res();
-      };
-      v.addEventListener('seeked', ok);
-      setTimeout(ok, 1500);
-      startClip(0);
+  function dropOut() {
+    setOut((o) => {
+      if (o) URL.revokeObjectURL(o.url);
+      return null;
     });
   }
 
-  /** Graba el montaje una vez. Devuelve null si se paró a la mitad. */
-  async function record(suffix: string): Promise<{ url: string; name: string; mb: string } | null> {
-    const v = video.current;
-    const c = canvas.current;
-    if (!v || !c) return null;
-    const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
-    const mime = typeof MediaRecorder === 'undefined' ? undefined : types.find((x) => MediaRecorder.isTypeSupported(x));
-    if (!mime) throw new Error('Este navegador no puede grabar el video. Usa Safari actualizado.');
-    // Lo que pide permiso del navegador va primero, dentro del toque.
-    v.muted = false;
-    const snd = ensureAudio();
-    if (!snd) return null;
-    await snd.ctx.resume();
-    await cueStart();
-    if (cancelled.current) return null;
-    const stream = c.captureStream(30);
-    snd.dest.stream.getAudioTracks().forEach((x) => stream.addTrack(x));
-    const chunks: Blob[] = [];
-    const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: fmt.w >= 1920 ? 20_000_000 : 16_000_000, audioBitsPerSecond: 192_000 });
-    mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
-    recorder.current = mr;
-    return new Promise((res, rej) => {
-      mr.onerror = () => rej(new Error('La grabación se detuvo. Intenta de nuevo.'));
-      mr.onstop = () => {
-        stream.getVideoTracks().forEach((x) => x.stop());
-        if (cancelled.current) return res(null);
-        const blob = new Blob(chunks, { type: mime.split(';')[0] });
-        res({ url: URL.createObjectURL(blob), name: `${project || 'montaje'}_${fmt.id}${suffix}.${ext}`, mb: (blob.size / 1048576).toFixed(1) });
-      };
-      mr.start(1000);
-      playing.current = true;
-      v.play().catch((e: Error) => {
-        cancelled.current = true;
-        if (mr.state !== 'inactive') mr.stop();
-        rej(e);
-      });
+  /** Crea el MP4 una vez. Devuelve null si se canceló. */
+  async function render(suffix: string): Promise<Out | null> {
+    const { w: W, h: H } = fmt;
+    setProg(0);
+    const blob = await renderMontage({
+      items: itemsRef.current.map((it) => ({ blob: it.blob, url: it.url, name: it.asset.filename ?? '', segs: it.segs })),
+      W,
+      H,
+      fit,
+      voice: voiceRef.current?.buffer ?? null,
+      clipVol,
+      overlay: (g, frame, i, t, vt) => overlay(g, frame, { x: 0, y: 0, w: W, h: H }, i, t, vt, W, H),
+      onProgress: (p) => setProg(Math.round(p * 100)),
+      isCancelled: () => cancelled.current
     });
+    if (!blob) return null;
+    const file = new File([blob], `${project || 'montaje'}_${fmt.id}${suffix}.mp4`, { type: 'video/mp4' });
+    return { file, url: URL.createObjectURL(file) };
   }
 
-  async function exportMp4() {
+  /** Prepara la pantalla para exportar y la deja como estaba al terminar, pase lo que pase. */
+  async function withExport(work: () => Promise<void>) {
     if (!items.length || exporting) return;
     setError('');
-    setOutUrl('');
+    stopAll();
     cancelled.current = false;
+    exportingRef.current = true;
     setExporting(true);
+    // Pide que la pantalla no se apague mientras trabaja.
+    const lock = await navigator.wakeLock?.request('screen').catch(() => null);
     try {
-      const out = await record('');
-      if (out) {
-        setOutName(out.name);
-        setOutUrl(out.url);
-        setMsg(`Listo (${fmt.note}): ${out.mb} MB. Toca "Guardar video".`);
-      }
+      await work();
     } catch (e) {
-      setError((e as Error).message);
+      setError(`No se pudo crear el video. ${(e as Error).message}`);
+      setMsg('No se pudo crear el video. El motivo está arriba.');
     }
+    void lock?.release().catch(() => undefined);
+    exportingRef.current = false;
     setExporting(false);
   }
 
+  const exportMp4 = () =>
+    withExport(async () => {
+      dropOut();
+      const made = await render('');
+      if (!made) return;
+      setOut(made);
+      setMsg(`Listo: ${(made.file.size / 1048576).toFixed(1)} MB. Toca «Guardar video».`);
+    });
+
   /** Exporta una versión por cada gancho escrito, una después de otra. */
-  async function exportVersions() {
-    const list = hooks.map((h) => h.trim()).filter(Boolean);
-    if (!items.length || exporting || !list.length) return;
-    setError('');
-    versions.forEach((x) => URL.revokeObjectURL(x.url));
-    setVersions([]);
-    cancelled.current = false;
-    setExporting(true);
-    try {
-      for (let i = 0; i < list.length; i++) {
-        setVerStep(`Grabando versión ${i + 1} de ${list.length}…`);
-        verHook.current = list[i];
-        headlineRef.current = list[i];
-        const out = await record(`_v${i + 1}`);
-        if (!out) break;
-        setVersions((x) => [...x, { hook: list[i], url: out.url, name: out.name }]);
+  const exportVersions = () =>
+    withExport(async () => {
+      const list = hooks.map((h) => h.trim()).filter(Boolean);
+      versions.forEach((x) => URL.revokeObjectURL(x.url));
+      setVersions([]);
+      try {
+        for (let i = 0; i < list.length; i++) {
+          setVerStep(`Creando versión ${i + 1} de ${list.length}…`);
+          verHook.current = list[i];
+          headlineRef.current = list[i];
+          const made = await render(`_v${i + 1}`);
+          if (!made) return;
+          setVersions((x) => [...x, { ...made, hook: list[i] }]);
+        }
+        setMsg('Tus versiones están listas para guardar.');
+      } finally {
+        verHook.current = null;
+        headlineRef.current = headline;
+        setVerStep('');
       }
-      if (!cancelled.current) setMsg('Tus versiones están listas para guardar.');
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    verHook.current = null;
-    headlineRef.current = headline;
-    setVerStep('');
-    setExporting(false);
-  }
+    });
 
   function useHooksFrom(id: string) {
     const p = pieces.find((x) => x.id === id);
@@ -681,21 +681,20 @@ export function Montage() {
     setHooks([0, 1, 2].map((i) => all[i] ?? ''));
   }
 
-  async function saveOut(url = outUrl, name = outName) {
-    const blob = await (await fetch(url)).blob();
-    const file = new File([blob], name, { type: blob.type });
+  async function saveOut({ file, url }: Out) {
     const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
-    try {
-      if (nav.canShare?.({ files: [file] })) {
+    if (nav.canShare?.({ files: [file] })) {
+      try {
         await navigator.share({ files: [file] });
         return;
+      } catch (e) {
+        // Cerró la ventana de compartir: no hay nada más que hacer.
+        if ((e as Error).name === 'AbortError') return;
       }
-    } catch {
-      return;
     }
     const a = document.createElement('a');
     a.href = url;
-    a.download = name;
+    a.download = file.name;
     a.click();
   }
 
@@ -866,7 +865,9 @@ export function Montage() {
                 style={{ maxWidth: '100%', maxHeight: 'min(40vh, 460px)', borderRadius: 14, background: '#000', touchAction: moveText ? 'none' : 'auto', outline: moveText ? '3px solid #e6247c' : 'none' }}
               />
             </div>
-            <video ref={video} playsInline preload="auto" style={{ position: 'absolute', width: 2, height: 2, opacity: 0, pointerEvents: 'none' }} />
+            {[0, 1].map((k) => (
+              <video key={k} ref={(el) => { vids.current[k] = el; }} playsInline preload="auto" style={{ position: 'absolute', width: 2, height: 2, opacity: 0, pointerEvents: 'none' }} />
+            ))}
             <p className="muted">Montaje total: {fmtDur(total)} · {items.length} clips</p>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={exporting || recVoice} onClick={playAll}>
@@ -1094,15 +1095,26 @@ export function Montage() {
             <p className="muted" style={{ marginTop: 0 }}>Descargar: {fmt.label} ({fmt.note})</p>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className={`btn pink small${exporting ? ' busy' : ''}`} disabled={exporting || recVoice} onClick={() => void exportMp4()}>
-                {exporting ? 'Grabando…' : 'Exportar video (MP4)'}
+                {exporting ? `Creando video… ${prog}%` : 'Exportar video (MP4)'}
               </button>
-              {outUrl && (
-                <button className="btn dark small" onClick={() => void saveOut()}>
+              {exporting && (
+                <button className="btn ghost small" onClick={stopAll}>
+                  Cancelar
+                </button>
+              )}
+              {out && !exporting && (
+                <button className="btn dark small" onClick={() => void saveOut(out)}>
                   Guardar video
                 </button>
               )}
             </div>
-            {exporting && <p className="muted">Grabando con subtítulos. Dura lo mismo que el video. Deja la pantalla abierta y no cambies de app.</p>}
+            {exporting && <p className="muted">Deja la pantalla abierta y no cambies de app hasta que llegue a 100%.</p>}
+            {out && !exporting && (
+              <>
+                <p className="muted">Tu video está listo. Toca «Guardar video» y elige «Guardar video» en la ventana del iPhone para que quede en Fotos.</p>
+                <video src={out.url} controls playsInline style={{ width: '100%', maxHeight: '50vh', borderRadius: 14, background: '#000' }} />
+              </>
+            )}
             <p className="muted">Para otro tamaño: elígelo arriba y vuelve a exportar.</p>
           </div>
 
@@ -1126,15 +1138,15 @@ export function Montage() {
             ))}
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button type="button" className={`btn pink small${verStep ? ' busy' : ''}`} disabled={exporting || recVoice || !hooks.some((h) => h.trim())} onClick={() => void exportVersions()}>
-                {verStep || `Crear ${hooks.filter((h) => h.trim()).length || 3} versiones`}
+                {verStep ? `${verStep} ${prog}%` : `Crear ${hooks.filter((h) => h.trim()).length || 3} versiones`}
               </button>
               {verStep && <button type="button" className="btn ghost small" onClick={stopAll}>Parar</button>}
             </div>
-            {verStep && <p className="muted">Cada versión tarda lo que dura el video. Deja la pantalla abierta.</p>}
+            {verStep && <p className="muted">Deja la pantalla abierta y no cambies de app.</p>}
             {versions.map((x, i) => (
               <div className="row" key={x.url}>
                 <span style={{ wordBreak: 'normal' }}><b>Versión {i + 1}</b><br />{x.hook}</span>
-                <button type="button" className="btn dark small" onClick={() => void saveOut(x.url, x.name)}>Guardar video</button>
+                <button type="button" className="btn dark small" onClick={() => void saveOut(x)}>Guardar video</button>
               </div>
             ))}
           </div>
