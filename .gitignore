@@ -24,3 +24,6 @@ credentials*.json
 client_secret*.json
 .dev.vars
 supabase/.branches/
+
+# Videos del portafolio público (cortos y aprobados por Dailin)
+!apps/web/public/colecciones/*.mp4
