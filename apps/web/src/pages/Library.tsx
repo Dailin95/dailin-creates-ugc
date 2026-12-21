@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { connectDrive, driveConnected, ensureProjectFolder, restoreDrive, trashDriveFile, uploadFile } from '../lib/drive';
+import { confirmPick, connectDrive, driveConnected, driveInfo, driveThumb, ensureProjectFolder, pickFromDrive, restoreDrive, takePicked, trashDriveFile, uploadFile, type Picked } from '../lib/drive';
 import { autoName, fmtDur, fmtSize, readMeta } from '../lib/clipmeta';
 import { CLIP_TYPES, clipType } from '../lib/cliptype';
+import { useToast } from '../lib/toast';
+import './library.css';
 import { toSrt, transcribeDriveClip, type Transcript } from '../lib/transcribe';
 
 type Clip = {
@@ -22,11 +24,16 @@ type Clip = {
   notes: string | null;
   transcript: Transcript | null;
   clip_type: string | null;
+  archived_at: string | null;
 };
 
 type Job = { name: string; state: 'pending' | 'working' | 'done' | 'error'; progress: number; message?: string };
 
+const NONE = 'Sin proyecto';
+const defaultName = () => `Clips del ${new Date().toLocaleDateString('es', { day: 'numeric', month: 'short' })}`;
+
 export function Library() {
+  const toast = useToast();
   const [clips, setClips] = useState<Clip[] | null>(null);
   const [project, setProject] = useState('');
   const [connected, setConnected] = useState(driveConnected());
@@ -35,17 +42,21 @@ export function Library() {
   const [upError, setUpError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [failed, setFailed] = useState<File[]>([]);
-  const [filter, setFilter] = useState('');
+  // Una sola carpeta abierta a la vez; al entrar, todas cerradas.
+  const [group, setGroup] = useState<string | null>(null);
+  const [sel, setSel] = useState<string | null>(null);
+  const shownDetail = useRef('');
+  const [showOld, setShowOld] = useState(false);
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
-  const [view, setView] = useState<'tipo' | 'proyecto'>('tipo');
+  const [view, setView] = useState<'tipo' | 'proyecto'>('proyecto');
   const [q, setQ] = useState('');
   const [lang, setLang] = useState<'spanish' | 'english'>('spanish');
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase
       .from('media_assets')
-      .select('id,kind,filename,project_name,duration_seconds,size_bytes,width,height,drive_file_id,drive_web_link,thumbnail,shot_at,notes,transcript,clip_type')
+      .select('id,kind,filename,project_name,duration_seconds,size_bytes,width,height,drive_file_id,drive_web_link,thumbnail,shot_at,notes,transcript,clip_type,archived_at')
       .not('drive_file_id', 'is', null)
       .order('shot_at', { ascending: false, nullsFirst: false });
     if (e) setError(e.message);
@@ -56,6 +67,11 @@ export function Library() {
     void load();
     // Al abrir la app, Drive se reconecta unos instantes después: sin esto seguía pidiendo «Conectar Drive».
     void restoreDrive().then((ok) => ok && setConnected(true));
+    const b = takePicked();
+    if (b && 'error' in b) setUpError(b.error);
+    else if (b) void bring(b.ok);
+    // `bring` solo corre una vez, al volver de Google.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
   const projects = Array.from(new Set((clips ?? []).map((c) => c.project_name).filter((p): p is string => Boolean(p))));
@@ -73,13 +89,79 @@ export function Library() {
   async function onFiles(list: File[]) {
     if (list.length === 0 || uploading) return;
     // Sin nombre también se suben: nunca se pierde lo que ya elegiste.
-    const name = project.trim() || `Clips del ${new Date().toLocaleDateString('es', { day: 'numeric', month: 'short' })}`;
+    const name = project.trim() || defaultName();
     setProject(name);
     setUpError('');
     setFailed([]);
     setUploading(true);
     try {
       await send(list, name);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  /** Agrega al proyecto lo elegido en Drive. No copia ni mueve nada: los archivos se quedan donde están. */
+  async function bring(p: Picked) {
+    const name = p.project || defaultName();
+    setProject(name);
+    setUploading(true);
+    setJobs(p.ids.map((_, i) => ({ name: `Archivo ${i + 1}`, state: 'pending', progress: 0 })));
+    const set = (i: number, patch: Partial<Job>) => setJobs((js) => js.map((j, k) => (k === i ? { ...j, ...patch } : j)));
+    try {
+      await confirmPick(p.code);
+      setConnected(true);
+      const { data: had, error: e0 } = await supabase.from('media_assets').select('drive_file_id').in('drive_file_id', p.ids);
+      if (e0) throw new Error(e0.message);
+      const known = new Set((had ?? []).map((x: { drive_file_id: string }) => x.drive_file_id));
+      const infos = await Promise.all(p.ids.map((id) => driveInfo(id).catch(() => null)));
+      // En orden de nombre (IMG_6008, IMG_6009…), que es el orden en que se grabaron.
+      const order = infos.map((f, i) => ({ f, i })).sort((a, b) => (a.f?.name ?? '~').localeCompare(b.f?.name ?? '~', 'es', { numeric: true }));
+      setJobs(order.map(({ f }, i) => ({ name: f?.name ?? `Archivo ${i + 1}`, state: 'pending', progress: 0 })));
+      const start = Math.min(...order.map(({ f }) => (f?.createdTime ? Date.parse(f.createdTime) : Date.now())));
+      let bad = 0;
+      for (let i = 0; i < order.length; i++) {
+        const f = order[i].f;
+        if (!f || !/^(video|image)\//.test(f.mimeType)) {
+          bad++;
+          set(i, { state: 'error', message: f ? 'no es un video ni una foto' : 'no se pudo abrir' });
+          continue;
+        }
+        if (known.has(f.id)) {
+          set(i, { state: 'done', message: 'ya estaba en la Biblioteca' });
+          continue;
+        }
+        set(i, { state: 'working', progress: 0.5 });
+        const m = f.videoMediaMetadata ?? f.imageMediaMetadata;
+        const ms = Number(f.videoMediaMetadata?.durationMillis);
+        const { error: e } = await supabase.from('media_assets').insert({
+          kind: f.mimeType.startsWith('image/') ? 'photo' : 'video',
+          bucket: 'raw-media',
+          path: `drive:${f.id}`,
+          filename: f.name,
+          mime_type: f.mimeType,
+          size_bytes: f.size ? Number(f.size) : null,
+          duration_seconds: ms > 0 ? ms / 1000 : null,
+          width: m?.width ?? null,
+          height: m?.height ?? null,
+          drive_file_id: f.id,
+          drive_web_link: f.webViewLink ?? null,
+          thumbnail: await driveThumb(f.thumbnailLink),
+          project_name: name,
+          title: f.name,
+          shot_at: new Date(start + i * 1000).toISOString()
+        });
+        if (e) {
+          bad++;
+          set(i, { state: 'error', message: e.message });
+        } else set(i, { state: 'done', progress: 1, message: 'agregado' });
+      }
+      if (bad) setUpError(`${bad === 1 ? 'Un archivo no entró' : `${bad} archivos no entraron`}. Elígelos otra vez con «Traer de Drive».`);
+      finish(name, order.length - bad, bad);
+      await load();
+    } catch (e) {
+      setJobs([]);
+      setUpError((e as Error).message);
     } finally {
       setUploading(false);
     }
@@ -137,7 +219,27 @@ export function Library() {
       }
     }
     setFailed(lost);
+    finish(name, files.length - lost.length, lost.length);
     if (lost.length) setUpError(`${lost.length === 1 ? 'Un clip no subió' : `${lost.length} clips no subieron`}. Revisa tu internet y toca «Reintentar».`);
+    await load();
+  }
+
+  /** Al terminar se quita la lista de lo que ya subió; si algo falló, solo queda eso. */
+  function finish(name: string, ok: number, bad: number) {
+    setJobs((js) => js.filter((j) => j.state === 'error'));
+    if (ok === 0) return;
+    toast(`${ok === 1 ? '1 clip guardado' : `${ok} clips guardados`} en «${name}»`);
+    if (bad === 0) setProject('');
+    setView('proyecto');
+    setGroup(name);
+  }
+
+  async function archive(name: string, on: boolean) {
+    const ids = (clips ?? []).filter((c) => (c.project_name ?? NONE) === name && Boolean(c.archived_at) !== on).map((c) => c.id);
+    const { error: e } = await supabase.from('media_assets').update({ archived_at: on ? new Date().toISOString() : null }).in('id', ids);
+    if (e) return toast('No se pudo guardar. Prueba otra vez.', 'error');
+    toast(on ? `«${name}» archivado. Está abajo, en Archivados.` : `«${name}» volvió a la Biblioteca`);
+    setGroup(null);
     await load();
   }
 
@@ -194,21 +296,22 @@ export function Library() {
     setClips((cs) => (cs ?? []).map((x) => (x.id === c.id ? { ...x, clip_type: v || null } : x)));
   }
 
-  const toMontage = projects.map((p) => ({ p, n: (clips ?? []).filter((c) => c.project_name === p && c.kind === 'video').length })).filter((x) => x.n > 0);
   const needle = q.trim().toLowerCase();
-  const shown = (clips ?? []).filter((c) => (!filter || c.project_name === filter) && (!needle || `${c.filename ?? ''} ${c.project_name ?? ''} ${c.transcript?.text ?? ''}`.toLowerCase().includes(needle)));
+  const live = (clips ?? []).filter((c) => !c.archived_at);
+  const old = Array.from(new Set((clips ?? []).filter((c) => c.archived_at).map((c) => c.project_name ?? NONE)));
+  const shown = live.filter((c) => !needle || `${c.filename ?? ''} ${c.project_name ?? ''} ${c.transcript?.text ?? ''}`.toLowerCase().includes(needle));
   const typeLabel = (c: Clip) => CLIP_TYPES.find((t) => t.id === clipType(c))?.label ?? 'Por ordenar';
-  const groupOf = (c: Clip) => (view === 'tipo' ? typeLabel(c) : c.project_name ?? 'Sin proyecto');
+  const groupOf = (c: Clip) => (view === 'tipo' ? typeLabel(c) : c.project_name ?? NONE);
   const groups =
     view === 'tipo'
       ? [...CLIP_TYPES.map((t) => t.label), 'Por ordenar'].filter((l) => shown.some((c) => typeLabel(c) === l))
-      : Array.from(new Set(shown.map((c) => c.project_name ?? 'Sin proyecto')));
+      : Array.from(new Set(shown.map((c) => c.project_name ?? NONE)));
 
   return (
     <>
       <h1 className="h1">Biblioteca de material</h1>
       <p className="lead">
-        Sube tus grabaciones. Se guardan en el Drive de la cuenta UGC, se renombran solas y se ordenan por tipo de toma.
+        Sube tus grabaciones. Se guardan en el Drive de la cuenta UGC y se ordenan por proyecto o por tipo de toma.
       </p>
 
       {error && <div className="error">{error}</div>}
@@ -249,13 +352,10 @@ export function Library() {
                 }}
               />
             </label>
-            <label>
-              Idioma para transcribir
-              <select value={lang} onChange={(e) => setLang(e.target.value as 'spanish' | 'english')}>
-                <option value="spanish">Español</option>
-                <option value="english">English</option>
-              </select>
-            </label>
+            <button type="button" className="btn ghost" style={{ width: '100%' }} disabled={uploading} onClick={() => pickFromDrive(project.trim())}>
+              Traer de Drive
+            </button>
+            <p className="muted">¿Ya los subiste a Drive? Elígelos aquí y entran al proyecto sin volver a subirlos. Se quedan en su misma carpeta.</p>
             <p className="muted">Al elegirlos, el iPhone puede tardar en prepararlos. Mantén esta pantalla abierta hasta ver ✓ en cada uno.</p>
           </>
         )}
@@ -280,64 +380,51 @@ export function Library() {
         )}
       </div>
 
-      {toMontage.length > 0 && (
-        <div className="card">
-          <h2>Llevar a Montaje</h2>
-          <p className="muted">Toca un proyecto y se abren sus videos ya elegidos. No hace falta transcribir los que no tienen voz.</p>
-          <div className="actions" style={{ flexWrap: 'wrap' }}>
-            {toMontage.map(({ p, n }) => (
-              <Link key={p} className="btn pink small" to={`/centro/montaje?p=${encodeURIComponent(p)}`}>
-                {p} ({n})
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {clips && clips.length > 0 && (
+      {live.length > 0 && (
         <div className="crud-tools">
           <div className="chips" role="group" aria-label="Ordenar">
-            <button type="button" className={`chip-btn${view === 'tipo' ? ' on' : ''}`} aria-pressed={view === 'tipo'} onClick={() => setView('tipo')}>Por tipo</button>
-            <button type="button" className={`chip-btn${view === 'proyecto' ? ' on' : ''}`} aria-pressed={view === 'proyecto'} onClick={() => setView('proyecto')}>Por proyecto</button>
+            <button type="button" className={`chip-btn${view === 'tipo' ? ' on' : ''}`} aria-pressed={view === 'tipo'} onClick={() => { setView('tipo'); setGroup(null); }}>Por tipo</button>
+            <button type="button" className={`chip-btn${view === 'proyecto' ? ' on' : ''}`} aria-pressed={view === 'proyecto'} onClick={() => { setView('proyecto'); setGroup(null); }}>Por proyecto</button>
           </div>
           <input className="crud-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o por lo que dices" aria-label="Buscar clips" />
         </div>
       )}
-      {clips && clips.length > 0 && shown.length === 0 && <div className="empty">Ningún clip coincide con tu búsqueda.</div>}
-
-      {projects.length > 1 && (
-        <div className="actions" style={{ marginBottom: 12 }}>
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="">Todos los proyectos</option>
-            {projects.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
+      {live.length > 0 && shown.length === 0 && <div className="empty">Ningún clip coincide con tu búsqueda.</div>}
 
       {clips && clips.length === 0 && <div className="empty">Aún no hay material. Sube tu primera grabación arriba.</div>}
 
-      {groups.map((g) => (
-        <section key={g}>
-          <h2 className="h1" style={{ fontSize: 24, margin: '18px 0 10px' }}>
-            {g}
-          </h2>
-          {g === 'Por ordenar' && view === 'tipo' && <p className="muted" style={{ margin: '0 0 10px' }}>Si hablas en el clip, transcríbelo y se ordena solo. Si no tiene voz, elige el tipo tú.</p>}
-          <div className="grid">
-            {shown
-              .filter((c) => groupOf(c) === g)
-              .map((c) => (
-                <div className="card" key={c.id} style={{ padding: 12, margin: 0 }}>
-                  {c.thumbnail ? (
-                    <img src={c.thumbnail} alt="" style={{ width: '100%', borderRadius: 14, display: 'block' }} />
-                  ) : (
-                    <div className="empty" style={{ margin: 0 }}>
-                      Sin miniatura
-                    </div>
-                  )}
+      {groups.map((g) => {
+        const list = shown.filter((c) => groupOf(c) === g);
+        const isOpen = group === g || needle !== '';
+        const videos = list.filter((c) => c.kind === 'video').length;
+        const c = isOpen ? list.find((x) => x.id === sel) : undefined;
+        return (
+          <section key={g} className="card lib-group">
+            <button type="button" className="lib-head" aria-expanded={isOpen} onClick={() => { setGroup(isOpen ? null : g); setSel(null); }}>
+              <span className="lib-stack">{list.slice(0, 3).map((x) => (x.thumbnail ? <img key={x.id} src={x.thumbnail} alt="" /> : <i key={x.id} />))}</span>
+              <span className="lib-name"><b>{g}</b><small>{list.length === 1 ? '1 clip' : `${list.length} clips`}</small></span>
+              <span className="lib-caret" aria-hidden="true">{isOpen ? '−' : '+'}</span>
+            </button>
+            {isOpen && (
+              <>
+                {g === 'Por ordenar' && view === 'tipo' && <p className="muted" style={{ margin: '10px 0 0' }}>Si hablas en el clip, transcríbelo y se ordena solo. Si no tiene voz, elige el tipo tú.</p>}
+                {view === 'proyecto' && (
+                  <div className="actions" style={{ marginTop: 12 }}>
+                    {videos > 0 && g !== NONE && <Link className="btn pink small" to={`/centro/montaje?p=${encodeURIComponent(g)}`}>Llevar a Montaje</Link>}
+                    <button type="button" className="btn ghost small" onClick={() => void archive(g, true)}>Archivar</button>
+                  </div>
+                )}
+                <div className="lib-grid">
+                  {list.map((x) => (
+                    <button key={x.id} type="button" className={`lib-clip${x.id === sel ? ' on' : ''}`} aria-pressed={x.id === sel} aria-label={x.filename ?? 'clip'} onClick={() => setSel(x.id === sel ? null : x.id)}>
+                      {x.thumbnail ? <img src={x.thumbnail} alt="" loading="lazy" /> : <span>{x.filename}</span>}
+                      {x.kind === 'video' && x.duration_seconds != null && <small>{fmtDur(x.duration_seconds)}</small>}
+                    </button>
+                  ))}
+                </div>
+                {c && (
+                <div className="lib-detail" key={c.id} ref={(el) => { if (el && shownDetail.current !== c.id) { shownDetail.current = c.id; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }}>
+                  <button type="button" className="lib-x" aria-label="Cerrar" onClick={() => { shownDetail.current = ''; setSel(null); }}>×</button>
                   <p className="muted" style={{ wordBreak: 'break-all' }}>
                     {c.filename}
                   </p>
@@ -372,16 +459,22 @@ export function Library() {
                           {open === c.id ? 'Ocultar texto' : 'Ver texto y subtítulos'}
                         </button>
                       ) : (
-                        <button className="btn dark small" onClick={() => void transcribe(c)}>
-                          Transcribir
-                        </button>
+                        <div className="lib-tr">
+                          <select aria-label="Idioma del clip" value={lang} onChange={(e) => setLang(e.target.value as 'spanish' | 'english')}>
+                            <option value="spanish">Español</option>
+                            <option value="english">English</option>
+                          </select>
+                          <button className="btn dark small" onClick={() => void transcribe(c)}>
+                            Transcribir
+                          </button>
+                        </div>
                       )}
                     </div>
                   )}
                   {open === c.id && c.transcript && (
                     <div style={{ marginTop: 10 }}>
                       <p className="muted">
-                        Transcrito en {c.transcript.language === 'english' ? 'English' : 'Español'} · {c.transcript.chunks.length} frases. Si salió casi vacío, cambia el idioma arriba y toca Volver a transcribir.
+                        Transcrito en {c.transcript.language === 'english' ? 'English' : 'Español'} · {c.transcript.chunks.length} frases. Si salió casi vacío, cambia el idioma y toca Volver a transcribir.
                       </p>
                       <p style={{ fontSize: 14, lineHeight: 1.5 }}>{c.transcript.text || '(No se escuchó voz en este clip)'}</p>
                       <div className="actions" style={{ flexWrap: 'wrap' }}>
@@ -391,6 +484,10 @@ export function Library() {
                         <button className="btn ghost small" onClick={() => void copy(toSrt(c.transcript!))}>
                           Copiar .srt
                         </button>
+                        <select aria-label="Idioma del clip" value={lang} onChange={(e) => setLang(e.target.value as 'spanish' | 'english')}>
+                          <option value="spanish">Español</option>
+                          <option value="english">English</option>
+                        </select>
                         <button className="btn ghost small" onClick={() => void transcribe(c)}>
                           Volver a transcribir ({lang === 'spanish' ? 'Español' : 'English'})
                         </button>
@@ -398,10 +495,27 @@ export function Library() {
                     </div>
                   )}
                 </div>
-              ))}
-          </div>
+                )}
+              </>
+            )}
+          </section>
+        );
+      })}
+
+      {old.length > 0 && (
+        <section className="card lib-group">
+          <button type="button" className="lib-head" aria-expanded={showOld} onClick={() => setShowOld(!showOld)}>
+            <span className="lib-name"><b>Archivados</b><small>{old.length === 1 ? '1 proyecto' : `${old.length} proyectos`}</small></span>
+            <span className="lib-caret" aria-hidden="true">{showOld ? '−' : '+'}</span>
+          </button>
+          {showOld && old.map((p) => (
+            <div key={p} className="lib-old">
+              <span>{p}</span>
+              <button type="button" className="btn ghost small" onClick={() => void archive(p, false)}>Devolver</button>
+            </div>
+          ))}
         </section>
-      ))}
+      )}
     </>
   );
 }

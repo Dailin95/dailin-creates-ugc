@@ -24,6 +24,7 @@ export function EditRoom() {
       .select('id,filename,drive_file_id,project_name,duration_seconds,transcript')
       .eq('kind', 'video')
       .not('transcript', 'is', null)
+      .is('archived_at', null)
       .order('shot_at', { ascending: false })
       .then(({ data, error: e }) => {
         if (e) setError(e.message);
