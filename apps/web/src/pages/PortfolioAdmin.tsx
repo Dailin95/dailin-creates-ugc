@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import { mediaUrl } from '../lib/portfolio';
+import { aboutPhotoUrl, mediaUrl } from '../lib/portfolio';
 import { EMPTY_FORM, formToRow, rowToForm, sig, type DraftForm, type SettingsRow } from '../lib/draft';
 import './portfolio.css';
 
@@ -255,7 +255,7 @@ export function PortfolioAdmin() {
     setF(pub);
   }
 
-  async function uploadPortrait(e: ChangeEvent<HTMLInputElement>) {
+  async function uploadPortrait(e: ChangeEvent<HTMLInputElement>, field: 'portrait' | 'about_photo' = 'portrait') {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -269,8 +269,8 @@ export function PortfolioAdmin() {
     const { error } = await supabase.storage.from('portfolio').upload(path, file, { contentType: file.type });
     setUp(null);
     if (error) return toast('No se pudo subir', 'error');
-    setF((x) => ({ ...x, portrait: path }));
-    toast('Retrato subido. Quedó en tu borrador; publica para que se vea.');
+    setF((x) => ({ ...x, [field]: path }));
+    toast('Foto subida. Quedó en tu borrador; publica para que se vea.');
   }
 
   async function upload(e: ChangeEvent<HTMLInputElement>) {
@@ -429,6 +429,17 @@ export function PortfolioAdmin() {
           Proceso (un paso por línea, en orden)
           <textarea rows={4} value={f.process} onChange={set('process')} />
         </label>
+        <div>
+          <span className="muted">Foto de Sobre mí</span>
+          <img src={aboutPhotoUrl(f.about_photo)} alt="Foto de Sobre mí" style={{ display: 'block', width: 120, borderRadius: 16, margin: '8px 0' }} />
+          <div className="pa-bar">
+            <label className={`btn ghost small${up ? ' busy' : ''}`}>
+              Cambiar foto
+              <input type="file" accept="image/*" hidden disabled={!!up} onChange={(e) => void uploadPortrait(e, 'about_photo')} />
+            </label>
+            {f.about_photo && <button type="button" className="btn ghost small" onClick={() => setF({ ...f, about_photo: '' })}>Volver a la original</button>}
+          </div>
+        </div>
         <label>
           Sobre mí
           <textarea rows={4} value={f.bio} onChange={set('bio')} />
