@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import './montage.css';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { connectDrive, downloadDriveFile, driveConnected } from '../lib/drive';
@@ -19,6 +20,7 @@ import { drawWithFx, frameFx, shotAt, type FxMode, type Kind } from '../lib/moti
 import { dropRetakes, loudness, snapToSound, trimBroll } from '../lib/cleancut';
 import { LAYOUTS, decorate, isStep, keepsPerson, listTotal, newMem, placeFrame, stepLabel, type Layout, type Mem } from '../lib/layouts';
 import { OUTRO, TEXTURES, TRANSITIONS, newMotionMem, outro, texture, transition, type MotionMem, type Texture, type Transition } from '../lib/vmotion';
+import { LH, LW, drawScan, drawVoice } from '../lib/livehud';
 import { bestMoment, clock, speakSecs, voiceTimeline, type Moment, type VoLine } from '../lib/bestshots';
 import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../lib/recipes';
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
@@ -111,6 +113,12 @@ export function Montage() {
   const [report, setReport] = useState<Check[]>([]);
   // Guion para la voz en off cuando el video es casi todo tomas sin voz (null = no hace falta).
   const [vo, setVo] = useState<VoLine[] | null>(null);
+  // Sala de edición en vivo: lo que «Editar por mí» va mirando y decidiendo, clip por clip.
+  type LiveClip = { name: string; thumb: string | null; state: 'wait' | 'work' | 'ok' | 'voice' | 'out'; note: string; len: number };
+  const [live, setLive] = useState<LiveClip[] | null>(null);
+  const [liveDone, setLiveDone] = useState(false);
+  const liveCanvas = useRef<HTMLCanvasElement>(null);
+  const liveUp = (i: number, patch: Partial<LiveClip>) => setLive((l) => l && l.map((c, k) => (k === i ? { ...c, ...patch } : c)));
   // Tipo de video: decide qué Skills sigue «Editar por mí» (ver lib/recipes.ts).
   const [vtype, setVtype] = useState<VideoType | null>(null);
   // Diseño del cuadro (pantalla dividida, cristal, diario, producto, datos).
@@ -370,11 +378,17 @@ export function Montage() {
       const nBroll = ids.filter((id) => !byId(id)?.transcript).length;
       const voTotal = lines0.reduce((a, l) => a + speakSecs(l) + 0.25, 0.4);
       const shotLen = nBroll && lines0.length ? Math.min(3.5, Math.max(1.8, voTotal / nBroll)) : 2.8;
-      const moments: { i: number; m: Moment; name: string }[] = [];
-      if (auto) setVo(null);
+      const moments: { i: number; n: number; m: Moment; name: string }[] = [];
+      const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+      if (auto) {
+        setVo(null);
+        setLiveDone(false);
+        setLive(ids.map((id) => ({ name: byId(id)?.filename ?? 'clip', thumb: byId(id)?.thumbnail ?? null, state: 'wait', note: '', len: 0 })));
+      }
       for (let n = 0; n < ids.length; n++) {
         const a = byId(ids[n]);
         if (!a?.drive_file_id) {
+          if (auto) liveUp(n, { state: 'out', note: 'no está en Drive' });
           skipped++;
           continue;
         }
@@ -385,18 +399,51 @@ export function Montage() {
         const blob = new Blob([buf], { type: 'video/mp4' });
         const url = URL.createObjectURL(blob);
         let segs = stored && stored.length && !auto ? stored : a.transcript ? autoSegments(a.transcript, a.duration_seconds) : [];
+        if (auto) liveUp(n, { state: 'work' });
         if (auto && segs.some((s) => s.text.trim())) {
           setStatus(`Limpiando los cortes del clip ${n + 1}…`);
           segs = snapToSound(segs, await loudness(blob).catch(() => null));
+          const kept = segs.filter((sg) => sg.keep && sg.text.trim());
+          const g = liveCanvas.current?.getContext('2d');
+          if (g) {
+            let img: HTMLImageElement | null = null;
+            if (a.thumbnail) {
+              img = new Image();
+              img.src = a.thumbnail;
+              await img.decode().catch(() => undefined);
+            }
+            drawVoice(g, img, a.filename ?? `clip ${n + 1}`, kept.map((sg) => sg.text.trim()));
+          }
+          liveUp(n, { state: 'voice', note: `${kept.length} frases`, len: kept.reduce((x, sg) => x + sg.end - sg.start, 0) });
+          await nap(900);
         }
         // Sin voz no hay frases que cortar: entra completo, o su mejor parte si es «Editar por mí».
         if (!segs.length) {
           const d = a.duration_seconds ?? (await probeDuration(url));
           if (auto) {
             setStatus(`Buscando el mejor momento del clip ${n + 1} de ${ids.length}…`);
-            const m = await bestMoment({ blob, url, name: a.filename ?? '' }, d, shotLen).catch(() => null);
+            const shown = document.createElement('canvas');
+            let last: { look: Parameters<typeof drawScan>[3]; all: Parameters<typeof drawScan>[4] } | null = null;
+            const nm = a.filename ?? `clip ${n + 1}`;
+            const m = await bestMoment({ blob, url, name: a.filename ?? '' }, d, shotLen, async (frame, look, all) => {
+              const g = liveCanvas.current?.getContext('2d');
+              if (!g) return;
+              drawScan(g, frame, nm, look, all, d);
+              shown.width = 270;
+              shown.height = 480;
+              shown.getContext('2d')!.drawImage(frame, 0, 0, 270, 480);
+              last = { look, all };
+              await nap(25);
+            }).catch(() => null);
             segs = m ? [{ start: m.start, end: m.end, text: '', keep: true }] : trimBroll(d);
-            if (m) moments.push({ i: list.length, m, name: a.filename ?? `clip ${n + 1}` });
+            if (m) moments.push({ i: list.length, n, m, name: nm });
+            const g = liveCanvas.current?.getContext('2d');
+            const l = last as { look: Parameters<typeof drawScan>[3]; all: Parameters<typeof drawScan>[4] } | null;
+            if (g && l && m) {
+              drawScan(g, shown, nm, l.look, l.all, d, { from: m.start, to: m.end });
+              await nap(600);
+            }
+            liveUp(n, { state: 'ok', note: m ? m.why : 'inicio de la toma', len: segs[0].end - segs[0].start });
           } else segs = wholeClip(d);
         }
         list.push({ asset: a.duration_seconds ? a : { ...a, duration_seconds: await probeDuration(url) }, blob, url, segs });
@@ -413,6 +460,7 @@ export function Montage() {
           if (x.m.quality >= 0.3 && !tooMuch) continue;
           list[x.i].segs = list[x.i].segs.map((sg) => ({ ...sg, keep: false }));
           dropped.push(`${x.name} (${x.m.why})`);
+          liveUp(x.n, { state: 'out', note: x.m.quality < 0.3 ? x.m.why : 'sobraba para el guion', len: 0 });
           left--;
           len -= x.m.end - x.m.start;
         }
@@ -462,6 +510,7 @@ export function Montage() {
         setReport(res.checks);
       }
       setItems(list);
+      if (auto) setLiveDone(true);
       setStatus('');
     } catch (e) {
       setStatus('');
@@ -1040,6 +1089,40 @@ export function Montage() {
             </button>
           )}
           {status && <p className="muted">{status}</p>}
+        </div>
+      )}
+
+      {live && (
+        <div className="card live-room">
+          <div className="live-head">
+            <h2 style={{ margin: 0 }}>Sala de edición en vivo</h2>
+            <button className="btn ghost small" onClick={() => setLive(null)}>Cerrar</button>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <canvas ref={liveCanvas} width={LW} height={LH} className="live-canvas" />
+          </div>
+          <p className="muted" style={{ margin: '8px 0' }}>{liveDone ? 'Listo: así quedó cada toma.' : status || 'Preparando…'}</p>
+          <div className="live-strip">
+            {live.map((c, k) => (
+              <div key={k} className={`live-clip ${c.state}`} title={c.note}>
+                {c.thumb ? <img src={c.thumb} alt="" /> : <i />}
+                <span>{c.state === 'ok' ? `✓ ${c.len.toFixed(1)} s` : c.state === 'voice' ? `🎙 ${c.len.toFixed(1)} s` : c.state === 'out' ? '✕' : c.state === 'work' ? '…' : ''}</span>
+              </div>
+            ))}
+          </div>
+          <div className="live-line" aria-label="Así se va armando el video">
+            {live.filter((c) => (c.state === 'ok' || c.state === 'voice') && c.len > 0).map((c, k) => (
+              <b key={k} className={c.state} style={{ flexGrow: c.len }} />
+            ))}
+          </div>
+          {live.some((c) => c.state === 'out') && (
+            <p className="muted" style={{ margin: '8px 0 0' }}>Fuera: {live.filter((c) => c.state === 'out').map((c) => `${c.name} (${c.note})`).join('; ')}</p>
+          )}
+          {liveDone && items.length > 0 && (
+            <button className="btn pink" style={{ marginTop: 12, width: '100%' }} onClick={() => { document.querySelector('.sticky-preview')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); playAll(); }}>
+              Ver el resultado
+            </button>
+          )}
         </div>
       )}
 
