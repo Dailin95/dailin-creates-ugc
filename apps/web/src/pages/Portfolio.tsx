@@ -303,7 +303,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
             <Reveal key={it.id}>
               <article className="pfx-work">
                 {it.media_path && it.media_kind === 'video' && (
-                  <div className="pfx-media"><video src={`${mediaUrl(it.media_path)}#t=0.1`} controls playsInline preload="metadata" /></div>
+                  <div className="pfx-media"><video src={`${mediaUrl(it.media_path)}#t=0.1`} poster={it.media_path.startsWith('site/') ? mediaUrl(it.media_path.replace(/\.mp4$/, '.webp')) : undefined} controls playsInline preload="metadata" /></div>
                 )}
                 {it.media_path && it.media_kind === 'image' && (
                   <button className="pfx-media" onClick={() => setBox(mediaUrl(it.media_path as string))} aria-label={`${t.enlarge} ${it.title}`}>
