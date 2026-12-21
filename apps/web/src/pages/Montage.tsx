@@ -33,6 +33,13 @@ export function Montage() {
   const [exporting, setExporting] = useState(false);
   const [outUrl, setOutUrl] = useState('');
   const [outName, setOutName] = useState('montaje.mp4');
+  // Versiones del mismo video, cada una con otro gancho en pantalla.
+  const [hooks, setHooks] = useState(['', '', '']);
+  const [versions, setVersions] = useState<{ hook: string; url: string; name: string }[]>([]);
+  const [verStep, setVerStep] = useState('');
+  const [pieces, setPieces] = useState<{ id: string; title: string; hook: string | null; hooks_alt: string | null }[]>([]);
+  const verHook = useRef<string | null>(null);
+  const cancelled = useRef(false);
   const [headline, setHeadline] = useState('');
   const [brand, setBrandState] = useState<Brand>(loadBrand);
   const [headLook, setHeadLook] = useState<'look' | 'classic'>('look');
@@ -66,7 +73,7 @@ export function Montage() {
   styleRef.current = style;
   fmtRef.current = fmt;
   fitRef.current = fit;
-  headlineRef.current = headline;
+  headlineRef.current = verHook.current ?? headline;
 
   // Letras que subiste (se guardan en este dispositivo) y recorte de persona para el texto detrás de ti.
   const [fontTick, setFontTick] = useState(0);
@@ -128,6 +135,10 @@ export function Montage() {
         if (e) setError(e.message);
         setAssets((data as Asset[] | null) ?? []);
       });
+  }, []);
+
+  useEffect(() => {
+    void supabase.from('studio_pieces').select('id,title,hook,hooks_alt').not('hook', 'is', null).order('updated_at', { ascending: false }).limit(60).then(({ data }) => setPieces((data ?? []) as typeof pieces));
   }, []);
 
   useEffect(() => () => items.forEach((i) => URL.revokeObjectURL(i.url)), [items]);
@@ -223,6 +234,7 @@ export function Montage() {
   }
 
   function stopAll() {
+    cancelled.current = true;
     playing.current = false;
     video.current?.pause();
     if (recorder.current && recorder.current.state !== 'inactive') recorder.current.stop();
@@ -313,57 +325,130 @@ export function Montage() {
     setMsg(err ? 'No se pudo guardar.' : 'Guardado: se usará siempre que abras Montaje.');
   }
 
-  async function exportMp4() {
+  /** Deja el video quieto en el primer cuadro del montaje antes de grabar. */
+  function cueStart(): Promise<void> {
     const v = video.current;
-    const c = canvas.current;
-    if (!v || !c || !items.length || exporting) return;
-    setError('');
-    setMsg('');
-    setOutUrl('');
-    const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
-    const mime = typeof MediaRecorder === 'undefined' ? undefined : types.find((t) => MediaRecorder.isTypeSupported(t));
-    if (!mime) {
-      setError('Este navegador no puede grabar el video. Usa Safari actualizado.');
-      return;
-    }
-    try {
-      // Lo que pide permiso del navegador va primero, dentro del toque.
-      if (!audio.current) {
-        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        const ctx = new Ctx();
-        const src = ctx.createMediaElementSource(v);
-        const dest = ctx.createMediaStreamDestination();
-        src.connect(dest);
-        src.connect(ctx.destination);
-        audio.current = { ctx, dest };
-      }
-      await audio.current.ctx.resume();
-      const stream = c.captureStream(30);
-      audio.current.dest.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
-      const chunks: Blob[] = [];
-      const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: fmt.w >= 1920 ? 20_000_000 : 16_000_000, audioBitsPerSecond: 192_000 });
-      mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      const ext = mime.includes('mp4') ? 'mp4' : 'webm';
-      mr.onstop = () => {
-        setExporting(false);
-        const blob = new Blob(chunks, { type: mime.split(';')[0] });
-        setOutName(`${project || 'montaje'}_${fmt.id}.${ext}`);
-        setOutUrl(URL.createObjectURL(blob));
-        setMsg(`Listo (${fmt.note}): ${(blob.size / 1048576).toFixed(1)} MB. Toca "Guardar video".`);
+    playing.current = false;
+    v?.pause();
+    return new Promise((res) => {
+      if (!v) return res();
+      let done = false;
+      const ok = () => {
+        if (done) return;
+        done = true;
+        v.removeEventListener('seeked', ok);
+        res();
       };
-      recorder.current = mr;
-      setExporting(true);
-      mr.start(1000);
-      playAll();
-    } catch (e) {
-      setExporting(false);
-      setError((e as Error).message);
-    }
+      v.addEventListener('seeked', ok);
+      setTimeout(ok, 1500);
+      startClip(0);
+    });
   }
 
-  async function saveOut() {
-    const blob = await (await fetch(outUrl)).blob();
-    const file = new File([blob], outName, { type: blob.type });
+  /** Graba el montaje una vez. Devuelve null si se paró a la mitad. */
+  async function record(suffix: string): Promise<{ url: string; name: string; mb: string } | null> {
+    const v = video.current;
+    const c = canvas.current;
+    if (!v || !c) return null;
+    const types = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm'];
+    const mime = typeof MediaRecorder === 'undefined' ? undefined : types.find((x) => MediaRecorder.isTypeSupported(x));
+    if (!mime) throw new Error('Este navegador no puede grabar el video. Usa Safari actualizado.');
+    // Lo que pide permiso del navegador va primero, dentro del toque.
+    if (!audio.current) {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new Ctx();
+      const src = ctx.createMediaElementSource(v);
+      const dest = ctx.createMediaStreamDestination();
+      src.connect(dest);
+      src.connect(ctx.destination);
+      audio.current = { ctx, dest };
+    }
+    await audio.current.ctx.resume();
+    await cueStart();
+    if (cancelled.current) return null;
+    const stream = c.captureStream(30);
+    audio.current.dest.stream.getAudioTracks().forEach((x) => stream.addTrack(x));
+    const chunks: Blob[] = [];
+    const mr = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: fmt.w >= 1920 ? 20_000_000 : 16_000_000, audioBitsPerSecond: 192_000 });
+    mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+    recorder.current = mr;
+    return new Promise((res, rej) => {
+      mr.onerror = () => rej(new Error('La grabación se detuvo. Intenta de nuevo.'));
+      mr.onstop = () => {
+        stream.getVideoTracks().forEach((x) => x.stop());
+        if (cancelled.current) return res(null);
+        const blob = new Blob(chunks, { type: mime.split(';')[0] });
+        res({ url: URL.createObjectURL(blob), name: `${project || 'montaje'}_${fmt.id}${suffix}.${ext}`, mb: (blob.size / 1048576).toFixed(1) });
+      };
+      mr.start(1000);
+      playing.current = true;
+      v.play().catch((e: Error) => {
+        cancelled.current = true;
+        if (mr.state !== 'inactive') mr.stop();
+        rej(e);
+      });
+    });
+  }
+
+  async function exportMp4() {
+    if (!items.length || exporting) return;
+    setError('');
+    setOutUrl('');
+    cancelled.current = false;
+    setExporting(true);
+    try {
+      const out = await record('');
+      if (out) {
+        setOutName(out.name);
+        setOutUrl(out.url);
+        setMsg(`Listo (${fmt.note}): ${out.mb} MB. Toca "Guardar video".`);
+      }
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setExporting(false);
+  }
+
+  /** Exporta una versión por cada gancho escrito, una después de otra. */
+  async function exportVersions() {
+    const list = hooks.map((h) => h.trim()).filter(Boolean);
+    if (!items.length || exporting || !list.length) return;
+    setError('');
+    versions.forEach((x) => URL.revokeObjectURL(x.url));
+    setVersions([]);
+    cancelled.current = false;
+    setExporting(true);
+    try {
+      for (let i = 0; i < list.length; i++) {
+        setVerStep(`Grabando versión ${i + 1} de ${list.length}…`);
+        verHook.current = list[i];
+        headlineRef.current = list[i];
+        const out = await record(`_v${i + 1}`);
+        if (!out) break;
+        setVersions((x) => [...x, { hook: list[i], url: out.url, name: out.name }]);
+      }
+      if (!cancelled.current) setMsg('Tus versiones están listas para guardar.');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    verHook.current = null;
+    headlineRef.current = headline;
+    setVerStep('');
+    setExporting(false);
+  }
+
+  function useHooksFrom(id: string) {
+    const p = pieces.find((x) => x.id === id);
+    if (!p) return;
+    const alt = (p.hooks_alt ?? '').split('\n').map((x) => x.replace(/^[-•\d.\s]+/, '').trim()).filter(Boolean);
+    const all = Array.from(new Set([p.hook?.trim() ?? '', ...alt])).filter(Boolean).slice(0, 3);
+    setHooks([0, 1, 2].map((i) => all[i] ?? ''));
+  }
+
+  async function saveOut(url = outUrl, name = outName) {
+    const blob = await (await fetch(url)).blob();
+    const file = new File([blob], name, { type: blob.type });
     const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
     try {
       if (nav.canShare?.({ files: [file] })) {
@@ -374,8 +459,8 @@ export function Montage() {
       return;
     }
     const a = document.createElement('a');
-    a.href = outUrl;
-    a.download = outName;
+    a.href = url;
+    a.download = name;
     a.click();
   }
 
@@ -724,6 +809,39 @@ export function Montage() {
             </div>
             {exporting && <p className="muted">Grabando con subtítulos. Dura lo mismo que el video. Deja la pantalla abierta y no cambies de app.</p>}
             <p className="muted">Para otro tamaño: elígelo arriba y vuelve a exportar.</p>
+          </div>
+
+          <div className="card form">
+            <h2>3 versiones, 3 ganchos</h2>
+            <p className="muted">El mismo video con otro titular al inicio. Publica cada una y mira cuál funciona mejor.</p>
+            {pieces.length > 0 && (
+              <label>
+                Traer los ganchos de una pieza
+                <select defaultValue="" disabled={exporting} onChange={(e) => useHooksFrom(e.target.value)}>
+                  <option value="">Elige una pieza…</option>
+                  {pieces.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                </select>
+              </label>
+            )}
+            {hooks.map((h, i) => (
+              <label key={i}>
+                Gancho {i + 1}
+                <input value={h} maxLength={70} disabled={exporting} onChange={(e) => setHooks((x) => x.map((y, k) => (k === i ? e.target.value : y)))} />
+              </label>
+            ))}
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              <button type="button" className={`btn pink small${verStep ? ' busy' : ''}`} disabled={exporting || !hooks.some((h) => h.trim())} onClick={() => void exportVersions()}>
+                {verStep || `Crear ${hooks.filter((h) => h.trim()).length || 3} versiones`}
+              </button>
+              {verStep && <button type="button" className="btn ghost small" onClick={stopAll}>Parar</button>}
+            </div>
+            {verStep && <p className="muted">Cada versión tarda lo que dura el video. Deja la pantalla abierta.</p>}
+            {versions.map((x, i) => (
+              <div className="row" key={x.url}>
+                <span style={{ wordBreak: 'normal' }}><b>Versión {i + 1}</b><br />{x.hook}</span>
+                <button type="button" className="btn dark small" onClick={() => void saveOut(x.url, x.name)}>Guardar video</button>
+              </div>
+            ))}
           </div>
 
           {items.map((it, i) => (

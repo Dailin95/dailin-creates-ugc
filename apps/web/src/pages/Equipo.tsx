@@ -114,7 +114,7 @@ export function Equipo() {
   return (
     <div className="eq">
       <h1 className="h1">Tu equipo</h1>
-      <p className="lead">Se pasan el trabajo entre ellas y te lo dejan listo. Tú solo apruebas.</p>
+      <p className="lead">Se pasan el trabajo entre ellas y te lo dejan listo. Tú solo apruebas. Para que suenen a ti, completa <Link to="/centro/mi-marca" style={{ textDecoration: 'underline' }}>Mi marca</Link>.</p>
       {error && <div className="error">{error}</div>}
 
       <div className="eq-team" role="list" aria-label="Agentes">

@@ -22,6 +22,8 @@ import { Grabar } from './pages/Grabar';
 import { Plan } from './pages/Plan';
 import { Bandeja } from './pages/Bandeja';
 import { Equipo } from './pages/Equipo';
+import { MiMarca } from './pages/MiMarca';
+import { Resultados } from './pages/Resultados';
 import { Solicitudes } from './pages/Solicitudes';
 import { Documents } from './pages/Documents';
 import { DocEditor } from './pages/DocEditor';
@@ -95,6 +97,8 @@ export function App() {
             <Route path="plan" element={<Plan />} />
             <Route path="bandeja" element={<Bandeja />} />
             <Route path="equipo" element={<Equipo />} />
+            <Route path="mi-marca" element={<MiMarca />} />
+            <Route path="resultados" element={<Resultados />} />
             <Route path="solicitudes" element={<Solicitudes />} />
             <Route path="documentos" element={<Documents />} />
             <Route path="documentos/:id" element={<DocEditor />} />

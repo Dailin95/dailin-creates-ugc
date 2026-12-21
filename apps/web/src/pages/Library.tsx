@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { connectDrive, driveConnected, ensureProjectFolder, trashDriveFile, uploadFile } from '../lib/drive';
 import { autoName, fmtDur, fmtSize, readMeta } from '../lib/clipmeta';
+import { CLIP_TYPES, clipType } from '../lib/cliptype';
 import { toSrt, transcribeDriveClip, type Transcript } from '../lib/transcribe';
 
 type Clip = {
@@ -19,6 +20,7 @@ type Clip = {
   shot_at: string | null;
   notes: string | null;
   transcript: Transcript | null;
+  clip_type: string | null;
 };
 
 type Job = { name: string; state: 'pending' | 'working' | 'done' | 'error'; progress: number; message?: string };
@@ -32,12 +34,14 @@ export function Library() {
   const [filter, setFilter] = useState('');
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<'tipo' | 'proyecto'>('tipo');
+  const [q, setQ] = useState('');
   const [lang, setLang] = useState<'spanish' | 'english'>('spanish');
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase
       .from('media_assets')
-      .select('id,kind,filename,project_name,duration_seconds,size_bytes,width,height,drive_file_id,drive_web_link,thumbnail,shot_at,notes,transcript')
+      .select('id,kind,filename,project_name,duration_seconds,size_bytes,width,height,drive_file_id,drive_web_link,thumbnail,shot_at,notes,transcript,clip_type')
       .not('drive_file_id', 'is', null)
       .order('shot_at', { ascending: false, nullsFirst: false });
     if (e) setError(e.message);
@@ -164,14 +168,26 @@ export function Library() {
     }
   }
 
-  const shown = (clips ?? []).filter((c) => !filter || c.project_name === filter);
-  const groups = Array.from(new Set(shown.map((c) => c.project_name ?? 'Sin proyecto')));
+  async function setType(c: Clip, v: string) {
+    const { error: e } = await supabase.from('media_assets').update({ clip_type: v || null }).eq('id', c.id);
+    if (e) return setError(e.message);
+    setClips((cs) => (cs ?? []).map((x) => (x.id === c.id ? { ...x, clip_type: v || null } : x)));
+  }
+
+  const needle = q.trim().toLowerCase();
+  const shown = (clips ?? []).filter((c) => (!filter || c.project_name === filter) && (!needle || `${c.filename ?? ''} ${c.project_name ?? ''} ${c.transcript?.text ?? ''}`.toLowerCase().includes(needle)));
+  const typeLabel = (c: Clip) => CLIP_TYPES.find((t) => t.id === clipType(c))?.label ?? 'Por ordenar';
+  const groupOf = (c: Clip) => (view === 'tipo' ? typeLabel(c) : c.project_name ?? 'Sin proyecto');
+  const groups =
+    view === 'tipo'
+      ? [...CLIP_TYPES.map((t) => t.label), 'Por ordenar'].filter((l) => shown.some((c) => typeLabel(c) === l))
+      : Array.from(new Set(shown.map((c) => c.project_name ?? 'Sin proyecto')));
 
   return (
     <>
       <h1 className="h1">Biblioteca de material</h1>
       <p className="lead">
-        Sube tus grabaciones. Se guardan en el Drive de la cuenta UGC, se ordenan por proyecto y se renombran solas con fecha, hora y duración.
+        Sube tus grabaciones. Se guardan en el Drive de la cuenta UGC, se renombran solas y se ordenan por tipo de toma.
       </p>
 
       {error && <div className="error">{error}</div>}
@@ -237,6 +253,17 @@ export function Library() {
         )}
       </div>
 
+      {clips && clips.length > 0 && (
+        <div className="crud-tools">
+          <div className="chips" role="group" aria-label="Ordenar">
+            <button type="button" className={`chip-btn${view === 'tipo' ? ' on' : ''}`} aria-pressed={view === 'tipo'} onClick={() => setView('tipo')}>Por tipo</button>
+            <button type="button" className={`chip-btn${view === 'proyecto' ? ' on' : ''}`} aria-pressed={view === 'proyecto'} onClick={() => setView('proyecto')}>Por proyecto</button>
+          </div>
+          <input className="crud-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o por lo que dices" aria-label="Buscar clips" />
+        </div>
+      )}
+      {clips && clips.length > 0 && shown.length === 0 && <div className="empty">Ningún clip coincide con tu búsqueda.</div>}
+
       {projects.length > 1 && (
         <div className="actions" style={{ marginBottom: 12 }}>
           <select value={filter} onChange={(e) => setFilter(e.target.value)}>
@@ -257,9 +284,10 @@ export function Library() {
           <h2 className="h1" style={{ fontSize: 24, margin: '18px 0 10px' }}>
             {g}
           </h2>
+          {g === 'Por ordenar' && view === 'tipo' && <p className="muted" style={{ margin: '0 0 10px' }}>Transcríbelos y se ordenan solos, o elige el tipo tú.</p>}
           <div className="grid">
             {shown
-              .filter((c) => (c.project_name ?? 'Sin proyecto') === g)
+              .filter((c) => groupOf(c) === g)
               .map((c) => (
                 <div className="card" key={c.id} style={{ padding: 12, margin: 0 }}>
                   {c.thumbnail ? (
@@ -277,7 +305,14 @@ export function Library() {
                       .filter(Boolean)
                       .join(' · ')}
                   </p>
-                  <div className="actions">
+                  <label className="muted" style={{ display: 'block' }}>
+                    Tipo
+                    <select value={c.clip_type ?? ''} onChange={(e) => void setType(c, e.target.value)}>
+                      <option value="">Automático{clipType({ ...c, clip_type: null }) ? ` (${CLIP_TYPES.find((t) => t.id === clipType({ ...c, clip_type: null }))?.label})` : ''}</option>
+                      {CLIP_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                    </select>
+                  </label>
+                  <div className="actions" style={{ flexWrap: 'wrap', marginTop: 10 }}>
                     {c.drive_web_link && (
                       <a className="btn ghost small" href={c.drive_web_link} target="_blank" rel="noreferrer">
                         Abrir
