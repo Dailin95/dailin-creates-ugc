@@ -4,7 +4,9 @@ import { supabase } from '../lib/supabase';
 import { loadPrefs } from '../lib/prefs';
 import { CountUp } from '../components/CountUp';
 import { Hero } from '../components/Hero';
+import { AGENTS, AgentFace } from '../components/AgentFace';
 import './overview.css';
+import './equipo.css';
 
 type Data = {
   brands: number;
@@ -65,6 +67,11 @@ const fmtDay = (d: string) => new Date(d.length <= 10 ? `${d}T00:00:00` : d).toL
 
 export function Overview() {
   const [d, setD] = useState<Data | null>(null);
+  const [team, setTeam] = useState<number | null>(null);
+
+  useEffect(() => {
+    void supabase.from('agent_packages').select('id', { count: 'exact', head: true }).eq('status', 'review').then(({ count, error }) => setTeam(error ? null : count ?? 0));
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -125,6 +132,14 @@ export function Overview() {
         {greeting()}, <i>{loadPrefs().name.trim() || 'Dailin'}</i>
       </h1>
       <p className="lead">Tu negocio UGC en un solo lugar.</p>
+
+      <Link to="/centro/equipo" className="card ov-team">
+        <div>{AGENTS.map((a) => <AgentFace key={a.id} id={a.id} size={44} />)}</div>
+        <span>
+          {team ? `${team} ${team > 1 ? 'trabajos esperan' : 'trabajo espera'} tu aprobación` : 'Tu equipo'}
+          <small>{team ? 'Toca para revisar y aprobar' : 'Mira qué están preparando'}</small>
+        </span>
+      </Link>
 
       <Hero />
 

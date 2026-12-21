@@ -4,7 +4,7 @@ Un handoff es la nota que deja un agente cuando otro necesita continuar.
 
 ## Cuándo se crea
 
-Siempre que el siguiente paso sea de otro agente. Los agentes no se avisan solos: Dailin activa al siguiente y le indica el archivo.
+Siempre que el siguiente paso sea de otro agente. En el trabajo manual, Dailin activa al siguiente y le indica el archivo. En el turno automático el handoff se guarda en el Centro (`docs/EQUIPO.md`).
 
 ## Nombre
 

@@ -4,6 +4,7 @@ export type Module = { label: string; group: string; icon: string; to?: string }
 export const MODULES: Module[] = [
   { group: 'General', label: 'Inicio', to: '/centro', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z' },
   { group: 'General', label: 'Calendario editorial', to: '/centro/calendario', icon: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18' },
+  { group: 'General', label: 'Tu equipo', to: '/centro/equipo', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 3.2a4 4 0 0 1 0 7.6M22 21v-2a4 4 0 0 0-3-3.9' },
   { group: 'Negocio', label: 'Marcas', to: '/centro/marcas', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
   { group: 'Negocio', label: 'Oportunidades', to: '/centro/oportunidades', icon: 'M22 2 11 13M22 2l-7 20-4-9-9-4z' },
   { group: 'Negocio', label: 'Campañas', to: '/centro/campanas', icon: 'M2 7h20v13H2zM16 7V4H8v3' },

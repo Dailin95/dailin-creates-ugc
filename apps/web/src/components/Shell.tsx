@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { MODULES } from '../lib/modules';
-import { applyMotion, loadPrefs, pullPrefs } from '../lib/prefs';
+import { applyLook, applyMotion, loadPrefs, pullPrefs } from '../lib/prefs';
 import { ToastProvider } from '../lib/toast';
 import { Palette } from './Palette';
 import { Icon } from './Icon';
 import { RefreshButton } from './RefreshButton';
 import '../motion.css';
 import '../wide.css';
+import '../sky.css';
 import './collapse.css';
 
 type Glide = { x: number; y: number; w: number; h: number; show: boolean; ready: boolean };
@@ -101,8 +102,22 @@ export function Shell() {
 
   // Ajustes de este usuario: movimiento reducido y preferencias guardadas en la nube.
   useEffect(() => {
+    let alive = true;
     applyMotion(loadPrefs());
-    void pullPrefs().then((p) => p && applyMotion(p));
+    void pullPrefs().then((p) => {
+      if (!p || !alive) return;
+      applyMotion(p);
+      applyLook(p);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // El estilo del Centro se quita al salir para no tocar el portafolio público.
+  useLayoutEffect(() => {
+    applyLook(loadPrefs());
+    return () => applyLook(null);
   }, []);
 
   // Barra de avance al hacer scroll.
@@ -186,6 +201,10 @@ export function Shell() {
           <NavLink to="/centro" end className="tab">
             <Icon d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" />
             Inicio
+          </NavLink>
+          <NavLink to="/centro/equipo" className="tab">
+            <Icon d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 3.2a4 4 0 0 1 0 7.6M22 21v-2a4 4 0 0 0-3-3.9" />
+            Equipo
           </NavLink>
           <NavLink to="/centro/marcas" className="tab">
             <Icon d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />

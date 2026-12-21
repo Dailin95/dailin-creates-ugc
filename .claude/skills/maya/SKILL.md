@@ -115,6 +115,8 @@ Antes de entregar, revisa `shared/QUALITY-STANDARDS.md` y además:
 
 Cada revisión es una versión nueva: `v02`, `v03`. Solo guardas entregables en `work/scripts/` y handoffs en `handoffs/`.
 
+**Turno automático o «pásalo al Centro»:** guarda en el Centro como indica `docs/EQUIPO.md`, no en `work/`. Dailin aprueba allí.
+
 ## Entrega al siguiente agente
 
 Lo habitual es entregar a **Cleo**, si la pieza necesita elementos visuales, o **Nova**, si puede pasar directo a producción.

@@ -56,7 +56,7 @@ drive/               Mapa de carpetas de Google Drive (solo documentación, sin 
 - Accesibilidad: contraste AA, labels reales, foco visible.
 
 ## 6. Diseño
-Dirección aprobada a partir de las referencias de Dailin: ver `docs/DESIGN-BRIEF.md`. Editorial, premium, con personalidad; nada de plantilla genérica de dashboard. Tokens en `apps/web/src/styles.css`.
+Dirección aprobada a partir de las referencias de Dailin: ver `docs/DESIGN-BRIEF.md`. Editorial, premium, con personalidad; nada de plantilla genérica de dashboard. Tokens en `apps/web/src/styles.css`. Estilo principal del Centro: **Cielo** (`apps/web/src/sky.css`, cielo azul y rosa con paneles de cristal, referencia de Dailin del 2026-12-21); «Crema» queda como opción en Ajustes. El portafolio público no usa el estilo Cielo.
 
 ## 7. Skills
 Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skills/<nombre>/SKILL.md`, se indexan en `.claude/skills/README.md` y se espejan en la tabla `resources_skills` para verlos desde el dashboard. No modificar el contenido de un Skill sin avisar; las adaptaciones van en un archivo aparte.
@@ -92,6 +92,7 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [x] Portafolio en inglés: botón ES/EN (abre en el idioma del navegador; `?lang=en`), textos fijos traducidos, sección «English version» en el editor (lo vacío cae al español, guardado en `sections` tipo `en`), formulario bilingüe. Vista previa al compartir (`public/og.jpg`, meta OG/Twitter).
 - [x] Documentos (`docs/DOCUMENTOS.md`): cotizaciones, facturas y contratos con PDF, ES/EN, desde oportunidades/campañas/solicitudes; factura enviada → ingreso pendiente; aviso de cobro en el resumen diario. Respaldo semanal a Drive (`backup`). Probado: hojas y PDF con Playwright sobre datos de prueba; falta probar en iPhone/iPad y el primer respaldo real.
 - [x] Portada del portafolio como la referencia de Dailin (2026-12-20): fondo salvia, nombre gigante con la foto recortada encima, nota de papel «UGC that connects / UGC que conecta», 3 botones en una fila, botón verde «Explore my work», íconos IG/TikTok y correo. Probado con Chrome sin cabeza en 390/1024/1280 (sin letras de Google); sin probar en iPhone/iPad.
+- [x] **Tu equipo** (`/centro/equipo`, migración `0019`, `docs/EQUIPO.md`): las cinco agentes dejan paquetes; aprobar copia todo al Centro, pedir cambios los devuelve. Estilo **Cielo** en todo el Centro. Probado: aprobación en Postgres local (RLS, sin duplicar) y 37 rutas × 4 tamaños con datos de prueba, sin errores ni desbordes; sin probar en iPhone/iPad.
 - [ ] Make nuevo.
 - [x] Supabase Auth (registro público y plantilla del correo): verificado por Dailin el 2026-12-20.
 - Pruebas: CI instala con `npm ci` (lockfile real en `apps/web/package-lock.json`) y corre typecheck, build y `npm audit` bloqueante. Prueba de humo manual del 2026-12-20: 35 rutas × 4 tamaños (390, 744, 1133, 1280) con Supabase simulado, sin errores ni desbordes. Faltan pruebas automáticas en CI.
@@ -119,7 +120,9 @@ Cinco agentes especializados crean contenido desde este repo. Son independientes
 
 **Activar un comando:** en Claude Code, escribe el comando y la solicitud. Ejemplo: `/alma ideas para un video sobre empezar en UGC sin seguidores`. Un agente a la vez. Están definidos en `.claude/skills/<agente>/SKILL.md`. En los Claude Projects no se usan: cada Project ya es un agente (`docs/PROJECT-CONNECTION-GUIDE.md`).
 
-**Handoffs:** el agente que termina crea un archivo en `handoffs/` con la plantilla de `handoffs/README.md` y le dice a Dailin qué comando sigue. El siguiente lo lee antes de comenzar. Los agentes no se activan solos.
+**Handoffs:** el agente que termina crea un archivo en `handoffs/` con la plantilla de `handoffs/README.md` y le dice a Dailin qué comando sigue. El siguiente lo lee antes de comenzar. 
+
+**Turno automático:** una tarea programada corre a los cinco en orden y deja paquetes en `/centro/equipo` para que Dailin apruebe. Contrato de datos en `docs/EQUIPO.md`.
 
 **Requiere la aprobación de Dailin:** marcar un entregable como `aprobado`; enviar correos o contactar marcas; aceptar, rechazar o negociar ofertas y contratos; definir tarifas, fechas o derechos de uso; publicar o programar; usar una experiencia personal, resultado o métrica; gastar dinero; compartir datos personales; cambiar `shared/` o las instrucciones de un agente; unir un pull request a `main`.
 
