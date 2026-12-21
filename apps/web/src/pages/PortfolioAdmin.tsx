@@ -353,7 +353,7 @@ export function PortfolioAdmin() {
           </div>
         </div>
         <label>
-          Especialidades (una por línea; salen como chips, tarjetas numeradas y cinta)
+          Especialidades (una por línea; salen en la cinta verde)
           <textarea rows={3} value={f.specialties} onChange={set('specialties')} />
         </label>
         <label>

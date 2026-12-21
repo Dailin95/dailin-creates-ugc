@@ -224,7 +224,7 @@ export function Shell() {
             Marcas
           </NavLink>
           <NavLink to="/centro/mas" className="tab">
-            <Icon d="M5 12h.01M12 12h.01M19 12h.01" />
+            <Icon d="M4 7h16M4 12h16M4 17h16" />
             Menú
           </NavLink>
         </nav>

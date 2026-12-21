@@ -19,3 +19,22 @@
 .mm-tile svg{width:24px;height:24px}
 .mm-tile.soon{opacity:.55}
 .mm-out{margin-top:22px}
+/* Botones: nunca se salen de la tarjeta ni quedan pegados a lo de abajo */
+.actions,.pa-actions,.pa-bar{flex-wrap:wrap}
+.content .btn{max-width:100%;line-height:1.2;text-align:center;overflow-wrap:break-word}
+.content .btn.small{padding-top:6px;padding-bottom:6px}
+.content .bk-seg{flex-wrap:wrap;max-width:100%}
+.content :is(input,select,textarea){min-width:0;max-width:100%}
+.content input:is([type="date"],[type="datetime-local"],[type="time"]){-webkit-appearance:none;appearance:none}
+.content .btn+.card,.content .btn+.list,.content .btn+.empty,.content .btn+.crud-tools{margin-top:16px}
+@media (max-width:743px){
+  .brand-row>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+  .brand-row>:first-child{flex:1 1 100%}
+  .brand-row>.actions{flex:1 1 100%}
+  .card .actions>select{flex:1 1 100%;width:100%;min-width:0}
+  .card .actions>.btn{flex:1 1 calc(50% - 8px);padding:0 12px}
+}
+:where(.content) input[type='checkbox']{display:inline-block;width:24px;height:24px;min-height:0;margin:0;padding:0;vertical-align:middle}
+@media (max-width:743px){
+  .content .bk-seg button{padding:0 11px;font-size:14.5px}
+}
