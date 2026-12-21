@@ -230,3 +230,95 @@ export async function downloadDriveFile(id: string): Promise<ArrayBuffer> {
   if (!res.ok) throw new Error(`No pude bajar el clip de Drive (${res.status})`);
   return res.arrayBuffer();
 }
+
+// ── «Traer de Drive» ────────────────────────────────────────────────────────
+// Selector de Google por redirección (el que recomiendan para teléfonos): eliges archivos y la app
+// recibe permiso solo para esos. No usa ventanas, iframes ni llaves nuevas.
+const PICK = 'dc-pick';
+const PICK_PATH = '/centro/biblioteca';
+export type Picked = { ids: string[]; code: string; project: string };
+type PickBack = { ok: Picked } | { error: string } | null;
+
+/** Lee la vuelta de Google una sola vez, antes de que cargue la pantalla, y limpia la dirección. */
+let back: PickBack = readBack();
+function readBack(): PickBack {
+  const q = new URLSearchParams(window.location.search);
+  if (!window.location.pathname.endsWith(PICK_PATH) || !q.has('state') || !(q.has('code') || q.has('error'))) return null;
+  window.history.replaceState(window.history.state, '', window.location.pathname);
+  let saved: { state?: string; project?: string; t?: number } = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(PICK) ?? '{}') as typeof saved;
+    localStorage.removeItem(PICK);
+  } catch { /* sin almacenamiento */ }
+  if (!saved.state || saved.state !== q.get('state') || Date.now() - (saved.t ?? 0) > 60 * 60_000) return { error: 'La selección venció. Toca «Traer de Drive» otra vez.' };
+  if (q.has('error')) return { error: 'No se trajo nada: cancelaste en Google.' };
+  const ids = (q.get('picked_file_ids') ?? '').split(',').filter((x) => /^[\w-]{10,}$/.test(x));
+  if (!ids.length) return { error: 'No elegiste ningún archivo.' };
+  return { ok: { ids, code: q.get('code') ?? '', project: saved.project ?? '' } };
+}
+export function takePicked(): PickBack {
+  const b = back;
+  back = null;
+  return b;
+}
+
+/** Abre el selector de Google. La página se va y vuelve a la Biblioteca. */
+export function pickFromDrive(project: string) {
+  const state = crypto.randomUUID();
+  localStorage.setItem(PICK, JSON.stringify({ state, project, t: Date.now() }));
+  const q = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: SCOPE,
+    redirect_uri: `${window.location.origin}${PICK_PATH}`,
+    response_type: 'code',
+    access_type: 'offline',
+    prompt: 'consent',
+    trigger_onepick: 'true',
+    allow_multiple: 'true',
+    mimetypes: 'video/quicktime,video/mp4,image/jpeg,image/png,image/heif,image/heic,image/webp',
+    login_hint: 'dailincreatesugc1@gmail.com',
+    state
+  });
+  window.location.assign(`https://accounts.google.com/o/oauth2/v2/auth?${q}`);
+}
+
+export async function confirmPick(code: string): Promise<void> {
+  const { data, error } = await supabase.functions.invoke(FN, { body: { action: 'pick', code } });
+  if (data?.error === 'other_account') throw new Error('Elegiste otra cuenta de Google. Usa dailincreatesugc1@gmail.com.');
+  if (error || !data?.access_token) throw new Error('Google no confirmó la selección. Toca «Traer de Drive» otra vez.');
+  remember(data.access_token as string, (data.expires_in as number) ?? 3600);
+  if (data.permanent) {
+    try { localStorage.setItem(KEY, '1'); } catch { /* sin almacenamiento */ }
+  }
+}
+
+export type DriveInfo = {
+  id: string;
+  name: string;
+  mimeType: string;
+  size?: string;
+  webViewLink?: string;
+  createdTime?: string;
+  thumbnailLink?: string;
+  videoMediaMetadata?: { width?: number; height?: number; durationMillis?: string };
+  imageMediaMetadata?: { width?: number; height?: number };
+};
+export const driveInfo = (id: string) => api<DriveInfo>(`https://www.googleapis.com/drive/v3/files/${id}?fields=id,name,mimeType,size,webViewLink,createdTime,thumbnailLink,videoMediaMetadata(width,height,durationMillis),imageMediaMetadata(width,height)`);
+
+/** Miniatura pequeña de Drive. Si Google no la da, el clip queda sin miniatura y funciona igual. */
+export async function driveThumb(link?: string): Promise<string | null> {
+  if (!link) return null;
+  try {
+    const res = await fetch(link.replace(/=s\d+$/, '=s240'));
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise((ok) => {
+      const r = new FileReader();
+      r.onload = () => ok(typeof r.result === 'string' ? r.result : null);
+      r.onerror = () => ok(null);
+      r.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}

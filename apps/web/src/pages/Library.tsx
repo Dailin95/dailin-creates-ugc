@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { connectDrive, driveConnected, ensureProjectFolder, restoreDrive, trashDriveFile, uploadFile } from '../lib/drive';
+import { confirmPick, connectDrive, driveConnected, driveInfo, driveThumb, ensureProjectFolder, pickFromDrive, restoreDrive, takePicked, trashDriveFile, uploadFile, type Picked } from '../lib/drive';
 import { autoName, fmtDur, fmtSize, readMeta } from '../lib/clipmeta';
 import { CLIP_TYPES, clipType } from '../lib/cliptype';
 import { toSrt, transcribeDriveClip, type Transcript } from '../lib/transcribe';
@@ -25,6 +25,8 @@ type Clip = {
 };
 
 type Job = { name: string; state: 'pending' | 'working' | 'done' | 'error'; progress: number; message?: string };
+
+const defaultName = () => `Clips del ${new Date().toLocaleDateString('es', { day: 'numeric', month: 'short' })}`;
 
 export function Library() {
   const [clips, setClips] = useState<Clip[] | null>(null);
@@ -56,6 +58,11 @@ export function Library() {
     void load();
     // Al abrir la app, Drive se reconecta unos instantes después: sin esto seguía pidiendo «Conectar Drive».
     void restoreDrive().then((ok) => ok && setConnected(true));
+    const b = takePicked();
+    if (b && 'error' in b) setUpError(b.error);
+    else if (b) void bring(b.ok);
+    // `bring` solo corre una vez, al volver de Google.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
 
   const projects = Array.from(new Set((clips ?? []).map((c) => c.project_name).filter((p): p is string => Boolean(p))));
@@ -73,13 +80,78 @@ export function Library() {
   async function onFiles(list: File[]) {
     if (list.length === 0 || uploading) return;
     // Sin nombre también se suben: nunca se pierde lo que ya elegiste.
-    const name = project.trim() || `Clips del ${new Date().toLocaleDateString('es', { day: 'numeric', month: 'short' })}`;
+    const name = project.trim() || defaultName();
     setProject(name);
     setUpError('');
     setFailed([]);
     setUploading(true);
     try {
       await send(list, name);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  /** Agrega al proyecto lo elegido en Drive. No copia ni mueve nada: los archivos se quedan donde están. */
+  async function bring(p: Picked) {
+    const name = p.project || defaultName();
+    setProject(name);
+    setUploading(true);
+    setJobs(p.ids.map((_, i) => ({ name: `Archivo ${i + 1}`, state: 'pending', progress: 0 })));
+    const set = (i: number, patch: Partial<Job>) => setJobs((js) => js.map((j, k) => (k === i ? { ...j, ...patch } : j)));
+    try {
+      await confirmPick(p.code);
+      setConnected(true);
+      const { data: had, error: e0 } = await supabase.from('media_assets').select('drive_file_id').in('drive_file_id', p.ids);
+      if (e0) throw new Error(e0.message);
+      const known = new Set((had ?? []).map((x: { drive_file_id: string }) => x.drive_file_id));
+      const infos = await Promise.all(p.ids.map((id) => driveInfo(id).catch(() => null)));
+      // En orden de nombre (IMG_6008, IMG_6009…), que es el orden en que se grabaron.
+      const order = infos.map((f, i) => ({ f, i })).sort((a, b) => (a.f?.name ?? '~').localeCompare(b.f?.name ?? '~', 'es', { numeric: true }));
+      setJobs(order.map(({ f }, i) => ({ name: f?.name ?? `Archivo ${i + 1}`, state: 'pending', progress: 0 })));
+      const start = Math.min(...order.map(({ f }) => (f?.createdTime ? Date.parse(f.createdTime) : Date.now())));
+      let bad = 0;
+      for (let i = 0; i < order.length; i++) {
+        const f = order[i].f;
+        if (!f || !/^(video|image)\//.test(f.mimeType)) {
+          bad++;
+          set(i, { state: 'error', message: f ? 'no es un video ni una foto' : 'no se pudo abrir' });
+          continue;
+        }
+        if (known.has(f.id)) {
+          set(i, { state: 'done', message: 'ya estaba en la Biblioteca' });
+          continue;
+        }
+        set(i, { state: 'working', progress: 0.5 });
+        const m = f.videoMediaMetadata ?? f.imageMediaMetadata;
+        const ms = Number(f.videoMediaMetadata?.durationMillis);
+        const { error: e } = await supabase.from('media_assets').insert({
+          kind: f.mimeType.startsWith('image/') ? 'photo' : 'video',
+          bucket: 'raw-media',
+          path: `drive:${f.id}`,
+          filename: f.name,
+          mime_type: f.mimeType,
+          size_bytes: f.size ? Number(f.size) : null,
+          duration_seconds: ms > 0 ? ms / 1000 : null,
+          width: m?.width ?? null,
+          height: m?.height ?? null,
+          drive_file_id: f.id,
+          drive_web_link: f.webViewLink ?? null,
+          thumbnail: await driveThumb(f.thumbnailLink),
+          project_name: name,
+          title: f.name,
+          shot_at: new Date(start + i * 1000).toISOString()
+        });
+        if (e) {
+          bad++;
+          set(i, { state: 'error', message: e.message });
+        } else set(i, { state: 'done', progress: 1, message: 'agregado' });
+      }
+      if (bad) setUpError(`${bad === 1 ? 'Un archivo no entró' : `${bad} archivos no entraron`}. Tócalos otra vez con «Traer de Drive».`);
+      await load();
+    } catch (e) {
+      setJobs([]);
+      setUpError((e as Error).message);
     } finally {
       setUploading(false);
     }
@@ -249,6 +321,10 @@ export function Library() {
                 }}
               />
             </label>
+            <button type="button" className="btn ghost" style={{ width: '100%' }} disabled={uploading} onClick={() => pickFromDrive(project.trim())}>
+              Traer de Drive
+            </button>
+            <p className="muted">¿Ya los subiste a Drive? Elígelos aquí y entran al proyecto sin volver a subirlos. Se quedan en su misma carpeta.</p>
             <label>
               Idioma para transcribir
               <select value={lang} onChange={(e) => setLang(e.target.value as 'spanish' | 'english')}>

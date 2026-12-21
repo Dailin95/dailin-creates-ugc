@@ -14,6 +14,10 @@ Sin secreto responde `{error: 'missing_secret'}`. Los errores esperados se devue
 Requisito en Google Cloud: el origen `https://creates.thelaunchera.com` autorizado en el cliente OAuth.
 El código de la función está en `supabase/functions/drive-auth/index.ts`.
 
+## Traer de Drive
+Botón de la Biblioteca (`pickFromDrive` en `lib/drive.ts`). Usa el selector de Google por redirección (`trigger_onepick=true`): Google devuelve `picked_file_ids` y la app recibe permiso solo para esos archivos, con el mismo scope `drive.file`. La acción `pick` de `drive-auth` confirma el código y rechaza una cuenta distinta a la ya conectada. No copia ni mueve archivos; solo crea las filas en `media_assets`.
+Requisitos en Google Cloud (mismo cliente OAuth): URI de redirección autorizado `https://creates.thelaunchera.com/centro/biblioteca` y Google Picker API habilitada.
+
 ## Estado (2026-12-20)
 - Probado: `GOOGLE_CLIENT_SECRET` corregido por Dailin; conectar Drive guardó 1 fila en `drive_tokens` (verificado en Supabase).
 - Sin comprobar: subir un archivo, refrescar sesión tras 1 hora y desconectar.
