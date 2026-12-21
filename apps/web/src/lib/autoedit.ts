@@ -112,6 +112,8 @@ export function autoEdit(input: { segs: Seg[][]; durations: (number | null)[]; f
   );
   const kept = segs.flat().filter((s) => s.keep);
   const total = kept.reduce((a, s) => a + (s.end - s.start), 0);
+  const phrases = kept.filter((s) => s.text.trim()).length;
+  const silent = segs.filter((l) => l.length > 0 && l.every((s) => !s.text.trim())).length;
 
   // Estilo: el tuyo (Mi estilo) si viene; si no, karaoke. Siempre dentro de la zona segura de Reels/TikTok.
   const base = input.base ?? PRESETS.find((p) => p.name === 'Karaoke')?.style ?? PRESETS[0].style;
@@ -124,13 +126,14 @@ export function autoEdit(input: { segs: Seg[][]; durations: (number | null)[]; f
   }
 
   checks.push({ ok: true, text: `Formato ${input.fmt.note}` });
-  checks.push({ ok: total > 0, text: total > 0 ? `Dura ${fmtDur(total)} con ${kept.length} frases` : 'No quedó ninguna frase conservada' });
+  checks.push({ ok: total > 0, text: total > 0 ? `Dura ${fmtDur(total)} con ${phrases ? `${phrases} frases` : `${segs.length} clips`}` : 'No quedó nada conservado' });
   if (input.durations.every((d) => d != null)) {
     const orig = (input.durations as number[]).reduce((a, d) => a + d, 0);
     const cut = Math.max(0, orig - total);
     checks.push({ ok: true, text: `Quité ${Math.round(cut)} s de silencios y partes sin voz` });
   }
-  checks.push({ ok: true, text: fillers ? `Quité ${fillers} muletillas sueltas` : 'No encontré muletillas sueltas' });
+  if (silent) checks.push({ ok: true, text: `${silent} clip(s) sin voz entran completos` });
+  if (phrases) checks.push({ ok: true, text: fillers ? `Quité ${fillers} muletillas sueltas` : 'No encontré muletillas sueltas' });
   checks.push({
     ok: true,
     text: reels
@@ -140,7 +143,7 @@ export function autoEdit(input: { segs: Seg[][]; durations: (number | null)[]; f
       : 'Zona segura: solo aplica a formato vertical'
   });
   checks.push({ ok: style.size >= 4.5, text: `Tamaño de subtítulo ${style.size}% (legible desde 4.5%)` });
-  if (input.skipped > 0) checks.push({ ok: false, text: `${input.skipped} clip(s) sin transcripción se dejaron fuera` });
+  if (input.skipped > 0) checks.push({ ok: false, text: `${input.skipped} clip(s) no están en Drive y se dejaron fuera` });
 
   return { segs, headline: pickHeadline(segs), style, checks };
 }

@@ -37,7 +37,11 @@ export async function transcribeDriveClip(
   onStatus: (s: string) => void
 ): Promise<Transcript> {
   onStatus('Descargando el clip de Drive…');
-  const raw = await downloadDriveFile(driveId);
+  return transcribeAudio(await downloadDriveFile(driveId), language, onStatus);
+}
+
+/** Transcribe un audio o video que ya está en el dispositivo. */
+export async function transcribeAudio(raw: ArrayBuffer, language: 'spanish' | 'english', onStatus: (s: string) => void): Promise<Transcript> {
   onStatus('Preparando el audio…');
   const audio = await toMono16k(raw);
   let sum = 0;

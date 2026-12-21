@@ -1,8 +1,8 @@
-/** Almacén local de tus archivos (fotos, fondos, elementos y letras) en este dispositivo. */
+/** Almacén local de tus archivos (fotos, fondos, elementos, letras y voz) en este dispositivo. */
 const DB = 'dc_studio_media';
 const STORE = 'files';
 
-export type StoredKind = 'img' | 'font';
+export type StoredKind = 'img' | 'font' | 'voice';
 export type StoredFile = { id: string; kind: StoredKind; name: string; blob: Blob; at: number };
 
 function open(): Promise<IDBDatabase> {
