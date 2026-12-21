@@ -17,6 +17,11 @@ Alma, Maya, Cleo, Nova y Vera trabajan en un turno programado, se pasan el traba
 
 Nada se publica ni se envía solo. Con tres paquetes por aprobar, el equipo no prepara trabajo nuevo.
 
+## Qué leen antes de trabajar
+
+- `brand_notes` («Mi marca»): hechos y límites que escribió Dailin.
+- `video_results` («Resultados»): con 4 videos o más, orientan el tema. El equipo escribe `next_step`.
+
 ## Datos
 
 - `agent_packages`: un paquete por trabajo. Estados: `requested`, `review`, `changes`, `approved`, `discarded`.
@@ -44,4 +49,4 @@ Proyecto Supabase `bapjfqrgwfullujfebis`, herramienta `execute_sql`. Corre sin s
 
 **Correcciones:** agrega una fila nueva en `agent_steps` con `version` + 1 para cada agente que cambió algo. Actualiza `data`, `version` y `updated_at` del paquete, y devuélvelo a `review`.
 
-Los agentes no cambian un paquete `approved` o `discarded`, no aprueban y no escriben en otras tablas.
+Los agentes no cambian un paquete `approved` o `discarded`, no aprueban y no escriben en otras tablas, salvo `video_results.next_step`.
