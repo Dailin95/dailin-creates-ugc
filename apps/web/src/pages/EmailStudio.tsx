@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -81,6 +82,17 @@ export function EmailStudio() {
       setContacts((c.data as Contact[] | null) ?? []);
     })();
   }, [loadRows, loadImgs]);
+
+  // Llega desde Marcas con un borrador ya preparado.
+  const [params, setParams] = useSearchParams();
+  const wantId = params.get('d');
+  useEffect(() => {
+    if (!wantId || !rows) return;
+    const r = rows.find((x) => x.id === wantId);
+    if (r) open(r);
+    setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wantId, rows]);
 
   const locked = !!d && !EDITABLE.includes(d.status);
 

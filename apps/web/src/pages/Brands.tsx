@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { dayText, draftFollowUp, isDue, isOpen, loadContacts, logContact, setDue, type Contact } from '../lib/followup';
+import { localDay } from '../lib/record';
+import { useToast } from '../lib/toast';
 import './brands.css';
 
 const STAGES = [
@@ -20,6 +24,11 @@ const VIEW_KEY = 'dc-brands-view';
 
 export function Brands() {
   const [rows, setRows] = useState<Brand[] | null>(null);
+  const toast = useToast();
+  const nav = useNavigate();
+  const [seen, setSeen] = useState<Map<string, Contact>>(new Map());
+  const [busy, setBusy] = useState('');
+  const [onlyDue, setOnlyDue] = useState(() => new URLSearchParams(window.location.search).get('ver') === 'toca');
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
@@ -41,6 +50,11 @@ export function Brands() {
     const { data, error: e } = await supabase.from('brands').select('id,name,category,website,stage,notes').order('updated_at', { ascending: false });
     if (e) setError('No se pudieron cargar las marcas.');
     else setRows(data as Brand[]);
+    try {
+      setSeen(await loadContacts());
+    } catch {
+      setError('No pude cargar las fechas de seguimiento.');
+    }
   }, []);
 
   useEffect(() => {
@@ -71,6 +85,28 @@ export function Brands() {
       setError('No se pudo actualizar la etapa.');
       await load();
     }
+  }
+
+  async function prepare(b: Brand) {
+    setBusy(b.id);
+    const x = await draftFollowUp(b, seen.get(b.id)?.last ?? null);
+    setBusy('');
+    if (!x.id) return toast(x.error ?? 'No se pudo preparar el correo.', 'error');
+    nav(`/centro/email?d=${x.id}`);
+  }
+  async function wrote(b: Brand) {
+    setBusy(b.id);
+    const err = await logContact(b.id);
+    setBusy('');
+    if (err) return toast('No se pudo guardar.', 'error');
+    toast(`Anotado. Te aviso si ${b.name} no contesta.`);
+    await load();
+  }
+  async function reschedule(b: Brand, day: string) {
+    if (!day) return;
+    const err = await setDue(b.id, day);
+    if (err) return toast(err, 'error');
+    await load();
   }
 
   async function remove(b: Brand) {
@@ -106,7 +142,7 @@ export function Brands() {
     const fromGrip = (e.target as HTMLElement).closest('.bk-grip');
     // Con el dedo solo se arrastra desde el asa (así la columna sigue haciendo scroll); con mouse o lápiz, desde toda la tarjeta.
     if (e.pointerType === 'touch' && !fromGrip) return;
-    if ((e.target as HTMLElement).closest('a,button:not(.bk-grip),select')) return;
+    if ((e.target as HTMLElement).closest('a,button:not(.bk-grip),select,input,label')) return;
     const card = (e.currentTarget as HTMLElement).getBoundingClientRect();
     e.currentTarget.setPointerCapture(e.pointerId);
     setDrag({ id: b.id, x: e.clientX, y: e.clientY, dx: e.clientX - card.left, dy: e.clientY - card.top, w: card.width, over: b.stage, started: Boolean(fromGrip), sx: e.clientX, sy: e.clientY });
@@ -126,6 +162,10 @@ export function Brands() {
     if (drag?.started && drag.over) void setStage(drag.id, drag.over);
     setDrag(null);
   }
+
+  const dueRows = (rows ?? []).filter((b) => isDue(b.stage, seen.get(b.id)));
+  const nextDue = (rows ?? []).filter((b) => isOpen(b.stage) && seen.get(b.id)?.due).map((b) => seen.get(b.id)?.due as string).sort()[0];
+  const list = onlyDue ? dueRows : rows ?? [];
 
   const dragged = drag?.started ? rows?.find((b) => b.id === drag.id) : undefined;
 
@@ -148,6 +188,28 @@ export function Brands() {
         </div>
         {b.website && <a className="bk-web" href={link(b.website)} target="_blank" rel="noreferrer">{b.website}</a>}
         {b.notes && <p className="bk-notes">{b.notes}</p>}
+        {isOpen(b.stage) && (() => {
+          const c = seen.get(b.id);
+          const due = isDue(b.stage, c);
+          if (!c?.last) return <div className="bk-fu"><p>Sin fecha de contacto.</p><button type="button" className="btn ghost small" disabled={!!busy} onClick={() => void wrote(b)}>Ya le escribí</button></div>;
+          return (
+            <div className={`bk-fu${due ? ' due' : ''}`}>
+              <p>Último contacto: {dayText(c.last)}{c.count > 1 && ` · ${c.count} veces`}</p>
+              {due ? (
+                <>
+                  <p><b>{c.count >= 3 ? 'Ya le escribiste 3 veces. Puedes ponerla en pausa.' : 'Toca escribirle otra vez.'}</b></p>
+                  <div className="bk-acts">
+                    <button type="button" className="btn pink small" disabled={!!busy} onClick={() => void prepare(b)}>{busy === b.id ? 'Preparando…' : 'Preparar correo'}</button>
+                    <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => void wrote(b)}>Ya le escribí</button>
+                    {b.stage === 'contacted' && <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => void setStage(b.id, 'negotiating')}>Ya respondió</button>}
+                  </div>
+                </>
+              ) : (
+                <label>Volver a escribir el<input type="date" min={localDay()} value={c.due ?? ''} onChange={(e) => void reschedule(b, e.target.value)} /></label>
+              )}
+            </div>
+          );
+        })()}
         <div className="bk-foot">
           <select aria-label={`Etapa de ${b.name}`} value={b.stage} onChange={(e) => void setStage(b.id, e.target.value)}>
             {STAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -171,6 +233,13 @@ export function Brands() {
         <button className="btn pink small" onClick={() => setAdding((a) => !a)}>{adding ? 'Cerrar' : '+ Nueva marca'}</button>
       </div>
 
+      {rows && (dueRows.length > 0 || nextDue) && (
+        <div className="bk-due">
+          <span>{dueRows.length > 0 ? `Toca escribirle a ${dueRows.length} ${dueRows.length === 1 ? 'marca' : 'marcas'}.` : `Próximo seguimiento: ${dayText(nextDue)}.`}</span>
+          {(dueRows.length > 0 || onlyDue) && <button type="button" className="btn dark small" onClick={() => { setOnlyDue(!onlyDue); if (!onlyDue) setView('list'); }}>{onlyDue ? 'Ver todas' : 'Ver cuáles'}</button>}
+        </div>
+      )}
+
       {adding && (
         <form className="card form" onSubmit={add}>
           <h2>Nueva marca</h2>
@@ -189,13 +258,13 @@ export function Brands() {
       {rows && rows.length > 0 && view === 'board' && (
         <div className={`bk-board${drag?.started ? ' dragging' : ''}`} ref={board}>
           {STAGES.map(([v, l]) => {
-            const list = rows.filter((b) => b.stage === v);
+            const col = list.filter((b) => b.stage === v);
             return (
               <section key={v} data-stage={v} className={`bk-col${drag?.started && drag.over === v ? ' over' : ''}`} style={{ ['--tint' as string]: TINT[v] }}>
-                <header><span>{l}</span><em>{list.length}</em></header>
+                <header><span>{l}</span><em>{col.length}</em></header>
                 <div className="bk-stack">
-                  {list.map((b) => card(b, true))}
-                  {list.length === 0 && <div className="bk-drop">Suelta aquí</div>}
+                  {col.map((b) => card(b, true))}
+                  {col.length === 0 && <div className="bk-drop">Suelta aquí</div>}
                 </div>
               </section>
             );
@@ -205,7 +274,8 @@ export function Brands() {
 
       {rows && rows.length > 0 && view === 'list' && (
         <div className="list">
-          {rows.map((b) => <div key={b.id} className="card" style={{ padding: 0 }}>{card(b)}</div>)}
+          {list.map((b) => <div key={b.id} className="card" style={{ padding: 0 }}>{card(b)}</div>)}
+          {list.length === 0 && <div className="empty">No le toca a ninguna marca hoy.</div>}
         </div>
       )}
 

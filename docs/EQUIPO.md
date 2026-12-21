@@ -50,3 +50,6 @@ Proyecto Supabase `bapjfqrgwfullujfebis`, herramienta `execute_sql`. Corre sin s
 **Correcciones:** agrega una fila nueva en `agent_steps` con `version` + 1 para cada agente que cambió algo. Actualiza `data`, `version` y `updated_at` del paquete, y devuélvelo a `review`.
 
 Los agentes no cambian un paquete `approved` o `discarded`, no aprueban y no escriben en otras tablas, salvo `video_results.next_step`.
+
+## Descartados con motivo
+Al descartar, Dailin puede decir por qué. Queda en `agent_packages.feedback` con `status = 'discarded'`. El turno automático lee los últimos 20 antes de elegir tema o marca y evita repetir lo que rechazó. Es una guía de gusto: no cambia las reglas duras.

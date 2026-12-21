@@ -30,3 +30,10 @@
 .bk-board .bk-foot{opacity:.75}
 .bk-ghost{position:fixed;top:0;left:0;z-index:1000;pointer-events:none;box-shadow:0 18px 40px rgba(22,19,15,.22);cursor:grabbing}
 @media (prefers-reduced-motion:reduce){.bk-col{transition:none}.bk-col.over{transform:none}}
+.bk-due{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px;font-weight:700}
+.bk-fu{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}
+.bk-fu p{margin:0 0 6px}
+.bk-fu label{display:block;font-size:13px;font-weight:700}
+.bk-fu.due b{color:var(--ink)}
+.bk-acts{display:flex;flex-wrap:wrap;gap:8px}
+.bk-acts .btn{flex:1 1 auto;padding:0 14px}
