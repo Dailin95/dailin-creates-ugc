@@ -14,6 +14,8 @@ type Step = { id: string; package_id: string; agent: AgentId; version: number; c
 
 const AUD: Record<string, string> = { 'ugc-general': 'UGC general', 'tech-ugc': 'Tech UGC' };
 const when = (s: string) => new Date(s).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' });
+const WHY = ['No es mi estilo', 'No me interesa el tema', 'Se repite', 'Muy difícil de grabar', 'No es para mi audiencia'];
+const WHY_BRAND = ['No me gusta la marca', 'No va conmigo', 'Piden demasiado', 'No me convence el mensaje'];
 const nameOf = (id: AgentId) => AGENTS.find((a) => a.id === id)?.name ?? id;
 
 export function Equipo() {
@@ -24,6 +26,8 @@ export function Equipo() {
   const [error, setError] = useState('');
   const [tab, setTab] = useState<Record<string, AgentId>>({});
   const [asking, setAsking] = useState<string | null>(null);
+  const [dropping, setDropping] = useState<string | null>(null);
+  const [why, setWhy] = useState('');
   const [note, setNote] = useState('');
   const [who, setWho] = useState<AgentId | ''>('');
   const [idea, setIdea] = useState('');
@@ -89,10 +93,15 @@ export function Equipo() {
     await load();
   }
 
-  async function discard(p: Pkg) {
-    if (!window.confirm(`¿Descartar «${p.title}»?`)) return;
-    const { error: e } = await supabase.from('agent_packages').update({ status: 'discarded', updated_at: new Date().toISOString() }).eq('id', p.id);
+  /** Descartar guarda el motivo: el equipo lo lee antes de proponer algo nuevo. */
+  async function discard(p: Pkg, reason: string) {
+    setBusy(p.id);
+    const { error: e } = await supabase.from('agent_packages').update({ status: 'discarded', feedback: reason.trim() || null, feedback_agent: null, updated_at: new Date().toISOString() }).eq('id', p.id);
+    setBusy('');
     if (e) return toast(e.message, 'error');
+    setDropping(null);
+    setWhy('');
+    toast(reason.trim() ? 'Descartado. El equipo lo tendrá en cuenta.' : 'Descartado.');
     await load();
   }
 
@@ -161,7 +170,22 @@ export function Equipo() {
               ))}
             </div>
             {cur && <div className="eq-text">{cur.content}</div>}
-            {asking === p.id ? (
+            {dropping === p.id ? (
+              <div className="eq-ask">
+                <p><b>¿Por qué lo descartas?</b> Así no te lo repiten.</p>
+                <div className="eq-why">
+                  {(p.kind === 'brand' ? WHY_BRAND : WHY).map((w) => <button key={w} type="button" className={`chip-btn${why === w ? ' on' : ''}`} aria-pressed={why === w} onClick={() => setWhy(why === w ? '' : w)}>{w}</button>)}
+                </div>
+                <label>
+                  O con tus palabras
+                  <input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={300} />
+                </label>
+                <div className="actions" style={{ flexWrap: 'wrap' }}>
+                  <button type="button" className="btn dark small" disabled={busy === p.id} onClick={() => void discard(p, why)}>{why.trim() ? 'Descartar' : 'Descartar sin motivo'}</button>
+                  <button type="button" className="btn ghost small" onClick={() => setDropping(null)}>Cancelar</button>
+                </div>
+              </div>
+            ) : asking === p.id ? (
               <div className="eq-ask">
                 <label>
                   ¿Qué cambio?
@@ -183,7 +207,7 @@ export function Equipo() {
               <div className="actions" style={{ flexWrap: 'wrap' }}>
                 <button type="button" className={`btn pink${busy === p.id ? ' busy' : ''}`} disabled={Boolean(busy)} onClick={() => void approve(p)}>Aprobar</button>
                 <button type="button" className="btn ghost small" onClick={() => { setAsking(p.id); setNote(''); setWho(''); }}>Pedir cambios</button>
-                <button type="button" className="btn ghost small" onClick={() => void discard(p)}>Descartar</button>
+                <button type="button" className="btn ghost small" onClick={() => { setDropping(p.id); setWhy(''); }}>Descartar</button>
               </div>
             )}
           </article>
@@ -209,7 +233,7 @@ export function Equipo() {
                 <br />
                 {p.status === 'requested' ? 'Pedido tuyo, en espera' : `Cambio${p.feedback_agent ? ` para ${nameOf(p.feedback_agent)}` : ''}: ${p.feedback ?? ''}`}
               </span>
-              <button type="button" className="btn ghost small" onClick={() => void discard(p)}>Quitar</button>
+              <button type="button" className="btn ghost small" onClick={() => window.confirm(`¿Quitar «${p.title}»?`) && void discard(p, '')}>Quitar</button>
             </div>
           ))}
         </>

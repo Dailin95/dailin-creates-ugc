@@ -1,3 +1,4 @@
+import { EMPTY_HERO, EMPTY_SITE, readHero, readSite, type HeroCfg, type SiteCfg } from './site';
 import { EMPTY_EN, faqToText, handle, lines, packagesToText, readContent, textToFaq, textToPackages, writeContent } from './portfolio';
 
 /** Borrador del portafolio tal como se edita en el centro (todo texto). */
@@ -26,10 +27,12 @@ export type DraftForm = {
   en_packages: string;
   en_process: string;
   en_faq: string;
+  hero: HeroCfg;
+  site: SiteCfg;
   is_published: boolean;
 };
 
-export const EMPTY_FORM: DraftForm = { display_name: '', headline: '', bio: '', contact_email: '', instagram: '', tiktok: '', kicker: '', portrait: '', about_photo: '', specialties: '', formats: '', services: '', packages: '', process: '', faq: '', en_headline: '', en_bio: '', en_kicker: '', en_specialties: '', en_formats: '', en_services: '', en_packages: '', en_process: '', en_faq: '', is_published: false };
+export const EMPTY_FORM: DraftForm = { display_name: '', headline: '', bio: '', contact_email: '', instagram: '', tiktok: '', kicker: '', portrait: '', about_photo: '', specialties: '', formats: '', services: '', packages: '', process: '', faq: '', en_headline: '', en_bio: '', en_kicker: '', en_specialties: '', en_formats: '', en_services: '', en_packages: '', en_process: '', en_faq: '', hero: EMPTY_HERO, site: EMPTY_SITE, is_published: false };
 
 export type SettingsRow = {
   display_name: string | null;
@@ -69,6 +72,8 @@ export function rowToForm(d: SettingsRow): DraftForm {
     en_packages: packagesToText(c.en.packages),
     en_process: c.en.process.join('\n'),
     en_faq: faqToText(c.en.faq),
+    hero: c.hero,
+    site: c.site,
     is_published: Boolean(d.is_published)
   };
 }
@@ -92,9 +97,12 @@ export function formToRow(f: DraftForm) {
       packages: textToPackages(f.en_packages ?? ''),
       process: lines(f.en_process ?? ''),
       faq: textToFaq(f.en_faq ?? '')
-    } })
+    }, hero: readHero(f.hero), site: readSite(f.site) })
   };
 }
+
+/** Borrador guardado -> formulario completo (los borradores viejos no traen portada ni secciones). */
+export const fullDraft = (c: Partial<DraftForm>): DraftForm => ({ ...EMPTY_FORM, ...c, hero: readHero(c.hero), site: readSite(c.site) });
 
 /** Firma para saber si el borrador difiere de lo publicado. */
 export const sig = (f: DraftForm): string => JSON.stringify({ ...f, is_published: false });

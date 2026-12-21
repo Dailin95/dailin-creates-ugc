@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { MODULES } from '../lib/modules';
 import { applyLook, applyMotion, loadPrefs, pullPrefs } from '../lib/prefs';
+import { setIcon } from '../lib/favicon';
 import { usePlace } from '../lib/place';
 import { ToastProvider } from '../lib/toast';
 import { Palette } from './Palette';
@@ -122,6 +123,7 @@ export function Shell() {
   // El estilo del Centro se quita al salir para no tocar el portafolio público.
   useLayoutEffect(() => {
     applyLook(loadPrefs());
+    setIcon('studio');
     return () => applyLook(null);
   }, []);
 

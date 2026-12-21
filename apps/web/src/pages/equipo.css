@@ -22,3 +22,5 @@
 .ov-team span{flex:1;min-width:0;font-weight:700}
 .ov-team small{display:block;font-weight:400;color:var(--muted);margin-top:2px}
 @media (max-width:480px){.ov-team{flex-wrap:wrap}.ov-team span{flex-basis:100%}}
+.eq-why{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.eq-why .chip-btn{padding:0 14px}

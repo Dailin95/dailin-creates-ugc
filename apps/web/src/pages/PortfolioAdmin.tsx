@@ -4,16 +4,38 @@ import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { AI_TAG, aboutPhotoUrl, mediaUrl, titleOf } from '../lib/portfolio';
 import { Muestras, type Into, type Item } from './Muestras';
-import { EMPTY_FORM, formToRow, rowToForm, sig, type DraftForm, type SettingsRow } from '../lib/draft';
+import { HeroEditor } from './HeroEditor';
+import { SectionsEditor } from './SectionsEditor';
+import { EMPTY_FORM, fullDraft, formToRow, rowToForm, sig, type DraftForm, type SettingsRow } from '../lib/draft';
 import './portfolio.css';
 
 const MAX_MB = 50;
-const COLS = 'id,title,description,brand_name,category,media_path,media_kind,sort_order,is_published';
+const COLS = 'id,title,title_en,description,brand_name,category,media_path,media_kind,sort_order,is_published';
 
 type Form = DraftForm;
 const EMPTY: Form = EMPTY_FORM;
 
+type View = 'portada' | 'secciones' | 'fotos' | 'textos';
+const TABS: [View, string][] = [['portada', 'Portada'], ['secciones', 'Secciones'], ['fotos', 'Fotos'], ['textos', 'Textos']];
+const VIEW_KEY = 'dc-pa-view';
+
 export function PortfolioAdmin() {
+  const [view, setViewRaw] = useState<View>(() => {
+    try {
+      const v = sessionStorage.getItem(VIEW_KEY) as View | null;
+      return TABS.some((t) => t[0] === v) ? (v as View) : 'portada';
+    } catch {
+      return 'portada';
+    }
+  });
+  const setView = (v: View) => {
+    setViewRaw(v);
+    try {
+      sessionStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* sin almacenamiento */
+    }
+  };
   const toast = useToast();
   const [f, setFRaw] = useState<Form>(EMPTY);
   const fRef = useRef<Form>(EMPTY);
@@ -99,7 +121,7 @@ export function PortfolioAdmin() {
     const dr = await supabase.from('portfolio_drafts').select('content,rev').maybeSingle();
     const d = dr.data as { content: Partial<Form>; rev: number } | null;
     if (!d) return;
-    const v = { ...EMPTY_FORM, ...d.content };
+    const v = fullDraft(d.content);
     fRef.current = v;
     setFRaw(v);
     revRef.current = d.rev;
@@ -160,7 +182,7 @@ export function PortfolioAdmin() {
       let cur = base;
       const d = dr.data as { content: Partial<Form>; rev: number } | null;
       if (d) {
-        cur = { ...EMPTY_FORM, ...d.content };
+        cur = fullDraft(d.content);
         revRef.current = d.rev;
       }
       fRef.current = cur;
@@ -204,6 +226,20 @@ export function PortfolioAdmin() {
   function discard() {
     if (!window.confirm('¿Descartar los cambios y volver a lo último publicado? Puedes deshacerlo.')) return;
     setF(pub);
+  }
+
+  /** Sube una foto o PNG para la portada y devuelve su ruta. */
+  async function uploadHero(file: File): Promise<string | null> {
+    if (!file.type.startsWith('image/')) return toast('Debe ser una foto o PNG', 'error'), null;
+    if (file.size > MAX_MB * 1024 * 1024) return toast(`Máximo ${MAX_MB} MB`, 'error'), null;
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return toast('Sesión vencida. Entra de nuevo.', 'error'), null;
+    setUp('portada');
+    const path = `${u.user.id}/hero/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const { error } = await supabase.storage.from('portfolio').upload(path, file, { contentType: file.type });
+    setUp(null);
+    if (error) return toast('No se pudo subir', 'error'), null;
+    return path;
   }
 
   async function uploadPortrait(e: ChangeEvent<HTMLInputElement>, field: 'portrait' | 'about_photo' = 'portrait') {
@@ -318,16 +354,44 @@ export function PortfolioAdmin() {
     <>
       <h1 className="h1">Portafolio</h1>
       <p className="lead">Todo lo que ve el público se edita aquí. Nada aparece hasta que lo publiques.</p>
-      <div className="pa-bar">
-        <Link className="btn dark small" to="/centro/portafolio/vista">Ver vista previa</Link>
-        <a className="btn ghost small" href="/" target="_blank" rel="noreferrer">Ver página pública</a>
+        <div className="card pa-top">
+          <p className="muted" role="status">{label}</p>
+          {state === 'conflict' && (
+            <button type="button" className="btn dark small" onClick={() => void reloadDraft()}>
+              Cargar la versión más reciente
+            </button>
+          )}
+          <div className="pa-bar">
+            <button type="button" className={`btn pink small${busy ? ' busy' : ''}`} disabled={busy || state === 'conflict' || (live && !changed)} onClick={() => void publish()}>
+              {live ? 'Actualizar página' : 'Publicar'}
+            </button>
+            <button type="button" className="btn ghost small" disabled={past.current.length === 0} onClick={undo}>Deshacer</button>
+          </div>
+          <details>
+            <summary>Más opciones</summary>
+            <div className="pa-bar">
+              <button type="button" className="btn ghost small" disabled={future.current.length === 0} onClick={redo}>Rehacer</button>
+              <button type="button" className="btn ghost small" disabled={!changed} onClick={discard}>Descartar cambios</button>
+              <Link className="btn ghost small" to="/centro/portafolio/vista">Vista previa</Link>
+              <a className="btn ghost small" href="/" target="_blank" rel="noreferrer">Página pública</a>
+              {live && <button type="button" className="btn ghost small" onClick={() => void unpublish()}>Ocultar página</button>}
+            </div>
+          </details>
+        </div>
+      <div className="pa-tabs" role="group" aria-label="Qué editar">
+        {TABS.map(([k, n]) => <button key={k} type="button" className={`chip-btn${view === k ? ' on' : ''}`} aria-pressed={view === k} onClick={() => setView(k)}>{n}</button>)}
       </div>
+
+      {view === 'portada' && <HeroEditor f={f} onChange={(hero) => setF((x) => ({ ...x, hero }))} onUpload={uploadHero} uploading={!!up} />}
+      {view === 'secciones' && <SectionsEditor site={f.site} onChange={(site) => setF((x) => ({ ...x, site }))} />}
+      {view === 'fotos' && <>
 
       <h2 className="ov-h">Colecciones y videos</h2>
       <p className="muted">Toca una colección para ver sus fotos y toca una foto para editarla. Máx. {MAX_MB} MB por archivo.</p>
       {items === null ? <div className="skeleton" /> : <Muestras items={items} uploading={up} onUpload={(fs, into) => void upload(fs, into)} onChange={(id, p) => void change(id, p)} onMany={(cs) => void changeMany(cs)} onOrder={(n) => void reorder(n)} onDelete={(x) => void del(x)} />}
+      </>}
 
-      <form className="card form" onSubmit={(e) => e.preventDefault()} style={{ marginTop: 22 }}>
+      {view === 'textos' && <form className="card form" onSubmit={(e) => e.preventDefault()}>
         <h2>Textos de la página</h2>
         <label>
           Nombre
@@ -416,28 +480,7 @@ export function PortfolioAdmin() {
           TikTok
           <input value={f.tiktok} onChange={set('tiktok')} placeholder="@usuario" />
         </label>
-        <div className="pa-draft" style={{ display: "grid", gap: 10, marginTop: 6 }}>
-          <p className="muted" role="status">{label}</p>
-          {state === 'conflict' && (
-            <button type="button" className="btn dark small" onClick={() => void reloadDraft()}>
-              Cargar la versión más reciente
-            </button>
-          )}
-          <div className="pa-bar">
-            <button type="button" className="btn ghost small" disabled={past.current.length === 0} onClick={undo}>Deshacer</button>
-            <button type="button" className="btn ghost small" disabled={future.current.length === 0} onClick={redo}>Rehacer</button>
-            <button type="button" className="btn ghost small" disabled={!changed} onClick={discard}>Descartar cambios</button>
-          </div>
-          <div className="pa-bar">
-            <button type="button" className={`btn pink${busy ? ' busy' : ''}`} disabled={busy || state === 'conflict' || (live && !changed)} onClick={() => void publish()}>
-              {live ? 'Actualizar página' : 'Publicar'}
-            </button>
-            {live && (
-              <button type="button" className="btn ghost small" onClick={() => void unpublish()}>Ocultar página</button>
-            )}
-          </div>
-        </div>
-      </form>
+      </form>}
     </>
   );
 }

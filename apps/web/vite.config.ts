@@ -11,7 +11,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['icons/*.png'],
       manifest: {
         name: 'Dailin Creates',
         short_name: 'Dailin Creates',
@@ -22,7 +22,11 @@ export default defineConfig({
         display: 'standalone',
         background_color: '#FAF3E3',
         theme_color: '#14110E',
-        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }]
+        icons: [
+          { src: 'icons/studio-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/studio-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/studio-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+        ]
       },
       workbox: { importScripts: ['push-sw.js'], navigateFallback: base + 'index.html', globIgnores: ['**/whisper*', '**/ort-*', '**/mediabunny*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
     })

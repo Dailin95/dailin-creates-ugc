@@ -1,0 +1,28 @@
+import type { SiteCfg } from './site';
+
+export type Lang = 'es' | 'en';
+export const L = {
+  es: { soon1: 'Muy', soon2: 'pronto.', soonP: 'Este portafolio se está preparando.', prev: 'Vista previa', pub: 'publicado', unpub: 'aún NO publicado', back: '← Volver al editor', work: 'Trabajo', services: 'Servicios', process: 'Proceso', about: 'Sobre mí', talk: 'Hablemos', kickerDefault: 'UGC y dirección creativa', see: 'Mira mi trabajo', note1: 'UGC', note2: 'que', note3: 'conecta', chip2: 'Contenido', chip3: 'Storytelling', portrait: 'Retrato de', specs: 'Especialidades', editK: 'La edición creativa', editH1: 'Hecha para', editH2: 'conectar.', libK: 'Biblioteca', ai: 'Concepto creado con IA', play: 'Reproducir', libS: 'Conceptos creativos dirigidos por mí.', libH1: 'Historias', libH2: 'en movimiento.', all: 'Todo', videos: 'Videos', photos: 'Fotos', emptyPub: 'Pronto publicaré mis primeras muestras.', enlarge: 'Ampliar', createK: 'Lo que creo', createH1: 'Hecho para', createH2: 'el momento.', servK: 'Servicios y paquetes', servH1: 'Creemos', servH2: 'juntos.', quote: 'Pedir cotización', quoteSubj: 'Cotización', procK: 'Mi proceso', procH1: 'De la idea', procH2: 'a la entrega.', faq: 'Preguntas frecuentes', hi: 'Hola, soy', collabK: 'Colaboraciones', collabH1: 'Tu próxima idea.', collabH2: 'Mi toque creativo.', collabP: '¿Tienes un brief o una idea? Me encantaría escucharla.', preferMail: '¿Prefieres correo?', copy: 'Copiar', copied: 'Copiado', footRole: 'Creadora independiente', top: 'Volver arriba', close: 'Cerrar' },
+  en: { soon1: 'Coming', soon2: 'soon.', soonP: 'This portfolio is being prepared.', prev: 'Preview', pub: 'published', unpub: 'NOT published yet', back: '← Back to editor', work: 'Work', services: 'Services', process: 'Process', about: 'About', talk: "Let's talk", kickerDefault: 'UGC & creative direction', see: 'Explore my work', note1: 'UGC', note2: 'that', note3: 'connects', chip2: 'Content Creation', chip3: 'Brand Storytelling', portrait: 'Portrait of', specs: 'Specialties', editK: 'Creative edit', editH1: 'Made to', editH2: 'connect.', libK: 'Library', ai: 'AI-created concept', play: 'Play', libS: 'Creative concepts directed by me.', libH1: 'Stories', libH2: 'in motion.', all: 'All', videos: 'Videos', photos: 'Photos', emptyPub: 'My first samples are coming soon.', enlarge: 'Enlarge', createK: 'What I create', createH1: 'Made for', createH2: 'the moment.', servK: 'Services & packages', servH1: "Let's create", servH2: 'together.', quote: 'Request a quote', quoteSubj: 'Quote', procK: 'My process', procH1: 'From idea', procH2: 'to delivery.', faq: 'FAQ', hi: "Hi, I'm", collabK: 'Collaborations', collabH1: 'Your next idea.', collabH2: 'My creative touch.', collabP: 'Have a brief or an idea? I’d love to hear it.', preferMail: 'Prefer email?', copy: 'Copy', copied: 'Copied', footRole: 'Independent creator', top: 'Back to top', close: 'Close' }
+} as const;
+
+export type TextKey = keyof (typeof L)['es'];
+export type Texts = Record<TextKey, string>;
+/** Textos fijos de la página con los cambios de Dailin encima. En inglés, lo que ella no tradujo usa el texto de fábrica. */
+export function textsFor(site: SiteCfg, lang: Lang): Texts {
+  const out: Texts = { ...L[lang] };
+  for (const [k, v] of Object.entries(site.texts)) if (k in out && v[lang].trim()) out[k as TextKey] = v[lang];
+  return out;
+}
+
+/** Títulos de cada sección que se pueden cambiar desde el editor. */
+export const BLOCK_TEXTS: Record<string, { name: string; keys: [TextKey, string][] }> = {
+  picks: { name: 'La edición creativa', keys: [['editK', 'Línea pequeña'], ['editH1', 'Título'], ['editH2', 'Título en cursiva']] },
+  marquee: { name: 'Cinta de especialidades', keys: [] },
+  work: { name: 'Trabajo', keys: [['libK', 'Línea pequeña'], ['libH1', 'Título'], ['libH2', 'Título en cursiva'], ['libS', 'Frase debajo']] },
+  create: { name: 'Lo que creo', keys: [['createK', 'Línea pequeña'], ['createH1', 'Título'], ['createH2', 'Título en cursiva']] },
+  services: { name: 'Servicios y paquetes', keys: [['servK', 'Línea pequeña'], ['servH1', 'Título'], ['servH2', 'Título en cursiva']] },
+  process: { name: 'Proceso y preguntas', keys: [['procK', 'Línea pequeña'], ['procH1', 'Título'], ['procH2', 'Título en cursiva'], ['faq', 'Título de las preguntas']] },
+  about: { name: 'Sobre mí', keys: [['about', 'Línea pequeña'], ['hi', 'Saludo antes de tu nombre']] },
+  contact: { name: 'Contacto', keys: [['collabK', 'Línea pequeña'], ['collabH1', 'Título'], ['collabH2', 'Título en cursiva'], ['collabP', 'Frase debajo']] }
+};

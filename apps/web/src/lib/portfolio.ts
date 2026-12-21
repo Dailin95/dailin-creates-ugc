@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { EMPTY_HERO, EMPTY_SITE, readHero, readSite, type HeroCfg, type SiteCfg } from './site';
 
 export type Faq = { q: string; a: string };
 export type Pack = { name: string; text: string };
@@ -14,6 +15,8 @@ export type Content = {
   process: string[];
   faq: Faq[];
   en: ContentEn;
+  hero: HeroCfg;
+  site: SiteCfg;
 };
 /** Versión en inglés de los textos del portafolio. Lo vacío cae al español. */
 export type ContentEn = {
@@ -30,7 +33,7 @@ export type ContentEn = {
 export const EMPTY_EN: ContentEn = { headline: '', bio: '', kicker: '', specialties: [], formats: [], services: [], packages: [], process: [], faq: [] };
 export type Socials = { instagram?: string; tiktok?: string };
 
-export const EMPTY_CONTENT: Content = { kicker: '', portrait: '', about_photo: '', specialties: [], formats: [], services: [], packages: [], process: [], faq: [], en: EMPTY_EN };
+export const EMPTY_CONTENT: Content = { kicker: '', portrait: '', about_photo: '', specialties: [], formats: [], services: [], packages: [], process: [], faq: [], en: EMPTY_EN, hero: EMPTY_HERO, site: EMPTY_SITE };
 
 export const lines = (s: string): string[] => s.split('\n').map((x) => x.trim()).filter(Boolean);
 
@@ -75,6 +78,12 @@ export function readContent(sections: unknown): Content {
       case 'en':
         out.en = readEn(s.items[0]);
         break;
+      case 'hero':
+        out.hero = readHero(s.items[0]);
+        break;
+      case 'site':
+        out.site = readSite(s.items[0]);
+        break;
     }
   }
   return out;
@@ -90,7 +99,9 @@ export const writeContent = (c: Content): unknown[] => [
   { type: 'packages', items: c.packages },
   { type: 'process', items: c.process },
   { type: 'faq', items: c.faq },
-  { type: 'en', items: [c.en] }
+  { type: 'en', items: [c.en] },
+  { type: 'hero', items: [c.hero] },
+  { type: 'site', items: [c.site] }
 ];
 
 /** Textos en el idioma pedido: en inglés usa lo escrito en inglés y, si falta, el español. */

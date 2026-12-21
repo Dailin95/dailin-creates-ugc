@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { isDue, loadContacts } from './followup';
 import { isReady, loadTakes, localDay, pickFor, type Take } from './record';
 
 /** «Haz esto ahora»: reglas simples sobre los datos reales. Sin IA y sin costo. */
@@ -11,7 +12,7 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
   const today = localDay();
   const soon = new Date();
   soon.setDate(soon.getDate() + 2);
-  const [takes, inq, opp, pk, pcs, ai, clips, plan, notes, res] = await Promise.all([
+  const [takes, inq, opp, pk, pcs, ai, clips, plan, notes, res, brands, seen] = await Promise.all([
     loadTakes(),
     supabase.from('inquiries').select('id,name,brand').eq('status', 'nueva').order('created_at'),
     supabase.from('opportunities').select('id,title,status,deadline').in('status', ['found', 'applied', 'replied']),
@@ -21,9 +22,11 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
     supabase.from('media_assets').select('notes,project_name').like('notes', 'Guion: %'),
     supabase.from('plan_items').select('id,title').eq('kind', 'aplicar').eq('done', false).eq('day', today),
     supabase.from('brand_notes').select('id', { count: 'exact', head: true }),
-    supabase.from('video_results').select('id', { count: 'exact', head: true })
+    supabase.from('video_results').select('id', { count: 'exact', head: true }),
+    supabase.from('brands').select('id,name,stage').in('stage', ['contacted', 'negotiating']),
+    loadContacts()
   ]);
-  const bad = inq.error ?? opp.error ?? pk.error ?? pcs.error ?? ai.error ?? clips.error ?? plan.error ?? notes.error ?? res.error;
+  const bad = inq.error ?? opp.error ?? pk.error ?? pcs.error ?? ai.error ?? clips.error ?? plan.error ?? notes.error ?? res.error ?? brands.error;
   if (bad) throw new Error(bad.message);
   const out: Step[] = [];
   const aiIds = new Set((ai.data ?? []).map((x: { id: string }) => x.id));
@@ -36,6 +39,10 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
     else if (o.status === 'found' && o.deadline && o.deadline >= today && o.deadline <= localDay(soon))
       out.push({ key: `opp-${o.id}`, score: 90, minutes: 20, verb: 'Aplica', title: o.title, why: o.deadline === today ? 'Cierra hoy.' : 'Cierra en menos de 3 días.', cta: 'Abrir oportunidad', to: '/centro/oportunidades' });
   }
+
+  const due = ((brands.data ?? []) as { id: string; name: string; stage: string }[]).filter((b) => isDue(b.stage, seen.get(b.id)));
+  if (due.length)
+    out.push({ key: `brands-${due.length}`, score: 85, minutes: due.length > 2 ? 20 : 10, verb: 'Escríbele otra vez a', title: due.length === 1 ? due[0].name : `${due.length} marcas`, why: 'Pasó una semana sin respuesta. El correo te lo dejo preparado y tú lo apruebas.', cta: due.length === 1 ? 'Abrir marca' : 'Ver marcas', to: '/centro/marcas?ver=toca' });
 
   const pieces = (pcs.data ?? []) as { id: string; title: string; status: string; series_id: string | null }[];
   const clipRows = (clips.data ?? []) as { notes: string; project_name: string | null }[];

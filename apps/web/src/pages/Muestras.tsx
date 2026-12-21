@@ -4,6 +4,7 @@ import { AI_TAG, collectionOf, mediaUrl, shotOf, titleOf } from '../lib/portfoli
 export type Item = {
   id: string;
   title: string;
+  title_en: string | null;
   description: string | null;
   brand_name: string | null;
   category: string | null;
@@ -42,6 +43,7 @@ const Thumb = ({ it }: { it: Item }) =>
 function Editor({ it, names, pos, total, onChange, onMove, onDelete, onClose }: { it: Item; names: string[]; pos: number; total: number; onChange: (id: string, p: Partial<Item>) => void; onMove: (d: -1 | 1) => void; onDelete: () => void; onClose: () => void }) {
   const video = it.media_kind === 'video';
   const [shot, setShot] = useState(video ? it.title : shotOf(it));
+  const [en, setEn] = useState(it.title_en ?? '');
   const [b, setB] = useState(it.brand_name ?? '');
   const [c, setC] = useState(it.category ?? '');
   const [d, setD] = useState(it.description === AI_TAG ? '' : (it.description ?? ''));
@@ -50,6 +52,7 @@ function Editor({ it, names, pos, total, onChange, onMove, onDelete, onClose }: 
     const p: Partial<Item> = {};
     const title = video ? shot.trim() : titleOf(collectionOf(it), shot);
     if (title && title !== it.title) p.title = title;
+    if (en.trim() !== (it.title_en ?? '')) p.title_en = en.trim() || null;
     if (b.trim() !== (it.brand_name ?? '')) p.brand_name = b.trim() || null;
     if (c.trim() !== (it.category ?? '')) p.category = c.trim() || null;
     if (!ai && d.trim() !== (it.description ?? '')) p.description = d.trim() || null;
@@ -59,6 +62,7 @@ function Editor({ it, names, pos, total, onChange, onMove, onDelete, onClose }: 
     <div className="ms-edit form">
       <div className="ms-big"><Thumb it={it} /></div>
       <label>Título<input value={shot} onChange={(e) => setShot(e.target.value)} onBlur={flush} /></label>
+      <label>Título en inglés<input value={en} onChange={(e) => setEn(e.target.value)} onBlur={flush} placeholder={shot} /></label>
       {!video && (
         <label>
           Colección
