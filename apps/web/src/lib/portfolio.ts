@@ -135,4 +135,5 @@ export const handle = (s: string | undefined): string =>
 /** Foto de «Sobre mí»: la subida desde el editor o la incluida en el sitio. */
 export const aboutPhotoUrl = (path: string): string => (path ? mediaUrl(path) : `${import.meta.env.BASE_URL}sobre-mi.jpg`);
 
-export const mediaUrl = (path: string): string => supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
+/** «site/…» = archivo incluido en el sitio (public/); lo demás vive en Storage. */
+export const mediaUrl = (path: string): string => path.startsWith('site/') ? `${import.meta.env.BASE_URL}${path.slice(5)}` : supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
