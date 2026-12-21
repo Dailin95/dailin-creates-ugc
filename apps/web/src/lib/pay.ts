@@ -4,7 +4,7 @@ import { supabase } from './supabase';
 export type PayStatus = { connected: boolean; live?: boolean; name?: string; charges?: boolean; hook?: boolean };
 export type PayResult = { ok?: boolean; url?: string; to?: string; paid?: boolean | number };
 
-export async function pay<T = PayResult>(action: 'status' | 'link' | 'send' | 'cancel' | 'sync' | 'thanks' | 'sample', id?: string, extra: Record<string, string> = {}): Promise<T> {
+export async function pay<T = PayResult>(action: 'status' | 'link' | 'send' | 'cancel' | 'sync' | 'thanks' | 'sample' | 'contract-send' | 'contract-link', id?: string, extra: Record<string, string> = {}): Promise<T> {
   const { data, error } = await supabase.functions.invoke('pay', { body: { action, id, ...extra } });
   if (error) {
     let msg = 'No se pudo conectar. Revisa tu internet e intenta otra vez.';

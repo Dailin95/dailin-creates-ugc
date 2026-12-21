@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { InvoiceBrand } from '../components/InvoiceBrand';
+import { typeData, type ContractType } from '../lib/contracts';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import {
@@ -12,10 +13,10 @@ import './docs.css';
 type Row = { id: string; kind: Kind; number: string; status: Status; title: string | null; total: number; currency: string; issued_on: string; due_on: string | null; brand_id: string | null };
 
 /** Crea un documento (desde una oportunidad, campaña u otro documento) y devuelve su id. */
-export async function createDoc(kind: Kind, from: { opp?: string | null; camp?: string | null; src?: string | null }): Promise<string> {
+export async function createDoc(kind: Kind, from: { opp?: string | null; camp?: string | null; src?: string | null; ctype?: ContractType; lang?: Lang }): Promise<string> {
   const number = await nextNumber(kind);
   let data: DocData = { ...EMPTY_DATA, client: { ...EMPTY_DATA.client }, items: [{ desc: '', qty: 1, price: 0 }] };
-  let lang: Lang = 'en';
+  let lang: Lang = from.lang ?? 'en';
   let currency = 'USD';
   let title: string | null = null;
   let brand_id: string | null = null;
@@ -58,6 +59,9 @@ export async function createDoc(kind: Kind, from: { opp?: string | null; camp?: 
       data.items = [{ desc: parts.length ? parts.join(', ') : c.title, qty: 1, price: Number(c.fee) || 0 }];
     }
   }
+
+  if (kind === 'contract') data = { ...data, ...(from.src || from.opp || from.camp ? { ctype: from.ctype ?? 'project' } : typeData(from.ctype ?? 'project')) };
+  else { delete data.ctype; delete data.clauses; }
 
   const issued = today();
   const due_on = kind === 'quote' ? addDays(issued, data.validDays) : kind === 'invoice' ? addDays(issued, data.netDays) : null;
@@ -139,7 +143,9 @@ export function Documents() {
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{KIND_PLURAL[k]}</button>
           ))}
         </div>
-        <button className="btn pink small" onClick={() => void create(tab)}>+ {KIND_ES[tab]}</button>
+        {tab === 'contract'
+          ? <Link className="btn pink small" to="/centro/contratos">Ver contratos y plantillas</Link>
+          : <button className="btn pink small" onClick={() => void create(tab)}>+ {KIND_ES[tab]}</button>}
       </div>
 
       {rows !== null && list.length === 0 && (

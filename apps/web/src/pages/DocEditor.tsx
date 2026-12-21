@@ -3,9 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { addService, loadServices, translateItems, type Service } from '../lib/services';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { ClauseEditor } from '../components/ClauseEditor';
+import { ContractPaper, printPaper } from '../components/ContractPaper';
 import { DocPaper } from '../components/DocPaper';
 import { InvoiceBrand } from '../components/InvoiceBrand';
 import { PayLink } from '../components/PayLink';
+import { buildSnapshot, clausesFor, contractUrl, CTYPE_SHORT, CTYPES, loadTemplates, typeData, typeOf, type ContractTemplates, type ContractType } from '../lib/contracts';
 import { pay, type PayStatus } from '../lib/pay';
 import { createDoc } from './Documents';
 import {
@@ -25,6 +28,7 @@ export function DocEditor() {
   const [brands, setBrands] = useState<{ id: string; name: string }[]>([]);
   const [saving, setSaving] = useState<'idle' | 'dirty' | 'saving' | 'saved'>('idle');
   const [mine, setMine] = useState<Service[]>([]);
+  const [tpl, setTpl] = useState<ContractTemplates>({});
   const [stripe, setStripe] = useState(false);
   const [charging, setCharging] = useState(false);
   const timer = useRef<number | null>(null);
@@ -43,6 +47,7 @@ export function DocEditor() {
       setDoc(loaded);
       setBiz(b);
       if (loaded.kind === 'invoice') pay<PayStatus>('status').then((s) => setStripe(s.connected), () => undefined);
+      if (loaded.kind === 'contract') loadTemplates().then(setTpl, (e: Error) => toast(e.message, 'error'));
       loadServices().then(setMine, () => undefined);
       setBrands((br.data ?? []) as { id: string; name: string }[]);
     })();
@@ -118,6 +123,21 @@ export function DocEditor() {
     setCharging(false);
   }
 
+  async function sendContract(action: 'contract-send' | 'contract-link') {
+    if (!doc) return;
+    if (!window.confirm(action === 'contract-send' ? `¿Enviar el contrato a ${doc.data.client.email || '(falta el correo)'}? Al enviarlo, firmas tú.` : '¿Crear el link para firmar? Al crearlo, firmas tú.')) return;
+    setCharging(true);
+    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; await persist(); }
+    try {
+      const r = await pay(action, doc.id);
+      toast(action === 'contract-send' ? `Contrato enviado a ${r.to}` : 'Link listo para compartir');
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+    await reload();
+    setCharging(false);
+  }
+
   async function setStatus(status: Status) {
     if (!doc) return;
     if (timer.current) { window.clearTimeout(timer.current); await persist(); }
@@ -165,15 +185,12 @@ export function DocEditor() {
     nav(`/centro/documentos?tipo=${doc.kind}`);
   }
 
-  function pdf() {
-    document.body.classList.add('printing-doc');
-    const done = () => { document.body.classList.remove('printing-doc'); window.removeEventListener('afterprint', done); };
-    window.addEventListener('afterprint', done);
-    window.setTimeout(() => window.print(), 50);
-  }
-
   if (!doc) return <p className="lead">Cargando…</p>;
   const d = doc.data;
+  const isContract = doc.kind === 'contract';
+  const ctype = typeOf(d);
+  const locked = isContract && doc.status === 'signed';
+  const clauses = isContract ? clausesFor(doc, tpl) : [];
   const brandName = brands.find((b) => b.id === doc.brand_id)?.name ?? '';
   const flow = FLOW[doc.kind];
   const nextStep: Partial<Record<Status, { to: Status; label: string }>> = {
@@ -192,9 +209,15 @@ export function DocEditor() {
       </p>
 
       <div className="doc-actions">
-        <button className="btn dark" onClick={pdf}>Guardar PDF</button>
+        <button className="btn dark" onClick={printPaper}>Guardar PDF</button>
+        {isContract && !locked && doc.status !== 'void' && (
+          <>
+            <button className="btn pink" disabled={charging} onClick={() => void sendContract('contract-send')}>{charging ? 'Enviando…' : doc.emailed_at ? 'Reenviar contrato' : 'Enviar contrato por correo'}</button>
+            <button className="btn ghost small" disabled={charging} onClick={() => void sendContract('contract-link')}>{doc.share_token ? 'Actualizar link' : 'Crear link para firmar'}</button>
+          </>
+        )}
         {doc.kind === 'invoice' && doc.status !== 'paid' && doc.status !== 'void' && <button className="btn pink" disabled={charging} onClick={() => void charge()}>{charging ? 'Enviando…' : `${doc.emailed_at ? 'Reenviar' : 'Enviar'} factura por correo`}</button>}
-        {step && <button className={doc.kind === 'invoice' ? 'btn ghost small' : 'btn pink'} onClick={() => void setStatus(step.to)}>{step.label}</button>}
+        {step && <button className={doc.kind === 'quote' ? 'btn pink' : 'btn ghost small'} onClick={() => void setStatus(step.to)}>{step.label}</button>}
         {doc.kind === 'quote' && doc.status === 'sent' && <button className="btn ghost small" onClick={() => void setStatus('declined')}>La marca rechazó</button>}
         {doc.kind === 'quote' && (doc.status === 'accepted' || doc.status === 'approved' || doc.status === 'sent') && (
           <>
@@ -202,7 +225,7 @@ export function DocEditor() {
             <button className="btn ghost small" onClick={() => void derive('invoice')}>Crear factura</button>
           </>
         )}
-        {doc.status !== 'draft' && <button className="btn ghost small" onClick={() => void setStatus('draft')}>Volver a borrador</button>}
+        {doc.status !== 'draft' && !doc.signature && <button className="btn ghost small" onClick={() => void setStatus('draft')}>Volver a borrador</button>}
         {doc.kind === 'invoice' && doc.status !== 'void' && doc.status !== 'paid' && doc.status !== 'draft' && <button className="btn ghost small" onClick={() => void setStatus('void')}>Anular</button>}
         <button className="btn ghost small" onClick={() => void remove()}>Borrar</button>
       </div>
@@ -211,13 +234,24 @@ export function DocEditor() {
       <ol className="doc-flow" aria-label="Etapas">
         {flow.map((s) => <li key={s} className={s === doc.status ? 'on' : ''}>{STATUS_ES[s]}</li>)}
       </ol>
-      {doc.kind === 'contract' && <p className="muted">Plantilla base para colaboraciones UGC, no es asesoría legal. Léelo completo antes de enviarlo y cambia lo que haga falta en «Notas o cláusulas extra».</p>}
+      {isContract && doc.share_token && (doc.status === 'sent' || locked) && <PayLink url={contractUrl(doc.share_token)} label={`Contrato ${doc.number}`} />}
+      {isContract && doc.status === 'sent' && <p className="muted">Tu cliente ve la versión que enviaste. Si cambias algo, reenvíalo o actualiza el link.</p>}
+      {locked && doc.signature && <p className="card pay-note">Firmado por <b>{doc.signature.name}</b> el {new Date(doc.signature.at).toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' })}. Ya no se puede cambiar.</p>}
+      {isContract && !locked && <p className="muted">Es una plantilla base, no asesoría legal. Léela completa antes de enviarla.</p>}
 
       <div className="doc-grid">
         <form className="card form doc-form" onSubmit={(e) => e.preventDefault()}>
+          <fieldset className="doc-lock" disabled={locked}>
+          {isContract && (
+            <label>Tipo de contrato
+              <select value={ctype} onChange={(e) => { if (!d.clauses || window.confirm('Se usarán las cláusulas del otro tipo. Se pierden los cambios que hiciste en estas. ¿Seguir?')) data({ ...typeData(e.target.value as ContractType), clauses: undefined }); }}>
+                {CTYPES.map((t) => <option key={t} value={t}>{CTYPE_SHORT[t]}</option>)}
+              </select>
+            </label>
+          )}
           <div className="two">
             <label>Idioma del documento
-              <select value={doc.lang} onChange={(e) => { const l = e.target.value as Doc['lang']; update({ lang: l, data: { ...d, items: translateItems(d.items, mine, l) } }); }}>
+              <select value={doc.lang} onChange={(e) => { const l = e.target.value as Doc['lang']; if (d.clauses && !window.confirm('Al cambiar de idioma vuelven las cláusulas de la plantilla. Se pierden los cambios que hiciste en estas. ¿Seguir?')) return; update({ lang: l, data: { ...d, clauses: undefined, items: translateItems(d.items, mine, l) } }); }}>
                 <option value="en">English</option><option value="es">Español</option>
               </select>
             </label>
@@ -259,6 +293,8 @@ export function DocEditor() {
           )}
           <p className="doc-total">Total: <b>{money(totalOf(d), doc.currency, 'es')}</b></p>
 
+          {ctype === 'gift' && isContract && <label>Producto que recibes<input value={d.product ?? ''} onChange={(e) => data({ product: e.target.value })} /></label>}
+          {ctype === 'monthly' && isContract && <label>Meses que dura<input type="number" min={1} inputMode="numeric" value={d.months || ''} onChange={(e) => data({ months: Number(e.target.value) })} /></label>}
           <label>Derechos de uso
             <select value={d.usage} onChange={(e) => data({ usage: e.target.value as Usage })}>
               {(Object.keys(USAGE) as Usage[]).map((u) => <option key={u} value={u}>{USAGE[u].es}</option>)}
@@ -299,11 +335,19 @@ export function DocEditor() {
           </div>
           <label>{doc.kind === 'contract' ? 'Notas o cláusulas extra' : 'Notas'}<textarea rows={3} value={d.notes} onChange={(e) => data({ notes: e.target.value })} /></label>
           <InvoiceBrand biz={biz} payment={doc.kind === 'invoice'} onChange={(p) => setBiz((b) => ({ ...b, ...p }))} />
+          </fieldset>
+          {isContract && !locked && (
+            <details className="clauses-box">
+              <summary>Editar las cláusulas de este contrato</summary>
+              <ClauseEditor clauses={clauses} onChange={(c) => data({ clauses: c })} />
+              {d.clauses && <button type="button" className="btn ghost small" onClick={() => window.confirm('¿Volver a las cláusulas de la plantilla?') && data({ clauses: undefined })}>Volver a la plantilla</button>}
+            </details>
+          )}
           {!biz.legalName && <p className="muted">Tip: pon tu nombre legal y tu correo en Documentos → «Mis datos en los documentos».</p>}
         </form>
 
         <div className="doc-preview">
-          <DocPaper doc={doc} biz={biz} brandName={brandName} />
+          {isContract ? <ContractPaper c={locked && doc.snapshot ? doc.snapshot : buildSnapshot(doc, biz, clauses)} signed={doc.signature} /> : <DocPaper doc={doc} biz={biz} brandName={brandName} />}
         </div>
       </div>
     </div>

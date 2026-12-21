@@ -381,7 +381,7 @@ export function EmailStudio() {
           <button className="btn pink" onClick={() => void create()}>Nuevo borrador</button>
           <button className={`btn ghost${busy === 'sync' ? ' busy' : ''}`} onClick={() => void syncStates()}>Actualizar estados</button>
         </div>
-        <Link className="card doc-mails" to="/centro/cobros/correos"><b>Correos de cobro</b><span className="muted">Edita tu factura y el correo de gracias por el pago</span></Link>
+        <Link className="card doc-mails" to="/centro/cobros/correos"><b>Correos a clientes</b><span className="muted">Contrato, factura y gracias por el pago</span></Link>
         <div className="es-filter">
           {([['open', 'Activos'], ['all', 'Todos'], ['archived', 'Archivados']] as const).map(([k, l]) => (
             <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { MAIL_TEXT, mailLook, payMail, sampleDoc, VARS, type MailKind, type MailLook, type MailText, type PayMails } from '../../../../supabase/functions/pay/mail';
 import { InvoiceBrand, toPng } from '../components/InvoiceBrand';
 import { EMPTY_BUSINESS, loadBusiness, logoUrl, today, type Business, type Lang } from '../lib/docs';
@@ -9,13 +9,20 @@ import { useToast } from '../lib/toast';
 import './docs.css';
 import './emailstudio.css';
 
-const KINDS: [MailKind, string][] = [['invoice', 'Factura'], ['paid', 'Gracias por el pago']];
-const VAR_ES: Record<(typeof VARS)[number], string> = { nombre: 'Nombre', numero: 'Número de factura', total: 'Total', servicio: 'Servicio', vence: 'Fecha límite' };
+const KINDS: [MailKind, string][] = [['contract', 'Contrato'], ['signed', 'Contrato firmado'], ['invoice', 'Factura'], ['paid', 'Gracias por el pago']];
+const LEAD: Record<MailKind, string> = {
+  contract: 'El primer correo: lleva el link para leer y firmar tu contrato.',
+  signed: 'Sale solo cuando tu cliente firma, con su copia.',
+  invoice: 'Lo que recibe tu cliente cuando le envías una factura.',
+  paid: 'Sale solo cuando te pagan con Stripe.'
+};
+const VAR_ES: Record<(typeof VARS)[number], string> = { nombre: 'Nombre', numero: 'Número', total: 'Total', servicio: 'Servicio', vence: 'Fecha límite' };
 
 /** Editor de los dos correos de cobro. La vista previa usa el mismo código que el correo real. */
 export function CorreosCobro() {
   const toast = useToast();
-  const [kind, setKind] = useState<MailKind>('invoice');
+  const [params] = useSearchParams();
+  const [kind, setKind] = useState<MailKind>(() => KINDS.find(([k]) => k === params.get('c'))?.[0] ?? 'invoice');
   const [lang, setLang] = useState<Lang>('es');
   const [mails, setMails] = useState<PayMails | null>(null);
   const [biz, setBiz] = useState<Business>(EMPTY_BUSINESS);
@@ -114,8 +121,8 @@ export function CorreosCobro() {
   return (
     <div className="docs">
       <p><Link to="/centro/cobros" className="muted">← Cobros</Link></p>
-      <h1 className="h1">Correos de cobro</h1>
-      <p className="lead">{kind === 'invoice' ? 'Lo que recibe tu clienta cuando le envías una factura.' : 'Sale solo cuando te pagan con Stripe.'}</p>
+      <h1 className="h1">Correos a clientes</h1>
+      <p className="lead">{LEAD[kind]}</p>
       <div className="es-filter">
         {KINDS.map(([k, l]) => <button key={k} className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}
       </div>
@@ -131,16 +138,16 @@ export function CorreosCobro() {
             <label>Asunto<input {...inp('subject')} /></label>
             <label>Saludo<input {...inp('hello')} /></label>
             <label>Mensaje (línea en blanco = nuevo párrafo)<textarea rows={5} {...inp('message')} /></label>
-            {kind === 'invoice' && <label>Botón de pagar<input {...inp('button')} /></label>}
+            {kind !== 'paid' && <label>Botón<input {...inp('button')} /></label>}
             <label>Despedida<textarea rows={2} {...inp('closing')} /></label>
             <label>Firma<textarea rows={2} {...inp('signature')} /></label>
-            <p className="muted" style={{ marginBottom: 0 }}>Toca un dato para agregarlo donde estás escribiendo. Se llena solo en cada factura.</p>
+            <p className="muted" style={{ marginBottom: 0 }}>Toca un dato para agregarlo donde estás escribiendo. Se llena solo en cada correo.</p>
             <div className="es-vars">
               {VARS.map((v) => <button key={v} type="button" onClick={() => edit(field.current, `${value(field.current).trimEnd()} {${v}}`)}>+ {VAR_ES[v]}</button>)}
             </div>
           </details>
           <details open className="card">
-            <summary>Estilo (los dos correos)</summary>
+            <summary>Estilo (todos estos correos)</summary>
             <InvoiceBrand biz={biz} payment={false} onChange={(p) => setBiz((b) => ({ ...b, ...p }))} />
             <label>Color del botón<input type="color" value={look.accent} onChange={(e) => editLook({ accent: e.target.value })} /></label>
             <label>Color de fondo<input type="color" value={look.bg} onChange={(e) => editLook({ bg: e.target.value })} /></label>
@@ -157,7 +164,7 @@ export function CorreosCobro() {
         <div className="es-side">
           <div className="es-meta"><span className="muted">Asunto:</span> <b>{mail.subject}</b></div>
           <iframe className="es-frame phone" title="Vista previa del correo" sandbox="" srcDoc={mail.html} />
-          <p className="muted">Vista previa con una factura de ejemplo.</p>
+          <p className="muted">Vista previa con datos de ejemplo.</p>
         </div>
       </div>
       <div className="actions es-actions">
