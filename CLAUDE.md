@@ -77,6 +77,7 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [x] Botón «Actualizar» (arriba a la derecha, `RefreshButton.tsx`): recarga los datos de la pantalla y busca versión nueva de la app. Sin probar en iPad.
 - [x] Plan de la semana (`/centro/plan`, migración `0008`): arma 2 piezas por día + aplicar a gigs; ropa y toma por tipo de video; marcar una pieza actualiza su etapa. Sin probar en iPad.
 - [x] Menú lateral que se recoge (botón ‹ en el menú, ☰ para volver a abrirlo; se recuerda en el dispositivo). Sin probar en iPad.
+- [x] Montaje acepta clips sin voz (entran completos, sin transcribir), «Llevar a Montaje» desde la Biblioteca (`/centro/montaje?p=<proyecto>`) y «Tu voz encima» (`lib/voiceover.ts`: grabar o subir audio, subtítulos de la voz, volumen original; la voz se guarda solo en el dispositivo). Los clips sin voz se recortan (desde/hasta) y «Preparar montaje» recupera lo guardado con «Guardar». Sin probar en iPhone/iPad.
 - [x] Portadas: la foto se reajusta al cambiar de tamaño (`refitSlide` en `lib/design.ts`); «Foto completa» rellena los lados con la misma foto desenfocada y «Llenar el cuadro» recorta. Probado en Chrome con tamaño de iPhone; sin probar en iPhone/iPad.
 - [ ] Subir las 44 imágenes del respaldo (escenas IA y portafolio) desde el iPad; conectar redes; AI Video Lab y Photo Studio: “Próximamente”.
 - [x] Dominio `creates.thelaunchera.com` funcionando; carpeta Drive del proyecto creada (01 Material, 02 Series IA, 03 Portafolio).

@@ -15,6 +15,9 @@ export function autoSegments(t: Transcript, total: number | null): Seg[] {
   });
 }
 
+/** Clip sin voz (b-roll): entra completo, sin texto. */
+export const wholeClip = (total: number): Seg[] => [{ start: 0, end: Math.max(0.2, total), text: '', keep: true }];
+
 const p2 = (n: number) => String(n).padStart(2, '0');
 export const stamp = (t: number) =>
   `${p2(Math.floor(t / 3600))}:${p2(Math.floor((t % 3600) / 60))}:${p2(Math.floor(t % 60))},${String(Math.round((t % 1) * 1000)).padStart(3, '0')}`;

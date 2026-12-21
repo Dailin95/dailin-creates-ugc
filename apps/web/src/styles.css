@@ -66,3 +66,4 @@ input,select,textarea{display:block;width:100%;min-height:48px;margin-top:6px;pa
 .row{flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
 .row>span{min-width:0;flex:1 1 180px;word-break:break-all}
 label.btn{text-align:center;line-height:1.2}
+.form label.btn{display:inline-flex;font-size:15px;margin:8px 0 0}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { connectDrive, driveConnected, ensureProjectFolder, trashDriveFile, uploadFile } from '../lib/drive';
 import { autoName, fmtDur, fmtSize, readMeta } from '../lib/clipmeta';
@@ -174,6 +175,7 @@ export function Library() {
     setClips((cs) => (cs ?? []).map((x) => (x.id === c.id ? { ...x, clip_type: v || null } : x)));
   }
 
+  const toMontage = projects.map((p) => ({ p, n: (clips ?? []).filter((c) => c.project_name === p && c.kind === 'video').length })).filter((x) => x.n > 0);
   const needle = q.trim().toLowerCase();
   const shown = (clips ?? []).filter((c) => (!filter || c.project_name === filter) && (!needle || `${c.filename ?? ''} ${c.project_name ?? ''} ${c.transcript?.text ?? ''}`.toLowerCase().includes(needle)));
   const typeLabel = (c: Clip) => CLIP_TYPES.find((t) => t.id === clipType(c))?.label ?? 'Por ordenar';
@@ -253,6 +255,20 @@ export function Library() {
         )}
       </div>
 
+      {toMontage.length > 0 && (
+        <div className="card">
+          <h2>Llevar a Montaje</h2>
+          <p className="muted">Toca un proyecto y se abren sus videos ya elegidos. No hace falta transcribir los que no tienen voz.</p>
+          <div className="actions" style={{ flexWrap: 'wrap' }}>
+            {toMontage.map(({ p, n }) => (
+              <Link key={p} className="btn pink small" to={`/centro/montaje?p=${encodeURIComponent(p)}`}>
+                {p} ({n})
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {clips && clips.length > 0 && (
         <div className="crud-tools">
           <div className="chips" role="group" aria-label="Ordenar">
@@ -284,7 +300,7 @@ export function Library() {
           <h2 className="h1" style={{ fontSize: 24, margin: '18px 0 10px' }}>
             {g}
           </h2>
-          {g === 'Por ordenar' && view === 'tipo' && <p className="muted" style={{ margin: '0 0 10px' }}>Transcríbelos y se ordenan solos, o elige el tipo tú.</p>}
+          {g === 'Por ordenar' && view === 'tipo' && <p className="muted" style={{ margin: '0 0 10px' }}>Si hablas en el clip, transcríbelo y se ordena solo. Si no tiene voz, elige el tipo tú.</p>}
           <div className="grid">
             {shown
               .filter((c) => groupOf(c) === g)

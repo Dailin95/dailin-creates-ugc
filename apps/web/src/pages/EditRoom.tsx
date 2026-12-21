@@ -132,7 +132,7 @@ export function EditRoom() {
   return (
     <>
       <h1 className="h1">Edit room</h1>
-      <p className="lead">Elige un clip ya transcrito. La app corta sola los silencios y deja solo las frases con voz. Tú decides cuáles se quedan.</p>
+      <p className="lead">Elige un clip ya transcrito. La app corta sola los silencios y deja solo las frases con voz. Tú decides cuáles se quedan. ¿Tu clip no tiene voz? Llévalo directo a Montaje.</p>
       {error && <div className="error">{error}</div>}
       {assets?.length === 0 && <div className="empty">Primero sube un video en la Biblioteca y toca "Transcribir".</div>}
 
