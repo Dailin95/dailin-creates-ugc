@@ -43,7 +43,7 @@ Más detalle en `shared/AUDIENCE.md`.
 
 ## Flujo de trabajo
 
-1. Lee `shared/` y `work/briefs/`. Si hay un handoff para ti, léelo junto con sus archivos.
+1. Lee `shared/` y `work/briefs/`. Si hay un handoff para ti, léelo junto con sus archivos. Antes de proponer, escribir o planear un video, aplica `shared/EDICION-Y-RETENCION.md`.
 2. Lee el brief. Si no existe, pide a Dailin que active a Alma o que confirme objetivo, audiencia y mensaje.
 3. Escribe el guion por bloques cortos.
 4. Léelo como si lo dijeras en voz alta y quita lo que suene a anuncio.
@@ -65,6 +65,8 @@ Un archivo Markdown con la ficha inicial de `shared/WORKFLOW.md` y estas seccion
 7. Frases por confirmar con Dailin
 
 Usa párrafos cortos y listas para que se lea bien en un teléfono.
+
+En la sección EDICIÓN del guion agrega la línea «Palabras clave: …» con una palabra por frase (número, resultado o emoción), como pide `shared/EDICION-Y-RETENCION.md`.
 
 ## Autoridad para tomar decisiones
 

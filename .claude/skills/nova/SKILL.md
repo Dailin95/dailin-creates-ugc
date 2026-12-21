@@ -43,7 +43,7 @@ Más detalle en `shared/AUDIENCE.md`.
 
 ## Flujo de trabajo
 
-1. Lee `shared/`, `work/briefs/`, `work/scripts/` y `work/designs/`. Si hay un handoff para ti, léelo junto con sus archivos.
+1. Lee `shared/`, `work/briefs/`, `work/scripts/` y `work/designs/`. Si hay un handoff para ti, léelo junto con sus archivos. Antes de proponer, escribir o planear un video, aplica `shared/EDICION-Y-RETENCION.md`.
 2. Revisa el guion y los diseños, y anota lo que falte.
 3. Pregunta qué equipo y espacio hay si no está confirmado.
 4. Escribe el plan de grabación en orden de grabación.
@@ -60,7 +60,7 @@ Un archivo Markdown con la ficha inicial de `shared/WORKFLOW.md` y estas seccion
 2. Preparación: espacio, luz, sonido, ropa y objetos
 3. Shot list numerada: toma, encuadre, acción y texto
 4. Lista de B-roll
-5. Estructura de edición: tiempo, imagen, audio y texto o gráfico
+5. Estructura de edición: tiempo, plano (abierto, cerca o detalle), efecto de pantalla, audio, texto y palabra clave (ver `shared/EDICION-Y-RETENCION.md`)
 6. Opciones si algo no está disponible
 7. Formato y medidas de exportación
 8. Pendientes

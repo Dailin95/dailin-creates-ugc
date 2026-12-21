@@ -15,8 +15,11 @@ import { LOOKS, loadBrand, saveBrand, withLook, type Brand, type Look } from '..
 import { captionForLook, drawLookHeadline } from '../lib/videolook';
 import { decodeVoice, loadVoice, removeVoice, startMic, storeVoice, storeVoiceText, type Voice } from '../lib/voiceover';
 import { deleteFile, listFiles, putFile } from '../lib/mediastore';
+import { drawWithFx, frameFx, shotAt, type FxMode, type Kind } from '../lib/motion';
+import { dropRetakes, loudness, snapToSound, trimBroll } from '../lib/cleancut';
+import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
 
-type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null };
+type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null; clip_type?: string | null };
 type Item = { asset: Asset; blob: Blob; url: string; segs: Seg[] };
 type Out = { file: File; url: string };
 
@@ -79,7 +82,10 @@ export function Montage() {
   const [hooks, setHooks] = useState(['', '', '']);
   const [versions, setVersions] = useState<(Out & { hook: string })[]>([]);
   const [verStep, setVerStep] = useState('');
-  const [pieces, setPieces] = useState<{ id: string; title: string; hook: string | null; hooks_alt: string | null }[]>([]);
+  const [pieces, setPieces] = useState<LinkPiece[]>([]);
+  const [fx, setFx] = useState<FxMode>('auto');
+  const fxRef = useRef(fx);
+  fxRef.current = fx;
   const verHook = useRef<string | null>(null);
   const cancelled = useRef(false);
   const [headline, setHeadline] = useState('');
@@ -103,6 +109,7 @@ export function Montage() {
   const act = useRef(0);
   const cur = () => vids.current[act.current];
   const drawn = useRef(false);
+  const clean = useRef(document.createElement('canvas'));
   const canvas = useRef<HTMLCanvasElement>(null);
   const idx = useRef(-1);
   const showAt = useRef<{ i: number; t: number } | null>(null);
@@ -188,7 +195,7 @@ export function Montage() {
   useEffect(() => {
     void supabase
       .from('media_assets')
-      .select('id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript')
+      .select('id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript,clip_type')
       .eq('kind', 'video')
       .not('drive_file_id', 'is', null)
       .is('archived_at', null)
@@ -208,8 +215,29 @@ export function Montage() {
   }, []);
 
   useEffect(() => {
-    void supabase.from('studio_pieces').select('id,title,hook,hooks_alt').not('hook', 'is', null).order('updated_at', { ascending: false }).limit(60).then(({ data }) => setPieces((data ?? []) as typeof pieces));
+    void loadPieces();
   }, []);
+  async function loadPieces() {
+    const { data } = await supabase.from('studio_pieces').select(PIECE_COLS).neq('status', 'published').order('updated_at', { ascending: false }).limit(120);
+    setPieces((data ?? []) as LinkPiece[]);
+  }
+  const linked = pieceFor(project, pieces);
+  // Al elegir un proyecto con pieza conectada, sus ganchos llegan solos.
+  useEffect(() => {
+    const h = hooksOf(linked);
+    if (h.length) setHooks([0, 1, 2].map((i) => h[i] ?? ''));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linked?.id]);
+  async function connectPiece(id: string) {
+    try {
+      if (id === 'new') await createPieceFor(project);
+      else if (id) await linkPiece(id, project);
+      await loadPieces();
+      toast(id === 'new' ? `Creé la pieza «${project}». Escribe sus ganchos en Publicaciones.` : 'Pieza conectada: sus ganchos y su guion ya están aquí.');
+    } catch {
+      toast('No se pudo conectar.', 'error');
+    }
+  }
 
   // Solo se sueltan los videos que ya no se usan: al quitar una frase o recortar, los demás siguen vivos.
   useEffect(
@@ -301,13 +329,35 @@ export function Montage() {
         const buf = await downloadDriveFile(a.drive_file_id);
         const blob = new Blob([buf], { type: 'video/mp4' });
         const url = URL.createObjectURL(blob);
-        let segs = stored && stored.length ? stored : a.transcript ? autoSegments(a.transcript, a.duration_seconds) : [];
-        // Sin voz no hay frases que cortar: el clip entra completo.
-        if (!segs.length) segs = wholeClip(a.duration_seconds ?? (await probeDuration(url)));
+        let segs = stored && stored.length && !auto ? stored : a.transcript ? autoSegments(a.transcript, a.duration_seconds) : [];
+        if (auto && segs.some((s) => s.text.trim())) {
+          setStatus(`Limpiando los cortes del clip ${n + 1}…`);
+          segs = snapToSound(segs, await loudness(blob).catch(() => null));
+        }
+        // Sin voz no hay frases que cortar: entra completo, o su mejor parte si es «Editar por mí».
+        if (!segs.length) {
+          const d = a.duration_seconds ?? (await probeDuration(url));
+          segs = auto ? trimBroll(d) : wholeClip(d);
+        }
         list.push({ asset: a.duration_seconds ? a : { ...a, duration_seconds: await probeDuration(url) }, blob, url, segs });
       }
       if (auto && list.length) {
+        // Tomas sin voz: llevan las frases del guion de su pieza como texto en pantalla.
+        const piece = pieceFor(project, pieces);
+        const lines = scriptLines(piece);
+        let li = 0;
+        if (lines.length) for (const it of list) if (!it.asset.transcript) it.segs = it.segs.map((s) => (s.keep && !s.text && li < lines.length ? { ...s, text: lines[li++] } : s));
         const res = autoEdit({ segs: list.map((it) => it.segs), durations: list.map((it) => it.asset.duration_seconds), fmt: FORMATS[0], skipped, base: captionForLook(brandRef.current) });
+        const retakes = dropRetakes(res.segs);
+        const kept = res.segs.flat().filter((s) => s.keep);
+        const shots = kept.filter((s, k) => k === 0 || Math.abs(kept[k - 1].end - s.start) > 0.02).length;
+        const len = kept.reduce((x, s) => x + s.end - s.start, 0);
+        res.checks.push({ ok: true, text: retakes ? `Quité ${retakes} tomas repetidas (dejé la última)` : 'Cortes ajustados al sonido, sin aire al inicio ni al final' });
+        res.checks.push({ ok: len / Math.max(1, shots) <= 4, text: `Una toma nueva cada ${(len / Math.max(1, shots)).toFixed(1)} s${len / Math.max(1, shots) > 4 ? ': agrega más tomas para que no se caiga la atención' : ''}` });
+        res.checks.push({ ok: true, text: 'Efectos de pantalla según cada toma y subtítulos que destacan la palabra clave' });
+        if (lines.length) res.checks.push({ ok: true, text: `Puse ${li} frases del guion de «${piece?.title}» sobre las tomas sin voz` });
+        if (piece?.cover_text || piece?.hook) res.headline = (piece.cover_text || piece.hook || '').trim();
+        setFx('auto');
         list.forEach((it, i) => {
           it.segs = res.segs[i];
         });
@@ -512,6 +562,10 @@ export function Montage() {
     }
   }
 
+  const kindOf = (it: Item): Kind => (it.asset.clip_type === 'pantalla' ? 'screen' : it.asset.transcript && it.segs.some((s) => s.keep && s.text.trim()) ? 'talk' : 'broll');
+  const fxAt = (i: number, t: number, W: number, H: number) =>
+    frameFx(shotAt(itemsRef.current.map((it) => ({ segs: it.segs, kind: kindOf(it) })), i, t), fxRef.current, W, H);
+
   /** Subtítulos, persona delante del texto y titular, igual en la vista previa y en el video final. */
   function overlay(g: CanvasRenderingContext2D, src: HTMLVideoElement | HTMLCanvasElement, vr: { x: number; y: number; w: number; h: number }, i: number, t: number, vt: number | null, W: number, H: number) {
     const it = itemsRef.current[i];
@@ -553,9 +607,24 @@ export function Montage() {
     const w = v.videoWidth * sc;
     const h = v.videoHeight * sc;
     const vr = { x: (W - w) / 2, y: (H - h) / 2, w, h };
-    g.drawImage(v, vr.x, vr.y, w, h);
+    const f = fxAt(idx.current, v.currentTime, W, H);
+    const behind = styleRef.current.layer === 'behind';
+    if (behind) {
+      // El recorte de la persona se hace sobre el cuadro ya con zoom, para que coincida.
+      const cl = clean.current;
+      if (cl.width !== W || cl.height !== H) {
+        cl.width = W;
+        cl.height = H;
+      }
+      const cg = cl.getContext('2d')!;
+      cg.fillStyle = '#0b0b0b';
+      cg.fillRect(0, 0, W, H);
+      drawWithFx(cg, v, vr, { ...f, flash: 0 }, W, H);
+      g.drawImage(cl, 0, 0);
+    }
+    else drawWithFx(g, v, vr, f, W, H);
     drawn.current = true;
-    overlay(g, v, vr, idx.current, v.currentTime, voiceTime(), W, H);
+    overlay(g, behind ? clean.current : v, behind ? { x: 0, y: 0, w: W, h: H } : vr, idx.current, v.currentTime, voiceTime(), W, H);
   }
 
   // Bucle: dibuja el cuadro con subtítulos y vigila los cortes en cada cuadro (no solo 4 veces por segundo).
@@ -613,6 +682,7 @@ export function Montage() {
       voice: voiceRef.current?.buffer ?? null,
       clipVol,
       overlay: (g, frame, i, t, vt) => overlay(g, frame, { x: 0, y: 0, w: W, h: H }, i, t, vt, W, H),
+      place: (g, src, i, t) => drawWithFx(g, src, { x: 0, y: 0, w: W, h: H }, fxAt(i, t, W, H), W, H),
       onProgress: (p) => setProg(Math.round(p * 100)),
       isCancelled: () => cancelled.current
     });
@@ -675,11 +745,8 @@ export function Montage() {
     });
 
   function useHooksFrom(id: string) {
-    const p = pieces.find((x) => x.id === id);
-    if (!p) return;
-    const alt = (p.hooks_alt ?? '').split('\n').map((x) => x.replace(/^[-•\d.\s]+/, '').trim()).filter(Boolean);
-    const all = Array.from(new Set([p.hook?.trim() ?? '', ...alt])).filter(Boolean).slice(0, 3);
-    setHooks([0, 1, 2].map((i) => all[i] ?? ''));
+    const all = hooksOf(pieces.find((x) => x.id === id));
+    if (all.length) setHooks([0, 1, 2].map((i) => all[i] ?? ''));
   }
 
   async function saveOut({ file, url }: Out) {
@@ -755,7 +822,7 @@ export function Montage() {
   return (
     <>
       <h1 className="h1">Montaje</h1>
-      <p className="lead">Toca “Editar por mí” y se encarga: junta los clips, quita silencios y muletillas, pone subtítulos y titular, y revisa todo. Los clips sin voz entran completos y les puedes poner tu voz encima. Luego lo ajustas a tu gusto.</p>
+      <p className="lead">Toca “Editar por mí” y se encarga: junta los clips, ajusta cada corte al sonido, quita silencios, muletillas y tomas repetidas, pone efectos de pantalla, subtítulos que destacan las palabras clave y titular, y revisa todo. Los clips sin voz entran completos y les puedes poner tu voz encima. Luego lo ajustas a tu gusto.</p>
       {error && <div className="error">{error}</div>}
       {assets === null && !error && (
         <>
@@ -816,6 +883,17 @@ export function Montage() {
               })}
             </div>
           )}
+          {project && (
+            <label>
+              Pieza de este video (ganchos, guion y caption)
+              <select value={linked?.id ?? ''} disabled={exporting} onChange={(e) => void connectPiece(e.target.value)}>
+                <option value="">{linked ? linked.title : 'Sin conectar: elige una…'}</option>
+                <option value="new">+ Crear pieza «{project}»</option>
+                {pieces.filter((p) => p.id !== linked?.id).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>
+            </label>
+          )}
+          {project && linked && <p className="muted">Conectado a «{linked.title}»: sus ganchos van en «3 versiones» y su guion sale en pantalla sobre las tomas sin voz.</p>}
           {project && inProject.length === 0 && <p className="muted">Este proyecto no tiene videos.</p>}
           {project && inProject.length > 0 && (
             <button className="btn pink" disabled={exporting || recVoice} onClick={autoEditAll}>
@@ -1033,8 +1111,17 @@ export function Montage() {
             </div>
             {moveText && <p className="muted">Arrastra sobre el cuadro de arriba: el texto va donde pongas el dedo.</p>}
             <label>
-              Efecto
+              Efectos de pantalla
+              <select value={fx} onChange={(e) => setFx(e.target.value as FxMode)}>
+                <option value="auto">Automáticos (según cada toma)</option>
+                <option value="suave">Suaves (solo zoom lento)</option>
+                <option value="none">Ninguno</option>
+              </select>
+            </label>
+            <label>
+              Efecto de los subtítulos
               <select value={style.effect} onChange={(e) => up({ effect: e.target.value as SubStyle['effect'] })}>
+                <option value="destacar">Destacar palabras clave</option>
                 <option value="none">Ninguno</option>
                 <option value="pop">Pop (aparece con rebote)</option>
                 <option value="karaoke">Karaoke (palabra por palabra)</option>

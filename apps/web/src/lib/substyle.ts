@@ -16,7 +16,7 @@ export type SubStyle = {
   outline: boolean;
   shadow: boolean;
   upper: boolean;
-  effect: 'none' | 'pop' | 'karaoke' | 'fade' | 'type' | 'marker';
+  effect: 'none' | 'pop' | 'karaoke' | 'fade' | 'type' | 'marker' | 'destacar';
 };
 
 export type Format = { id: string; label: string; note: string; w: number; h: number };
@@ -119,6 +119,7 @@ type Line = { words: Word[]; width: number };
 
 /** Dibuja el subtítulo de un segmento sobre el canvas, con el estilo elegido. */
 export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number) {
+  if (st.effect === 'destacar') return drawKeyCaption(g, st, seg, t, W, H);
   const base = Math.min(W, H);
   const fs = Math.round((base * st.size) / 100);
   const f = fontOf(st.font);
@@ -207,4 +208,134 @@ export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg,
     });
   });
   g.restore();
+}
+
+// ── «Destacar palabras clave» ─────────────────────────────────────────────
+// Pocas palabras a la vez (como en TikTok), la palabra que suena crece, y la palabra clave de cada
+// grupo sale más grande, en el color de acento, con marcador y rebote.
+const STOP = new Set('a al algo ante así como con cual cuando de del desde donde el ella ellas ellos en era es esa ese eso esta este esto estoy fue ha hay la las le les lo los me mi mis muy no nos o para pero por que qué se si sí sin sobre son su sus también te ti tu tus un una uno unos y ya yo the a an and or but of to in on for with is are was i you it this that my your so just'.split(' '));
+const STRONG = new Set('nunca siempre gratis nadie todo nada secreto secretos error errores real verdad mejor peor primera primer solo único única increíble rápido fácil dinero marcas cero miles cambió cambio paso pasos truco trucos nuevo nueva never always free secret mistake best worst first only easy fast money real truth'.split(' '));
+const bare = (w: string) => w.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9ñ]/g, '');
+
+export function keyScore(w: string): number {
+  const b = bare(w);
+  if (!b || STOP.has(b)) return 0;
+  if (/\d/.test(b)) return 4;
+  if (STRONG.has(b)) return 3;
+  if (/^[A-ZÁÉÍÓÚÑ]{3,}$/.test(w.replace(/[^\p{L}]/gu, ''))) return 3;
+  return b.length >= 7 ? 2 : b.length >= 5 ? 1 : 0;
+}
+
+/** Grupos de hasta 3 palabras; se corta antes en comas y puntos. */
+export function wordGroups(words: string[]): number[][] {
+  const out: number[][] = [];
+  let cur: number[] = [];
+  words.forEach((w, i) => {
+    cur.push(i);
+    if (cur.length >= 3 || /[.,;:!?…]$/.test(w)) {
+      out.push(cur);
+      cur = [];
+    }
+  });
+  if (cur.length) out.push(cur);
+  return out;
+}
+
+function drawKeyCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number) {
+  const words = seg.text.split(/\s+/).filter(Boolean);
+  if (!words.length) return;
+  // Tiempo de cada palabra según su largo (las largas duran más al decirlas).
+  const weight = words.map((w) => w.length + 2);
+  const sum = weight.reduce((a, b) => a + b, 0);
+  const dur = Math.max(0.2, seg.end - seg.start);
+  const at: number[] = [];
+  let acc = 0;
+  for (const w of weight) {
+    at.push(seg.start + (dur * acc) / sum);
+    acc += w;
+  }
+  let active = 0;
+  while (active < words.length - 1 && t >= at[active + 1]) active++;
+  const groups = wordGroups(words);
+  const grp = groups.find((gr) => gr.includes(active)) ?? groups[0];
+  // Una palabra clave por grupo (la de más peso), si tiene peso.
+  const best = grp.reduce((b, i) => (keyScore(words[i]) > keyScore(words[b]) ? i : b), grp[0]);
+  const key = keyScore(words[best]) >= 2 ? best : -1;
+
+  const base = (Math.min(W, H) * Math.max(st.size, 7.2)) / 100;
+  const f = fontOf(st.font);
+  const font = (n: number) => `${f.weight} ${Math.round(n)}px ${f.css}`;
+  const items = grp.map((i) => {
+    const txt = i === key || st.upper ? words[i].toUpperCase() : words[i];
+    const size = i === key ? base * 1.42 : base;
+    g.font = font(size);
+    return { i, txt, size, w: g.measureText(txt).width };
+  });
+  const space = base * 0.32;
+  const maxW = W * 0.84;
+  const lines: { list: typeof items; width: number; h: number }[] = [];
+  let cur = { list: [] as typeof items, width: 0, h: 0 };
+  for (const it of items) {
+    const add = cur.list.length ? space : 0;
+    if (cur.list.length && cur.width + add + it.w > maxW) {
+      lines.push(cur);
+      cur = { list: [], width: 0, h: 0 };
+    }
+    cur.width += (cur.list.length ? space : 0) + it.w;
+    cur.h = Math.max(cur.h, it.size * 1.18);
+    cur.list.push(it);
+  }
+  lines.push(cur);
+
+  const total = lines.reduce((a, l) => a + l.h, 0);
+  const cx = (W * st.x) / 100;
+  let y = (H * st.y) / 100 - total / 2;
+  const enter = easeBack(Math.min(1, (t - at[grp[0]]) / 0.16));
+  g.save();
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  for (const ln of lines) {
+    const cy = y + ln.h / 2;
+    let x = cx - ln.width / 2;
+    for (const it of ln.list) {
+      const said = t >= at[it.i];
+      const isKey = it.i === key;
+      const since = t - at[it.i];
+      // La palabra clave rebota al sonar; la palabra activa crece un poco.
+      let k = 0.82 + 0.18 * enter;
+      if (isKey) k *= said ? 1 + 0.22 * Math.max(0, 1 - since / 0.22) * Math.sin(Math.min(1, since / 0.22) * Math.PI) + (since < 0 ? -0.08 : 0) : 0.9;
+      else if (it.i === active) k *= 1.08;
+      const wx = x + it.w / 2;
+      g.save();
+      g.translate(wx, cy);
+      if (isKey) g.rotate((-2.5 * Math.PI) / 180);
+      g.scale(k, k);
+      g.font = font(it.size);
+      if (isKey && said) {
+        g.fillStyle = st.hl && st.hl.toLowerCase() !== '#ffffff' ? st.hl : '#FFE14A';
+        g.beginPath();
+        g.roundRect(-it.w / 2 - it.size * 0.14, -it.size * 0.52, it.w + it.size * 0.28, it.size * 1.04, it.size * 0.18);
+        g.fill();
+      }
+      g.globalAlpha = said || it.i <= active ? 1 : 0.55;
+      g.lineWidth = it.size * 0.16;
+      g.strokeStyle = 'rgba(0,0,0,0.85)';
+      if (!(isKey && said)) g.strokeText(it.txt, -it.w / 2, 0);
+      g.shadowColor = 'rgba(0,0,0,0.45)';
+      g.shadowBlur = it.size * 0.18;
+      g.shadowOffsetY = it.size * 0.05;
+      g.fillStyle = isKey && said ? '#111111' : it.i === active ? (st.color.toLowerCase() === '#ffffff' ? '#FFFFFF' : st.color) : st.color;
+      g.fillText(it.txt, -it.w / 2, 0);
+      g.restore();
+      x += it.w + space;
+    }
+    y += ln.h;
+  }
+  g.restore();
+}
+
+function easeBack(x: number) {
+  const c = 1.7;
+  return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
 }
