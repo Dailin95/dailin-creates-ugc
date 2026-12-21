@@ -21,7 +21,36 @@ type Box = { x: number; y: number; w: number; h: number };
 /** Lo que el diseño recuerda entre cuadros: tu cara para la burbuja, la foto anterior del diario. */
 export type Mem = { avatar: HTMLCanvasElement | null; avatarAt: number; cur: HTMLCanvasElement | null; prev: HTMLCanvasElement | null; shot: number; step: number; stepAt: number };
 export const newMem = (): Mem => ({ avatar: null, avatarAt: -1, cur: null, prev: null, shot: -1, step: 0, stepAt: 0 });
-export type Ctx = { layout: Layout; shot: Shot | null; W: number; H: number; brand: Brand; mem: Mem; now: number };
+export type Ctx = {
+  layout: Layout;
+  shot: Shot | null;
+  W: number;
+  H: number;
+  brand: Brand;
+  mem: Mem;
+  now: number;
+  /** Foto de la mejor toma de esta escena (diario). */
+  still?: CanvasImageSource | null;
+  /** Stickers y fotos que subiste para el diario. */
+  stickers?: CanvasImageSource[];
+  /** Texto a mano al pie de la polaroid. */
+  label?: string;
+};
+
+/** Medidas del diario: la polaroid grande (con el video adentro) y la foto pequeña de la mejor toma. */
+export function journalGeom(W: number, H: number) {
+  const S = Math.min(W, H);
+  const pw = W * 0.88;
+  const pad = pw * 0.045;
+  const bottom = pw * 0.13;
+  const innerW = pw - pad * 2;
+  const ph = Math.min(innerW * 1.22, H * 0.56);
+  const main = { x: (W - pw) / 2, y: H * 0.045, w: pw, h: pad + ph + bottom };
+  const photo = { x: main.x + pad, y: main.y + pad, w: innerW, h: ph };
+  const sw = Math.min(W * 0.4, (H - (main.y + main.h)) * 0.95);
+  const small = { x: W * 0.06, y: main.y + main.h + H * 0.012, w: sw, h: sw * 1.12 };
+  return { S, main, photo, pad, bottom, small };
+}
 
 const ease = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 const back = (x: number) => {
@@ -146,31 +175,77 @@ export function placeFrame(g: CanvasRenderingContext2D, src: CanvasImageSource, 
   }
 
   if (c.layout === 'journal') {
+    const J = journalGeom(W, H);
+    // Hoja de libreta: papel, renglones suaves y margen.
     g.fillStyle = brand.bg;
     g.fillRect(0, 0, W, H);
-    g.strokeStyle = 'rgba(40,60,120,.10)';
-    g.lineWidth = Math.max(1, S * 0.002);
-    for (let y = H * 0.06; y < H; y += H * 0.042) {
+    g.strokeStyle = 'rgba(40,60,120,.08)';
+    g.lineWidth = Math.max(1, S * 0.0018);
+    for (let y = H * 0.03; y < H; y += H * 0.038) {
       g.beginPath();
       g.moveTo(0, y);
       g.lineTo(W, y);
       g.stroke();
     }
-    g.strokeStyle = 'rgba(220,60,90,.25)';
+    g.strokeStyle = 'rgba(220,60,90,.2)';
     g.beginPath();
-    g.moveTo(W * 0.09, 0);
-    g.lineTo(W * 0.09, H);
+    g.moveTo(W * 0.05, 0);
+    g.lineTo(W * 0.05, H);
     g.stroke();
-    const dir = (shot?.n ?? 0) % 2 ? 1 : -1;
-    if (mem.prev) polaroid(g, mem.prev, { x: W * 0.05, y: H * 0.04, w: W * 0.42, h: W * 0.5 }, -dir * 0.12, 1, brand, S, false);
-    const e = ease(local / 0.4);
-    const pw = W * 0.8;
-    const ph = Math.min(H * 0.6, pw * 1.25);
-    const box = { x: (W - pw) / 2, y: H * 0.13 + (1 - e) * H * 0.06, w: pw, h: ph };
-    polaroid(g, src, box, dir * 0.035 * (0.4 + 0.6 * e), fx.k, brand, S, true);
-    const cur = (mem.cur = snap(mem.cur, 360, 450));
-    cover(cur.getContext('2d')!, src, { x: 0, y: 0, w: 360, h: 450 });
-    flash(g, fx.flash * 0.6, W, H);
+    // Polaroid grande con el video. Siempre en el mismo lugar: el cambio de toma no salta.
+    g.save();
+    g.translate(J.main.x + J.main.w / 2, J.main.y + J.main.h / 2);
+    g.rotate(-0.012);
+    g.translate(-(J.main.x + J.main.w / 2), -(J.main.y + J.main.h / 2));
+    g.shadowColor = 'rgba(0,0,0,.18)';
+    g.shadowBlur = S * 0.03;
+    g.shadowOffsetY = S * 0.012;
+    g.fillStyle = '#fffdf8';
+    g.fillRect(J.main.x, J.main.y, J.main.w, J.main.h);
+    g.shadowColor = 'transparent';
+    g.save();
+    g.beginPath();
+    g.rect(J.photo.x, J.photo.y, J.photo.w, J.photo.h);
+    g.clip();
+    cover(g, src, J.photo, fx.k);
+    g.restore();
+    if (c.label) {
+      g.fillStyle = brand.ink;
+      g.font = `${Math.round(J.bottom * 0.42)}px ${fontOf(brand.script).css}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(c.label, W / 2, J.photo.y + J.photo.h + J.bottom * 0.5, J.photo.w * 0.9);
+    }
+    tapeAt(g, J.main.x + J.main.w * 0.5, J.main.y, J.main.w * 0.26, S, brand.star, -0.04);
+    g.restore();
+    // Foto pequeña: la mejor toma de esta escena, entera y a la vista.
+    if (c.still && J.small.w > S * 0.18) {
+      polaroid(g, c.still, J.small, 0.07, 1, brand, S, true);
+    }
+    // Tus stickers, quietos en su lugar con un vaivén suave.
+    const st = c.stickers ?? [];
+    if (st.length) {
+      const slots = [
+        { x: J.main.x + J.main.w - S * 0.1, y: J.main.y + S * 0.02, r: 0.18 },
+        { x: W - S * 0.24, y: J.small.y + J.small.h * 0.35, r: -0.12 },
+        { x: J.small.x + J.small.w + S * 0.06, y: J.small.y + J.small.h * 0.7, r: 0.1 }
+      ];
+      const n0 = shot?.n ?? 0;
+      slots.slice(0, Math.min(3, st.length + (st.length > 1 ? 1 : 0))).forEach((sl, k) => {
+        const img = st[(n0 + k) % st.length];
+        const { w: iw, h: ih } = dims(img);
+        const size = S * 0.2;
+        const sc = size / Math.max(iw, ih);
+        g.save();
+        g.translate(sl.x, sl.y);
+        g.rotate(sl.r + Math.sin(c.now * 1.6 + k) * 0.04);
+        g.shadowColor = 'rgba(0,0,0,.18)';
+        g.shadowBlur = S * 0.012;
+        g.drawImage(img, (-iw * sc) / 2, (-ih * sc) / 2, iw * sc, ih * sc);
+        g.restore();
+      });
+    }
+    void local;
     return;
   }
 
@@ -210,6 +285,15 @@ export function placeFrame(g: CanvasRenderingContext2D, src: CanvasImageSource, 
 
   full(g, src, rect, fx, W, H);
   flash(g, fx.flash, W, H);
+}
+
+function tapeAt(g: CanvasRenderingContext2D, cx: number, y: number, w: number, S: number, color: string, rot: number) {
+  g.save();
+  g.translate(cx, y);
+  g.rotate(rot);
+  g.fillStyle = `${color}b8`;
+  g.fillRect(-w / 2, -S * 0.022, w, S * 0.044);
+  g.restore();
 }
 
 function polaroid(g: CanvasRenderingContext2D, src: CanvasImageSource, b: Box, rot: number, k: number, brand: Brand, S: number, tape: boolean) {

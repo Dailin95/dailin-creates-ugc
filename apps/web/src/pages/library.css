@@ -19,3 +19,5 @@
 .lib-old{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;border-top:1px solid var(--line)}
 .lib-old span{min-width:0;overflow-wrap:anywhere}
 .lib-tr{display:flex;gap:8px;align-items:center}.lib-tr select{flex:1;margin:0}
+.lib-clip { position: relative; }
+.lib-final { position: absolute; top: 4px; left: 4px; font-style: normal; font-size: 10px; font-weight: 800; background: #e6247c; color: #fff; padding: 2px 6px; border-radius: 999px; }
