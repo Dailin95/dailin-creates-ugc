@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { InvoiceBrand } from '../components/InvoiceBrand';
 import { PayLink } from '../components/PayLink';
-import { addDays, EMPTY_DATA, fmtDate, money, nextNumber, readData, STATUS_ES, today, totalOf, type Doc, type DocData, type Item, type Lang } from '../lib/docs';
+import { addDays, EMPTY_BUSINESS, EMPTY_DATA, flushPayment, fmtDate, loadBusiness, money, nextNumber, readData, STATUS_ES, today, totalOf, type Business, type Doc, type DocData, type Item, type Lang } from '../lib/docs';
 import { pay, type PayStatus } from '../lib/pay';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -15,6 +16,7 @@ export function Cobros() {
   const toast = useToast();
   const [st, setSt] = useState<PayStatus | null>(null);
   const [stErr, setStErr] = useState('');
+  const [biz, setBiz] = useState<Business>(EMPTY_BUSINESS);
   const [rows, setRows] = useState<Doc[] | null>(null);
   const [items, setItems] = useState<Item[]>([{ ...NEW_ITEM }]);
   const [client, setClient] = useState({ ...NO_CLIENT });
@@ -34,6 +36,7 @@ export function Cobros() {
 
   useEffect(() => {
     void load();
+    void loadBusiness().then(setBiz);
     pay<PayStatus>('status').then(async (s) => {
       setSt(s);
       if (s.connected && (await pay('sync')).paid) await load();
@@ -67,6 +70,7 @@ export function Cobros() {
     if (action === 'send' && !window.confirm(`¿Enviar la factura de ${money(total, currency, 'es')} a ${client.email.trim()}?`)) return;
     setBusy(action);
     try {
+      await flushPayment(biz.payment);
       const id = await save();
       const r = await pay(action, id);
       toast(r.paid ? 'Esta factura ya está pagada' : action === 'send' ? `Factura enviada a ${r.to}` : 'Link listo para compartir');
@@ -86,6 +90,7 @@ export function Cobros() {
     if (!window.confirm(`¿Reenviar la factura ${d.number} de ${money(Number(d.total), d.currency, 'es')} a ${d.data.client.email}?`)) return;
     setBusy(d.id);
     try {
+      await flushPayment(biz.payment);
       const r = await pay('send', d.id);
       toast(r.paid ? 'Ya está pagada' : `Factura enviada a ${r.to}`);
     } catch (e) {
@@ -100,16 +105,18 @@ export function Cobros() {
     for (const r of rows ?? []) if (r.status === status) m.set(r.currency, (m.get(r.currency) ?? 0) + Number(r.total));
     return [...m].map(([c, n]) => money(n, c, 'es')).join(' + ') || money(0, 'USD', 'es');
   };
-  const ready = Boolean(st?.connected && st.charges);
+  // Sin Stripe la factura también sale por correo, con las formas de pago en vez del botón.
+  const canLink = Boolean(st?.connected && st.charges);
+  const canSend = Boolean(st && (!st.connected || st.charges));
   const list = (rows ?? []).filter((r) => r.status !== 'void');
 
   return (
     <div className="docs cobros">
       <h1 className="h1">Cobros</h1>
-      <p className="lead">Pon el servicio y tu precio. Tu cliente recibe la factura por correo con un botón para pagar.</p>
+      <p className="lead">Pon el servicio y tu precio. Tu cliente recibe la factura por correo con tu logo.</p>
 
       {stErr && <p className="card pay-note" role="alert">{stErr}</p>}
-      {st && !st.connected && <p className="card pay-note">Falta conectar tu cuenta de Stripe para poder enviar cobros.</p>}
+      {st && !st.connected && <p className="card pay-note">Ya puedes enviar facturas. Hasta conectar Stripe, llevan tus formas de pago en vez del botón de pagar.</p>}
       {st?.connected && !st.charges && <p className="card pay-note">Stripe todavía no te deja cobrar. Termina de activar tu cuenta en <a href="https://dashboard.stripe.com" target="_blank" rel="noreferrer">Stripe</a>.</p>}
       {st?.connected && <p className="muted">Conectada a Stripe: <b>{st.name}</b>{st.live ? '' : ' · modo prueba: no cobra de verdad y los correos solo te llegan a ti'}{st.hook === false ? ' · los pagos se actualizan al abrir esta pantalla' : ''}</p>}
 
@@ -143,10 +150,11 @@ export function Cobros() {
         </div>
         <label>Fecha límite de pago<input type="date" min={today()} value={due} onChange={(e) => setDue(e.target.value)} /></label>
         <label>Nota para el cliente (opcional)<textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
+        <InvoiceBrand biz={biz} onChange={(p) => setBiz((b) => ({ ...b, ...p }))} />
         <p className="doc-total">Total: <b>{money(total, currency, 'es')}</b></p>
         <div className="doc-actions">
-          <button className="btn pink" disabled={!ready || Boolean(busy)}>{busy === 'send' ? 'Enviando…' : 'Enviar factura por correo'}</button>
-          <button type="button" className="btn ghost" disabled={!ready || Boolean(busy)} onClick={() => void submit('link')}>{busy === 'link' ? 'Creando…' : 'Solo crear el link'}</button>
+          <button className="btn pink" disabled={!canSend || Boolean(busy)}>{busy === 'send' ? 'Enviando…' : 'Enviar factura por correo'}</button>
+          <button type="button" className="btn ghost" disabled={!canLink || Boolean(busy)} onClick={() => void submit('link')}>{busy === 'link' ? 'Creando…' : 'Solo crear el link'}</button>
         </div>
       </form>
 
@@ -170,7 +178,7 @@ export function Cobros() {
               <div className="doc-actions">
                 <Link className="btn ghost small" to={`/centro/documentos/${r.id}`}>Ver factura</Link>
                 {r.status === 'sent' && r.stripe_link_url && <button className="btn ghost small" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>Link de pago</button>}
-                {r.status === 'sent' && c.email && <button className="btn ghost small" disabled={!ready || Boolean(busy)} onClick={() => void again(r)}>{busy === r.id ? 'Enviando…' : r.emailed_at ? 'Reenviar' : 'Enviar por correo'}</button>}
+                {r.status === 'sent' && c.email && <button className="btn ghost small" disabled={!canSend || Boolean(busy)} onClick={() => void again(r)}>{busy === r.id ? 'Enviando…' : r.emailed_at ? 'Reenviar' : 'Enviar por correo'}</button>}
               </div>
               {open === r.id && r.status === 'sent' && r.stripe_link_url && <PayLink url={r.stripe_link_url} label={`Factura ${r.number}`} />}
             </div>

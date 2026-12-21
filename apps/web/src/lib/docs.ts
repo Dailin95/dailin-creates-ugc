@@ -47,9 +47,10 @@ export type Doc = {
   created_at: string;
   updated_at: string;
 };
-export type Business = { legalName: string; email: string; phone: string; address: string; website: string; payment: string };
+export type Business = { legalName: string; email: string; phone: string; address: string; website: string; payment: string; logo: string; logoWidth: number };
 
-export const EMPTY_BUSINESS: Business = { legalName: '', email: '', phone: '', address: '', website: 'creates.thelaunchera.com', payment: '' };
+export const EMPTY_BUSINESS: Business = { legalName: '', email: '', phone: '', address: '', website: 'creates.thelaunchera.com', payment: '', logo: '', logoWidth: 140 };
+export const logoUrl = (path: string) => supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
 export const EMPTY_DATA: DocData = {
   client: { name: '', company: '', email: '', address: '' },
   items: [{ desc: '', qty: 1, price: 0 }],
@@ -147,6 +148,13 @@ export async function saveBusiness(b: Business): Promise<string | null> {
     ? await supabase.from('settings').update({ business: b }).eq('owner_id', u.user.id)
     : await supabase.from('settings').insert({ owner_id: u.user.id, business: b });
   return error ? error.message : null;
+}
+
+/** Antes de enviar: asegura que las formas de pago recién escritas ya estén guardadas. */
+export async function flushPayment(payment: string): Promise<void> {
+  if (!payment.trim()) return;
+  const err = await saveBusiness({ ...(await loadBusiness()), payment });
+  if (err) throw new Error(err);
 }
 
 // ── Textos del documento ──

@@ -21,6 +21,13 @@
 .doc-total{margin:4px 0 0;font-size:16px}
 .doc-preview{overflow-x:auto;padding-bottom:10px}
 
+.dp-img{display:block;max-width:55%;height:auto}
+.inv-brand{display:grid;gap:10px;padding-top:6px}
+.inv-brand .doc-actions{margin:0}
+.inv-brand label.btn{display:inline-flex;width:auto;cursor:pointer}
+.docs .inv-brand input[type=file]{display:none}
+.inv-logo{padding:14px;border-radius:16px;background:#fff}
+.inv-logo img{display:block;max-width:100%;height:auto}
 .pay-link{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
 .pay-link a{flex:1 1 220px;min-width:0;overflow-wrap:anywhere;color:inherit;font-size:14px}
 .pay-note{margin:0 0 14px}

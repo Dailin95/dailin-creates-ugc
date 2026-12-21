@@ -1,4 +1,4 @@
-import { contractClauses, fmtDate, money, subtotal, taxAmount, totalOf, TXT, USAGE, type Business, type Doc } from '../lib/docs';
+import { contractClauses, fmtDate, money, subtotal, logoUrl, taxAmount, totalOf, TXT, USAGE, type Business, type Doc } from '../lib/docs';
 
 /** La hoja del documento: lo que se ve en pantalla y lo que sale en el PDF. */
 export function DocPaper({ doc, biz, brandName }: { doc: Doc; biz: Business; brandName: string }) {
@@ -10,6 +10,7 @@ export function DocPaper({ doc, biz, brandName }: { doc: Doc; biz: Business; bra
   const client = d.client.company || brandName || d.client.name;
   const items = d.items.filter((i) => i.desc.trim() || i.price);
 
+  const logo = biz.logo ? <img className="dp-img" src={logoUrl(biz.logo)} alt="Dailin Creates UGC" style={{ width: biz.logoWidth }} /> : <div className="dp-logo">Dailin <i>Creates</i> UGC</div>;
   const fromBlock = (
     <div className="dp-party">
       <small>{t.from}</small>
@@ -36,7 +37,7 @@ export function DocPaper({ doc, biz, brandName }: { doc: Doc; biz: Business; bra
     return (
       <article className="doc-paper" lang={L}>
         <header className="dp-head">
-          <div className="dp-logo">Dailin <i>Creates</i> UGC</div>
+          {logo}
           <div className="dp-meta"><b>{t.number} {doc.number}</b><span>{t.date}: {fmtDate(doc.issued_on, L)}</span></div>
         </header>
         <h1 className="dp-title">{t.contract}</h1>
@@ -58,7 +59,7 @@ export function DocPaper({ doc, biz, brandName }: { doc: Doc; biz: Business; bra
   return (
     <article className="doc-paper" lang={L}>
       <header className="dp-head">
-        <div className="dp-logo">Dailin <i>Creates</i> UGC</div>
+        {logo}
         <div className="dp-meta">
           <b>{isQuote ? t.quote : t.invoice} {doc.number}</b>
           <span>{t.date}: {fmtDate(doc.issued_on, L)}</span>

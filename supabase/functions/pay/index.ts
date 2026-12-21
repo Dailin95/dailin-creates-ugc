@@ -1,4 +1,5 @@
 // Edge Function "pay": cobra facturas de public.documents con links de pago de Stripe.
+//  check   → lo mismo que status, con token interno
 //  status  → qué cuenta de Stripe está conectada
 //  link    → crea (o reutiliza) el link de pago de una factura
 //  send    → lo mismo y manda la factura por correo (Resend)
@@ -127,6 +128,15 @@ async function ensureLink(d: DocRow, account: string): Promise<{ url: string; fp
   return { url: l.url, fp };
 }
 
+/** Link de pago de la factura, listo para mandar. */
+async function payLink(d: DocRow): Promise<string | 'paid'> {
+  const a = await stripe<Account>('GET', 'account');
+  if (LIVE && a.charges_enabled === false) throw new Fail('Stripe todavía no te deja cobrar: termina de activar tu cuenta en Stripe.');
+  await ensureHook(a.id).catch((e) => console.error('webhook', (e as Error).message));
+  const l = await ensureLink(d, a.id);
+  return l === 'paid' ? l : l.url;
+}
+
 /** Enviada → ingreso pendiente en Ingresos y gastos. */
 async function markSent(sb: SupabaseClient, d: DocRow, extra: Record<string, unknown>) {
   let tx = d.transaction_id;
@@ -149,20 +159,34 @@ async function webhook(req: Request): Promise<Response> {
   return json({ received: true });
 }
 
+async function status() {
+  if (!KEY) return { connected: false };
+  const a = await stripe<Account>('GET', 'account');
+  let hook = true;
+  try { await ensureHook(a.id); } catch (e) { hook = false; console.error('webhook', (e as Error).message); }
+  return { connected: true, live: LIVE, name: a.settings?.dashboard?.display_name || a.business_profile?.name || a.id, charges: a.charges_enabled !== false, hook };
+}
+
 async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok');
   if (req.method !== 'POST') throw new Fail('Método no permitido', 405);
   if (req.headers.has('stripe-signature')) return await webhook(req);
 
   const sb = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+  const b = (await req.json().catch(() => ({}))) as { action?: string; id?: string; token?: string };
+  // Comprobación interna (token de app_tokens, solo service role): conecta el aviso de pagos sin abrir la app.
+  if (b.action === 'check') {
+    const t = must(await admin.from('app_tokens').select('token').eq('name', 'cron').maybeSingle()) as { token: string } | null;
+    if (!t?.token || b.token !== t.token) throw new Fail('No autorizado', 401);
+    return json(await status());
+  }
   const { data: u } = await sb.auth.getUser();
   if (!u.user) throw new Fail('Sesión vencida', 401);
-  const b = (await req.json().catch(() => ({}))) as { action?: string; id?: string };
 
   if (!KEY) {
     if (b.action === 'status') return json({ connected: false });
     if (b.action === 'sync') return json({ ok: true, paid: 0 });
-    if (b.action !== 'cancel') throw new Fail('Falta conectar Stripe (secreto STRIPE_SECRET_KEY en Supabase)');
+    if (b.action !== 'cancel' && b.action !== 'send') throw new Fail('Falta conectar Stripe (secreto STRIPE_SECRET_KEY en Supabase)');
   }
 
   if (b.action === 'sync') {
@@ -175,12 +199,7 @@ async function handle(req: Request): Promise<Response> {
     return json({ ok: true, paid });
   }
 
-  if (b.action === 'status') {
-    const a = await stripe<Account>('GET', 'account');
-    let hook = true;
-    try { await ensureHook(a.id); } catch (e) { hook = false; console.error('webhook', (e as Error).message); }
-    return json({ connected: true, live: LIVE, name: a.settings?.dashboard?.display_name || a.business_profile?.name || a.id, charges: a.charges_enabled !== false, hook });
-  }
+  if (b.action === 'status') return json(await status());
 
   if (!b.id || !['link', 'send', 'cancel'].includes(b.action ?? '')) throw new Fail('Pedido inválido');
   // La lectura pasa por RLS: solo sus propias facturas.
@@ -197,37 +216,39 @@ async function handle(req: Request): Promise<Response> {
   if (p) throw new Fail(p);
   const to = (d.data.client?.email ?? '').trim();
   if (b.action === 'send' && !EMAIL.test(to)) throw new Fail('Escribe un correo válido para tu cliente');
-  const a = await stripe<Account>('GET', 'account');
-  if (LIVE && a.charges_enabled === false) throw new Fail('Stripe todavía no te deja cobrar: termina de activar tu cuenta en Stripe.');
-  await ensureHook(a.id).catch((e) => console.error('webhook', (e as Error).message));
-  const l = await ensureLink(d, a.id);
-  if (l === 'paid') return json({ ok: true, paid: true });
+  const set = must(await sb.from('settings').select('business').maybeSingle()) as { business?: Biz } | null;
+  const biz = set?.business ?? {};
+  let link: string | null = null;
+  if (KEY) {
+    const l = await payLink(d);
+    if (l === 'paid') return json({ ok: true, paid: true });
+    link = l;
+  } else if (!biz.payment?.trim()) throw new Fail('Escribe tus formas de pago (Zelle, PayPal…) o conecta Stripe, para que tu cliente sepa cómo pagarte.');
 
   if (b.action === 'link') {
     await markSent(sb, d, {});
-    return json({ ok: true, url: l.url });
+    return json({ ok: true, url: link });
   }
 
   const env = Deno.env.toObject();
   const rk = Object.keys(env).find((n) => ['RESEND_API_KEY', 'TECH_UGC_API_KEY'].includes(n.toUpperCase()));
   if (!rk) throw new Fail('Falta el secreto de Resend en Supabase', 500);
-  const set = must(await sb.from('settings').select('business').maybeSingle()) as { business?: Biz } | null;
-  const biz = set?.business ?? {};
-  const mail = invoiceMail(d, biz, l.url);
+  const logo = biz.logo?.startsWith(`${d.owner_id}/`) ? `${url}/storage/v1/object/public/portfolio/${biz.logo}` : '';
+  const mail = invoiceMail(d, biz, link, logo);
   // En modo prueba el correo solo le llega a la dueña.
-  const dest = LIVE ? to : u.user.email ?? '';
+  const dest = LIVE || !KEY ? to : u.user.email ?? '';
   const reply = [biz.email, u.user.email].find((x) => x && EMAIL.test(x));
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env[rk]}`, 'Content-Type': 'application/json', 'Idempotency-Key': `inv-${(await fingerprint(d, `${dest}|${d.emailed_at}|${mail.html}`)).slice(0, 48)}` },
-    body: JSON.stringify({ from: FROM, to: [dest], subject: LIVE ? mail.subject : `[PRUEBA] ${mail.subject}`, html: mail.html, text: mail.text, ...(reply ? { reply_to: reply } : {}) })
+    body: JSON.stringify({ from: FROM, to: [dest], subject: LIVE || !KEY ? mail.subject : `[PRUEBA] ${mail.subject}`, html: mail.html, text: mail.text, ...(reply ? { reply_to: reply } : {}) })
   });
   if (!res.ok) {
     const j = (await res.json().catch(() => ({}))) as { message?: string };
     throw new Fail(`El correo no salió: ${j.message ?? 'Resend no respondió'}`, 502);
   }
   await markSent(sb, d, { emailed_at: new Date().toISOString() });
-  return json({ ok: true, url: l.url, to: dest });
+  return json({ ok: true, url: link, to: dest });
 }
 
 const ALLOWED = (Deno.env.get('ALLOWED_ORIGINS') ?? 'https://creates.thelaunchera.com,https://dailin95.github.io,http://localhost:5173').split(',').map((x) => x.trim()).filter(Boolean);
