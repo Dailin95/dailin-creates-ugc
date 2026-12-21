@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabase';
 import { connectDrive, driveConnected } from '../lib/drive';
 import { saveClipToDrive } from '../lib/ingest';
 import { fmtSize } from '../lib/clipmeta';
 import { useToast } from '../lib/toast';
 import { findSlots } from '../lib/slots';
+import { promptText } from '../lib/record';
 
 type Script = { id: string; idea_id: string | null; title: string; hook: string | null; body: string; teleprompter_wpm: number };
 type Job = { name: string; state: 'working' | 'done' | 'error'; progress: number; message?: string };
@@ -23,7 +25,10 @@ function readProject(): string {
   }
 }
 
-export function RecordStudio({ onSaved, initialScriptId }: { onSaved: () => void; initialScriptId?: string }) {
+/** Dentro de una sesión: el guion ya viene elegido y cada toma se entrega a la cola en vez de subirse aquí. */
+type Session = { script: Script; first: boolean; onClip: (f: File) => void };
+
+export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: () => void; initialScriptId?: string; session?: Session }) {
   const toast = useToast();
   const [mode, setMode] = useState<Mode>('record');
   const [project, setProject] = useState(readProject);
@@ -50,22 +55,33 @@ export function RecordStudio({ onSaved, initialScriptId }: { onSaved: () => void
   const chunks = useRef<Blob[]>([]);
   const prompter = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  const countRef = useRef<number | undefined>(undefined);
 
-  const current = scripts.find((s) => s.id === scriptId);
+  const current = session ? session.script : scripts.find((s) => s.id === scriptId);
+  const [showText, setShowText] = useState(true);
+  const sesId = session?.script.id;
+  const sesFirst = session?.first;
   const slots = findSlots(current ? `${current.hook ?? ''}\n${current.body}` : '');
 
+  // La primera toma lleva el guion; las demás (detalles, manos, producto) empiezan sin texto.
   useEffect(() => {
+    if (sesFirst !== undefined) setShowText(sesFirst);
+  }, [sesId, sesFirst]);
+
+  useEffect(() => {
+    if (sesId) return;
     void supabase
       .from('scripts')
       .select('id,idea_id,title,hook,body,teleprompter_wpm')
       .order('created_at', { ascending: false })
       .then(({ data }) => setScripts((data as Script[] | null) ?? []));
-  }, []);
+  }, [sesId]);
 
   useEffect(() => {
     if (current) setWpm(current.teleprompter_wpm);
     prompter.current?.scrollTo({ top: 0 });
-  }, [current]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.id]);
 
   useEffect(() => {
     try {
@@ -147,6 +163,7 @@ export function RecordStudio({ onSaved, initialScriptId }: { onSaved: () => void
       setCount(n);
       if (n > 0) return;
       window.clearInterval(cd);
+      if (!streamRef.current) return;
       try {
         const mime = pickMime();
         const mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 8_000_000 } : undefined);
@@ -171,12 +188,37 @@ export function RecordStudio({ onSaved, initialScriptId }: { onSaved: () => void
         setError(`No pude empezar a grabar: ${(e as Error).message}`);
       }
     }, 1000);
+    countRef.current = cd;
   }
 
   function stopRecording() {
     window.clearInterval(timer.current);
     setRecording(false);
     if (recRef.current && recRef.current.state !== 'inactive') recRef.current.stop();
+  }
+
+  // Al cambiar de video en la sesión se cierra la cámara y se descarta lo que no se aceptó.
+  useEffect(() => {
+    if (!sesId) return undefined;
+    return () => {
+      window.clearInterval(countRef.current);
+      window.clearInterval(timer.current);
+      setCount(0);
+      setRecording(false);
+      if (recRef.current && recRef.current.state !== 'inactive') {
+        recRef.current.onstop = null;
+        recRef.current.stop();
+      }
+      stopCamera();
+      setClip(null);
+      setClipUrl('');
+    };
+  }, [sesId, stopCamera]);
+
+  function acceptTake() {
+    if (!clip || !session) return;
+    session.onClip(clip);
+    discard();
   }
 
   function discard() {
@@ -239,19 +281,63 @@ export function RecordStudio({ onSaved, initialScriptId }: { onSaved: () => void
 
   const mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 
+  // En una sesión la cámara ocupa toda la pantalla; fuera de ella va dentro de la tarjeta.
+  const camera = (
+    <>
+      <div className="cam-box" style={session ? undefined : { position: 'relative', borderRadius: 24, overflow: 'hidden', background: '#14110E', aspectRatio: '9 / 16', maxHeight: '70vh', margin: '0 auto' }}>
+              <video ref={videoRef} autoPlay muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
+              {current && showText && (
+                <div
+                  ref={prompter}
+                  aria-label="Teleprompter"
+                  style={{
+                    position: 'absolute', inset: '0 0 35% 0', overflowY: 'hidden', pointerEvents: 'none',
+                    background: 'linear-gradient(rgba(20,17,14,.65), rgba(20,17,14,.2))', color: '#FAF3E3',
+                    padding: session ? 'calc(env(safe-area-inset-top, 0px) + 64px) 20px 30%' : '30% 20px 30%', fontSize: size, lineHeight: 1.45, whiteSpace: 'pre-wrap', fontWeight: 600
+                  }}
+                >
+                  {promptText(current)}
+                </div>
+              )}
+              {count > 0 && (
+                <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 120, fontWeight: 800, color: '#fff', textShadow: '0 2px 20px rgba(0,0,0,.6)' }}>{count}</div>
+              )}
+              {recording && (
+                <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, background: '#D7263D', color: '#fff', borderRadius: 999, padding: '6px 12px', fontWeight: 700 }}>● {mm}</div>
+              )}
+            </div>
+            <div className="actions" style={{ marginTop: 12, justifyContent: 'center' }}>
+              {!recording ? (
+                <>
+                  <button className="btn pink" disabled={count > 0} onClick={startRecording}>
+                    Empezar a grabar
+                  </button>
+                  <button className={`btn ghost${session ? ' light' : ''}`} disabled={count > 0} onClick={stopCamera}>
+                    Cerrar cámara
+                  </button>
+                </>
+              ) : (
+                <button className="btn dark" onClick={stopRecording}>
+                  Terminar
+                </button>
+              )}
+            </div>
+    </>
+  );
+
   return (
     <section className="card">
-      <h2>Grabar o subir</h2>
-      <div className="actions" role="tablist" style={{ marginBottom: 10 }}>
+      {!session && <h2>Grabar o subir</h2>}
+      {!session && <div className="actions" role="tablist" style={{ marginBottom: 10 }}>
         <button role="tab" aria-selected={mode === 'record'} className={`btn small ${mode === 'record' ? 'dark' : 'ghost'}`} onClick={() => setMode('record')}>
           Grabar aquí
         </button>
         <button role="tab" aria-selected={mode === 'upload'} className={`btn small ${mode === 'upload' ? 'dark' : 'ghost'}`} onClick={() => setMode('upload')}>
           Subir clips
         </button>
-      </div>
+      </div>}
 
-      <div className="form">
+      {!session && <div className="form">
         <label>
           Proyecto (carpeta en Drive)
           <input value={project} onChange={(e) => setProject(e.target.value)} placeholder="microfono" />
@@ -261,14 +347,14 @@ export function RecordStudio({ onSaved, initialScriptId }: { onSaved: () => void
             Conectar Drive
           </button>
         )}
-      </div>
+      </div>}
       {error && <div className="error">{error}</div>}
 
       {mode === 'record' && (
         <>
           {!clip && (
             <div className="form">
-              <label>
+              {!session && <label>
                 Guion para el teleprompter
                 <select value={scriptId} onChange={(e) => setScriptId(e.target.value)} disabled={recording}>
                   <option value="">Sin guion</option>
@@ -278,9 +364,16 @@ export function RecordStudio({ onSaved, initialScriptId }: { onSaved: () => void
                     </option>
                   ))}
                 </select>
-              </label>
+              </label>}
+              {session && !sesFirst && !recording && (
+                <label>
+                  <span>
+                    <input type="checkbox" checked={showText} onChange={(e) => setShowText(e.target.checked)} /> Mostrar el guion en esta toma
+                  </span>
+                </label>
+              )}
               {slots.length > 0 && <div className="error">Faltan por rellenar: {slots.join(', ')}. Edítalos en Guiones.</div>}
-              {current && (
+              {current && showText && (
                 <>
                   <label>
                     Velocidad: {wpm} palabras por minuto
@@ -307,65 +400,22 @@ export function RecordStudio({ onSaved, initialScriptId }: { onSaved: () => void
 
           {canRecordHere() && !clip && !camOn && (
             <button className="btn pink" style={{ width: '100%' }} onClick={() => void openCamera()}>
-              Abrir cámara
+              {session && !sesFirst ? 'Grabar otra toma' : 'Abrir cámara'}
             </button>
           )}
 
-          {camOn && !clip && (
-            <div style={{ position: 'relative', borderRadius: 24, overflow: 'hidden', background: '#14110E', aspectRatio: '9 / 16', maxHeight: '70vh', margin: '0 auto' }}>
-              <video ref={videoRef} autoPlay muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
-              {current && (
-                <div
-                  ref={prompter}
-                  aria-label="Teleprompter"
-                  style={{
-                    position: 'absolute', inset: '0 0 35% 0', overflowY: 'hidden', pointerEvents: 'none',
-                    background: 'linear-gradient(rgba(20,17,14,.65), rgba(20,17,14,.2))', color: '#FAF3E3',
-                    padding: '30% 20px 30%', fontSize: size, lineHeight: 1.45, whiteSpace: 'pre-wrap', fontWeight: 600
-                  }}
-                >
-                  {current.hook ? `${current.hook}\n\n` : ''}
-                  {current.body}
-                </div>
-              )}
-              {count > 0 && (
-                <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 120, fontWeight: 800, color: '#fff', textShadow: '0 2px 20px rgba(0,0,0,.6)' }}>{count}</div>
-              )}
-              {recording && (
-                <div style={{ position: 'absolute', top: 12, right: 12, background: '#D7263D', color: '#fff', borderRadius: 999, padding: '6px 12px', fontWeight: 700 }}>● {mm}</div>
-              )}
-            </div>
-          )}
-
-          {camOn && !clip && (
-            <div className="actions" style={{ marginTop: 12, justifyContent: 'center' }}>
-              {!recording ? (
-                <>
-                  <button className="btn pink" disabled={count > 0} onClick={startRecording}>
-                    Empezar a grabar
-                  </button>
-                  <button className="btn ghost" disabled={count > 0} onClick={stopCamera}>
-                    Cerrar cámara
-                  </button>
-                </>
-              ) : (
-                <button className="btn dark" onClick={stopRecording}>
-                  Terminar
-                </button>
-              )}
-            </div>
-          )}
+          {camOn && !clip && (session ? createPortal(<div className="ses-cam" role="dialog" aria-label={`Grabando: ${session.script.title}`}>{camera}</div>, document.body) : camera)}
 
           {clip && (
             <>
               <video src={clipUrl} controls playsInline style={{ width: '100%', maxHeight: '60vh', borderRadius: 24, background: '#14110E' }} />
               <p className="muted">
-                {fmtSize(clip.size)} · se guardará en Drive &gt; Dailin Creates UGC &gt; 01 Material &gt; {project.trim() || '…'}
+                {fmtSize(clip.size)} · se guardará en Drive &gt; Dailin Creates UGC &gt; 01 Material{session ? '' : <> &gt; {project.trim() || '…'}</>}
               </p>
               {savingNow && <progress value={saving} max={1} style={{ width: '100%' }} />}
               <div className="actions" style={{ marginTop: 8 }}>
-                <button className="btn pink" disabled={savingNow} onClick={() => void saveRecorded()}>
-                  {savingNow ? 'Guardando…' : 'Guardar en Drive'}
+                <button className="btn pink" disabled={savingNow} onClick={() => (session ? acceptTake() : void saveRecorded())}>
+                  {session ? 'Usar esta toma' : savingNow ? 'Guardando…' : 'Guardar en Drive'}
                 </button>
                 <button className="btn ghost" disabled={savingNow} onClick={discard}>
                   Repetir

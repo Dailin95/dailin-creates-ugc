@@ -19,6 +19,7 @@ import { DesignStudio } from './pages/DesignStudio';
 import { Repurpose } from './pages/Repurpose';
 import { Publicaciones } from './pages/Publicaciones';
 import { Grabar } from './pages/Grabar';
+import { Sesion } from './pages/Sesion';
 import { Plan } from './pages/Plan';
 import { Bandeja } from './pages/Bandeja';
 import { Equipo } from './pages/Equipo';
@@ -94,6 +95,7 @@ export function App() {
             <Route path="reutilizar" element={<Repurpose />} />
             <Route path="publicaciones" element={<Publicaciones />} />
             <Route path="grabar" element={<Grabar />} />
+            <Route path="sesion" element={<Sesion />} />
             <Route path="plan" element={<Plan />} />
             <Route path="bandeja" element={<Bandeja />} />
             <Route path="equipo" element={<Equipo />} />

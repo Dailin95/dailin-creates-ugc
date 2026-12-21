@@ -101,6 +101,7 @@ export function Grabar() {
     <div>
       <h1 className="h1">Grabar</h1>
       <p className="lead">Las piezas que toca grabar, en orden. Al guardar el video desde la grabadora, la pieza pasa sola a Edición y aquí queda su enlace de Drive.</p>
+      {pending.length > 1 && <Link className="btn pink" style={{ marginBottom: 16 }} to="/centro/sesion">Grabar varios seguidos</Link>}
       {msg && <p className="error">{msg}</p>}
       {loaded && pieces.length === 0 && <p className="muted">No hay piezas en etapa Guion o Grabación. Pasa una idea a guion desde Publicaciones o la Bandeja.</p>}
       {pending.map((p, i) => row(p, i, false))}

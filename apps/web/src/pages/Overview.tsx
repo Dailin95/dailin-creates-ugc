@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { loadPrefs } from '../lib/prefs';
 import { CountUp } from '../components/CountUp';
 import { Hero } from '../components/Hero';
+import { NowCard } from '../components/NowCard';
 import { AGENTS, AgentFace } from '../components/AgentFace';
 import './overview.css';
 import './equipo.css';
@@ -115,14 +116,6 @@ export function Overview() {
   const maxBar = d ? Math.max(1, ...Object.values(d.pieces)) : 1;
   const bars = d ? [...PIECE_ORDER.filter((k) => d.pieces[k]), ...Object.keys(d.pieces).filter((k) => !PIECE_ORDER.includes(k))] : [];
 
-  const next: { n: number; text: string; to: string }[] = [];
-  if (d) {
-    if (d.opps.replied) next.push({ n: d.opps.replied, text: `postulaciones ya respondieron: revísalas y contesta`, to: '/centro/oportunidades' });
-    if (d.pieces.edit) next.push({ n: d.pieces.edit, text: 'piezas en edición: súbelas al Edit room', to: '/centro/edicion' });
-    if (d.pieces.script) next.push({ n: d.pieces.script, text: 'piezas con guion: listas para grabar con el teleprompter', to: '/centro/teleprompter' });
-    if (d.pieces.idea) next.push({ n: d.pieces.idea, text: 'ideas esperando guion', to: '/centro/studio' });
-  }
-
   const events = d ? [...d.deadlines.map((x) => ({ ...x })), ...d.calendar.map((x) => ({ ...x, kind: 'Calendario' }))].sort((a, b) => a.on.localeCompare(b.on)) : [];
   const marks = new Set(events.map((e) => new Date(e.on.length <= 10 ? `${e.on}T00:00:00` : e.on)).map((t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`));
 
@@ -132,6 +125,8 @@ export function Overview() {
         {greeting()}, <i>{loadPrefs().name.trim() || 'Dailin'}</i>
       </h1>
       <p className="lead">Tu negocio UGC en un solo lugar.</p>
+
+      <NowCard />
 
       <Link to="/centro/equipo" className="card ov-team">
         <div>{AGENTS.map((a) => <AgentFace key={a.id} id={a.id} size={44} />)}</div>
@@ -178,18 +173,6 @@ export function Overview() {
       </div>
 
       <div className="ov-cols">
-        <section className="card">
-          <h2 className="ov-h">Qué sigue</h2>
-          {!d && <div className="skeleton" />}
-          {d && next.length === 0 && <p className="muted">Nada pendiente. Crea una idea o una postulación nueva.</p>}
-          {next.map((x) => (
-            <Link key={x.to + x.text} to={x.to} className="ov-next">
-              <b>{x.n}</b>
-              <span>{x.text}</span>
-            </Link>
-          ))}
-        </section>
-
         <section className="card">
           <h2 className="ov-h">Tus piezas</h2>
           {!d && <div className="skeleton" />}

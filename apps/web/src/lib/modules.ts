@@ -19,6 +19,7 @@ export const MODULES: Module[] = [
   { group: 'Crear', label: 'Teleprompter', to: '/centro/teleprompter', icon: 'M5 3l14 9-14 9z' },
   { group: 'Crear', label: 'Email Studio', to: '/centro/email', icon: 'M3 5h18v14H3zM3 7l9 6 9-6' },
   { group: 'Producir', label: 'Plan de la semana', to: '/centro/plan', icon: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18M8 15l2 2 4-4' },
+  { group: 'Producir', label: 'Sesión de grabación', to: '/centro/sesion', icon: 'M2 6h14v12H2zM16 10l6-3v10l-6-3M6 10h6M6 14h4' },
   { group: 'Producir', label: 'Grabar', to: '/centro/grabar', icon: 'M12 3a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0V7a4 4 0 0 0-4-4zM5 11a7 7 0 0 0 14 0M12 18v3' },
   { group: 'Producir', label: 'Días de grabación', to: '/centro/grabacion', icon: 'M3 5h18v14H3zM3 10h18M8 5v14' },
   { group: 'Producir', label: 'Biblioteca de material', to: '/centro/biblioteca', icon: 'M2 4h20v16H2zM7 4v16M17 4v16M2 12h20' },
