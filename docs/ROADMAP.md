@@ -68,3 +68,9 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 - Verificado: CI (typecheck + build). No verificado: aspecto en pantalla grande real y en iPhone/iPad (probar tras el deploy).
 
 - [x] Series IA: panel de producción por escena (prompts copiables, subida y aprobación de clips). Pendiente: conectar Higgsfield por API (requiere autorización de costo) y unir los clips en el edit room.
+
+## Skills por tipo de video (Próximamente)
+- Pantalla dividida para tutoriales (dc-split-card).
+- Paneles de cristal (dc-glass-edit).
+- Collage de diario con fotos y papel (dc-split-journal).
+- Gráficos de producto y tarjetas de datos animadas (dc-motion-studio, dc-hyperframes).

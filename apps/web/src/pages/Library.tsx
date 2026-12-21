@@ -47,6 +47,13 @@ export function Library() {
   const [group, setGroup] = useState<string | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const shownDetail = useRef('');
+  const upCard = useRef<HTMLDivElement>(null);
+  /** Pone el nombre del proyecto arriba: lo que subas o traigas de Drive entra a ese mismo proyecto. */
+  function addTo(g: string) {
+    setProject(g);
+    upCard.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    toast(`Lo que subas o traigas de Drive entra a «${g}»`);
+  }
   const [showOld, setShowOld] = useState(false);
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
@@ -338,7 +345,7 @@ export function Library() {
 
       {error && <div className="error">{error}</div>}
 
-      <div className="card form">
+      <div className="card form" ref={upCard}>
         <h2>Subir clips</h2>
         {!connected && (
           <>
@@ -433,6 +440,7 @@ export function Library() {
                 {view === 'proyecto' && (
                   <div className="actions" style={{ marginTop: 12 }}>
                     {videos > 0 && g !== NONE && <Link className="btn pink small" to={`/centro/montaje?p=${encodeURIComponent(g)}`}>Llevar a Montaje</Link>}
+                    {g !== NONE && <button type="button" className="btn ghost small" onClick={() => addTo(g)}>Sumar videos</button>}
                     <button type="button" className="btn ghost small" onClick={() => void rename(g)}>Cambiar nombre</button>
                     <button type="button" className="btn ghost small" onClick={() => void archive(g, true)}>Archivar</button>
                   </div>

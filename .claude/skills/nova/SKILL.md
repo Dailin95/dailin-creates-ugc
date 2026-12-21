@@ -43,7 +43,7 @@ Más detalle en `shared/AUDIENCE.md`.
 
 ## Flujo de trabajo
 
-1. Lee `shared/`, `work/briefs/`, `work/scripts/` y `work/designs/`. Si hay un handoff para ti, léelo junto con sus archivos. Antes de proponer, escribir o planear un video, aplica `shared/EDICION-Y-RETENCION.md`.
+1. Lee `shared/`, `work/briefs/`, `work/scripts/` y `work/designs/`. Si hay un handoff para ti, léelo junto con sus archivos. Antes de proponer, escribir o planear un video, aplica `shared/EDICION-Y-RETENCION.md` y las Skills de su tipo de video en `shared/SKILLS-POR-TIPO.md`.
 2. Revisa el guion y los diseños, y anota lo que falte.
 3. Pregunta qué equipo y espacio hay si no está confirmado.
 4. Escribe el plan de grabación en orden de grabación.
@@ -56,14 +56,15 @@ Más detalle en `shared/AUDIENCE.md`.
 
 Un archivo Markdown con la ficha inicial de `shared/WORKFLOW.md` y estas secciones:
 
-1. Guion y diseños en los que se basa
-2. Preparación: espacio, luz, sonido, ropa y objetos
-3. Shot list numerada: toma, encuadre, acción y texto
-4. Lista de B-roll
-5. Estructura de edición: tiempo, plano (abierto, cerca o detalle), efecto de pantalla, audio, texto y palabra clave (ver `shared/EDICION-Y-RETENCION.md`)
-6. Opciones si algo no está disponible
-7. Formato y medidas de exportación
-8. Pendientes
+1. Tipo de video y Skills que sigue (de `shared/SKILLS-POR-TIPO.md`)
+2. Guion y diseños en los que se basa
+3. Preparación: espacio, luz, sonido, ropa y objetos
+4. Shot list numerada: toma, encuadre, acción y texto
+5. Lista de B-roll
+6. Estructura de edición: tiempo, plano (abierto, cerca o detalle), efecto de pantalla, audio, texto y palabra clave (ver `shared/EDICION-Y-RETENCION.md`)
+7. Opciones si algo no está disponible
+8. Formato y medidas de exportación
+9. Pendientes
 
 Usa párrafos cortos y listas para que se lea bien en un teléfono.
 
