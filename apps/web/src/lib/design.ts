@@ -22,9 +22,11 @@ export type TextL = {
   role?: TextRole;
   align?: 'center' | 'left';
 };
-export type ImgL = { id: string; type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid' };
+/** `cover`: llena el cuadro y recorta. `whole`: foto completa. `auto`: elige según cuánto se perdería. */
+export type Fit = 'cover' | 'whole' | 'auto';
+export type ImgL = { id: string; type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid'; fit?: Fit };
 export type Layer = TextL | ImgL;
-export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number };
+export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur' };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string };
 export type SizeKey = '916' | '45' | '11';
@@ -383,6 +385,81 @@ export function renderLayers(g: CanvasRenderingContext2D, layers: Layer[], W: nu
   }
 }
 
+/** Copia desenfocada de la foto que llena el cuadro. Se reduce y se amplía porque Safari no siempre admite `filter` en canvas. */
+function drawBlurFill(g: CanvasRenderingContext2D, im: HTMLImageElement, W: number, H: number) {
+  let c = document.createElement('canvas');
+  c.width = Math.round(W / 4);
+  c.height = Math.round(H / 4);
+  let q = c.getContext('2d');
+  if (!q) return;
+  q.imageSmoothingQuality = 'high';
+  const k = Math.max(c.width / im.naturalWidth, c.height / im.naturalHeight) * 1.08;
+  const w = im.naturalWidth * k;
+  const h = im.naturalHeight * k;
+  q.drawImage(im, (c.width - w) / 2, (c.height - h) / 2, w, h);
+  const step = (cw: number, ch: number) => {
+    const n = document.createElement('canvas');
+    n.width = Math.max(1, Math.round(cw));
+    n.height = Math.max(1, Math.round(ch));
+    q = n.getContext('2d');
+    if (!q) return;
+    q.imageSmoothingQuality = 'high';
+    q.drawImage(c, 0, 0, n.width, n.height);
+    c = n;
+  };
+  for (const d of [8, 16, 32, 64, 32, 16, 8, 4]) step(W / d, H / d);
+  g.save();
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(c, 0, 0, W, H);
+  g.restore();
+}
+
+/** Ancho (en % del lienzo) para que la foto llene todo el cuadro, o quepa entera. */
+export function fitWidth(im: HTMLImageElement, W: number, H: number, mode: 'cover' | 'whole'): number {
+  const full = (100 * im.naturalWidth * H) / (im.naturalHeight * W); // ancho cuando el alto queda justo
+  return mode === 'cover' ? Math.max(100, full) : Math.min(100, full);
+}
+/** Llena el cuadro solo si se recorta muy poco (hasta 8 %); si no, la foto va completa. */
+export function autoFit(im: HTMLImageElement, W: number, H: number): 'cover' | 'whole' {
+  const a = im.naturalWidth / im.naturalHeight;
+  const b = W / H;
+  return Math.min(a / b, b / a) >= 0.92 ? 'cover' : 'whole';
+}
+/** Foto sin fondo y sin la original debajo: no lleva relleno desenfocado. */
+const isolated = (s: Slide, l: ImgL) =>
+  l.fileId !== l.origId && !s.layers.some((x) => x.type === 'img' && x.fileId === l.origId);
+
+/** Ajusta una foto (y su recorte de «Texto detrás de mí») al cuadro. */
+export function fitPhoto(s: Slide, l: ImgL, W: number, H: number, fit: Fit, getImg: GetImg): Slide {
+  const im = getImg(l.fileId);
+  if (!im) return s;
+  const mode = fit === 'auto' ? autoFit(im, W, H) : fit;
+  const w = fitWidth(im, W, H, mode);
+  const alone = isolated(s, l);
+  const same = (x: Layer) => x.id === l.id || (!alone && x.type === 'img' && x.origId === l.origId && x.w === l.w && x.x === l.x && x.y === l.y);
+  const layers = s.layers.map((x) => (same(x) ? ({ ...x, w, x: 50, y: 50, rot: 0, fit } as Layer) : x));
+  const needsFill = mode === 'whole' && !alone && l.frame !== 'polaroid';
+  return { ...s, layers, bg: needsFill ? { ...s.bg, kind: 'img', fileId: l.origId, fit: 'blur' } : s.bg };
+}
+
+/** Al cambiar de tamaño, vuelve a ajustar las fotos que ocupaban el cuadro. Los stickers y fotos pequeñas no se tocan. */
+export function refitSlide(s: Slide, from: SizeKey, to: SizeKey, getImg: GetImg): Slide {
+  const a = SIZES[from];
+  const b = SIZES[to];
+  let out = s;
+  for (const l of s.layers) {
+    if (l.type !== 'img' || l.frame === 'polaroid') continue;
+    const im = getImg(l.fileId);
+    if (!im) continue;
+    const hPct = (l.w * a.w * im.naturalHeight) / (im.naturalWidth * a.h);
+    if (!l.fit && (isolated(s, l) || (l.w < 98 && hPct < 98))) continue;
+    const now = out.layers.find((x) => x.id === l.id) as ImgL;
+    if (now.w !== l.w || now.x !== l.x || now.y !== l.y) continue; // ya se ajustó junto con su original
+    out = fitPhoto(out, now, b.w, b.h, l.fit ?? 'auto', getImg);
+  }
+  return out;
+}
+
 export function renderSlide(g: CanvasRenderingContext2D, s: Slide, W: number, H: number, getImg: GetImg, selId: string | null) {
   if (s.bg.kind === 'color') {
     g.fillStyle = s.bg.color;
@@ -397,8 +474,11 @@ export function renderSlide(g: CanvasRenderingContext2D, s: Slide, W: number, H:
     g.fillStyle = s.bg.color;
     g.fillRect(0, 0, W, H);
     const im = getImg(s.bg.fileId);
-    if (im) {
-      const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * s.bg.zoom;
+    if (im && s.bg.fit === 'blur') drawBlurFill(g, im, W, H);
+    else if (im) {
+      const whole = s.bg.fit === 'whole';
+      if (whole) drawBlurFill(g, im, W, H);
+      const k = (whole ? Math.min : Math.max)(W / im.naturalWidth, H / im.naturalHeight) * s.bg.zoom;
       const w = im.naturalWidth * k;
       const h = im.naturalHeight * k;
       g.drawImage(im, (W - w) / 2 + (s.bg.ox / 100) * W, (H - h) / 2 + (s.bg.oy / 100) * H, w, h);
