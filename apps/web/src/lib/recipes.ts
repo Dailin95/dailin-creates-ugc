@@ -41,7 +41,7 @@ export const RECIPES: Recipe[] = [
     layout: 'glass',
     transition: 'none',
     texture: 'none',
-    does: ['Corta muletillas y tomas repetidas', 'Plano abierto y cerca, alternados, para que no se caiga la atención', 'Subtítulos con la palabra clave grande', 'Subtítulos en un panel de cristal y tu usuario arriba (Glass Edit)', 'O texto detrás de ti en «Estilo de subtítulos» (Facecammaxxing)']
+    does: ['Corta muletillas y tomas repetidas', 'Acercamiento lento y casi invisible, sin saltos entre tomas', 'Subtítulos con la palabra clave grande', 'Subtítulos en un panel de cristal y tu usuario arriba (Glass Edit)', 'O texto detrás de ti en «Estilo de subtítulos» (Facecammaxxing)']
   },
   {
     id: 'tutorial',
@@ -66,7 +66,7 @@ export const RECIPES: Recipe[] = [
     transition: 'fade',
     texture: 'beams',
     look: 'editorial',
-    does: ['Cada toma en su mejor parte, unos 3 segundos', 'Zoom lento, fundido con desenfoque entre tomas y rayos de luz', 'Tu guion como texto en pantalla, que aparece desde borroso', 'Titular editorial al inicio']
+    does: ['Cada toma en su mejor parte, unos 3 segundos', 'Zoom lento y continuo, fundido suave entre tomas y rayos de luz', 'Tu guion como texto en pantalla, que aparece desde borroso', 'Titular editorial al inicio']
   },
   {
     id: 'diario',
@@ -79,7 +79,7 @@ export const RECIPES: Recipe[] = [
     transition: 'curtain',
     texture: 'grain',
     look: 'scrapbook',
-    does: ['Movimiento suave, cortina entre tomas y grano de película', 'Texto que aparece palabra a palabra, como si escribieras', 'Collage de diario: cada toma en una polaroid con cinta sobre papel de libreta, con la foto anterior detrás (Split Journal)']
+    does: ['Movimiento suave, cortina entre tomas y grano de película', 'Texto que aparece palabra a palabra, como si escribieras', 'Diario: el video dentro de una polaroid grande sobre la libreta, la foto de la mejor toma de cada escena al lado y tus stickers (Split Journal)']
   },
   {
     id: 'producto',
@@ -89,10 +89,10 @@ export const RECIPES: Recipe[] = [
     fx: 'auto',
     effect: 'rise',
     layout: 'product',
-    transition: 'zoom',
+    transition: 'fade',
     texture: 'bokeh',
     look: 'pop',
-    does: ['Tomas cortas con acercamiento al producto', 'Subtítulos que suben palabra por palabra, zoom entre tomas y luces desenfocadas', 'El producto en una tarjeta animada sobre fondo en movimiento, con la palabra clave en etiqueta (Motion Studio)']
+    does: ['Tomas cortas con acercamiento lento al producto', 'Subtítulos que suben palabra por palabra, fundido entre tomas y luces desenfocadas', 'El producto en una tarjeta animada sobre fondo en movimiento, con la palabra clave en etiqueta (Motion Studio)']
   },
   {
     id: 'lista',

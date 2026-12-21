@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 
 import './montage.css';
 import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { connectDrive, downloadDriveFile, driveConnected } from '../lib/drive';
+import { connectDrive, downloadDriveFile, driveConnected, ensureFinalsFolder, uploadFile } from '../lib/drive';
 import { transcribeAudio, type Transcript } from '../lib/transcribe';
 import { fmtDur } from '../lib/clipmeta';
 import { autoSegments, stamp, wholeClip, type Seg } from '../lib/segments';
@@ -18,7 +18,8 @@ import { decodeVoice, loadVoice, removeVoice, startMic, storeVoice, storeVoiceTe
 import { deleteFile, listFiles, putFile } from '../lib/mediastore';
 import { drawWithFx, frameFx, shotAt, type FxMode, type Kind } from '../lib/motion';
 import { dropRetakes, loudness, snapToSound, trimBroll } from '../lib/cleancut';
-import { LAYOUTS, decorate, isStep, keepsPerson, listTotal, newMem, placeFrame, stepLabel, type Layout, type Mem } from '../lib/layouts';
+import { openClip } from '../lib/render';
+import { LAYOUTS, journalGeom, decorate, isStep, keepsPerson, listTotal, newMem, placeFrame, stepLabel, type Layout, type Mem } from '../lib/layouts';
 import { OUTRO, TEXTURES, TRANSITIONS, newMotionMem, outro, texture, transition, type MotionMem, type Texture, type Transition } from '../lib/vmotion';
 import { LH, LW, drawScan, drawVoice } from '../lib/livehud';
 import { bestMoment, clock, speakSecs, voiceTimeline, type Moment, type VoLine } from '../lib/bestshots';
@@ -26,7 +27,7 @@ import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../l
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
 
 type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null; clip_type?: string | null };
-type Item = { asset: Asset; blob: Blob; url: string; segs: Seg[] };
+type Item = { asset: Asset; blob: Blob; url: string; segs: Seg[]; bestT?: number; still?: HTMLCanvasElement };
 type Out = { file: File; url: string };
 
 /** Recorte de un clip sin voz: desde y hasta. Se aplica al soltar el dedo. */
@@ -198,6 +199,42 @@ export function Montage() {
   headlineRef.current = verHook.current ?? headline;
 
   // Letras que subiste (se guardan en este dispositivo) y recorte de persona para el texto detrás de ti.
+  // Stickers y fotos para el diario: los subes tú y quedan guardados en este dispositivo.
+  const [stickers, setStickers] = useState<{ id: string; url: string; img: HTMLImageElement }[]>([]);
+  const stickersRef = useRef(stickers);
+  stickersRef.current = stickers;
+  useEffect(() => {
+    void listFiles('img').then(async (fs) => {
+      const mine = fs.filter((f) => f.name.startsWith('diario:'));
+      const out: { id: string; url: string; img: HTMLImageElement }[] = [];
+      for (const f of mine) {
+        const url = URL.createObjectURL(f.blob);
+        const img = new Image();
+        img.src = url;
+        await img.decode().catch(() => undefined);
+        out.push({ id: f.id, url, img });
+      }
+      setStickers(out);
+    });
+  }, []);
+  async function addStickers(files: File[]) {
+    const added: { id: string; url: string; img: HTMLImageElement }[] = [];
+    for (const file of files) {
+      if (!file.type.startsWith('image/')) continue;
+      const f = await putFile('img', `diario:${file.name}`, file);
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.src = url;
+      await img.decode().catch(() => undefined);
+      added.push({ id: f.id, url, img });
+    }
+    setStickers((s) => [...added, ...s]);
+    if (added.length) toast(added.length === 1 ? 'Sticker agregado.' : `${added.length} stickers agregados.`);
+  }
+  async function removeSticker(id: string) {
+    await deleteFile(id);
+    setStickers((s) => s.filter((x) => x.id !== id));
+  }
   const [fontTick, setFontTick] = useState(0);
   const [moveText, setMoveText] = useState(false);
   const [cutMsg, setCutMsg] = useState('');
@@ -250,6 +287,7 @@ export function Montage() {
     void supabase
       .from('media_assets')
       .select('id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript,clip_type')
+      .eq('is_final', false)
       .eq('kind', 'video')
       .not('drive_file_id', 'is', null)
       .is('archived_at', null)
@@ -387,6 +425,7 @@ export function Montage() {
       }
       for (let n = 0; n < ids.length; n++) {
         const a = byId(ids[n]);
+        let bestT: number | undefined;
         if (!a?.drive_file_id) {
           if (auto) liveUp(n, { state: 'out', note: 'no está en Drive' });
           skipped++;
@@ -437,6 +476,7 @@ export function Montage() {
             }).catch(() => null);
             segs = m ? [{ start: m.start, end: m.end, text: '', keep: true }] : trimBroll(d);
             if (m) moments.push({ i: list.length, n, m, name: nm });
+            if (m) bestT = (m.start + m.end) / 2;
             const g = liveCanvas.current?.getContext('2d');
             const l = last as { look: Parameters<typeof drawScan>[3]; all: Parameters<typeof drawScan>[4] } | null;
             if (g && l && m) {
@@ -446,7 +486,7 @@ export function Montage() {
             liveUp(n, { state: 'ok', note: m ? m.why : 'inicio de la toma', len: segs[0].end - segs[0].start });
           } else segs = wholeClip(d);
         }
-        list.push({ asset: a.duration_seconds ? a : { ...a, duration_seconds: await probeDuration(url) }, blob, url, segs });
+        list.push({ asset: a.duration_seconds ? a : { ...a, duration_seconds: await probeDuration(url) }, blob, url, segs, bestT });
       }
       // Se quitan las tomas borrosas, oscuras o movidas, y las que sobran para el guion (siempre quedan 3).
       const dropped: string[] = [];
@@ -508,6 +548,27 @@ export function Montage() {
         setFit('cover');
         setHeadline(res.headline);
         setReport(res.checks);
+      }
+      // Foto de la mejor toma de cada escena (para el diario): un solo cuadro por clip.
+      setStatus('Eligiendo la foto de cada escena…');
+      for (const it of list) {
+        const k = it.segs.find((sg) => sg.keep);
+        const t = it.bestT ?? (k ? (k.start + k.end) / 2 : 0.5);
+        try {
+          const src = await openClip({ blob: it.blob, url: it.url, name: it.asset.filename ?? '', segs: [] }, 360, 450, 'cover');
+          try {
+            for await (const fr of src.at([t])) {
+              if (!fr) continue;
+              const c = document.createElement('canvas');
+              c.width = 360;
+              c.height = 450;
+              c.getContext('2d')!.drawImage(fr, 0, 0);
+              it.still = c;
+            }
+          } finally {
+            src.close();
+          }
+        } catch { /* sin foto para esa escena */ }
       }
       setItems(list);
       if (auto) setLiveDone(true);
@@ -720,7 +781,25 @@ export function Montage() {
     transition(g, render ? renderMotion.current : viewMotion.current, c.shot, transRef.current, W, H);
     texture(g, texRef.current, c.now, W, H, brandRef.current);
   }
-  const ctxAt = (i: number, t: number, W: number, H: number, mem: Mem) => ({ layout: layoutRef.current, shot: shotOf(i, t), W, H, brand: brandRef.current, mem, now: montageTime(itemsRef.current, i, t) });
+  const ctxAt = (i: number, t: number, W: number, H: number, mem: Mem) => ({
+    layout: layoutRef.current,
+    shot: shotOf(i, t),
+    W,
+    H,
+    brand: brandRef.current,
+    mem,
+    now: montageTime(itemsRef.current, i, t),
+    still: itemsRef.current[i]?.still ?? null,
+    stickers: stickersRef.current.map((x) => x.img),
+    label: (headlineRef.current || projectRef.current).slice(0, 40)
+  });
+  /** En el diario los subtítulos van dentro de la foto, no sobre la libreta. */
+  const capStyle = (W: number, H: number): SubStyle => {
+    const st = styleRef.current;
+    if (layoutRef.current !== 'journal') return st;
+    const J = journalGeom(W, H);
+    return { ...st, x: 50, y: ((J.photo.y + J.photo.h * 0.84) / H) * 100, size: Math.min(st.size, 5.2) };
+  };
   /** Paso de la lista que va sonando: cuenta las frases que empiezan con «primero», «número dos», «3.»… */
   function stepAt(i: number, t: number) {
     let n = 0;
@@ -748,8 +827,8 @@ export function Montage() {
       decorate(g, ctxAt(i, t, W, H, exportingRef.current ? renderMem.current : viewMem.current), { text, style: styleRef.current, step: layoutRef.current === 'data' ? stepAt(i, t) : null });
     }
     // Con voz encima, los subtítulos son los de la voz.
-    if (said && vt != null) drawCaption(g, styleRef.current, said, vt, W, H);
-    else if (seg && !voiceRef.current) drawCaption(g, styleRef.current, seg, t, W, H);
+    if (said && vt != null) drawCaption(g, capStyle(W, H), said, vt, W, H);
+    else if (seg && !voiceRef.current) drawCaption(g, capStyle(W, H), seg, t, W, H);
     if ((said || seg) && styleRef.current.layer === 'behind' && cutout.current && keepsPerson(layoutRef.current)) {
       const person = cutout.current.frame(src, W, H, vr.x, vr.y, vr.w, vr.h);
       if (person) g.drawImage(person, 0, 0);
@@ -901,7 +980,8 @@ export function Montage() {
       const made = await render('');
       if (!made) return;
       setOut(made);
-      setMsg(`Listo: ${(made.file.size / 1048576).toFixed(1)} MB. Toca «Guardar video».`);
+      setMsg(`Listo: ${(made.file.size / 1048576).toFixed(1)} MB. Ya se está guardando en tu Drive.`);
+      void keepInDrive(made);
     });
 
   /** Exporta una versión por cada gancho escrito, una después de otra. */
@@ -918,6 +998,7 @@ export function Montage() {
           const made = await render(`_v${i + 1}`);
           if (!made) return;
           setVersions((x) => [...x, { ...made, hook: list[i] }]);
+          void keepInDrive(made, list[i]);
         }
         setMsg('Tus versiones están listas para guardar.');
       } finally {
@@ -931,6 +1012,55 @@ export function Montage() {
     const all = hooksOf(pieces.find((x) => x.id === id));
     if (all.length) setHooks([0, 1, 2].map((i) => all[i] ?? ''));
   }
+
+  // Cada video exportado se guarda solo en tu Drive (04 Videos listos) y queda conectado a su pieza.
+  const [kept, setKept] = useState<Record<string, { pct: number; link?: string; error?: string }>>({});
+  async function keepInDrive(made: Out, hook?: string) {
+    const mark = (v: { pct: number; link?: string; error?: string }) => setKept((k) => ({ ...k, [made.url]: v }));
+    mark({ pct: 0 });
+    try {
+      if (!driveConnected()) await connectDrive();
+      const folder = await ensureFinalsFolder();
+      const day = new Date().toISOString().slice(0, 10);
+      const name = `${day}_${(project || 'video').replace(/[^\p{L}\p{N} _-]/gu, '').trim()}${hook ? `_${hook.slice(0, 30).replace(/[^\p{L}\p{N} _-]/gu, '').trim()}` : ''}.mp4`;
+      const up = await uploadFile(made.file, name, folder, (p) => mark({ pct: Math.round(p * 100) }));
+      const thumb = itemsRef.current.find((it) => it.still)?.still?.toDataURL('image/jpeg', 0.7) ?? null;
+      const { data: row, error: e } = await supabase
+        .from('media_assets')
+        .insert({
+          kind: 'video',
+          bucket: 'deliverables',
+          path: `drive:${up.id}`,
+          filename: name,
+          mime_type: 'video/mp4',
+          size_bytes: made.file.size,
+          duration_seconds: Math.round(totalRef.current * 10) / 10,
+          width: fmt.w,
+          height: fmt.h,
+          drive_file_id: up.id,
+          drive_web_link: up.webViewLink,
+          thumbnail: thumb,
+          project_name: project || null,
+          title: hook ? `${project} · ${hook}` : project || name,
+          notes: 'Video terminado en Montaje',
+          is_final: true
+        })
+        .select('id')
+        .single();
+      if (e) throw new Error(e.message);
+      if (linkedRef.current && row) await supabase.from('studio_pieces').update({ final_asset_id: (row as { id: string }).id }).eq('id', linkedRef.current.id);
+      mark({ pct: 100, link: up.webViewLink });
+    } catch (err) {
+      mark({ pct: 0, error: (err as Error).message });
+    }
+  }
+  const keptLine = (o: Out) => {
+    const k = kept[o.url];
+    if (!k) return null;
+    if (k.error) return <p className="error" style={{ margin: '6px 0 0' }}>No se guardó en Drive: {k.error} <button type="button" className="btn ghost small" onClick={() => void keepInDrive(o)}>Reintentar</button></p>;
+    if (k.pct < 100) return <p className="muted" style={{ margin: '6px 0 0' }}>Guardando en tu Drive… {k.pct}%</p>;
+    return <p className="muted" style={{ margin: '6px 0 0' }}>✓ Guardado en tu Drive (Dailin Creates UGC › 04 Videos listos){k.link && <> · <a href={k.link} target="_blank" rel="noreferrer">Abrir</a></>}. También lo ves en Studio, en su pieza.</p>;
+  };
 
   async function saveOut({ file, url }: Out) {
     const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
@@ -1407,6 +1537,24 @@ export function Montage() {
             </label>
             <p className="muted">Transiciones, texturas, efectos de texto y cierre sacados de tu Biblioteca de Motion.</p>
             {!keepsPerson(layout) && style.layer === 'behind' && <p className="muted">Con este diseño el texto va delante de ti.</p>}
+            {layout === 'journal' && (
+              <div className="sticker-box">
+                <p style={{ margin: 0, fontWeight: 700 }}>Tus stickers y fotos para el diario</p>
+                <p className="muted" style={{ margin: '2px 0 8px' }}>Sube PNG de tu colección (mejor con fondo transparente) o fotos. Van alrededor de la polaroid y cambian en cada escena.</p>
+                <div className="sticker-row">
+                  {stickers.map((x) => (
+                    <div key={x.id} className="sticker">
+                      <img src={x.url} alt="" />
+                      <button type="button" aria-label="Quitar sticker" onClick={() => void removeSticker(x.id)}>×</button>
+                    </div>
+                  ))}
+                  <label className="sticker add">
+                    +
+                    <input type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void addStickers(f); }} />
+                  </label>
+                </div>
+              </div>
+            )}
             <label>
               Efecto de los subtítulos
               <select value={style.effect} onChange={(e) => up({ effect: e.target.value as SubStyle['effect'] })}>
@@ -1487,14 +1635,15 @@ export function Montage() {
               )}
               {out && !exporting && (
                 <button className="btn dark small" onClick={() => void saveOut(out)}>
-                  Guardar video
+                  Guardar en el teléfono
                 </button>
               )}
             </div>
             {exporting && <p className="muted">Deja la pantalla abierta y no cambies de app hasta que llegue a 100%.</p>}
             {out && !exporting && (
               <>
-                <p className="muted">Tu video está listo. Toca «Guardar video» y elige «Guardar video» en la ventana del iPhone para que quede en Fotos.</p>
+                {keptLine(out)}
+                <p className="muted">Para tenerlo también en Fotos: «Guardar en el teléfono» y elige «Guardar video» en la ventana del iPhone.</p>
                 <video src={out.url} controls playsInline style={{ width: '100%', maxHeight: '50vh', borderRadius: 14, background: '#000' }} />
               </>
             )}
@@ -1528,8 +1677,8 @@ export function Montage() {
             {verStep && <p className="muted">Deja la pantalla abierta y no cambies de app.</p>}
             {versions.map((x, i) => (
               <div className="row" key={x.url}>
-                <span style={{ wordBreak: 'normal' }}><b>Versión {i + 1}</b><br />{x.hook}</span>
-                <button type="button" className="btn dark small" onClick={() => void saveOut(x)}>Guardar video</button>
+                <span style={{ wordBreak: 'normal' }}><b>Versión {i + 1}</b><br />{x.hook}{keptLine(x)}</span>
+                <button type="button" className="btn dark small" onClick={() => void saveOut(x)}>Guardar en el teléfono</button>
               </div>
             ))}
           </div>

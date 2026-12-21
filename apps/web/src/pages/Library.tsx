@@ -27,6 +27,7 @@ type Clip = {
   transcript: Transcript | null;
   clip_type: string | null;
   archived_at: string | null;
+  is_final?: boolean;
 };
 
 type Job = { name: string; state: 'pending' | 'working' | 'done' | 'error'; progress: number; message?: string };
@@ -85,7 +86,7 @@ export function Library() {
   const load = useCallback(async () => {
     const { data, error: e } = await supabase
       .from('media_assets')
-      .select('id,kind,filename,project_name,duration_seconds,size_bytes,width,height,drive_file_id,drive_web_link,thumbnail,shot_at,notes,transcript,clip_type,archived_at')
+      .select('id,kind,filename,project_name,duration_seconds,size_bytes,width,height,drive_file_id,drive_web_link,thumbnail,shot_at,notes,transcript,clip_type,archived_at,is_final')
       .not('drive_file_id', 'is', null)
       .order('shot_at', { ascending: false, nullsFirst: false });
     if (e) setError(e.message);
@@ -504,6 +505,7 @@ export function Library() {
                     <button key={x.id} type="button" className={`lib-clip${x.id === sel ? ' on' : ''}`} aria-pressed={x.id === sel} aria-label={x.filename ?? 'clip'} onClick={() => setSel(x.id === sel ? null : x.id)}>
                       {x.thumbnail ? <img src={x.thumbnail} alt="" loading="lazy" /> : <span>{x.filename}</span>}
                       {x.kind === 'video' && x.duration_seconds != null && <small>{fmtDur(x.duration_seconds)}</small>}
+                      {x.is_final && <em className="lib-final">★ Terminado</em>}
                     </button>
                   ))}
                 </div>

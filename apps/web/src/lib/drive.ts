@@ -170,6 +170,12 @@ export async function ensureProjectFolder(project: string): Promise<string> {
   return ensureNamed(`material/${project}`, project, matId);
 }
 
+/** Carpeta de los videos terminados en Montaje: Dailin Creates UGC / 04 Videos listos. */
+export async function ensureFinalsFolder(): Promise<string> {
+  const rootId = await ensureFolderRoot();
+  return ensureNamed('finals', '04 Videos listos', rootId);
+}
+
 async function ensureFolderRoot(): Promise<string> {
   return ensureNamed('root', 'Dailin Creates UGC');
 }

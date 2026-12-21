@@ -17,3 +17,10 @@
 @keyframes live-pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
 @keyframes live-in { from { opacity: 0; transform: scaleX(.3); transform-origin: left; } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .live-clip.work img, .live-line b { animation: none; } }
+/* Stickers del diario */
+.sticker-box { border: 1px dashed rgba(0,0,0,.15); border-radius: 14px; padding: 10px; }
+.sticker-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sticker { position: relative; width: 64px; height: 64px; border-radius: 12px; background: rgba(255,255,255,.6); display: grid; place-items: center; }
+.sticker img { max-width: 56px; max-height: 56px; object-fit: contain; }
+.sticker button { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: #14110e; color: #fff; font-size: 16px; line-height: 1; }
+.sticker.add { font-size: 28px; font-weight: 700; color: #e6247c; cursor: pointer; border: 2px dashed #e6247c; }

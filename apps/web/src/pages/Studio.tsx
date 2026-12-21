@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { connectDrive, downloadDriveFile, driveConnected } from '../lib/drive';
 import { planPublish } from '../lib/publishPlan';
 import { SceneProduction, type SceneRow } from './SceneProduction';
 import './studio.css';
@@ -18,6 +20,8 @@ type Piece = {
   platform: string | null;
   duration: string | null;
   status: Stage;
+  project_name?: string | null;
+  final_asset_id?: string | null;
   notes: string | null;
   drive_url: string | null;
 };
@@ -61,6 +65,28 @@ export function Studio({ ai = false }: { ai?: boolean }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // Videos terminados en Montaje: portada, ver aquí mismo y volver a editar.
+  type Final = { id: string; drive_file_id: string | null; drive_web_link: string | null; thumbnail: string | null };
+  const [finals, setFinals] = useState<Record<string, Final>>({});
+  const [playing, setPlaying] = useState<{ id: string; url: string } | null>(null);
+  const [loadingFinal, setLoadingFinal] = useState('');
+  async function watchFinal(f: Final) {
+    if (!f.drive_file_id) return;
+    setLoadingFinal(f.id);
+    try {
+      if (!driveConnected()) await connectDrive();
+      const buf = await downloadDriveFile(f.drive_file_id);
+      const url = URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
+      setPlaying((p) => {
+        if (p) URL.revokeObjectURL(p.url);
+        return { id: f.id, url };
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoadingFinal('');
+    }
+  }
 
   const load = useCallback(async () => {
     const [s, p, sc] = await Promise.all([
@@ -78,6 +104,11 @@ export function Studio({ ai = false }: { ai?: boolean }) {
     if (ai && mine.length === 1) setSerie(mine[0].id);
     const myPieces = (p.data as Piece[]).filter((x) => (x.series_id ? ids.has(x.series_id) : !ai));
     setPieces(myPieces);
+    const fIds = myPieces.map((x) => x.final_asset_id).filter((x): x is string => Boolean(x));
+    if (fIds.length) {
+      const { data: fs } = await supabase.from('media_assets').select('id,drive_file_id,drive_web_link,thumbnail').in('id', fIds);
+      setFinals(Object.fromEntries(((fs ?? []) as Final[]).map((f) => [f.id, f])));
+    }
     const pieceIds = new Set(myPieces.map((x) => x.id));
     const list = (sc.data as Scene[]).filter((x) => pieceIds.has(x.piece_id));
     setScenes(list);
@@ -305,6 +336,28 @@ export function Studio({ ai = false }: { ai?: boolean }) {
                 </button>
               ))}
             </div>
+
+            {(() => {
+              const f = p.final_asset_id ? finals[p.final_asset_id] : undefined;
+              if (!f && !p.project_name) return null;
+              return (
+                <div className="st-final">
+                  {f && (playing?.id === f.id ? (
+                    <video src={playing.url} controls autoPlay playsInline />
+                  ) : (
+                    <button type="button" className="st-final-thumb" onClick={() => void watchFinal(f)} aria-label="Ver video terminado">
+                      {f.thumbnail ? <img src={f.thumbnail} alt="" /> : <i />}
+                      <span>{loadingFinal === f.id ? '…' : '▶'}</span>
+                    </button>
+                  ))}
+                  <div className="actions" style={{ flexWrap: 'wrap' }}>
+                    {f && <span className="st-tag">★ Video terminado</span>}
+                    {f?.drive_web_link && <a className="btn ghost small" href={f.drive_web_link} target="_blank" rel="noreferrer">Abrir en Drive</a>}
+                    {p.project_name && <Link className="btn pink small" to={`/centro/montaje?p=${encodeURIComponent(p.project_name)}`}>{f ? 'Editar a mi manera' : 'Editar en Montaje'}</Link>}
+                  </div>
+                </div>
+              );
+            })()}
 
             {p.drive_url && (
               <a className="btn ghost small" href={p.drive_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center' }}>
