@@ -72,12 +72,15 @@
 .pfx-faq details[open] summary span::after{transform:rotate(0)}
 .pfx-faq details p{margin:12px 0 0;line-height:1.55;opacity:.8}
 .pfx-about-wrap h2{font-size:clamp(40px,8vw,80px);line-height:1}
+.pfx-about-grid{display:grid;gap:28px;align-items:center}
+.pfx-about-photo{display:block;width:100%;max-width:420px;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:28px;margin:0 auto}
+@media (min-width:744px){.pfx-about-grid{grid-template-columns:minmax(260px,400px) 1fr;gap:clamp(32px,6vw,72px)}}
 .pfx-about{max-width:680px;font-size:19px;line-height:1.6;margin:20px 0 0}
-.pfx-contact{margin:clamp(60px,10vw,110px) clamp(12px,3vw,32px) 0;border-radius:36px;padding:clamp(44px,8vw,84px) 24px;text-align:center;color:#F9F7F2;background:linear-gradient(160deg,#4C6046 0%,#33452F 55%,#26351F 100%)}
+.pfx-contact{margin:clamp(60px,10vw,110px) clamp(12px,3vw,32px) 0;border-radius:32px;padding:clamp(32px,5vw,52px) 22px;text-align:center;color:#F9F7F2;background:linear-gradient(160deg,#4C6046 0%,#33452F 55%,#26351F 100%)}
 .pfx-contact .pfx-kick{color:rgba(249,247,242,.7)}
-.pfx-contact h2{font-size:clamp(40px,8vw,84px);line-height:1;color:#F9F7F2}
+.pfx-contact h2{font-size:clamp(32px,5vw,52px);line-height:1;color:#F9F7F2}
 .pfx-contact h2 i{display:block;color:#F9F7F2}
-.pfx-contact>p:not(.pfx-kick){margin:16px 0 26px;opacity:.85}
+.pfx-contact>p:not(.pfx-kick){margin:12px 0 20px;opacity:.85}
 .pfx-contact .mail{display:inline-block;margin-top:24px;font-size:clamp(18px,3vw,24px);font-weight:700;border-bottom:2px solid rgba(249,247,242,.5)}
 .pfx-contact .soc{display:flex;gap:20px;justify-content:center;margin-top:18px;font-weight:700}
 .pfx-foot{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between;max-width:1120px;margin:0 auto;padding:34px clamp(18px,4vw,40px) 60px;font-size:13px;opacity:.7}
@@ -95,15 +98,12 @@
 .pa-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .pa-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 14px}
 /* Formulario de solicitudes */
-.pfx-form{max-width:720px;margin:0 auto;display:grid;gap:14px;text-align:left}
-.pfx-form .two,.pfx-form .three{display:grid;gap:14px;grid-template-columns:1fr}
-@media (min-width:640px){.pfx-form .two{grid-template-columns:1fr 1fr}.pfx-form .three{grid-template-columns:repeat(3,1fr)}}
+.pfx-form{max-width:520px;margin:0 auto;display:grid;gap:12px;text-align:left}
+.pfx-form .two{display:grid;gap:12px;grid-template-columns:1fr 1fr}
 .pfx-form label{display:grid;gap:6px;font-size:13px;font-weight:700;letter-spacing:.02em;color:rgba(249,247,242,.85)}
-.pfx-form input,.pfx-form select,.pfx-form textarea{font:inherit;font-size:16px;font-weight:400;color:#F9F7F2;background:rgba(249,247,242,.08);border:1.5px solid rgba(249,247,242,.28);border-radius:16px;padding:13px 14px;min-height:48px;width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}
-.pfx-form select{background-image:linear-gradient(45deg,transparent 50%,#F9F7F2 50%),linear-gradient(135deg,#F9F7F2 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 15px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:34px}
-.pfx-form select option{color:#14110E}
-.pfx-form input:focus,.pfx-form select:focus,.pfx-form textarea:focus{outline:none;border-color:#F9F7F2;background:rgba(249,247,242,.14)}
-.pfx-form textarea{resize:vertical;min-height:120px}
+.pfx-form input,.pfx-form textarea{font:inherit;font-size:16px;font-weight:400;color:#F9F7F2;background:rgba(249,247,242,.08);border:1.5px solid rgba(249,247,242,.28);border-radius:16px;padding:13px 14px;min-height:48px;width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none}
+.pfx-form input:focus,.pfx-form textarea:focus{outline:none;border-color:#F9F7F2;background:rgba(249,247,242,.14)}
+.pfx-form textarea{resize:vertical;min-height:88px}
 .pfx-form button{justify-self:center;margin-top:6px;min-height:52px;padding:0 34px}
 .pfx-form button:disabled{opacity:.6}
 .pfx-hp{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0!important}
@@ -147,3 +147,4 @@
 .pfx-hmail{display:inline-block;margin:6px 0 0;padding:8px 6px;font-size:15px;font-weight:600;color:#33452F;border-bottom:1.5px solid rgba(51,69,47,.35)}
 .pfx-torn{display:block;width:100%;height:clamp(30px,5vw,56px);margin-top:26px}
 .pfx-torn+*{margin-top:0}
+.pfx-form textarea::placeholder{color:rgba(249,247,242,.72);opacity:1}

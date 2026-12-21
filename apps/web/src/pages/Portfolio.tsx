@@ -2,7 +2,7 @@ import { InquiryForm } from '../components/InquiryForm';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { EMPTY_CONTENT, handle, localize, mediaUrl, readContent, type Content, type Socials } from '../lib/portfolio';
+import { aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, type Content, type Socials } from '../lib/portfolio';
 import { EMPTY_FORM, formToRow, type DraftForm } from '../lib/draft';
 import './portfolio.css';
 
@@ -381,10 +381,13 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
       {(c.bio || preview) && (
         <section id="sobre-mi" className="pfx-sec pfx-about-wrap">
-          <Reveal>
+          <Reveal className="pfx-about-grid">
+            <img className="pfx-about-photo" src={aboutPhotoUrl(c.about_photo)} alt={`${t.portrait} ${first || 'Dailin'}`} width={1000} height={1250} loading="lazy" />
+            <div>
             <p className="pfx-kick">{t.about}</p>
             <h2>{t.hi} <i>{first || 'Dailin'}.</i></h2>
             {c.bio ? <p className="pfx-about">{c.bio}</p> : <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Sobre mí.</div>}
+            </div>
           </Reveal>
         </section>
       )}

@@ -5,6 +5,8 @@ export type Pack = { name: string; text: string };
 export type Content = {
   kicker: string;
   portrait: string;
+  /** Foto de «Sobre mí» en Storage. Vacío = la foto incluida en el sitio (public/sobre-mi.jpg). */
+  about_photo: string;
   specialties: string[];
   formats: string[];
   services: string[];
@@ -28,7 +30,7 @@ export type ContentEn = {
 export const EMPTY_EN: ContentEn = { headline: '', bio: '', kicker: '', specialties: [], formats: [], services: [], packages: [], process: [], faq: [] };
 export type Socials = { instagram?: string; tiktok?: string };
 
-export const EMPTY_CONTENT: Content = { kicker: '', portrait: '', specialties: [], formats: [], services: [], packages: [], process: [], faq: [], en: EMPTY_EN };
+export const EMPTY_CONTENT: Content = { kicker: '', portrait: '', about_photo: '', specialties: [], formats: [], services: [], packages: [], process: [], faq: [], en: EMPTY_EN };
 
 export const lines = (s: string): string[] => s.split('\n').map((x) => x.trim()).filter(Boolean);
 
@@ -55,6 +57,7 @@ export function readContent(sections: unknown): Content {
     switch (s.type) {
       case 'kicker':
       case 'portrait':
+      case 'about_photo':
         out[s.type] = strs(s.items)[0] ?? '';
         break;
       case 'specialties':
@@ -80,6 +83,7 @@ export function readContent(sections: unknown): Content {
 export const writeContent = (c: Content): unknown[] => [
   { type: 'kicker', items: c.kicker ? [c.kicker] : [] },
   { type: 'portrait', items: c.portrait ? [c.portrait] : [] },
+  { type: 'about_photo', items: c.about_photo ? [c.about_photo] : [] },
   { type: 'specialties', items: c.specialties },
   { type: 'formats', items: c.formats },
   { type: 'services', items: c.services },
@@ -127,5 +131,8 @@ export const textToPackages = (t: string): Pack[] =>
 
 export const handle = (s: string | undefined): string =>
   (s ?? '').trim().replace(/^https?:\/\/(www\.)?(instagram|tiktok)\.com\/@?/i, '').replace(/^@/, '').replace(/\/.*$/, '');
+
+/** Foto de «Sobre mí»: la subida desde el editor o la incluida en el sitio. */
+export const aboutPhotoUrl = (path: string): string => (path ? mediaUrl(path) : `${import.meta.env.BASE_URL}sobre-mi.jpg`);
 
 export const mediaUrl = (path: string): string => supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
