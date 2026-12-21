@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import '../pages/calendar.css';
 
 export type PostItem = {
   id: string;
@@ -103,7 +105,7 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
 
   const vUrl = video.trim();
 
-  return (
+  return createPortal(
     <div className="ps-back" role="dialog" aria-modal="true" aria-label="Publicación" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="ps">
         <div className="ps-top">
@@ -117,7 +119,7 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
         <div className="ps-grid">
           <div className="ps-cover">
             {cover ? <img src={cover} alt={`Portada de ${item.title}`} /> : <div className="ps-empty">Sin portada todavía</div>}
-            <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} />
+            <input ref={file} type="file" accept="image/*" hidden style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} />
             <div className="ps-row">
               <button type="button" className="btn pink small" disabled={busy} onClick={() => file.current?.click()}>{cover ? 'Cambiar portada' : 'Subir portada'}</button>
               {cover && <button type="button" className="btn dark small" onClick={() => void saveFromUrl(cover, `portada-${slug(item.title)}.${(item.cover_path ?? 'x.jpg').split('.').pop()}`)}>Descargar portada</button>}
@@ -150,6 +152,7 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
