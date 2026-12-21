@@ -191,6 +191,7 @@ export function Montage() {
       .select('id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript')
       .eq('kind', 'video')
       .not('drive_file_id', 'is', null)
+      .is('archived_at', null)
       .order('shot_at', { ascending: true })
       .then(({ data, error: e }) => {
         if (e) setError(e.message);
