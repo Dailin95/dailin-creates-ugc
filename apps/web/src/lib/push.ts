@@ -8,7 +8,7 @@ export type PushState = 'unsupported' | 'needs-install' | 'denied' | 'off' | 'on
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
 
-function keyBytes(b64: string): Uint8Array {
+function keyBytes(b64: string): Uint8Array<ArrayBuffer> {
   const p = b64.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64.length + 3) % 4);
   return Uint8Array.from(atob(p), (c) => c.charCodeAt(0));
 }
