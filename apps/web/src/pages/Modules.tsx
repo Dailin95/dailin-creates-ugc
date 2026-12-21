@@ -90,21 +90,6 @@ const contracts: CrudConfig = {
   show: ['brand_id', 'signed_on', 'usage_terms']
 };
 
-const rates: CrudConfig = {
-  table: 'rate_cards',
-  title: 'Tarifas',
-  lead: 'Tus precios base por tipo de entrega. Los tuyos, no inventados.',
-  newLabel: 'Nueva tarifa',
-  empty: 'Aún no tienes tarifas. Agrega la primera cuando decidas tu precio.',
-  titleKey: 'name',
-  order: { column: 'created_at', ascending: false },
-  fields: [
-    { key: 'name', label: 'Nombre (ej. 1 video de 30 s)', type: 'text', required: true },
-    { key: 'base_rate', label: 'Precio base', type: 'number' },
-    { key: 'currency', label: 'Moneda', type: 'select', options: CUR, defaultValue: 'USD', required: true }
-  ],
-  show: ['base_rate', 'currency']
-};
 
 const money: CrudConfig = {
   table: 'transactions',
@@ -129,7 +114,6 @@ const money: CrudConfig = {
 };
 
 export const Contracts = () => <CrudPage cfg={contracts} />;
-export const Rates = () => <CrudPage cfg={rates} />;
 export const Money = () => <CrudPage cfg={money} top={<MoneySummary />} />;
 export const Opportunities = () => <CrudPage cfg={opportunities} />;
 export const Campaigns = () => <CrudPage cfg={campaigns} />;

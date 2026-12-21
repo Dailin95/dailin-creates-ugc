@@ -26,6 +26,8 @@ en cada factura. Edge Function `pay` (`verify_jwt` apagado: valida sesión o la 
 - **Sin Stripe:** la factura también sale por correo, con las formas de pago en vez del botón de pagar (son obligatorias en ese caso).
 - **Logo:** se sube en Cobros, en la factura o en «Mis datos en los documentos» (`components/InvoiceBrand.tsx`), se convierte a PNG,
   vive en `portfolio/<uid>/brand/` y sale en la hoja, el PDF y el correo (`settings.business.logo` y `logoWidth`).
+- **Mis servicios:** nombre (ES/EN) y precio en `rate_cards` (`lib/services.ts`, `components/ServiceList.tsx`); se editan en Cobros o en
+  `/centro/tarifas` y se agregan a la factura con un toque. Las tarifas reales viven solo en Supabase, nunca en el repo.
 - **Link:** uno por factura y sirve para un solo pago. Si cambia lo que se cobra, al reenviar se apaga el anterior y se crea otro.
   Anular, borrar, volver a borrador o marcar pagada a mano también lo apaga.
 - **Correo:** sale por Resend desde creates@thelaunchera.com; las respuestas van al correo de «Mis datos en los documentos».
