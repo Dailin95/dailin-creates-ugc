@@ -5,7 +5,7 @@ import { CUSTOM_FONTS, FONT_LABELS, fontOf, registerCustomFont } from '../lib/su
 import { cutoutFlat, cutoutPerson } from '../lib/segment';
 import { deleteFile, getFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
 import {
-  SIZES, applyBrand, boundsOf, brandFromText, brandText, exportPngs, loadBrand, loadDoc, makeImgCache, newSlide, order, peekOpen,
+  SIZES, applyBrand, autoFit, boundsOf, brandFromText, brandText, exportPngs, fitPhoto, refitSlide, loadBrand, loadDoc, makeImgCache, newSlide, order, peekOpen,
   renderSlide, saveBrand, saveDoc, slideImgIds, swatchesFor, takeOpen, LOOKS, withLook, type Look,
   type Bg, type Brand, type DesignMode, type Doc, type GetImg, type ImgL, type Layer, type SizeKey, type Slide, type TextL
 } from '../lib/design';
@@ -143,19 +143,27 @@ function Editor({ mode }: { mode: DesignMode }) {
     patchSlide((s) => ({ ...s, layers: [...s.layers, l] }), true);
     setSelId(l.id);
   }
-  /** Ancho (en % del lienzo) para que la foto llene todo el cuadro, o quepa entera. */
-  function fitW(fileId: string, mode: 'cover' | 'contain'): number {
-    const im = cache.get(fileId);
-    if (!im) return 100;
-    const kc = Math.max(W / im.naturalWidth, H / im.naturalHeight);
-    const kn = Math.min(W / im.naturalWidth, H / im.naturalHeight);
-    return ((im.naturalWidth * (mode === 'cover' ? kc : kn)) / W) * 100;
-  }
   async function addPhoto(fileId: string) {
-    await loadImg(fileId);
-    const first = !slide.layers.some((l) => l.type === 'img');
-    addLayer({ ...newImg(fileId), w: first ? fitW(fileId, 'cover') : Math.min(70, fitW(fileId, 'contain')) });
+    const im = await loadImg(fileId);
+    const l = newImg(fileId);
+    const first = !slide.layers.some((x) => x.type === 'img');
+    patchSlide((s) => {
+      const next = { ...s, layers: [...s.layers, l] };
+      if (first) return fitPhoto(next, l, W, H, 'auto', getImg);
+      const whole = im ? Math.min(100, (100 * im.naturalWidth * H) / (im.naturalHeight * W)) : 70;
+      return { ...s, layers: [...s.layers, { ...l, w: Math.min(70, whole) }] };
+    });
+    setSelId(l.id);
   }
+  const fitTo = (l: ImgL, fit: 'cover' | 'whole') => patchSlide((s) => fitPhoto(s, l, W, H, fit, getImg));
+  /** Cambia el tamaño y reajusta las fotos de todas las diapositivas. */
+  async function changeSize(k: SizeKey) {
+    if (k === docRef.current.size) return;
+    await Promise.all(docRef.current.slides.flatMap(slideImgIds).map(loadImg));
+    patchDoc((d) => ({ ...d, size: k, slides: d.slides.map((s) => refitSlide(s, d.size, k, getImg)) }));
+  }
+  /** Quita el relleno desenfocado si ya no hace falta. */
+  const dropFill = (s: Slide): Slide => (s.bg.kind === 'img' && s.bg.fit === 'blur' ? { ...s, bg: { ...s.bg, kind: 'color', fileId: '', fit: 'cover' } } : s);
   function moveLayer(id: string, dir: -1 | 1) {
     patchSlide((s) => {
       const i = s.layers.findIndex((l) => l.id === id);
@@ -167,7 +175,10 @@ function Editor({ mode }: { mode: DesignMode }) {
     });
   }
   function removeLayer(id: string) {
-    patchSlide((s) => ({ ...s, layers: s.layers.filter((l) => l.id !== id) }));
+    patchSlide((s) => {
+      const next = { ...s, layers: s.layers.filter((l) => l.id !== id) };
+      return next.layers.some((l) => l.type === 'img' && l.origId === s.bg.fileId) ? next : dropFill(next);
+    });
     setSelId(null);
   }
   function dupLayer(l: Layer) {
@@ -270,7 +281,7 @@ function Editor({ mode }: { mode: DesignMode }) {
         setSelId(copy.id);
         toast('Listo. El texto quedó detrás de ti: tócalo para moverlo o cambiarlo.');
       } else {
-        patchLayer(l.id, { fileId: f.id, cut: true });
+        patchSlide((s) => dropFill({ ...s, layers: s.layers.map((x) => (x.id === l.id ? ({ ...x, fileId: f.id, cut: true } as Layer) : x)) }));
         toast('Fondo quitado.');
       }
     } catch (e) {
@@ -287,7 +298,7 @@ function Editor({ mode }: { mode: DesignMode }) {
       const f = await putFile('img', `${src.name} (sin fondo)`, out);
       await loadImg(f.id);
       await refreshFiles();
-      patchLayer(l.id, { fileId: f.id, cut: false });
+      patchSlide((s) => dropFill({ ...s, layers: s.layers.map((x) => (x.id === l.id ? ({ ...x, fileId: f.id, cut: false } as Layer) : x)) }));
       toast('Fondo quitado. Si quedó de más o de menos, cambia la fuerza y repite.');
     } catch (e) {
       toast(e instanceof Error && e.message ? e.message : 'No se pudo quitar el fondo.');
@@ -349,7 +360,7 @@ function Editor({ mode }: { mode: DesignMode }) {
       const [a, b] = [...ptrs.current.values()];
       const k = (Math.hypot(a.x - b.x, a.y - b.y) || 1) / d.d0;
       if (l.type === 'text') patchLayer(l.id, { size: Math.min(40, Math.max(2, d.s0 * k)) }, false);
-      else patchLayer(l.id, { w: Math.min(300, Math.max(5, d.s0 * k)) }, false);
+      else patchLayer(l.id, { w: Math.min(300, Math.max(5, d.s0 * k)), fit: undefined }, false);
       return;
     }
     if (ptrs.current.size === 1 && !d.d0) {
@@ -430,6 +441,10 @@ function Editor({ mode }: { mode: DesignMode }) {
     () => [...Object.entries(FONT_LABELS), ...Object.entries(CUSTOM_FONTS).map(([k, v]) => [k, `Mía: ${v.label}`] as [string, string])],
     [tick] // eslint-disable-line react-hooks/exhaustive-deps
   );
+  // foto que controlan los botones de ajuste: la seleccionada o la primera
+  const mainPhoto = (sel?.type === 'img' ? sel : slide.layers.find((l) => l.type === 'img')) as ImgL | undefined;
+  const mainImg = mainPhoto && getImg(mainPhoto.fileId);
+  const fitNow = mainImg && mainPhoto.fit === 'auto' ? autoFit(mainImg, W, H) : mainPhoto?.fit;
   const hasCut = slide.layers.some((l) => l.type === 'img' && l.cut);
 
   return (
@@ -445,6 +460,12 @@ function Editor({ mode }: { mode: DesignMode }) {
             style={{ maxWidth: '100%', maxHeight: 'min(52vh, 560px)', borderRadius: 14, background: '#fff', touchAction: 'none', boxShadow: '0 2px 18px rgba(0,0,0,.12)' }}
           />
         </div>
+        {mainPhoto && (
+          <div className="actions" style={{ flexWrap: 'wrap', marginTop: 10 }}>
+            <button className={chip(fitNow === 'whole')} onClick={() => fitTo(mainPhoto, 'whole')}>Foto completa</button>
+            <button className={chip(fitNow === 'cover')} onClick={() => fitTo(mainPhoto, 'cover')}>Llenar el cuadro</button>
+          </div>
+        )}
         <p className="muted">Toca un elemento y arrástralo. Con dos dedos lo haces más grande o más pequeño.</p>
         <div className="actions" style={{ flexWrap: 'wrap', marginBottom: 6 }}>
           <button className="btn dark small" onClick={() => addLayer(newText('', brand))}>+ Texto</button>
@@ -483,7 +504,7 @@ function Editor({ mode }: { mode: DesignMode }) {
         <p className="muted" style={{ marginTop: 0 }}>Tamaño</p>
         <div className="actions" style={{ flexWrap: 'wrap' }}>
           {(Object.keys(SIZES) as SizeKey[]).map((k) => (
-            <button key={k} className={chip(doc.size === k)} onClick={() => patchDoc((d) => ({ ...d, size: k }))}>
+            <button key={k} className={chip(doc.size === k)} onClick={() => void changeSize(k)}>
               {SIZES[k].label}
             </button>
           ))}
@@ -629,6 +650,11 @@ function Editor({ mode }: { mode: DesignMode }) {
         {slide.bg.kind === 'img' && (
           <>
             {!slide.bg.fileId && <p className="muted">Sube una foto abajo en «Mis fotos» y toca «De fondo».</p>}
+            <div className="actions" style={{ flexWrap: 'wrap' }}>
+              <button className={chip(slide.bg.fit === 'whole')} onClick={() => patchBg({ fit: 'whole', zoom: 1, ox: 0, oy: 0 })}>Foto completa</button>
+              <button className={chip(!slide.bg.fit || slide.bg.fit === 'cover')} onClick={() => patchBg({ fit: 'cover', zoom: 1, ox: 0, oy: 0 })}>Llenar el cuadro</button>
+              <button className={chip(slide.bg.fit === 'blur')} onClick={() => patchBg({ fit: 'blur' })}>Desenfocada</button>
+            </div>
             <label>Zoom<input type="range" min={1} max={3} step={0.05} value={slide.bg.zoom} onChange={(e) => patchBg({ zoom: Number(e.target.value) })} /></label>
             <label>Izquierda ↔ derecha<input type="range" min={-50} max={50} step={1} value={slide.bg.ox} onChange={(e) => patchBg({ ox: Number(e.target.value) })} /></label>
             <label>Arriba ↔ abajo<input type="range" min={-50} max={50} step={1} value={slide.bg.oy} onChange={(e) => patchBg({ oy: Number(e.target.value) })} /></label>
@@ -721,14 +747,12 @@ function Editor({ mode }: { mode: DesignMode }) {
 
           {sel.type === 'img' && (
             <>
-              <label>Tamaño<input type="range" min={5} max={250} step={1} value={sel.w} onChange={(e) => patchLayer(sel.id, { w: Number(e.target.value) })} /></label>
+              <label>Tamaño<input type="range" min={5} max={250} step={1} value={sel.w} onChange={(e) => patchLayer(sel.id, { w: Number(e.target.value), fit: undefined })} /></label>
               <label>Transparencia<input type="range" min={0.1} max={1} step={0.05} value={sel.opacity} onChange={(e) => patchLayer(sel.id, { opacity: Number(e.target.value) })} /></label>
               <div className="actions" style={{ flexWrap: 'wrap' }}>
-                <button className="btn ghost small" onClick={() => patchLayer(sel.id, { w: fitW(sel.fileId, 'cover'), x: 50, y: 50 })}>Llenar el cuadro</button>
-                <button className="btn ghost small" onClick={() => patchLayer(sel.id, { w: fitW(sel.fileId, 'contain'), x: 50, y: 50 })}>Que quepa entera</button>
                 <button className={chip(sel.flip)} onClick={() => patchLayer(sel.id, { flip: !sel.flip })}>Voltear</button>
                 <button className={chip(sel.frame === 'polaroid')} onClick={() => patchLayer(sel.id, { frame: sel.frame === 'polaroid' ? 'none' : 'polaroid' })}>Marco polaroid</button>
-                <button className="btn ghost small" onClick={() => patchSlide((s) => ({ ...s, bg: { ...s.bg, kind: 'img', fileId: sel.origId } }))}>Usar de fondo</button>
+                <button className="btn ghost small" onClick={() => patchSlide((s) => ({ ...s, bg: { ...s.bg, kind: 'img', fileId: sel.origId, fit: 'cover' } }))}>Usar de fondo</button>
               </div>
               <h2 style={{ marginTop: 14 }}>Texto detrás de ti / quitar fondo</h2>
               <div className="actions" style={{ flexWrap: 'wrap' }}>
@@ -762,7 +786,7 @@ function Editor({ mode }: { mode: DesignMode }) {
               {thumbs[f.id] && <img src={thumbs[f.id]} alt={f.name} style={{ width: '100%', aspectRatio: '1', objectFit: 'contain', borderRadius: 8 }} />}
               <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
                 <button className="btn dark small" style={{ minHeight: 36, padding: '0 8px' }} onClick={() => void addPhoto(f.id)}>Agregar</button>
-                <button className="btn ghost small" style={{ minHeight: 36, padding: '0 8px' }} onClick={() => patchBg({ kind: 'img', fileId: f.id })}>De fondo</button>
+                <button className="btn ghost small" style={{ minHeight: 36, padding: '0 8px' }} onClick={() => patchBg({ kind: 'img', fileId: f.id, fit: 'cover' })}>De fondo</button>
                 <button className="btn ghost small" style={{ minHeight: 36, padding: '0 8px' }} onClick={() => void removeFile(f.id)}>Borrar</button>
               </div>
             </div>
