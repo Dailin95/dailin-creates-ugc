@@ -202,9 +202,20 @@ export function Library() {
     }
 
     const already = (clips ?? []).filter((c) => c.project_name === name).length;
+    // La pantalla no se apaga mientras sube: si el teléfono se bloquea, el navegador corta la subida.
+    let lock: { release: () => Promise<void> } | null = null;
+    try {
+      lock = await (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request('screen') ?? null;
+    } catch { /* el teléfono no lo permite */ }
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
       set(i, { state: 'working', progress: 0 });
+      // Si ese mismo archivo ya está en el proyecto, no se sube dos veces.
+      const dup = (clips ?? []).find((c) => c.project_name === name && c.size_bytes === f.size && (c.notes ?? '').includes(f.name));
+      if (dup) {
+        set(i, { state: 'done', progress: 1, message: `Ya estaba: ${dup.filename ?? f.name}` });
+        continue;
+      }
       try {
         const meta = await readMeta(f);
         const finalName = autoName(f, name, already + i + 1, meta);
@@ -234,6 +245,7 @@ export function Library() {
         set(i, { state: 'error', message: (e as Error).message });
       }
     }
+    void lock?.release().catch(() => undefined);
     setFailed(lost);
     finish(name, files.length - lost.length, lost.length);
     if (lost.length) setUpError(`${lost.length === 1 ? 'Un clip no subió' : `${lost.length} clips no subieron`}. Revisa tu internet y toca «Reintentar».`);

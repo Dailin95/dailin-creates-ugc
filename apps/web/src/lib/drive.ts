@@ -186,32 +186,102 @@ async function ensureNamed(key: string, name: string, parentId?: string): Promis
 export type Uploaded = { id: string; webViewLink: string; size: string };
 
 /** Subida reanudable con progreso. */
+/** Token vigente para subir: si está por vencer (subidas largas), se renueva antes de seguir. */
+async function freshToken(): Promise<string> {
+  if (!driveConnected() && !(await silentDrive())) throw new Error('Drive se desconectó. Toca «Conectar Drive» y vuelve a intentar.');
+  return token!.value;
+}
+
+const CHUNK = 8 * 1024 * 1024; // múltiplo de 256 KB, como pide Google
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+type Put = { status: number; body: string; range: string | null };
+function put(session: string, body: Blob | null, range: string, onProgress?: (loaded: number) => void): Promise<Put> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', session);
+    xhr.setRequestHeader('Content-Range', range);
+    if (onProgress) xhr.upload.onprogress = (e) => onProgress(e.loaded);
+    xhr.onload = () => resolve({ status: xhr.status, body: xhr.responseText, range: xhr.getResponseHeader('Range') });
+    xhr.onerror = () => reject(new Error('net'));
+    xhr.ontimeout = () => reject(new Error('net'));
+    xhr.timeout = 120_000;
+    xhr.send(body);
+  });
+}
+
+/**
+ * Sube a Drive por partes de 8 MB. Si se corta la señal o el teléfono se duerme un momento,
+ * pregunta a Google hasta dónde llegó y sigue desde ahí (hasta 8 reintentos seguidos por parte).
+ */
 export async function uploadFile(file: File, name: string, parentId: string, onProgress: (p: number) => void): Promise<Uploaded> {
-  if (!driveConnected()) throw new Error('Drive no está conectado.');
+  if (!driveConnected() && !(await silentDrive())) throw new Error('Drive no está conectado.');
   const init = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,webViewLink,size', {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${token!.value}`,
+      Authorization: `Bearer ${await freshToken()}`,
       'Content-Type': 'application/json; charset=UTF-8',
       'X-Upload-Content-Type': file.type || 'application/octet-stream',
       'X-Upload-Content-Length': String(file.size)
     },
     body: JSON.stringify({ name, parents: [parentId] })
   });
+  if (init.status === 403) throw new Error('Drive no aceptó la subida (403): puede que tu Drive esté lleno. Revisa el espacio en drive.google.com/settings/storage.');
   if (!init.ok) throw new Error(`Drive no aceptó la subida (${init.status})`);
   const session = init.headers.get('Location');
   if (!session) throw new Error('Drive no devolvió la sesión de subida');
-  return new Promise<Uploaded>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open('PUT', session);
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText) as Uploaded);
-      else reject(new Error(`La subida falló (${xhr.status})`));
-    };
-    xhr.onerror = () => reject(new Error('Se cortó la conexión durante la subida'));
-    xhr.send(file);
-  });
+  const size = file.size;
+  if (size === 0) {
+    const r = await put(session, null, 'bytes */0');
+    if (r.status >= 200 && r.status < 300) return JSON.parse(r.body) as Uploaded;
+    throw new Error(`La subida falló (${r.status})`);
+  }
+  let done = 0;
+  let fails = 0;
+  /** Pregunta a Google cuántos bytes ya tiene. */
+  const ask = async (): Promise<number | Uploaded> => {
+    const r = await put(session, null, `bytes */${size}`);
+    if (r.status >= 200 && r.status < 300) return JSON.parse(r.body) as Uploaded;
+    if (r.status === 308) return r.range ? Number(r.range.split('-')[1]) + 1 : 0;
+    if (r.status === 404 || r.status === 410) throw new Error('La subida venció. Toca «Reintentar».');
+    throw new Error(`status ${r.status}`);
+  };
+  while (done < size) {
+    const end = Math.min(size, done + CHUNK);
+    try {
+      const r = await put(session, file.slice(done, end), `bytes ${done}-${end - 1}/${size}`, (l) => onProgress(Math.min(0.999, (done + l) / size)));
+      if (r.status >= 200 && r.status < 300) {
+        onProgress(1);
+        return JSON.parse(r.body) as Uploaded;
+      }
+      if (r.status === 308) {
+        done = r.range ? Number(r.range.split('-')[1]) + 1 : end;
+        fails = 0;
+        continue;
+      }
+      if (r.status === 404 || r.status === 410) throw new Error('La subida venció. Toca «Reintentar».');
+      if (r.status === 403) throw new Error('Drive no aceptó la subida (403): puede que tu Drive esté lleno.');
+      if (r.status < 500 && r.status !== 408 && r.status !== 429) throw new Error(`La subida falló (${r.status})`);
+      throw new Error('net');
+    } catch (e) {
+      if ((e as Error).message !== 'net' && !(e as Error).message.startsWith('status')) throw e;
+      if (++fails > 8) throw new Error('Se cortó la conexión varias veces. Toca «Reintentar» con mejor señal.');
+      await wait(Math.min(15_000, 1000 * 2 ** (fails - 1)));
+      try {
+        const at = await ask();
+        if (typeof at !== 'number') {
+          onProgress(1);
+          return at;
+        }
+        done = at;
+      } catch (e2) {
+        if ((e2 as Error).message.startsWith('La subida venció')) throw e2;
+      }
+    }
+  }
+  const last = await ask();
+  if (typeof last !== 'number') return last;
+  throw new Error('Drive no confirmó el archivo. Toca «Reintentar».');
 }
 
 export async function trashDriveFile(id: string) {
