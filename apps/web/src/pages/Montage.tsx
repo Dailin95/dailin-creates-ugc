@@ -18,6 +18,27 @@ import { deleteFile, listFiles, putFile } from '../lib/mediastore';
 type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null };
 type Item = { asset: Asset; url: string; segs: Seg[] };
 
+/** Recorte de un clip sin voz: desde y hasta. Se aplica al soltar el dedo. */
+function Trim({ seg, max, disabled, onDone }: { seg: Seg; max: number; disabled: boolean; onDone: (start: number, end: number, shown: number) => void }) {
+  const [a, setA] = useState(seg.start);
+  const [b, setB] = useState(seg.end);
+  const GAP = 0.3;
+  const doneA = () => a !== seg.start && onDone(a, b, a);
+  const doneB = () => b !== seg.end && onDone(a, b, Math.max(a, b - 0.05));
+  return (
+    <div className="form">
+      <label>
+        Empieza en {a.toFixed(1)} s
+        <input type="range" min={0} max={max} step={0.1} value={a} disabled={disabled} onChange={(e) => setA(Math.max(0, Math.min(Number(e.target.value), b - GAP)))} onPointerUp={doneA} onTouchEnd={doneA} onKeyUp={doneA} onBlur={doneA} />
+      </label>
+      <label>
+        Termina en {b.toFixed(1)} s
+        <input type="range" min={0} max={max} step={0.1} value={b} disabled={disabled} onChange={(e) => setB(Math.min(max, Math.max(Number(e.target.value), a + GAP)))} onPointerUp={doneB} onTouchEnd={doneB} onKeyUp={doneB} onBlur={doneB} />
+      </label>
+    </div>
+  );
+}
+
 /** Duración real de un video ya bajado (para clips que se guardaron sin ese dato). */
 function probeDuration(url: string): Promise<number> {
   return new Promise((res) => {
@@ -77,12 +98,12 @@ export function Montage() {
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const idx = useRef(-1);
+  const showAt = useRef<{ i: number; t: number } | null>(null);
   const playing = useRef(false);
   const audio = useRef<{ el: HTMLVideoElement; ctx: AudioContext; dest: MediaStreamAudioDestinationNode; gain: GainNode } | null>(null);
   // Voz encima del montaje.
   const [params] = useSearchParams();
   const [voice, setVoice] = useState<Voice | null>(null);
-  const [voiceUrl, setVoiceUrl] = useState('');
   const [voiceMsg, setVoiceMsg] = useState('');
   const [voiceLang, setVoiceLang] = useState<'spanish' | 'english'>('spanish');
   const [recVoice, setRecVoice] = useState(false);
@@ -183,18 +204,19 @@ export function Montage() {
     void supabase.from('studio_pieces').select('id,title,hook,hooks_alt').not('hook', 'is', null).order('updated_at', { ascending: false }).limit(60).then(({ data }) => setPieces((data ?? []) as typeof pieces));
   }, []);
 
-  useEffect(() => () => items.forEach((i) => URL.revokeObjectURL(i.url)), [items]);
+  // Solo se sueltan los videos que ya no se usan: al quitar una frase o recortar, los demás siguen vivos.
+  useEffect(
+    () => () => {
+      const live = new Set(itemsRef.current.map((i) => i.url));
+      items.forEach((i) => !live.has(i.url) && URL.revokeObjectURL(i.url));
+    },
+    [items]
+  );
+  useEffect(() => () => itemsRef.current.forEach((i) => URL.revokeObjectURL(i.url)), []);
   useEffect(() => saveStyle(style), [style]);
 
   useEffect(() => {
     voiceSegs.current = voice?.transcript ? autoSegments(voice.transcript, voice.buffer.duration) : [];
-    if (!voice) {
-      setVoiceUrl('');
-      return undefined;
-    }
-    const u = URL.createObjectURL(voice.blob);
-    setVoiceUrl(u);
-    return () => URL.revokeObjectURL(u);
   }, [voice]);
   useEffect(() => {
     setVoice(null);
@@ -254,6 +276,11 @@ export function Montage() {
     try {
       if (!driveConnected()) await connectDrive();
       const out: Item[] = [];
+      // Lo que guardaste con «Guardar» en este proyecto: recortes, frases quitadas y titular.
+      type Saved = { headline?: string; items?: { asset_id: string; segments: Seg[] }[] };
+      const { data: old } = await supabase.from('video_projects').select('timeline').eq('timeline->>montage', 'true').eq('timeline->>project', project).maybeSingle();
+      const saved = auto ? null : (old?.timeline as Saved | undefined);
+      if (saved?.headline) setHeadline(saved.headline);
       let skipped = 0;
       for (let n = 0; n < ids.length; n++) {
         const a = byId(ids[n]);
@@ -263,13 +290,13 @@ export function Montage() {
         }
         setStatus(`Bajando clip ${n + 1} de ${ids.length}…`);
         const { data: prev } = await supabase.from('video_projects').select('timeline').eq('timeline->>asset_id', a.id).maybeSingle();
-        const stored = (prev?.timeline as { segments?: Seg[] } | undefined)?.segments;
+        const stored = saved?.items?.find((x) => x.asset_id === a.id)?.segments ?? (prev?.timeline as { segments?: Seg[] } | undefined)?.segments;
         const buf = await downloadDriveFile(a.drive_file_id);
         const url = URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
         let segs = stored && stored.length ? stored : a.transcript ? autoSegments(a.transcript, a.duration_seconds) : [];
         // Sin voz no hay frases que cortar: el clip entra completo.
         if (!segs.length) segs = wholeClip(a.duration_seconds ?? (await probeDuration(url)));
-        out.push({ asset: a, url, segs });
+        out.push({ asset: a.duration_seconds ? a : { ...a, duration_seconds: await probeDuration(url) }, url, segs });
       }
       if (auto && out.length) {
         const res = autoEdit({ segs: out.map((it) => it.segs), durations: out.map((it) => it.asset.duration_seconds), fmt: FORMATS[0], skipped, base: captionForLook(brandRef.current) });
@@ -508,14 +535,18 @@ export function Montage() {
   // Bucle: dibuja el cuadro con subtítulos y vigila los cortes en cada cuadro (no solo 4 veces por segundo).
   useEffect(() => {
     if (!items.length) return undefined;
-    idx.current = 0;
+    // Tras un recorte se muestra ese punto del clip; si no, el inicio del montaje.
+    const at = showAt.current;
+    showAt.current = null;
+    const i0 = at && items[at.i] ? at.i : 0;
+    idx.current = i0;
     const v = video.current;
     if (v) {
-      v.src = items[0].url;
+      v.src = items[i0].url;
       v.onloadedmetadata = () => {
         v.onloadedmetadata = null;
-        const first = items[0].segs.find((s) => s.keep);
-        v.currentTime = first ? first.start : 0;
+        const first = items[i0].segs.find((s) => s.keep);
+        v.currentTime = at ? at.t : first ? first.start : 0;
       };
       v.load();
     }
@@ -708,6 +739,11 @@ export function Montage() {
 
   const patch = (i: number, k: number, keep: boolean) =>
     setItems((its) => its.map((it, a) => (a === i ? { ...it, segs: it.segs.map((s, b) => (b === k ? { ...s, keep } : s)) } : it)));
+  function trim(i: number, start: number, end: number, shown: number) {
+    stopAll();
+    showAt.current = { i, t: shown };
+    setItems((its) => its.map((it, a) => (a === i ? { ...it, segs: [{ ...it.segs[0], start, end }] } : it)));
+  }
   const up = (p: Partial<SubStyle>) => setStyle((s) => ({ ...s, ...p }));
   function autoEditAll() {
     const ids = inProject.map((a) => a.id);
@@ -876,9 +912,8 @@ export function Montage() {
             {recVoice && <p className="muted">Grabando. El video va sin sonido para que solo entre tu voz.</p>}
             {voice && !recVoice && (
               <>
-                {voiceUrl && <audio controls src={voiceUrl} style={{ width: '100%' }} />}
                 <p className="muted">
-                  Tu voz dura {fmtDur(voice.buffer.duration)} y los clips {fmtDur(total)}.
+                  Tu voz dura {fmtDur(voice.buffer.duration)} y los clips {fmtDur(total)}. Toca «Ver el montaje» para oírla con el video.
                   {voice.buffer.duration > total + 1 && ' La última imagen se queda fija hasta que termines de hablar; agrega otro clip si no lo quieres así.'}
                 </p>
                 <label>
@@ -1114,10 +1149,13 @@ export function Montage() {
                   <div className="row" key={k} style={{ opacity: s.keep ? 1 : 0.45 }}>
                     <input type="checkbox" checked={s.keep} onChange={(e) => patch(i, k, e.target.checked)} aria-label="Conservar" style={{ width: 24, height: 24 }} />
                     <small style={{ margin: 0 }}>{fmtDur(s.start)}</small>
-                    <span>{s.text || 'Clip completo (sin voz)'}</span>
+                    <span>{s.text || 'Clip sin voz'}</span>
                   </div>
                 ))}
               </div>
+              {it.segs.length === 1 && !it.segs[0].text && (
+                <Trim key={`${it.url}-${it.segs[0].start}-${it.segs[0].end}`} seg={it.segs[0]} max={it.asset.duration_seconds ?? it.segs[0].end} disabled={exporting || recVoice} onDone={(a, b, shown) => trim(i, a, b, shown)} />
+              )}
             </details>
           ))}
         </>
