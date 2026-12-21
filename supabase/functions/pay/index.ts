@@ -3,22 +3,20 @@
 //  status  → qué cuenta de Stripe está conectada
 //  link    → crea (o reutiliza) el link de pago de una factura
 //  send    → lo mismo y manda la factura por correo (Resend)
+//  thanks  → manda (o reenvía) el correo de gracias de una factura pagada
+//  sample  → manda a la dueña una prueba de la plantilla guardada (kind, lang)
 //  cancel  → apaga el link (factura anulada, borrada, en borrador o pagada por otro lado)
 //  sync    → pregunta a Stripe cuáles ya se pagaron
 //  webhook → aviso de Stripe (cabecera stripe-signature) al recibir un pago
 // verify_jwt=false porque Stripe no manda sesión: el webhook se valida con firma y lo demás exige sesión.
 // STRIPE_SECRET_KEY vive solo en los secretos de Supabase.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import { centsOf, EMAIL, fingerprint, invoiceMail, linkParams, money, problem, validSignature, type Biz, type DocRow } from './core.ts';
+import { centsOf, EMAIL, fingerprint, linkParams, money, payMail, problem, sampleDoc, validSignature, type Biz, type DocRow, type Lang, type MailKind, type PayMails } from './core.ts';
+import { KEY, LIVE, secretNames } from './key.ts';
 import { sendPush, type VapidKeys } from './webpush.ts';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } });
-// STRIPE_SECRET_KEY o, si se guardó con otro nombre, la llave secreta que esté en un secreto con «stripe» o que sea de cobro real.
-const SECRET = /^(sk|rk)_(live|test)_\w+$/;
-const vars = Object.entries(Deno.env.toObject()).map(([n, v]) => [n, v.trim()] as const);
-const KEY = [vars.find(([n]) => n === 'STRIPE_SECRET_KEY'), ...vars.filter(([n]) => /stripe/i.test(n)), ...vars.filter(([, v]) => /^(sk|rk)_live_/.test(v))].find((x) => x && SECRET.test(x[1]))?.[1] ?? '';
-const LIVE = /^(sk|rk)_live_/.test(KEY);
 const HOOK = `${url}/functions/v1/pay`;
 const VERSION = '2026-05-27.dahlia';
 const FROM = 'Dailin Creates UGC <creates@thelaunchera.com>';
@@ -50,7 +48,7 @@ async function stripe<T>(method: string, path: string, form?: Record<string, str
 }
 
 type Account = { id: string; charges_enabled?: boolean; business_profile?: { name?: string | null }; settings?: { dashboard?: { display_name?: string | null } } };
-type Session = { id: string; payment_status: string; amount_total: number | null; currency: string | null; metadata?: Record<string, string> | null };
+type Session = { id: string; payment_status: string; amount_total: number | null; currency: string | null; metadata?: Record<string, string> | null; customer_details?: { email?: string | null } | null };
 
 /** Registra el aviso de pagos en esta cuenta de Stripe la primera vez y guarda su firma (solo service role). */
 async function ensureHook(account: string) {
@@ -74,6 +72,49 @@ async function push(owner: string, title: string, body: string, link: string) {
   await Promise.allSettled((subs ?? []).map((s) => sendPush(s, { title, body, url: link, tag: 'paid' }, keys, 'mailto:creates@thelaunchera.com')));
 }
 
+/** Manda un correo por Resend y devuelve el mensaje de error, o null si salió. */
+async function mailOut(to: string, reply: string | undefined, mail: { subject: string; html: string; text: string }, idem: string): Promise<string | null> {
+  const env = Deno.env.toObject();
+  const rk = Object.keys(env).find((n) => ['RESEND_API_KEY', 'TECH_UGC_API_KEY'].includes(n.toUpperCase()));
+  if (!rk) return 'falta el secreto de Resend en Supabase';
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env[rk]}`, 'Content-Type': 'application/json', 'Idempotency-Key': idem },
+    body: JSON.stringify({ from: FROM, to: [to], subject: mail.subject, html: mail.html, text: mail.text, ...(reply ? { reply_to: reply } : {}) })
+  });
+  if (res.ok) return null;
+  const j = (await res.json().catch(() => ({}))) as { message?: string };
+  return j.message ?? 'Resend no respondió';
+}
+
+type Set = { biz: Biz; mails: PayMails };
+/** Logo, datos y plantillas de la dueña. Solo se aceptan archivos de su propia carpeta. */
+async function setup(owner: string): Promise<Set> {
+  const r = must(await admin.from('settings').select('business,pay_mails').eq('owner_id', owner).maybeSingle()) as { business?: Biz; pay_mails?: PayMails } | null;
+  const own = (p?: string) => (p?.startsWith(`${owner}/`) ? p : '');
+  const biz = { ...(r?.business ?? {}) };
+  const mails = { ...(r?.pay_mails ?? {}) };
+  biz.logo = own(biz.logo);
+  mails.look = { ...(mails.look ?? {}), photo: own(mails.look?.photo) };
+  return { biz, mails };
+}
+const file = (p: string) => `${url}/storage/v1/object/public/portfolio/${p}`;
+async function ownerEmail(owner: string): Promise<string> {
+  const { data } = await admin.auth.admin.getUserById(owner);
+  return data.user?.email ?? '';
+}
+
+/** Correo de gracias con el comprobante. En modo prueba solo le llega a la dueña. */
+async function sendThanks(d: DocRow, paid: { amount: number; currency: string }, to: string, idem: string): Promise<{ to: string; error: string | null }> {
+  const { biz, mails } = await setup(d.owner_id);
+  const mine = await ownerEmail(d.owner_id);
+  const dest = !KEY || LIVE ? to : mine;
+  if (!EMAIL.test(dest)) return { to: dest, error: 'esta factura no tiene un correo válido del cliente' };
+  const error = await mailOut(dest, [biz.email, mine].find((x) => x && EMAIL.test(x)), payMail('paid', d, biz, mails, { paid, file }), idem);
+  if (!error) must(await admin.from('documents').update({ thanks_at: new Date().toISOString() }).eq('id', d.id));
+  return { to: dest, error };
+}
+
 /** Marca la factura pagada una sola vez, con el monto real de Stripe, y deja el ingreso como pagado. */
 async function markPaid(id: string, s: Session): Promise<boolean> {
   const d = must(await admin.from('documents').select('*').eq('id', id).eq('kind', 'invoice').maybeSingle()) as DocRow | null;
@@ -92,7 +133,10 @@ async function markPaid(id: string, s: Session): Promise<boolean> {
     return false;
   }
   const c = d.data.client ?? {};
-  await push(d.owner_id, `Te pagaron ${money(paid.amount, paid.currency, 'es')}`, `Factura ${d.number}${c.company || c.name ? ` · ${c.company || c.name}` : ''}`, `${SITE}/centro/cobros`).catch(() => undefined);
+  // El pago ya quedó guardado: si el correo falla, se puede reenviar desde Cobros.
+  const mail = await sendThanks({ ...d, status: 'paid', paid_on: paid.occurred_on }, paid, (c.email || s.customer_details?.email || '').trim(), `gracias-${d.id}`).catch((e) => ({ to: '', error: (e as Error).message }));
+  if (mail.error) console.error('gracias', mail.error);
+  await push(d.owner_id, `Te pagaron ${money(paid.amount, paid.currency, 'es')}`, `Factura ${d.number}${c.company || c.name ? ` · ${c.company || c.name}` : ''}${mail.error ? ' · El correo de gracias no salió: reenvíalo desde Cobros.' : ''}`, `${SITE}/centro/cobros`).catch(() => undefined);
   return true;
 }
 
@@ -176,21 +220,30 @@ async function handle(req: Request): Promise<Response> {
   if (req.headers.has('stripe-signature')) return await webhook(req);
 
   const sb = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
-  const b = (await req.json().catch(() => ({}))) as { action?: string; id?: string; token?: string };
+  const b = (await req.json().catch(() => ({}))) as { action?: string; id?: string; token?: string; kind?: string; lang?: string };
   // Comprobación interna (token de app_tokens, solo service role): conecta el aviso de pagos sin abrir la app.
   if (b.action === 'check') {
     const t = must(await admin.from('app_tokens').select('token').eq('name', 'cron').maybeSingle()) as { token: string } | null;
     if (!t?.token || b.token !== t.token) throw new Fail('No autorizado', 401);
-    // Solo nombres, nunca valores: ayuda a ver si se guardó la llave pública por error.
-    return json({ ...(await status()), names: vars.filter(([n, v]) => /stripe/i.test(n) || /^(sk|rk|pk)_/.test(v)).map(([n, v]) => `${n}:${/^(sk|rk|pk)_(live|test)_/.exec(v)?.[0] ?? 'otro formato'}`) });
+    return json({ ...(await status()), names: secretNames() });
   }
   const { data: u } = await sb.auth.getUser();
   if (!u.user) throw new Fail('Sesión vencida', 401);
 
+  if (b.action === 'sample') {
+    const kind: MailKind = b.kind === 'paid' ? 'paid' : 'invoice';
+    const lang: Lang = b.lang === 'en' ? 'en' : 'es';
+    const { biz, mails } = await setup(u.user.id);
+    const mail = payMail(kind, sampleDoc(lang, nyToday()), biz, mails, { url: SITE, file });
+    const error = await mailOut(u.user.email ?? '', biz.email && EMAIL.test(biz.email) ? biz.email : undefined, { ...mail, subject: `[PRUEBA] ${mail.subject}` }, `muestra-${crypto.randomUUID()}`);
+    if (error) throw new Fail(`La prueba no salió: ${error}`, 502);
+    return json({ ok: true, to: u.user.email });
+  }
+
   if (!KEY) {
     if (b.action === 'status') return json({ connected: false });
     if (b.action === 'sync') return json({ ok: true, paid: 0 });
-    if (b.action !== 'cancel' && b.action !== 'send') throw new Fail('Falta conectar Stripe (secreto STRIPE_SECRET_KEY en Supabase)');
+    if (b.action !== 'cancel' && b.action !== 'send' && b.action !== 'thanks') throw new Fail('Falta conectar Stripe (secreto STRIPE_SECRET_KEY en Supabase)');
   }
 
   if (b.action === 'sync') {
@@ -205,7 +258,7 @@ async function handle(req: Request): Promise<Response> {
 
   if (b.action === 'status') return json(await status());
 
-  if (!b.id || !['link', 'send', 'cancel'].includes(b.action ?? '')) throw new Fail('Pedido inválido');
+  if (!b.id || !['link', 'send', 'cancel', 'thanks'].includes(b.action ?? '')) throw new Fail('Pedido inválido');
   // La lectura pasa por RLS: solo sus propias facturas.
   const d = must(await sb.from('documents').select('*').eq('id', b.id).maybeSingle()) as DocRow | null;
   if (!d) throw new Fail('No se encontró la factura', 404);
@@ -216,12 +269,18 @@ async function handle(req: Request): Promise<Response> {
     return json({ ok: true, paid: await closeLink(d) });
   }
 
+  if (b.action === 'thanks') {
+    if (d.kind !== 'invoice' || d.status !== 'paid') throw new Fail('Solo se agradece una factura pagada');
+    const r = await sendThanks(d, { amount: centsOf(d) / 100, currency: d.currency }, (d.data.client?.email ?? '').trim(), `gracias-${d.id}-${d.thanks_at ?? 'a-mano'}`);
+    if (r.error) throw new Fail(`El correo no salió: ${r.error}`, 502);
+    return json({ ok: true, to: r.to });
+  }
+
   const p = problem(d);
   if (p) throw new Fail(p);
   const to = (d.data.client?.email ?? '').trim();
   if (b.action === 'send' && !EMAIL.test(to)) throw new Fail('Escribe un correo válido para tu cliente');
-  const set = must(await sb.from('settings').select('business').maybeSingle()) as { business?: Biz } | null;
-  const biz = set?.business ?? {};
+  const { biz, mails } = await setup(d.owner_id);
   let link: string | null = null;
   if (KEY) {
     const l = await payLink(d);
@@ -234,23 +293,12 @@ async function handle(req: Request): Promise<Response> {
     return json({ ok: true, url: link });
   }
 
-  const env = Deno.env.toObject();
-  const rk = Object.keys(env).find((n) => ['RESEND_API_KEY', 'TECH_UGC_API_KEY'].includes(n.toUpperCase()));
-  if (!rk) throw new Fail('Falta el secreto de Resend en Supabase', 500);
-  const logo = biz.logo?.startsWith(`${d.owner_id}/`) ? `${url}/storage/v1/object/public/portfolio/${biz.logo}` : '';
-  const mail = invoiceMail(d, biz, link, logo);
+  const mail = payMail('invoice', d, biz, mails, { url: link, file });
   // En modo prueba el correo solo le llega a la dueña.
-  const dest = LIVE || !KEY ? to : u.user.email ?? '';
-  const reply = [biz.email, u.user.email].find((x) => x && EMAIL.test(x));
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env[rk]}`, 'Content-Type': 'application/json', 'Idempotency-Key': `inv-${(await fingerprint(d, `${dest}|${d.emailed_at}|${mail.html}`)).slice(0, 48)}` },
-    body: JSON.stringify({ from: FROM, to: [dest], subject: LIVE || !KEY ? mail.subject : `[PRUEBA] ${mail.subject}`, html: mail.html, text: mail.text, ...(reply ? { reply_to: reply } : {}) })
-  });
-  if (!res.ok) {
-    const j = (await res.json().catch(() => ({}))) as { message?: string };
-    throw new Fail(`El correo no salió: ${j.message ?? 'Resend no respondió'}`, 502);
-  }
+  const real = LIVE || !KEY;
+  const dest = real ? to : u.user.email ?? '';
+  const error = await mailOut(dest, [biz.email, u.user.email].find((x) => x && EMAIL.test(x)), { ...mail, subject: real ? mail.subject : `[PRUEBA] ${mail.subject}` }, `inv-${(await fingerprint(d, `${dest}|${d.emailed_at}|${mail.html}`)).slice(0, 48)}`);
+  if (error) throw new Fail(`El correo no salió: ${error}`, 502);
   await markSent(sb, d, { emailed_at: new Date().toISOString() });
   return json({ ok: true, url: link, to: dest });
 }
