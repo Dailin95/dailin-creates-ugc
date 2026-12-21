@@ -38,6 +38,9 @@ packages/ui/         Sistema de diseño (tokens y componentes) — se crea tras 
 packages/shared/     Tipos, validaciones (zod), utilidades
 supabase/            config, migraciones SQL, seed, edge functions
 .claude/skills/      Skills compatibles con Claude Code (incluye los 13 de edición de video)
+shared/              Perfil, audiencias, voz, calidad y flujo de los agentes UGC
+work/                Entregables de los agentes UGC (sin datos privados)
+handoffs/            Entregas entre agentes UGC
 docs/                Arquitectura, decisiones, seguridad, roadmap, setup de cuentas, brief de diseño
 .github/workflows/   CI y deploy
 drive/               Mapa de carpetas de Google Drive (solo documentación, sin archivos privados)
@@ -95,3 +98,29 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 
 ## 9. Forma de trabajar
 Comunicación breve y directa, en español. Entregables terminados, no instrucciones. Tomar decisiones de diseño y copy sin presentar opciones abiertas. Uso principal desde iPhone/iPad.
+
+## 10. Agentes UGC
+
+Cinco agentes especializados crean contenido desde este repo. Son independientes de la app: no modifican `apps/`, `packages/`, `supabase/`, `drive/` ni `.github/`. No importan archivos de otros repositorios.
+
+**Quién es Dailin:** emprendedora y creadora de contenido. Está comenzando y desarrollando su carrera en UGC y Tech UGC mientras comparte el proceso de manera honesta, humana y fácil de entender. No es una gurú. No afirmar experiencia, clientes, resultados o métricas sin su confirmación (`shared/DAILIN-PROFILE.md`).
+
+**Audiencias:**
+- **UGC general:** principalmente mujeres que quieren comenzar desde cero, aunque no tengan experiencia, seguidores, portafolio, confianza frente a la cámara o un espacio perfecto.
+- **Tech UGC:** para todos. Aplicaciones, inteligencia artificial, herramientas digitales, gadgets y tecnología explicada de manera sencilla.
+
+| Comando | Agente | Lee | Guarda en |
+|---|---|---|---|
+| `/alma` | Creative Strategist: ideas, hooks, campañas, investigación y briefs | `shared/` | `work/briefs/` |
+| `/maya` | Scriptwriter: guiones, voice-over, texto en pantalla y storytelling | `shared/`, briefs | `work/scripts/` |
+| `/cleo` | Graphic Designer: covers, thumbnails, carruseles, mood boards y gráficos | `shared/`, briefs, guiones | `work/designs/` |
+| `/nova` | Video Producer & Editor: shot lists, grabación, B-roll y edición | `shared/`, briefs, guiones, diseños | `work/production/` |
+| `/vera` | Brand Partnerships: marcas, pitches, follow-ups y oportunidades | `shared/`, trabajos aprobados de `work/` | `work/outreach/` |
+
+**Activar un comando:** en Claude Code, escribe el comando y la solicitud. Ejemplo: `/alma ideas para un video sobre empezar en UGC sin seguidores`. Un agente a la vez. Están definidos en `.claude/skills/<agente>/SKILL.md`. En los Claude Projects no se usan: cada Project ya es un agente (`docs/PROJECT-CONNECTION-GUIDE.md`).
+
+**Handoffs:** el agente que termina crea un archivo en `handoffs/` con la plantilla de `handoffs/README.md` y le dice a Dailin qué comando sigue. El siguiente lo lee antes de comenzar. Los agentes no se activan solos.
+
+**Requiere la aprobación de Dailin:** marcar un entregable como `aprobado`; enviar correos o contactar marcas; aceptar, rechazar o negociar ofertas y contratos; definir tarifas, fechas o derechos de uso; publicar o programar; usar una experiencia personal, resultado o métrica; gastar dinero; compartir datos personales; cambiar `shared/` o las instrucciones de un agente; unir un pull request a `main`.
+
+**Reglas:** cada agente respeta su especialidad y no modifica el `SKILL.md` de otro. No eliminar archivos ni sobrescribir entregables aprobados; las revisiones son versiones nuevas. No decir que algo se guardó, sincronizó, publicó o envió sin verificarlo. Documentos fáciles de leer en teléfono. **Repo público:** los datos reales de marcas van en el Centro, no en `work/` ni `handoffs/`. Nombres, versiones y estados en `shared/WORKFLOW.md`.

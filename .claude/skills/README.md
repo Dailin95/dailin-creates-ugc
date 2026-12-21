@@ -23,4 +23,16 @@ Pendiente: insertarlos en la tabla `resources_skills` desde el dashboard (Biblio
 | 12 | `dc-theme-factory` | Sistemas de color y tipografía para campañas |
 | 13 | `video-editing` | Edición asistida por IA: FFmpeg, Remotion, ElevenLabs, fal.ai |
 
+## Agentes UGC
+
+Creados para este proyecto. Ver la sección 10 de `CLAUDE.md`.
+
+| Comando | Agente |
+|---|---|
+| `/alma` | Creative Strategist |
+| `/maya` | Scriptwriter |
+| `/cleo` | Graphic Designer |
+| `/nova` | Video Producer & Editor |
+| `/vera` | Brand Partnerships |
+
 Nueva plantilla en `_template/SKILL.md`.
