@@ -60,4 +60,4 @@ create trigger plan_from_calendar after update of done on public.calendar_items
   for each row when (new.piece_id is not null and old.done is distinct from new.done) execute function public.plan_from_calendar();
 
 revoke execute on function public.plan_recompute(uuid, text), public.plan_from_piece(), public.plan_from_calendar() from public, anon;
-grant execute on function public.plan_recompute(uuid, text) to authenticated, service_role;
+grant execute on function public.plan_recompute(uuid, text) to authenticated;
