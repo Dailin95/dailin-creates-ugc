@@ -41,6 +41,9 @@ export type Doc = {
   issued_on: string;
   due_on: string | null;
   paid_on: string | null;
+  stripe_link_id: string | null;
+  stripe_link_url: string | null;
+  emailed_at: string | null;
   created_at: string;
   updated_at: string;
 };

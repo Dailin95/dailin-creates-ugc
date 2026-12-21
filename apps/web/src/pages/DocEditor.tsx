@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { DocPaper } from '../components/DocPaper';
+import { PayLink } from '../components/PayLink';
+import { pay } from '../lib/pay';
 import { createDoc } from './Documents';
 import {
   addDays, EMPTY_BUSINESS, FLOW, KIND_ES, loadBusiness, money, readData, STATUS_ES, today, totalOf, USAGE,
@@ -20,6 +22,7 @@ export function DocEditor() {
   const [biz, setBiz] = useState<Business>(EMPTY_BUSINESS);
   const [brands, setBrands] = useState<{ id: string; name: string }[]>([]);
   const [saving, setSaving] = useState<'idle' | 'dirty' | 'saving' | 'saved'>('idle');
+  const [charging, setCharging] = useState(false);
   const timer = useRef<number | null>(null);
   const latest = useRef<Doc | null>(null);
 
@@ -69,10 +72,50 @@ export function DocEditor() {
 
   useEffect(() => () => { if (timer.current) { window.clearTimeout(timer.current); void persist(); } }, [persist]);
 
+  /** Vuelve a leer la factura después de que el servidor la cambió. */
+  async function reload() {
+    const { data: r } = await supabase.from('documents').select('*').eq('id', id).maybeSingle();
+    if (!r) return;
+    const next = { ...(r as Doc), data: readData((r as Doc).data) };
+    latest.current = next;
+    setDoc(next);
+  }
+
+  /** Apaga el link de pago antes de anular, borrar o cerrar la factura. false = no seguir. */
+  async function closeLink(): Promise<boolean> {
+    if (!latest.current?.stripe_link_id) return true;
+    try {
+      if ((await pay('cancel', latest.current.id)).paid) {
+        toast('Tu cliente ya la pagó. Quedó marcada como pagada.');
+        await reload();
+        return false;
+      }
+      return true;
+    } catch (e) {
+      toast((e as Error).message, 'error');
+      return false;
+    }
+  }
+
+  async function charge() {
+    if (!doc || !window.confirm(`¿Enviar la factura de ${money(totalOf(doc.data), doc.currency, 'es')} a ${doc.data.client.email || '(falta el correo)'}?`)) return;
+    setCharging(true);
+    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; await persist(); }
+    try {
+      const r = await pay('send', doc.id);
+      toast(r.paid ? 'Esta factura ya está pagada' : `Factura enviada a ${r.to}`);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+    await reload();
+    setCharging(false);
+  }
+
   async function setStatus(status: Status) {
     if (!doc) return;
     if (timer.current) { window.clearTimeout(timer.current); await persist(); }
-    const patch: Record<string, unknown> = { status, updated_at: new Date().toISOString() };
+    if (doc.kind === 'invoice' && status !== 'sent' && !(await closeLink())) return;
+    const patch: Record<string, unknown> = { status, updated_at: new Date().toISOString(), ...(doc.kind === 'invoice' && status !== 'sent' ? { stripe_link_id: null, stripe_link_url: null } : {}) };
     // Factura enviada → queda como ingreso pendiente; pagada → ingreso pagado.
     if (doc.kind === 'invoice' && (status === 'sent' || status === 'paid')) {
       const tx = { kind: 'income', amount: totalOf(doc.data), currency: doc.currency, description: `Factura ${doc.number}${doc.title ? ' · ' + doc.title : ''}`, brand_id: doc.brand_id, campaign_id: doc.campaign_id, status: status === 'paid' ? 'paid' : 'pending', occurred_on: status === 'paid' ? today() : doc.issued_on, category: 'UGC' };
@@ -107,6 +150,7 @@ export function DocEditor() {
 
   async function remove() {
     if (!doc || !window.confirm(`¿Borrar ${KIND_ES[doc.kind].toLowerCase()} ${doc.number}? No se puede deshacer.`)) return;
+    if (!(await closeLink())) return;
     if (timer.current) window.clearTimeout(timer.current);
     latest.current = null;
     const { error } = await supabase.from('documents').delete().eq('id', doc.id);
@@ -142,7 +186,8 @@ export function DocEditor() {
 
       <div className="doc-actions">
         <button className="btn dark" onClick={pdf}>Guardar PDF</button>
-        {step && <button className="btn pink" onClick={() => void setStatus(step.to)}>{step.label}</button>}
+        {doc.kind === 'invoice' && doc.status !== 'paid' && doc.status !== 'void' && <button className="btn pink" disabled={charging} onClick={() => void charge()}>{charging ? 'Enviando…' : doc.emailed_at ? 'Reenviar con link de pago' : 'Enviar por correo con link de pago'}</button>}
+        {step && <button className={doc.kind === 'invoice' ? 'btn ghost small' : 'btn pink'} onClick={() => void setStatus(step.to)}>{step.label}</button>}
         {doc.kind === 'quote' && doc.status === 'sent' && <button className="btn ghost small" onClick={() => void setStatus('declined')}>La marca rechazó</button>}
         {doc.kind === 'quote' && (doc.status === 'accepted' || doc.status === 'approved' || doc.status === 'sent') && (
           <>
@@ -154,6 +199,7 @@ export function DocEditor() {
         {doc.kind === 'invoice' && doc.status !== 'void' && doc.status !== 'paid' && doc.status !== 'draft' && <button className="btn ghost small" onClick={() => void setStatus('void')}>Anular</button>}
         <button className="btn ghost small" onClick={() => void remove()}>Borrar</button>
       </div>
+      {doc.kind === 'invoice' && doc.status === 'sent' && doc.stripe_link_url && <PayLink url={doc.stripe_link_url} label={`Factura ${doc.number}`} />}
       <ol className="doc-flow" aria-label="Etapas">
         {flow.map((s) => <li key={s} className={s === doc.status ? 'on' : ''}>{STATUS_ES[s]}</li>)}
       </ol>

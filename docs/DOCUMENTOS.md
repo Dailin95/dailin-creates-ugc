@@ -17,6 +17,20 @@ Los datos de la dueña (nombre legal, correo, dirección, formas de pago) viven 
   bruto, exclusividad, cancelación, divulgación FTC). No es asesoría legal.
 - **Cobros:** el resumen diario de las 8 a. m. avisa de facturas enviadas que vencen en 3 días o ya vencieron.
 
+# Cobros con Stripe
+
+Pantalla `/centro/cobros` (servicio, precio y correo → factura con link de pago) y botón «Enviar por correo con link de pago»
+en cada factura. Edge Function `pay` (`verify_jwt` apagado: valida sesión o la firma de Stripe), migración `0026`.
+
+- **Costo:** usa Payment Links, no Stripe Invoicing (que cobra aparte por factura). Queda solo la comisión por pago de Stripe.
+- **Link:** uno por factura y sirve para un solo pago. Si cambia lo que se cobra, al reenviar se apaga el anterior y se crea otro.
+  Anular, borrar, volver a borrador o marcar pagada a mano también lo apaga.
+- **Correo:** sale por Resend desde creates@thelaunchera.com; las respuestas van al correo de «Mis datos en los documentos».
+- **Pago:** Stripe avisa (webhook) → factura Pagada, ingreso Pagado con el monto real y notificación push. Al abrir Cobros
+  también se consulta a Stripe por si un aviso no llegó.
+- **Conectar:** secreto `STRIPE_SECRET_KEY` en Supabase. El aviso de pagos se registra solo la primera vez y su firma queda en
+  `app_tokens`. Con una llave de prueba (`sk_test_`) los correos solo le llegan a la dueña.
+
 # Respaldo semanal
 
 Edge Function `backup` (migración `0018`): copia JSON de todas las tablas de `public` (sin llaves ni tokens) a Drive,

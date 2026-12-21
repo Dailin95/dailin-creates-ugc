@@ -26,6 +26,7 @@ import { Equipo } from './pages/Equipo';
 import { MiMarca } from './pages/MiMarca';
 import { Resultados } from './pages/Resultados';
 import { Solicitudes } from './pages/Solicitudes';
+import { Cobros } from './pages/Cobros';
 import { Documents } from './pages/Documents';
 import { DocEditor } from './pages/DocEditor';
 import { Studio } from './pages/Studio';
@@ -102,6 +103,7 @@ export function App() {
             <Route path="mi-marca" element={<MiMarca />} />
             <Route path="resultados" element={<Resultados />} />
             <Route path="solicitudes" element={<Solicitudes />} />
+            <Route path="cobros" element={<Cobros />} />
             <Route path="documentos" element={<Documents />} />
             <Route path="documentos/:id" element={<DocEditor />} />
             <Route path="studio" element={<Studio />} />
