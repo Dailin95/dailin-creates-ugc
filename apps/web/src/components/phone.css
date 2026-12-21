@@ -36,5 +36,5 @@
 }
 :where(.content) input[type='checkbox']{display:inline-block;width:24px;height:24px;min-height:0;margin:0;padding:0;vertical-align:middle}
 @media (max-width:743px){
-  .bk-seg button{padding:0 12px}
+  .content .bk-seg button{padding:0 11px;font-size:14.5px}
 }
