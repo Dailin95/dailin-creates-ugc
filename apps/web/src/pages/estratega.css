@@ -1,6 +1,6 @@
 .es-next{display:grid;gap:4px;margin:0 0 18px;padding:16px 18px;border-radius:20px;background:var(--butter);color:#121A3E}
 .es-cols{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
-@media (min-width:1080px){.content:has(.es-cols){max-width:1240px}.es-cols{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+@media (min-width:1080px){.content:has(.es-cols){max-width:1240px}.es-cols{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
 .es-item{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;padding:16px}
 .es-n{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--ink);color:#fff;font-weight:800}
 .es-item h3{margin:0 0 4px;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
@@ -12,6 +12,27 @@
 .hk p{margin:0;font-size:17px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
 .hk small{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .hk .actions{margin-top:auto}
+/* Escáner de inspiraciones */
+.ib{display:grid;gap:14px;min-width:0}
+.ib-drop{display:grid;gap:12px;margin:0;border:2px dashed transparent}
+.ib-drop.over{border-color:var(--pink)}
+.ib-drop h2,.ib-drop p{margin:0}
+.ib-drop textarea{min-height:56px}
+.ib-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ib-row .btn{justify-content:center;text-align:center}
+.ib-pick{position:relative;cursor:pointer}
+.ib-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.ib-pick:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.ib-seg{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ib-seg button,.ib-chips button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.7);color:var(--ink);font:inherit;font-weight:700;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.ib-seg button[aria-pressed=true],.ib-chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.ib-draft{display:grid;gap:12px;margin:0}
+.ib-draft p{margin:0;overflow-wrap:anywhere}
+.ib-busy{display:flex;align-items:center;gap:10px;font-weight:700}
+.ib-busy::before{content:'';flex:none;width:18px;height:18px;border:3px solid rgba(18,26,62,.2);border-top-color:var(--ink);border-radius:50%;animation:ibspin 1s linear infinite}
+@keyframes ibspin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.ib-busy::before{animation:none}}
+.ib-chips{display:flex;flex-wrap:wrap;gap:8px}
 /* Mi cerebro */
 .br{display:grid;gap:14px;margin-bottom:18px}
 .br-me{display:grid;justify-items:center;align-content:center;gap:4px;text-align:center;margin:0}

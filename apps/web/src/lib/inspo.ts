@@ -1,17 +1,23 @@
 /** Inspiraciones y ganchos guardados. Usan la tabla `resources` (solo texto y el enlace; el video nunca se guarda). */
 import { supabase } from './supabase';
 
-export type Inspo = { id: string; hook: string; url: string | null; views: number; avg: number; note: string };
+export type Inspo = { id: string; hook: string; url: string | null; views: number; avg: number; note: string; author: string; made: string; shown: string; said: string; caption: string };
 type Row = { id: string; title: string; url: string | null; body: string | null; tags: string[] };
-const num = (body: string, key: string) => Number(new RegExp(`${key}: (\\d+)`).exec(body)?.[1] ?? 0);
+const num = (body: string, key: string) => Number(new RegExp(`^${key}: (\\d+)`, 'm').exec(body)?.[1] ?? 0);
+const line = (body: string, key: string) => new RegExp(`^${key}: (.+)$`, 'm').exec(body)?.[1]?.trim() ?? '';
+const one = (t: string, max: number) => t.replace(/\s+/g, ' ').trim().slice(0, max);
 
 export async function listInspo(): Promise<Inspo[]> {
   const { data, error } = await supabase.from('resources').select('id,title,url,body,tags').contains('tags', ['inspiracion']).order('created_at', { ascending: false }).limit(100);
   if (error) throw new Error('No pude cargar tus inspiraciones.');
-  return ((data ?? []) as Row[]).map((r) => ({ id: r.id, hook: r.title, url: r.url, views: num(r.body ?? '', 'Vistas'), avg: num(r.body ?? '', 'Promedio de la cuenta'), note: /Por qué funciona: ([\s\S]+)/.exec(r.body ?? '')?.[1]?.trim() ?? '' }));
+  return ((data ?? []) as Row[]).map((r) => {
+    const b = r.body ?? '';
+    return { id: r.id, hook: r.title, url: r.url, views: num(b, 'Vistas'), avg: num(b, 'Promedio de la cuenta'), author: line(b, 'Cuenta'), made: line(b, 'Cómo está hecho'), shown: line(b, 'Texto en pantalla'), said: line(b, 'Lo que dice'), caption: line(b, 'Descripción'), note: /^Por qué funciona: ([\s\S]+)/m.exec(b)?.[1]?.trim() ?? '' };
+  });
 }
+/** Se guarda solo texto, menos de 2 KB por inspiración. «Por qué funciona» va al final porque puede tener varios renglones. */
 export async function addInspo(x: Omit<Inspo, 'id'>): Promise<void> {
-  const body = [`Vistas: ${Math.round(x.views)}`, x.avg ? `Promedio de la cuenta: ${Math.round(x.avg)}` : '', x.note ? `Por qué funciona: ${x.note}` : ''].filter(Boolean).join('\n');
+  const body = [`Vistas: ${Math.round(x.views)}`, x.avg ? `Promedio de la cuenta: ${Math.round(x.avg)}` : '', x.author ? `Cuenta: ${one(x.author, 60)}` : '', x.made ? `Cómo está hecho: ${one(x.made, 240)}` : '', x.shown ? `Texto en pantalla: ${one(x.shown, 180)}` : '', x.said ? `Lo que dice: ${one(x.said, 700)}` : '', x.caption ? `Descripción: ${one(x.caption, 300)}` : '', x.note ? `Por qué funciona: ${x.note.slice(0, 400)}` : ''].filter(Boolean).join('\n');
   const { error } = await supabase.from('resources').insert({ title: x.hook, kind: 'link', url: x.url, body, tags: ['inspiracion'] });
   if (error) throw new Error('No se pudo guardar.');
 }
