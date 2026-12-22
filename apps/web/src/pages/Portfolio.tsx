@@ -180,6 +180,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const [first, ...rest] = name.split(' ');
   const portrait = c.portrait ? mediaUrl(c.portrait) : '';
   const projects = c.projects.filter((p) => !p.hidden && p.name.trim() && webUrl(p.url));
+  const allAi = projects.length > 0 && projects.every((p) => p.ai);
   const mail = (subject: string) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
 
   async function copy() {
@@ -359,23 +360,23 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
           {projects.map((p) => {
             const text = (lang === 'en' && p.text_en.trim()) || p.text.trim() || p.text_en.trim();
             const label = p.button || 'Explore Live Demo';
-            const to = { href: webUrl(p.url), target: '_blank', rel: 'noopener noreferrer' };
             return (
               <Reveal key={p.name + p.url}>
-                <article className="pfx-web">
-                  {p.cover && <a {...to} className="pfx-web-img" tabIndex={-1} aria-hidden="true"><img src={mediaUrl(p.cover)} alt="" width={1536} height={1024} loading="lazy" /></a>}
+                <a className="pfx-web" href={webUrl(p.url)} target="_blank" rel="noopener noreferrer" aria-label={`${label}: ${p.name} (${t.newTab})`}>
+                  {p.cover && <img src={mediaUrl(p.cover)} alt="" width={1536} height={1024} loading="lazy" />}
                   <div>
                     <p className="pfx-web-cat">{(lang === 'en' && p.type_en) || p.type || p.type_en}</p>
                     <h3>{p.name}</h3>
-                    {text && <p>{text}</p>}
-                    {p.ai && <small>{t.webAi}</small>}
-                    <a {...to} className="pfx-pill solid" aria-label={`${label}: ${p.name} (${t.newTab})`}>{label} <span aria-hidden="true">↗</span></a>
+                    {text && <p className="pfx-web-text">{text}</p>}
+                    {p.ai && !allAi && <small>{t.webAi}</small>}
+                    <span className="pfx-web-go">{label} <span aria-hidden="true">↗</span></span>
                   </div>
-                </article>
+                </a>
               </Reveal>
             );
           })}
           </div>
+          {allAi && <p className="pfx-web-note">{t.webAis}</p>}
         </section>
       )
     ),
