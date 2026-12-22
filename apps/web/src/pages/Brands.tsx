@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { dayText, draftFollowUp, isDue, isOpen, loadContacts, logContact, setDue, type Contact } from '../lib/followup';
 import { localDay } from '../lib/record';
+import { useDragBoard } from '../lib/dragboard';
 import { useToast } from '../lib/toast';
 import './brands.css';
 
@@ -17,7 +18,6 @@ const STAGES = [
 const TINT: Record<string, string> = { prospect: 'var(--sky)', contacted: 'var(--butter)', negotiating: 'var(--pink-soft)', active: 'var(--sage)', paused: '#E6DCCB', closed: '#D9D2C6' };
 
 type Brand = { id: string; name: string; category: string | null; website: string | null; stage: string; notes: string | null };
-type Drag = { id: string; x: number; y: number; dx: number; dy: number; w: number; over: string | null; started: boolean; sx: number; sy: number };
 
 const link = (w: string) => (/^https?:\/\//i.test(w) ? w : w.startsWith('@') ? `https://instagram.com/${w.slice(1)}` : `https://${w}`);
 const VIEW_KEY = 'dc-brands-view';
@@ -42,9 +42,7 @@ export function Brands() {
     } catch { /* sin almacenamiento */ }
     return window.matchMedia('(min-width: 900px)').matches ? 'board' : 'list';
   });
-  const [drag, setDrag] = useState<Drag | null>(null);
-  const board = useRef<HTMLDivElement>(null);
-  const scrollTick = useRef<number | null>(null);
+  const { board, drag, bind, show } = useDragBoard(`${view}${onlyDue}${(rows ?? []).map((b) => b.id + b.stage).join()}`, (id, stage) => void setStage(id, stage));
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase.from('brands').select('id,name,category,website,stage,notes').order('updated_at', { ascending: false });
@@ -80,6 +78,7 @@ export function Brands() {
     if (!prev || prev.stage === stage) return;
     // Al moverla queda arriba de su nueva columna.
     setRows((r) => (r ? [{ ...prev, stage }, ...r.filter((b) => b.id !== id)] : r));
+    requestAnimationFrame(() => show(stage));
     const { error: err } = await supabase.from('brands').update({ stage, updated_at: new Date().toISOString() }).eq('id', id);
     if (err) {
       setError('No se pudo actualizar la etapa.');
@@ -116,53 +115,6 @@ export function Brands() {
     await load();
   }
 
-  // ── Arrastrar (dedo, lápiz o mouse) ──
-  function columnAt(x: number, y: number): string | null {
-    const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-stage]');
-    return el?.dataset.stage ?? null;
-  }
-
-  function autoScroll(x: number) {
-    const el = board.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    const edge = 70;
-    const v = x < r.left + edge ? -14 : x > r.right - edge ? 14 : 0;
-    if (scrollTick.current) cancelAnimationFrame(scrollTick.current);
-    if (!v) return;
-    const step = () => {
-      el.scrollLeft += v;
-      scrollTick.current = requestAnimationFrame(step);
-    };
-    scrollTick.current = requestAnimationFrame(step);
-  }
-
-  function onDown(e: RPointerEvent<HTMLElement>, b: Brand) {
-    if (e.button !== 0) return;
-    const fromGrip = (e.target as HTMLElement).closest('.bk-grip');
-    // Con el dedo solo se arrastra desde el asa (así la columna sigue haciendo scroll); con mouse o lápiz, desde toda la tarjeta.
-    if (e.pointerType === 'touch' && !fromGrip) return;
-    if ((e.target as HTMLElement).closest('a,button:not(.bk-grip),select,input,label')) return;
-    const card = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDrag({ id: b.id, x: e.clientX, y: e.clientY, dx: e.clientX - card.left, dy: e.clientY - card.top, w: card.width, over: b.stage, started: Boolean(fromGrip), sx: e.clientX, sy: e.clientY });
-  }
-
-  function onMove(e: RPointerEvent<HTMLElement>) {
-    if (!drag) return;
-    const started = drag.started || Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6;
-    if (!started) return;
-    e.preventDefault();
-    setDrag({ ...drag, started, x: e.clientX, y: e.clientY, over: columnAt(e.clientX, e.clientY) });
-    autoScroll(e.clientX);
-  }
-
-  function onUp() {
-    if (scrollTick.current) cancelAnimationFrame(scrollTick.current);
-    if (drag?.started && drag.over) void setStage(drag.id, drag.over);
-    setDrag(null);
-  }
-
   const dueRows = (rows ?? []).filter((b) => isDue(b.stage, seen.get(b.id)));
   const nextDue = (rows ?? []).filter((b) => isOpen(b.stage) && seen.get(b.id)?.due).map((b) => seen.get(b.id)?.due as string).sort()[0];
   const list = onlyDue ? dueRows : rows ?? [];
@@ -176,10 +128,8 @@ export function Brands() {
       <div
         key={b.id}
         className={`bk-card${hidden ? ' is-source' : ''}`}
-        onPointerDown={compact ? (e) => onDown(e, b) : undefined}
-        onPointerMove={compact ? onMove : undefined}
-        onPointerUp={compact ? onUp : undefined}
-        onPointerCancel={compact ? onUp : undefined}
+        data-card={b.id}
+        {...(compact ? bind(b.id, b.stage) : {})}
       >
         <div className="bk-top">
           {compact && <button type="button" className="bk-grip" aria-label={`Arrastrar ${b.name}`}>⠿</button>}
