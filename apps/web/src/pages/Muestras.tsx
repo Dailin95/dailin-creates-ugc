@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
-import { AI_TAG, collectionOf, mediaUrl, shotOf, titleOf } from '../lib/portfolio';
+import { AI_TAG, AREA_NAME, VIDEO_CATS, areaOf, collectionOf, mediaUrl, shotOf, titleOf } from '../lib/portfolio';
 
 export type Item = {
   id: string;
@@ -72,7 +72,18 @@ function Editor({ it, names, pos, total, onChange, onMove, onDelete, onClose }: 
           </select>
         </label>
       )}
-      <label>Categoría<input value={c} onChange={(e) => setC(e.target.value)} onBlur={flush} placeholder="Ej. Skincare y belleza" /></label>
+      {video ? (
+        <label>
+          Categoría
+          <select value={c} onChange={(e) => { setC(e.target.value); onChange(it.id, { category: e.target.value || null }); }}>
+            <option value="">Sin categoría</option>
+            {Array.from(new Set([...VIDEO_CATS, ...(c ? [c] : [])])).map((n) => <option key={n}>{n}</option>)}
+          </select>
+        </label>
+      ) : (
+        <label>Categoría<input value={c} onChange={(e) => setC(e.target.value)} onBlur={flush} placeholder="Ej. Skincare y belleza" /></label>
+      )}
+      <p className="muted">Sale en «{AREA_NAME[areaOf(it)]}».{areaOf(it) === 'ugc' ? ' Con «Tech y apps» va a Tech UGC.' : ''}</p>
       <label>Marca (solo si fue colaboración real)<input value={b} onChange={(e) => setB(e.target.value)} onBlur={flush} /></label>
       {!ai && <label>Descripción corta<textarea rows={2} value={d} onChange={(e) => setD(e.target.value)} onBlur={flush} /></label>}
       <label className="ms-check"><input type="checkbox" checked={ai} onChange={(e) => onChange(it.id, { description: e.target.checked ? AI_TAG : d.trim() || null })} /> Hecha con IA</label>

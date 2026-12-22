@@ -166,6 +166,14 @@ export const handle = (s: string | undefined): string =>
 
 /** Descripción que marca una pieza como hecha con IA (el portafolio la muestra traducida). */
 export const AI_TAG = 'Concepto con IA';
+/** Las áreas del trabajo. Se deducen de lo que ya tiene cada pieza: tipo, categoría y si está hecha con IA. */
+export type Area = 'ugc' | 'tech' | 'campaigns' | 'ai';
+export const AREA_NAME: Record<Area, string> = { ugc: 'UGC Content', tech: 'Tech UGC', campaigns: 'Creative Campaigns', ai: 'AI Content Creation' };
+export const VIDEO_CATS = ['Skincare y belleza', 'Perfumes', 'Estilo de vida', 'Tech y apps'];
+export function areaOf(i: { media_kind: 'video' | 'image' | null; category: string | null; description: string | null }): Area {
+  if (i.media_kind === 'video') return i.description === AI_TAG ? 'ai' : /tech|app/i.test(i.category ?? '') ? 'tech' : 'ugc';
+  return /^serie/i.test(i.category ?? '') ? 'ai' : 'campaigns';
+}
 type Titled = { title: string; media_kind: 'video' | 'image' | null };
 /** Las fotos se titulan «Colección — toma». Sin guion largo, la foto queda suelta. */
 export const collectionOf = (i: Titled): string => (i.media_kind === 'image' && i.title.includes(' — ') ? i.title.split(' — ')[0].trim() : '');

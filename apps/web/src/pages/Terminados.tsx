@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { getClip } from '../lib/clipcache';
 import { fmtDur, fmtSize } from '../lib/clipmeta';
 import { FINAL_COLS, finalsWithEdit, type Final } from '../lib/edits';
+import { VIDEO_CATS } from '../lib/portfolio';
 import { norm } from '../lib/search';
 import { useToast } from '../lib/toast';
 import './terminados.css';
@@ -22,13 +23,17 @@ export function Terminados() {
   const [old, setOld] = useState(false);
   const [play, setPlay] = useState<{ id: string; url: string; blob: Blob } | null>(null);
   const [busy, setBusy] = useState('');
+  const [inPf, setInPf] = useState<Set<string>>(new Set());
+  const [cat, setCat] = useState('Estilo de vida');
   const url = useRef('');
 
   const load = useCallback(async () => {
-    const [r, e] = await Promise.all([
+    const [r, e, p] = await Promise.all([
       supabase.from('media_assets').select(FINAL_COLS).eq('is_final', true).order('created_at', { ascending: false }),
-      finalsWithEdit()
+      finalsWithEdit(),
+      supabase.from('portfolio_items').select('media_path').like('media_path', '%/final-%')
     ]);
+    setInPf(new Set((p.data ?? []).map((x) => (x.media_path as string).match(/final-([\w-]+)\.mp4$/)?.[1] ?? '')));
     if (r.error) return setError('No se pudieron cargar tus videos. Toca «Actualizar» arriba.');
     setRows((r.data ?? []) as Final[]);
     setEdits(e);
@@ -52,6 +57,33 @@ export function Terminados() {
       URL.revokeObjectURL(url.current);
       url.current = URL.createObjectURL(blob);
       setPlay({ id: f.id, url: url.current, blob });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy('');
+  }
+
+  /** Copia el video a tu portafolio público, en la sección que le toca por su categoría. */
+  async function toPortfolio(f: Final) {
+    if (!f.drive_file_id || busy) return;
+    if (!window.confirm(`¿Mostrar «${nameOf(f)}» en tu portafolio público? Cualquiera podrá verlo.`)) return;
+    setBusy(f.id);
+    setError('');
+    try {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error('Sesión vencida. Entra de nuevo.');
+      const blob = await getClip(f.drive_file_id);
+      const path = `${u.user.id}/portfolio/final-${f.id}.mp4`;
+      const up = await supabase.storage.from('portfolio').upload(path, blob, { contentType: 'video/mp4', upsert: true });
+      if (up.error) throw new Error(/size|large|413/i.test(up.error.message) ? 'El video pesa demasiado para el portafolio (máximo 50 MB).' : 'No se pudo subir. Revisa tu señal y prueba otra vez.');
+      const last = await supabase.from('portfolio_items').select('sort_order').order('sort_order', { ascending: false }).limit(1);
+      const ins = await supabase.from('portfolio_items').insert({ title: nameOf(f), category: cat, media_path: path, media_kind: 'video', sort_order: ((last.data?.[0]?.sort_order as number | undefined) ?? 0) + 1, is_published: true });
+      if (ins.error) {
+        await supabase.storage.from('portfolio').remove([path]);
+        throw new Error('No se pudo agregar al portafolio. Prueba otra vez.');
+      }
+      setInPf((s) => new Set(s).add(f.id));
+      toast('Ya está en tu portafolio');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -131,6 +163,18 @@ export function Terminados() {
               <Link className="btn pink small" to={`/centro/montaje?v=${f.id}`}>Arreglar en Montaje</Link>
               {!edits.has(f.id) && <p className="muted tv-note">Se hizo antes de que se guardaran las ediciones: se abre ya unido.</p>}
               {play?.id === f.id && <button type="button" className="btn dark small" onClick={() => void toPhone(f)}>Guardar en el teléfono</button>}
+              {inPf.has(f.id) ? (
+                <p className="muted tv-note">✓ En tu portafolio. <Link to="/centro/portafolio">Editar</Link></p>
+              ) : f.drive_file_id && !f.archived_at && (
+                <details>
+                  <summary>Poner en mi portafolio</summary>
+                  <div className="form">
+                    <label>Categoría<select value={cat} onChange={(e) => setCat(e.target.value)}>{VIDEO_CATS.map((n) => <option key={n}>{n}</option>)}</select></label>
+                    <p className="muted tv-note">Sale en «{cat === 'Tech y apps' ? 'Tech UGC' : 'UGC Content'}».</p>
+                    <button type="button" className={`btn dark small${busy === f.id ? ' busy' : ''}`} disabled={!!busy} onClick={() => void toPortfolio(f)}>{busy === f.id ? 'Subiendo…' : 'Publicar en mi portafolio'}</button>
+                  </div>
+                </details>
+              )}
               <details>
                 <summary>Más</summary>
                 <div className="actions">

@@ -2,7 +2,7 @@ import { InquiryForm } from '../components/InquiryForm';
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { AI_TAG, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
+import { AI_TAG, areaOf, shotOf, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
 import { textsFor, type Lang } from '../lib/portfolioText';
 import { onColor, type Block } from '../lib/site';
 import { setIcon } from '../lib/favicon';
@@ -32,7 +32,7 @@ type Item = {
 
 /** Portada de un video del sitio: mismo nombre en .webp. Los subidos a Storage usan su primer cuadro. */
 const coverOf = (i: Item) => (i.media_path?.startsWith('site/') ? mediaUrl(i.media_path.replace(/\.mp4$/, '.webp')) : '');
-const CAT_EN: Record<string, string> = { 'Skincare y belleza': 'Skincare & beauty', 'Tech y apps': 'Tech & apps', 'Estilo de vida': 'Lifestyle', Temporada: 'Seasonal' };
+const CAT_EN: Record<string, string> = { 'Skincare y belleza': 'Skincare & beauty', 'Tech y apps': 'Tech & apps', 'Estilo de vida': 'Lifestyle', Temporada: 'Seasonal', Perfumes: 'Fragrance', 'Serie animada en producción': 'Animated series in production' };
 function startLang(q: string | null): Lang {
   if (q === 'en' || q === 'es') return q;
   try {
@@ -149,10 +149,10 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   useEffect(() => {
     if (settings?.display_name) document.title = `${settings.display_name}${c.headline ? ' · ' + c.headline : ''}`;
   }, [settings, c]);
-  const cats = useMemo(() => ['Todo', ...Array.from(new Set(items.filter((i) => i.media_kind !== 'video').map((i) => i.category).filter((x): x is string => !!x)))], [items]);
-  const hasImage = items.some((i) => i.media_kind === 'image');
+  const cats = useMemo(() => ['Todo', ...Array.from(new Set(items.filter((i) => areaOf(i) === 'campaigns').map((i) => i.category).filter((x): x is string => !!x)))], [items]);
+  const hasImage = items.some((i) => i.media_kind === 'image' && areaOf(i) === 'campaigns');
   // «La edición creativa»: la primera foto de cada categoría, hasta 3. Tocarla filtra el trabajo.
-  const picks = cats.slice(1).map((k) => items.find((i) => i.category === k && i.media_kind === 'image' && i.media_path)).filter((i): i is Item => !!i).slice(0, 3);
+  const picks = cats.slice(1).map((k) => items.find((i) => i.category === k && areaOf(i) === 'campaigns' && i.media_path)).filter((i): i is Item => !!i).slice(0, 3);
   const catName = (k: string) => (lang === 'en' ? CAT_EN[k] ?? c.specialties[base.specialties.indexOf(k)] ?? k : k);
   /** Título en el idioma elegido; en fotos de colección solo se traduce la toma. */
   const titleFor = (i: Item) => {
@@ -160,15 +160,18 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     const col = collectionOf(i);
     return col ? `${col} — ${i.title_en}` : i.title_en;
   };
-  const shown = items.filter((i) => i.media_kind !== 'video' && (cat === 'Todo' || i.category === cat));
+  const shown = items.filter((i) => areaOf(i) === 'campaigns' && (cat === 'Todo' || i.category === cat));
   // Una foto titulada «Colección — toma» se agrupa con las demás de su colección.
   const colName = (i: Item) => (i.media_path ? collectionOf(i) : '');
-  const groups = Array.from(new Set(shown.map(colName).filter(Boolean))).map((n) => ({ name: n, items: shown.filter((i) => colName(i) === n) }));
-  // Sin filtro se ve una colección por categoría (hasta 4); el resto abre con «Ver más».
-  const lead = groups.filter((g, i) => groups.findIndex((x) => x.items[0].category === g.items[0].category) === i).slice(0, 4);
+  const byCol = (xs: Item[]) => Array.from(new Set(xs.map(colName).filter(Boolean))).map((n) => ({ name: n, items: xs.filter((i) => colName(i) === n) }));
+  const groups = byCol(shown);
+  // Sin filtro se ve una colección por categoría (hasta 3); el resto abre con «Ver más».
+  const lead = groups.filter((g, i) => groups.findIndex((x) => x.items[0].category === g.items[0].category) === i).slice(0, 3);
   const canFold = cat === 'Todo' && groups.length > lead.length;
   const shownGroups = canFold && !more ? lead : canFold ? [...lead, ...groups.filter((g) => !lead.includes(g))] : groups;
-  const vids = items.filter((i) => i.media_kind === 'video' && i.media_path);
+  const vidsOf = (a: 'ugc' | 'tech' | 'ai') => items.filter((i) => i.media_kind === 'video' && i.media_path && areaOf(i) === a);
+  const [ugcVids, techVids, aiVids] = [vidsOf('ugc'), vidsOf('tech'), vidsOf('ai')];
+  const aiPhotos = items.filter((i) => i.media_kind === 'image' && i.media_path && areaOf(i) === 'ai');
   const singles = shown.filter((i) => !colName(i));
   const ig = handle(settings?.socials?.instagram);
   const tt = handle(settings?.socials?.tiktok);
@@ -199,6 +202,74 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       </div>
     );
   }
+
+  /** Fila de videos en marco de teléfono. */
+  const phones = (list: Item[]) => (
+    <Reveal>
+      <div className="pfx-row pfx-phones" tabIndex={0} role="group" aria-label={t.videos}>
+        {list.map((it) => {
+          const src = mediaUrl(it.media_path as string);
+          const cover = coverOf(it);
+          return (
+            <button key={it.id} className="pfx-phone" onClick={() => setClip(it)} aria-label={`${t.play} ${titleFor(it)}`}>
+              <span className="pfx-screen">
+                {cover ? <img src={cover} alt="" loading="lazy" /> : <video src={`${src}#t=0.1`} muted playsInline preload="metadata" />}
+                <span className="pfx-play" aria-hidden="true" />
+              </span>
+              <b>{titleFor(it)}</b>
+              {it.description && <small>{it.description === AI_TAG ? t.ai : it.description}</small>}
+            </button>
+          );
+        })}
+      </div>
+    </Reveal>
+  );
+  /** Portadas de los capítulos de una serie que aún no salen: número, nombre y «Próximamente». */
+  const series = (g: { name: string; items: Item[] }) => (
+    <Reveal key={g.name} className="pfx-col">
+      <div className="pfx-col-h">
+        <h3>{g.name}</h3>
+        <p>{[catName(g.items[0].category ?? ''), g.items.every((i) => i.description === AI_TAG) ? t.ai : ''].filter(Boolean).join(' · ')}</p>
+      </div>
+      <ol className="pfx-eps" tabIndex={0} aria-label={g.name}>
+        {g.items.map((it, i) => (
+          <li key={it.id}>
+            <img src={mediaUrl(it.media_path as string)} alt="" width={900} height={1600} loading="lazy" />
+            <em>{t.epSoon}</em>
+            <div><small>{t.ep} {i + 1}</small><b>{(lang === 'en' && it.title_en?.trim()) || shotOf(it)}</b></div>
+          </li>
+        ))}
+      </ol>
+    </Reveal>
+  );
+  /** Fila de fotos de una colección. */
+  const colRow = (g: { name: string; items: Item[] }) => (
+    <Reveal key={g.name} className="pfx-col">
+      <div className="pfx-col-h">
+        <h3>{g.name}</h3>
+        <p>{[catName(g.items[0].category ?? ''), g.items.every((i) => i.description === AI_TAG) ? t.ai : ''].filter(Boolean).join(' · ')}</p>
+      </div>
+      <div className="pfx-row" tabIndex={0} role="group" aria-label={g.name}>
+        {g.items.map((it) => (
+          <button key={it.id} className="pfx-shot" onClick={() => setBox(mediaUrl(it.media_path as string))} aria-label={`${t.enlarge} ${titleFor(it)}`}>
+            <img src={mediaUrl(it.media_path as string)} alt={titleFor(it)} loading="lazy" />
+          </button>
+        ))}
+      </div>
+    </Reveal>
+  );
+  // Índice: solo las áreas con contenido, en el orden de la página.
+  const cover = (i?: Item) => (!i?.media_path ? '' : i.media_kind === 'image' ? mediaUrl(i.media_path) : coverOf(i));
+  const areaInfo: Partial<Record<Block, { href: string; name: string; text: string; img: string } | false>> = {
+    work: ugcVids.length > 0 && { href: '#ugc', name: `${t.libH1} ${t.libH2}`, text: t.libK, img: cover(ugcVids[0]) },
+    tech: techVids.length > 0 && { href: '#tech', name: `${t.techH1} ${t.techH2}`, text: t.techK, img: cover(techVids[0]) },
+    photos: hasImage && { href: '#fotos', name: `${t.photoH1} ${t.photoH2}`, text: t.photoK, img: cover(items.find((i) => i.media_kind === 'image' && areaOf(i) === 'campaigns')) },
+    web: projects.length > 0 && { href: '#web', name: `${t.webH1} ${t.webH2}`, text: t.webK, img: projects[0].cover ? mediaUrl(projects[0].cover) : '' },
+    ai: (aiVids.length > 0 || aiPhotos.length > 0) && { href: '#ia', name: `${t.aiH1} ${t.aiH2}`, text: t.aiK, img: cover(aiPhotos[0] ?? aiVids[0]) }
+  };
+  const order = c.site.order.filter((b) => !c.site.hide.includes(b));
+  const areas = order.flatMap((b) => areaInfo[b] || []);
+  const firstWork = order.find((b) => b === 'areas' || b in areaInfo);
 
   const blocks: Record<Block, ReactNode> = {
     picks: (
@@ -233,35 +304,52 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         </div>
       )
     ),
-    work: (
-      (vids.length > 0 || items.length === 0) && <section id="trabajo" className="pfx-sec">
-        <Head kicker={t.libK} sub={t.libS}>
-          {t.libH1} <i>{t.libH2}</i>
-        </Head>
-        {ready && items.length === 0 && (
-          <div className="pfx-empty">{preview ? 'Aquí irán tus muestras. Súbelas en Portafolio, sección Muestras.' : t.emptyPub}</div>
-        )}
-        {vids.length > 0 && (
+    areas: (
+      areas.length > 1 ? (
+        <section className="pfx-sec">
+          <Head kicker={t.areasK}>{t.areasH1} <i>{t.areasH2}</i></Head>
           <Reveal>
-            <div className="pfx-row pfx-phones" tabIndex={0} role="group" aria-label={t.videos}>
-              {vids.map((it) => {
-                const src = mediaUrl(it.media_path as string);
-                const cover = coverOf(it);
-                return (
-                  <button key={it.id} className="pfx-phone" onClick={() => setClip(it)} aria-label={`${t.play} ${titleFor(it)}`}>
-                    <span className="pfx-screen">
-                      {cover ? <img src={cover} alt="" loading="lazy" /> : <video src={`${src}#t=0.1`} muted playsInline preload="metadata" />}
-                      <span className="pfx-play" aria-hidden="true" />
-                    </span>
-                    <b>{titleFor(it)}</b>
-                    {it.description && <small>{it.description === AI_TAG ? t.ai : it.description}</small>}
-                  </button>
-                );
-              })}
-            </div>
+            <ul className="pfx-areas">
+              {areas.map((a) => (
+                <li key={a.href}>
+                  <a href={a.href}>
+                    {a.img && <img src={a.img} alt="" width={120} height={150} loading="lazy" />}
+                    <span><b>{a.name}</b><small>{a.text}</small></span>
+                    <i aria-hidden="true">↓</i>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </Reveal>
-        )}
-      </section>
+        </section>
+      ) : ready && areas.length === 0 && (
+        <section className="pfx-sec"><div className="pfx-empty">{preview ? 'Aquí irán tus muestras. Súbelas en Portafolio, sección Fotos.' : t.emptyPub}</div></section>
+      )
+    ),
+    work: (
+      (ugcVids.length > 0 || preview) && (
+        <section id="ugc" className="pfx-sec">
+          <Head kicker={t.libK} sub={t.libS}>{t.libH1} <i>{t.libH2}</i></Head>
+          {ugcVids.length > 0 ? phones(ugcVids) : <div className="pfx-empty">Vacía: el público no la ve. Agrega un video desde Videos terminados.</div>}
+        </section>
+      )
+    ),
+    tech: (
+      (techVids.length > 0 || preview) && (
+        <section id="tech" className="pfx-sec">
+          <Head kicker={t.techK} sub={t.techS}>{t.techH1} <i>{t.techH2}</i></Head>
+          {techVids.length > 0 ? phones(techVids) : <div className="pfx-empty">Vacía: el público no la ve. Agrega un video con la categoría «Tech y apps».</div>}
+        </section>
+      )
+    ),
+    ai: (
+      (aiVids.length > 0 || aiPhotos.length > 0) && (
+        <section id="ia" className="pfx-sec">
+          <Head kicker={t.aiK} sub={t.aiS}>{t.aiH1} <i>{t.aiH2}</i></Head>
+          {byCol(aiPhotos).map((g) => series(g))}
+          {aiVids.length > 0 && phones(aiVids)}
+        </section>
+      )
     ),
     web: (
       projects.length > 0 && (
@@ -320,21 +408,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
           ))}
         </div>
         )}
-        {shownGroups.map((g) => (
-          <Reveal key={g.name} className="pfx-col">
-            <div className="pfx-col-h">
-              <h3>{g.name}</h3>
-              <p>{[catName(g.items[0].category ?? ''), g.items.every((i) => i.description === AI_TAG) ? t.ai : ''].filter(Boolean).join(' · ')}</p>
-            </div>
-            <div className="pfx-row" tabIndex={0} role="group" aria-label={g.name}>
-              {g.items.map((it) => (
-                <button key={it.id} className="pfx-shot" onClick={() => setBox(mediaUrl(it.media_path as string))} aria-label={`${t.enlarge} ${titleFor(it)}`}>
-                  <img src={mediaUrl(it.media_path as string)} alt={titleFor(it)} loading="lazy" />
-                </button>
-              ))}
-            </div>
-          </Reveal>
-        ))}
+        {shownGroups.map((g) => colRow(g))}
         {canFold && (
           <div className="pfx-more">
             <button type="button" className="pfx-pill ghost" aria-expanded={more} onClick={() => { if (more) document.getElementById('fotos')?.scrollIntoView(); setMore(!more); }}>{more ? t.seeLess : t.seeMore}</button>
@@ -469,7 +543,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
           <span><b>Dailin</b><small>Creates UGC</small></span>
         </a>
         <nav aria-label="Principal">
-          {shows('work') && <a href="#trabajo">{t.work}</a>}
+          {firstWork && <a href="#trabajo">{t.work}</a>}
           {shows('services') && (c.services.length > 0 || c.packages.length > 0) && <a href="#servicios">{t.services}</a>}
           {shows('process') && (c.process.length > 0 || c.faq.length > 0) && <a href="#proceso">{t.process}</a>}
           {shows('about') && c.bio && <a href="#sobre-mi">{t.about}</a>}
@@ -486,7 +560,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
       <PfHero cfg={c.hero} lang={lang} kicker={c.kicker || t.kickerDefault} first={first || 'Dailin'} second={rest.length > 0 ? rest.join(' ') : 'Creates'} headline={c.headline} aiNote={t.heroAi} portrait={portrait} alt={`${t.portrait} ${first || 'Dailin'}`} specs={t.specs} email={email} mail={mail(t.talk)} ig={ig} tt={tt} />
 
-      {c.site.order.filter((b) => !c.site.hide.includes(b)).map((b) => <Fragment key={b}>{blocks[b]}</Fragment>)}
+      {order.map((b) => <Fragment key={b}>{b === firstWork && <div id="trabajo" />}{blocks[b]}</Fragment>)}
 
       <footer className="pfx-foot">
         <span>Dailin <i>Creates</i> UGC</span>
