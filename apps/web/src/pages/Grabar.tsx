@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { recorded as announce } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { findSlots } from '../lib/slots';
 import { ScriptBody } from './Scripts';
@@ -47,6 +48,7 @@ export function Grabar() {
     const { error } = await supabase.from('studio_pieces').update({ status: recorded ? 'edit' : 'shoot' }).eq('id', p.id);
     if (error) return setMsg(error.message);
     setMsg('');
+    if (recorded) announce();
     setDone((d) => (recorded ? [...d, p.id] : d.filter((x) => x !== p.id)));
   }
 
@@ -91,6 +93,7 @@ export function Grabar() {
           )}
           {sc && <Link className="btn pink small" to={`/centro/teleprompter?s=${sc.id}&rec=1`}>Grabar con teleprompter</Link>}
           {sc && <Link className="btn ghost small" to={`/centro/teleprompter?s=${sc.id}`}>Solo leer</Link>}
+          {isDone && <Link className="btn dark small" to={`/centro/reutilizar?p=${p.id}`}>Ver su paquete</Link>}
           <Link className="btn ghost small" to={sc ? `/centro/guiones?g=${sc.id}` : '/centro/guiones'}>Editar guion</Link>
         </div>
       </div>
@@ -108,7 +111,7 @@ export function Grabar() {
       {doneList.length > 0 && (
         <>
           <h2>Ya grabadas ({doneList.length})</h2>
-          <p className="muted">Pasaron a Edición. Si alguna aún no la grabaste, toca «Deshacer» y vuelve a la lista de arriba.</p>
+          <p className="muted">Pasaron a Edición y su paquete (portada, post, carrusel e historias) se crea solo. Si alguna aún no la grabaste, toca «Deshacer» y vuelve a la lista de arriba.</p>
           {doneList.map((p, i) => row(p, i, true))}
         </>
       )}

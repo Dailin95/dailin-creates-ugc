@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { recorded } from './paquete';
 import { supabase } from './supabase';
 import { saveClipToDrive } from './ingest';
 
@@ -36,6 +37,7 @@ async function run() {
         // La pieza pasa a Edición solo cuando su video ya está a salvo.
         const { error } = await supabase.from('studio_pieces').update({ status: 'edit' }).eq('id', c.pieceId).in('status', ['script', 'shoot']);
         if (error) patch(c.id, { error: 'El video se guardó, pero no pude pasar la pieza a Edición. Márcala en Grabar.' });
+        else recorded();
         if (c.ideaId) await supabase.from('content_ideas').update({ status: 'filmed' }).eq('id', c.ideaId).eq('status', 'scripted');
       } catch (e) {
         patch(c.id, { state: 'error', error: (e as Error).message });

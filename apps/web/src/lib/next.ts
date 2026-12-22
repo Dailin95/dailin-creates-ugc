@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { listPacks } from './paquete';
 import { isDue, loadContacts } from './followup';
 import { isReady, loadTakes, localDay, pickFor, type Take } from './record';
 
@@ -85,6 +86,11 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
     const pick = pickFor(same, 60);
     if (pick.length > 1)
       out.push({ key: 'session', score: 78, minutes: Math.min(60, pick.reduce((a, t) => a + t.minutes, 0)), verb: 'Graba', title: `${pick.length} videos seguidos`, why: `Misma ropa y mismo lugar. Tienes ${ready.length} guiones listos.`, cta: 'Preparar la sesión', to: '/centro/sesion?t=60' });
+  }
+  // Paquetes nuevos: si la lista no carga, lo demás de Inicio sigue igual.
+  for (const x of (await Promise.race([listPacks().catch(() => []), new Promise<never[]>((r) => setTimeout(() => r([]), 5000))])).filter((r) => r.status !== 'published')) {
+    if (x.fresh) out.push({ key: `pack-${x.id}`, score: 83, minutes: 10, verb: 'Revisa', title: `El paquete de ${x.title}`, why: 'Portada, post, carrusel, historias y captions ya están hechos.', cta: 'Ver el paquete', to: `/centro/reutilizar?p=${x.id}` });
+    else if (x.state === 'guion') out.push({ key: `said-${x.id}`, score: 76, minutes: 10, verb: 'Escribe lo que dices en', title: x.title, why: 'Con eso se crean solas sus 6 piezas.', cta: 'Escribirlo', to: `/centro/reutilizar?p=${x.id}` });
   }
   const pkgs = pk.data ?? [];
   if (pkgs.length) out.push({ key: `team-${pkgs.length}`, score: 60, minutes: 10, verb: 'Aprueba', title: plural(pkgs.length, 'trabajo de tu equipo', 'trabajos de tu equipo'), why: 'No avanzan hasta que los apruebes.', cta: 'Revisar', to: '/centro/equipo' });

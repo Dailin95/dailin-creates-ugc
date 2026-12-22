@@ -16,15 +16,27 @@ async function me(): Promise<string> {
   return uidP;
 }
 export async function upCloud(path: string, blob: Blob): Promise<void> {
-  const { error } = await supabase.storage.from(BUCKET).upload(`${await me()}/${path}`, blob, { upsert: true, contentType: blob.type || 'application/octet-stream', cacheControl: '31536000' });
+  const { error } = await supabase.storage.from(BUCKET).upload(`${await me()}/${path}`, blob, { upsert: true, contentType: blob.type || 'application/octet-stream', cacheControl: path.endsWith('.json') ? '0' : '31536000' });
   if (error) throw new Error(error.message);
 }
 export async function downCloud(path: string): Promise<Blob | null> {
-  const { data, error } = await supabase.storage.from(BUCKET).download(`${await me()}/${path}`);
+  // Los .json cambian: se piden siempre nuevos.
+  const { data, error } = await supabase.storage.from(BUCKET).download(`${await me()}/${path}`, path.endsWith('.json') ? { cacheNonce: String(Date.now()) } : undefined);
   return error ? null : data;
 }
 export async function dropCloud(path: string): Promise<void> {
   const { error } = await supabase.storage.from(BUCKET).remove([`${await me()}/${path}`]);
+  if (error) throw new Error(error.message);
+}
+
+export async function listCloud(dir: string): Promise<{ name: string; stamp: string }[]> {
+  const { data, error } = await supabase.storage.from(BUCKET).list(`${await me()}/${dir}`, { limit: 1000 });
+  if (error) throw new Error(error.message);
+  return (data ?? []).filter((x) => x.id).map((x) => ({ name: x.name, stamp: x.updated_at ?? '' }));
+}
+export async function moveCloud(from: string, to: string): Promise<void> {
+  const id = await me();
+  const { error } = await supabase.storage.from(BUCKET).move(`${id}/${from}`, `${id}/${to}`);
   if (error) throw new Error(error.message);
 }
 

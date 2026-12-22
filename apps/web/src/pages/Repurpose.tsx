@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, loadDocAll, renderSlideOf, type DesignMode, type Doc, type ImgCache } from '../lib/design';
-import { buildAll, grabFrames, type Pieces, type Source } from '../lib/repurpose';
+import { grabFrames, type Pieces, type Source } from '../lib/repurpose';
 import { getFile } from '../lib/mediastore';
-import { knownStickers, listStickers } from '../lib/cloudfiles';
-import { autoCarousel, dressUp, fromManera, maneraOf, syncManera } from '../lib/manera';
+import { listStickers } from '../lib/cloudfiles';
+import { autoCarousel, maneraOf, syncManera } from '../lib/manera';
+import { buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
 
 type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
 type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
@@ -47,24 +48,57 @@ function Thumb({ doc, i, cache, w = 120 }: { doc: Doc; i: number; cache: ImgCach
   return <canvas ref={ref} style={{ width: w, borderRadius: 10, boxShadow: '0 2px 10px rgba(0,0,0,.12)', background: '#fff', flex: '0 0 auto' }} />;
 }
 
-/** Las 6 piezas con tu manera de editar: el carrusel siempre; la portada, si tu molde es del mismo tamaño. */
-function buildMine(src: Source, b: ReturnType<typeof loadBrand>, frames: string[]): Pieces {
-  const p = buildAll(src, b, frames);
-  const list = knownStickers();
-  const script = p.carousel.slides.map((s) => s.script ?? '').join('\n\n');
-  const cover = maneraOf('cover')?.doc;
-  return {
-    ...p,
-    carousel: maneraOf('carousel') ? (autoCarousel(script, b, frames, list) ?? p.carousel) : dressUp(p.carousel, list),
-    reel: cover?.size === '916' ? fromManera(cover, [p.reel.slides[0].script ?? src.hook], frames, list) : dressUp(p.reel, list)
-  };
-}
-
 export function Repurpose() {
   const toast = useToast();
   const nav = useNavigate();
   const cache = useMemo(() => makeImgCache(), []);
-  const init = useMemo(loadSaved, []);
+  const [params, setParams] = useSearchParams();
+  const packId = params.get('p') ?? '';
+  const init = useMemo(() => (packId ? { src: { title: '', hook: '', body: '', cta: '' }, frames: [], pieces: null } : loadSaved()), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [rows, setRows] = useState<PackRow[] | null>(null);
+  const [rowErr, setRowErr] = useState('');
+  const [said, setSaid] = useState<Record<string, string>>({});
+  // `mine`: el paquete que está cargado en pantalla. `calm`: lo que se acaba de leer no se vuelve a guardar.
+  const [mine, setMine] = useState('');
+  const calm = useRef<Pieces | null>(null);
+  const loadRows = useCallback(() => listPacks().then((x) => { setRows(x); setRowErr(''); }).catch(() => setRowErr('No pude ver tus paquetes. Revisa tu conexión.')), []);
+  useEffect(() => {
+    const go = () => void loadRows();
+    go();
+    window.addEventListener('dc:paquetes', go);
+    return () => window.removeEventListener('dc:paquetes', go);
+  }, [loadRows]);
+  const row = rows?.find((x) => x.id === packId);
+  // Abre el paquete: sus textos, fotos y piezas llenan esta misma pantalla.
+  useEffect(() => {
+    let on = true;
+    if (!packId) {
+      if (mine) {
+        const old = loadSaved();
+        setMine('');
+        setSrc(old.src);
+        setFrames(old.frames);
+        setPieces(old.pieces);
+      }
+      return undefined;
+    }
+    // Si las fotos del video llegan mientras lo miras, se vuelve a leer.
+    if ((mine === packId && !(row?.photos && !frames.length)) || row?.state !== 'listo') return undefined;
+    void readPack(packId).then((p) => {
+      if (!on || !p) return;
+      calm.current = p.pieces;
+      setSrc(p.src);
+      setFrames(p.frames);
+      setPieces(p.pieces);
+      setMine(p.id);
+      if (!p.opened) void changePack(p.id, (x) => ({ ...x, opened: true })).catch(() => undefined);
+    });
+    return () => {
+      on = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [packId, row?.state, row?.photos]);
+  const inPack = Boolean(packId && mine === packId);
   const [src, setSrc] = useState<Source>(init.src);
   const [frames, setFrames] = useState<string[]>(init.frames);
   const [frameUrls, setFrameUrls] = useState<string[]>([]);
@@ -122,12 +156,22 @@ export function Repurpose() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (packId || mine) {
+      // Un caption cambiado o piezas creadas otra vez se guardan en su paquete.
+      if (!inPack || !pieces || calm.current === pieces) return undefined;
+      const t = setTimeout(() => {
+        calm.current = pieces;
+        void changePack(packId, (x) => ({ ...x, src, frames, pieces, touched: true })).catch(() => toast('No pude guardar los cambios. Revisa tu conexión.', 'error'));
+      }, 900);
+      return () => clearTimeout(t);
+    }
     try {
       localStorage.setItem(KEY, JSON.stringify({ src, frames, pieces }));
     } catch {
       /* ignorar */
     }
-  }, [src, frames, pieces]);
+    return undefined;
+  }, [src, frames, pieces, packId, mine, inPack]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // miniaturas de los cuadros del video
   useEffect(() => {
@@ -147,7 +191,7 @@ export function Repurpose() {
   function pick(id: string) {
     const s = scripts.find((x) => x.id === id);
     if (!s) return;
-    setSrc({ title: s.title, hook: s.hook ?? '', body: s.body, cta: s.cta ?? '' });
+    setSrc(sourceOf(s.title, s.hook, s.body, s.cta));
     setPieces(null);
   }
 
@@ -167,7 +211,10 @@ export function Repurpose() {
 
   function create() {
     if (!src.body.trim() && !src.hook.trim()) return toast('Elige un guion o pega lo que dices en el video.');
-    setPieces(buildMine(src, brand, frames));
+    const c = readCta(src.cta);
+    const clean = c.caption ? { ...src, cta: c.cta, caption: c.caption } : src;
+    setSrc(clean);
+    setPieces(buildMine(clean, brand, frames));
     toast('Tus 6 piezas están listas abajo.');
   }
 
@@ -181,8 +228,8 @@ export function Repurpose() {
     }
     setBusy('');
   }
-  function edit(mode: DesignMode, d: Doc) {
-    queueOpen(mode, d);
+  function edit(mode: DesignMode, d: Doc, part: Part) {
+    queueOpen(mode, inPack ? { ...d, from: { pack: packId, part } } : d);
     nav('/centro/portadas');
   }
   async function copy(t: string) {
@@ -205,6 +252,35 @@ export function Repurpose() {
         <button className="btn ghost small" onClick={() => void copy(pieces.captions[k])}>Copiar caption</button>
       </>
     );
+  async function finish() {
+    if (!window.confirm('¿Quitar este paquete de la lista? Guarda antes las imágenes que quieras conservar.')) return;
+    setBusy('Guardando…');
+    try {
+      await finishPack(packId);
+      setParams({});
+      toast('Listo. Lo quité de tus paquetes.');
+    } catch {
+      toast('No pude quitarlo. Revisa tu conexión.', 'error');
+    }
+    setBusy('');
+  }
+  /** Lo que falta para poder crear el paquete, ahí mismo. */
+  const need = (x: PackRow) =>
+    x.state === 'espacios' ? (
+      <Link className="btn dark small" to={x.scriptId ? `/centro/guiones?g=${x.scriptId}` : '/centro/guiones'}>Llenar {x.slots.slice(0, 2).join(', ')}</Link>
+    ) : x.state === 'guion' ? (
+      <form onSubmit={(e) => {
+        e.preventDefault();
+        const t = (said[x.id] ?? '').trim();
+        if (t.length < 40) return void toast('Escribe un poco más: dos o tres frases de lo que dices.');
+        setBusy('Guardando…');
+        void writeSaid(x.title, x.scriptId, t).then(loadRows).then(() => makePacks()).catch(() => toast('No se pudo guardar. Revisa tu conexión.', 'error')).finally(() => setBusy(''));
+        return undefined;
+      }}>
+        <textarea rows={4} aria-label={`Lo que dices en ${x.title}`} placeholder="Escribe o dicta lo que dices en el video. Con eso se crea todo." value={said[x.id] ?? ''} onChange={(e) => setSaid({ ...said, [x.id]: e.target.value })} />
+        <button className="btn pink small" disabled={!!busy}>Crear su paquete</button>
+      </form>
+    ) : null;
   const strip = (d: Doc, w = 120) => (
     <div style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '4px 2px 10px', WebkitOverflowScrolling: 'touch' }}>
       {d.slides.map((s, i) => (
@@ -213,44 +289,8 @@ export function Repurpose() {
     </div>
   );
 
-  return (
-    <div>
-      <h1 className="h1">1 video → 6 piezas</h1>
-      <p className="lead">De un solo video salen la portada del reel, un post, un carrusel con guion y 3 historias, todo con tu estilo. El texto sale de tu guion; revísalo antes de publicar.</p>
-
-      {drafts.length > 0 && (
-        <div className="card" style={{ padding: 14 }}>
-          <h2>Carruseles de la semana ({drafts.length})</h2>
-          <p className="muted" style={{ marginTop: 0 }}>Los prepara el agente cada domingo con lo que ya grabaste y una investigación del tema. {maneraOf('carousel') ? 'Salen a tu manera, con tus stickers.' : 'Salen con tu estilo y tus stickers.'} Ábrelos para ajustar.</p>
-          {drafts.map((d, i) => {
-            const doc = draftDocs[i];
-            if (!doc) return null;
-            return (
-              <div key={d.id} style={{ borderTop: i ? '1px solid var(--line)' : 'none', paddingTop: i ? 12 : 0, marginTop: i ? 12 : 0 }}>
-                <b>{d.title}</b>
-                {d.topic && <p className="muted" style={{ marginTop: 2 }}>{d.topic}</p>}
-                {strip(doc, 96)}
-                <div className="actions" style={{ flexWrap: 'wrap' }}>
-                  <button className="btn pink small" onClick={() => openDraft(d, doc)}>Abrir y ajustar</button>
-                  <button className="btn dark small" disabled={!!busy} onClick={() => void save(doc, 'carrusel')}>Guardar las {doc.slides.length}</button>
-                  {d.caption && <button className="btn ghost small" onClick={() => void copy(d.caption ?? '')}>Copiar caption</button>}
-                  <button className="btn ghost small" onClick={() => void closeDraft(d, 'done')}>Hecho</button>
-                  <button className="btn ghost small" onClick={() => void closeDraft(d, 'discarded')}>Descartar</button>
-                </div>
-                {d.sources && (
-                  <details>
-                    <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>Fuentes de la investigación</summary>
-                    <p className="muted" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{d.sources}</p>
-                  </details>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="card" style={{ padding: 14 }}>
-        <h2>1. El video</h2>
+  const form = (
+    <>
         {scripts.length > 0 && (
           <label>
             Usar un guion que ya tengo
@@ -305,16 +345,88 @@ export function Repurpose() {
           <button className="btn pink" onClick={create}>{pieces ? 'Volver a crear las 6 piezas' : 'Crear las 6 piezas'}</button>
           <Link className="btn ghost small" to="/centro/portadas">Ajustar mi estilo</Link>
         </div>
-      </div>
+      </>
+  );
 
-      {pieces && (
+  return (
+    <div>
+      <h1 className="h1">1 video → 6 piezas</h1>
+      <p className="lead">De cada video que grabas salen la portada del reel, un post, un carrusel y 3 historias con tu estilo. El texto sale de tu guion; revísalo antes de publicar.</p>
+
+      {packId ? (
+        <div className="card" style={{ padding: 14 }}>
+          <button type="button" className="chip-btn" onClick={() => setParams({})}>‹ Todos los paquetes</button>
+          <h2 style={{ marginTop: 12 }}>{row?.title ?? src.title ?? ''}</h2>
+          {rowErr && <p role="alert">{rowErr}</p>}
+          {rows && !row && <p className="muted">Este paquete ya no está en la lista: el video no está marcado como grabado o ya lo usaste.</p>}
+          {row?.state === 'creando' && <p className="muted" role="status">Creando sus 6 piezas… deja la app abierta un momento.</p>}
+          {row && need(row)}
+          {inPack && (
+            <>
+              <p className="muted">{row?.photos ? 'Con fotos de tu propio video.' : 'Sin fotos todavía: se ponen solas cuando tu video esté en Drive y Drive esté conectado, si no has cambiado nada.'} Lo que edites se guarda aquí.</p>
+              <div className="actions">
+                <button type="button" className="btn dark small" disabled={!!busy} onClick={() => void finish()}>Ya lo usé</button>
+              </div>
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="card" style={{ padding: 14 }}>
+          <h2>Paquetes de tus videos</h2>
+          <p className="muted" style={{ marginTop: 0 }}>Se crean solos cuando marcas «Ya lo grabé» o guardas el video.</p>
+          {rowErr && <p role="alert">{rowErr}</p>}
+          {!rows && !rowErr && <p className="muted">Buscando tus videos grabados…</p>}
+          {rows?.length === 0 && <p className="muted">Aún no hay videos grabados. Cuando grabes uno, su paquete aparece aquí.</p>}
+          {rows?.map((x) => (
+            <div className="pk-row" key={x.id}>
+              <div><b>{x.title}</b>{x.fresh && <span className="pk-new">Nuevo</span>}<small>{x.state === 'listo' ? `6 piezas listas${x.photos ? ' · con fotos de tu video' : ''}` : x.state === 'creando' ? 'Creándose…' : x.state === 'guion' ? 'Falta lo que dices en el video' : 'El guion tiene espacios sin llenar'}</small></div>
+              {x.state === 'listo' ? <button type="button" className="btn pink small" onClick={() => setParams({ p: x.id })}>Ver</button> : need(x)}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!packId && drafts.length > 0 && (
+        <div className="card" style={{ padding: 14 }}>
+          <h2>Carruseles de la semana ({drafts.length})</h2>
+          <p className="muted" style={{ marginTop: 0 }}>Los prepara el agente cada domingo con lo que ya grabaste y una investigación del tema. {maneraOf('carousel') ? 'Salen a tu manera, con tus stickers.' : 'Salen con tu estilo y tus stickers.'} Ábrelos para ajustar.</p>
+          {drafts.map((d, i) => {
+            const doc = draftDocs[i];
+            if (!doc) return null;
+            return (
+              <div key={d.id} style={{ borderTop: i ? '1px solid var(--line)' : 'none', paddingTop: i ? 12 : 0, marginTop: i ? 12 : 0 }}>
+                <b>{d.title}</b>
+                {d.topic && <p className="muted" style={{ marginTop: 2 }}>{d.topic}</p>}
+                {strip(doc, 96)}
+                <div className="actions" style={{ flexWrap: 'wrap' }}>
+                  <button className="btn pink small" onClick={() => openDraft(d, doc)}>Abrir y ajustar</button>
+                  <button className="btn dark small" disabled={!!busy} onClick={() => void save(doc, 'carrusel')}>Guardar las {doc.slides.length}</button>
+                  {d.caption && <button className="btn ghost small" onClick={() => void copy(d.caption ?? '')}>Copiar caption</button>}
+                  <button className="btn ghost small" onClick={() => void closeDraft(d, 'done')}>Hecho</button>
+                  <button className="btn ghost small" onClick={() => void closeDraft(d, 'discarded')}>Descartar</button>
+                </div>
+                {d.sources && (
+                  <details>
+                    <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>Fuentes de la investigación</summary>
+                    <p className="muted" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{d.sources}</p>
+                  </details>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {(!packId || inPack) && (inPack ? <details className="card" style={{ padding: 14 }}><summary><b>Cambiar textos, fotos o estilo</b></summary>{form}</details> : <div className="card" style={{ padding: 14 }}><h2>Hacer uno a mano</h2>{form}</div>)}
+
+      {pieces && (!packId || inPack) && (
         <>
           <div className="card" style={{ padding: 14 }}>
             <h2>1 · Reel: portada</h2>
             {strip(pieces.reel, 140)}
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.reel, 'reel-portada')}>Guardar portada</button>
-              <button className="btn dark small" onClick={() => edit('cover', pieces.reel)}>Editar</button>
+              <button className="btn dark small" onClick={() => edit('cover', pieces.reel, 'reel')}>Editar</button>
             </div>
             {capBox('reel')}
           </div>
@@ -324,7 +436,7 @@ export function Repurpose() {
             {strip(pieces.post, 150)}
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.post, 'post')}>Guardar post</button>
-              <button className="btn dark small" onClick={() => edit('cover', pieces.post)}>Editar</button>
+              <button className="btn dark small" onClick={() => edit('cover', pieces.post, 'post')}>Editar</button>
             </div>
             {capBox('post')}
           </div>
@@ -342,7 +454,7 @@ export function Repurpose() {
             </details>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.carousel, 'carrusel')}>Guardar las {pieces.carousel.slides.length}</button>
-              <button className="btn dark small" onClick={() => edit('carousel', pieces.carousel)}>Editar y cambiar guion</button>
+              <button className="btn dark small" onClick={() => edit('carousel', pieces.carousel, 'carousel')}>Editar y cambiar guion</button>
             </div>
             {capBox('carousel')}
           </div>
@@ -356,7 +468,7 @@ export function Repurpose() {
               </div>
               <div className="actions" style={{ flexWrap: 'wrap' }}>
                 <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.stories, `historia-${i + 1}`, i)}>Guardar historia</button>
-                <button className="btn dark small" onClick={() => edit('carousel', { ...pieces.stories, cur: i })}>Editar las 3</button>
+                <button className="btn dark small" onClick={() => edit('carousel', { ...pieces.stories, cur: i }, 'stories')}>Editar las 3</button>
               </div>
             </div>
           ))}

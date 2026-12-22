@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { loadSteps, type Done, type Step } from '../lib/next';
 import { localDay } from '../lib/record';
@@ -75,6 +76,7 @@ export function NowCard({ rev = 0, onChange }: { rev?: number; onChange?: () => 
     setBusy(true);
     if (await write(d, false)) {
       setLast(d);
+      if (d.table !== 'plan_items') recorded();
       if (d.table === 'studio_pieces' && d.to === 'ready') toast(await planPublish(d.id, d.title));
       await load();
       onChange?.();

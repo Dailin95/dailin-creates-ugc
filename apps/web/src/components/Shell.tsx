@@ -11,6 +11,7 @@ import { Palette } from './Palette';
 import { Icon } from './Icon';
 import { RefreshButton } from './RefreshButton';
 import { UpdateWatch } from './UpdateWatch';
+import { PackWatch } from './PackWatch';
 import '../motion.css';
 import '../wide.css';
 import '../sky.css';
@@ -166,6 +167,7 @@ export function Shell() {
       <div className="scroll-bar" ref={bar} aria-hidden="true" />
       <Palette />
       <UpdateWatch />
+      <PackWatch />
       <RefreshButton onRefresh={() => setRev((r) => r + 1)} />
       <div className="glow" aria-hidden="true">
         <i />
