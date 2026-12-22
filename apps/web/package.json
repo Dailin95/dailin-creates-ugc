@@ -13,10 +13,12 @@
     "@huggingface/transformers": "^4.3.2",
     "@mediabunny/aac-encoder": "^1.66.8",
     "@supabase/supabase-js": "^2.49.4",
+    "@tesseract.js-data/spa": "1.0.0",
     "mediabunny": "^1.66.8",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router-dom": "^7.5.0"
+    "react-router-dom": "^7.5.0",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.12",
