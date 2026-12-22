@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { MODULES } from '../lib/modules';
 import { applyLook, applyMotion, loadPrefs, pullPrefs } from '../lib/prefs';
 import { setIcon } from '../lib/favicon';
 import { usePlace } from '../lib/place';
 import { ToastProvider } from '../lib/toast';
 import { reveal } from '../lib/search';
+import { useBrain } from '../lib/brain';
 import { Palette } from './Palette';
 import { Icon } from './Icon';
 import { RefreshButton } from './RefreshButton';
@@ -81,6 +82,7 @@ export function Shell() {
   const { pathname, search, state, key } = useLocation();
   const navType = useNavigationType();
   const goBack = usePlace();
+  const brain = useBrain()?.pct ?? null;
   // La vista previa del portafolio ya trae su enlace para volver.
   const showBack = pathname !== '/centro' && !pathname.endsWith('/portafolio/vista');
   const side = useRef<HTMLElement>(null);
@@ -191,14 +193,16 @@ export function Shell() {
               <i>Creates</i>
             </span>
           </div>
+          <Link to="/centro/ideas?nueva=1" className="side-new">+ Nueva idea</Link>
           {groups.map((g) => (
-            <div key={g}>
-              <div className="group">{g}</div>
+            <details key={g} open={g !== 'Más' || MODULES.some((m) => m.group === g && m.to === pathname)}>
+              <summary className="group">{g}</summary>
               {MODULES.filter((m) => m.group === g).map((m) =>
                 m.to ? (
                   <NavLink key={m.label} to={m.to} end={m.to === '/centro'} className="item">
                     <Icon d={m.icon} />
                     {m.label}
+                    {m.to === '/centro/mi-marca' && brain != null && <small>{brain}%</small>}
                   </NavLink>
                 ) : (
                   <span key={m.label} className="item soon" aria-disabled="true">
@@ -208,7 +212,7 @@ export function Shell() {
                   </span>
                 )
               )}
-            </div>
+            </details>
           ))}
         </nav>
         <main className="main">

@@ -9,6 +9,7 @@ import type { Texture, Transition } from './vmotion';
 import type { VideoType } from './recipes';
 import type { Transcript } from './transcribe';
 import type { ScriptLine } from './prompter';
+import type { El, MediaRef } from './elements';
 
 export type Edit = {
   project: string;
@@ -35,6 +36,11 @@ export type Edit = {
   /** Guion para grabar tu voz con el teleprompter. */
   script?: ScriptLine[] | null;
   talk?: number;
+  /** Pantallas, tarjetas y stickers encima. */
+  els?: El[];
+  music?: { media: MediaRef; vol: number } | null;
+  /** Duración de cada toma del video de inspiración (solo los tiempos). */
+  ref?: number[] | null;
   voice?: { drive: string; type: string; transcript: Transcript | null } | null;
 };
 export type Final = { id: string; title: string | null; filename: string | null; project_name: string | null; duration_seconds: number | null; size_bytes: number | null; width: number | null; height: number | null; drive_file_id: string | null; drive_web_link: string | null; thumbnail: string | null; created_at: string; archived_at: string | null };

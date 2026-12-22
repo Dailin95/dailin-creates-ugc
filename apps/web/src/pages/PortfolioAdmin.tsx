@@ -1,3 +1,4 @@
+import { shrinkImage } from '../lib/shrink';
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -238,6 +239,7 @@ export function PortfolioAdmin() {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return toast('Sesión vencida. Entra de nuevo.', 'error'), null;
     setUp('portada');
+    file = await shrinkImage(file);
     const path = `${u.user.id}/hero/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
     const { error } = await supabase.storage.from('portfolio').upload(path, file, { contentType: file.type });
     setUp(null);
@@ -246,7 +248,7 @@ export function PortfolioAdmin() {
   }
 
   async function uploadPortrait(e: ChangeEvent<HTMLInputElement>, field: 'portrait' | 'about_photo' = 'portrait') {
-    const file = e.target.files?.[0];
+    let file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     if (!file.type.startsWith('image/')) return toast('Debe ser una foto', 'error');
@@ -254,6 +256,7 @@ export function PortfolioAdmin() {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return toast('Sesión vencida. Entra de nuevo.', 'error');
     setUp('retrato');
+    file = await shrinkImage(file);
     const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const path = `${u.user.id}/portrait/${Date.now()}-${safe}`;
     const { error } = await supabase.storage.from('portfolio').upload(path, file, { contentType: file.type });
@@ -267,7 +270,7 @@ export function PortfolioAdmin() {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) return toast('Sesión vencida. Entra de nuevo.', 'error');
     let order = (items?.reduce((m, x) => Math.max(m, x.sort_order), -1) ?? -1) + 1;
-    for (const file of files) {
+    for (let file of files) {
       const kind = file.type.startsWith('video/') ? 'video' : file.type.startsWith('image/') ? 'image' : null;
       if (!kind) {
         toast(`${file.name}: solo video o foto`, 'error');
@@ -278,6 +281,7 @@ export function PortfolioAdmin() {
         continue;
       }
       setUp(file.name);
+      if (kind === 'image') file = await shrinkImage(file);
       const safe = file.name.replace(/[^\w.-]+/g, '_');
       const path = `${u.user.id}/portfolio/${Date.now()}-${safe}`;
       const r = await supabase.storage.from('portfolio').upload(path, file, { contentType: file.type, upsert: false });

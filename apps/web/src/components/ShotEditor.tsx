@@ -19,6 +19,7 @@ const FX: { id: ShotFx; label: string }[] = [
 const CAPS: { id: SubStyle['effect']; label: string }[] = [
   { id: 'none', label: 'Fijo, sin efecto' },
   { id: 'fade', label: 'Aparece suave' },
+  { id: 'pila', label: 'Creadora (palabra enorme)' },
   { id: 'destacar', label: 'Destacar palabras clave' },
   { id: 'pop', label: 'Pop' },
   { id: 'karaoke', label: 'Karaoke' },
@@ -52,6 +53,10 @@ type Props = {
   onAll: (r: ShotRef) => void;
   onCalm: () => void;
   onUndo: () => void;
+  /** Otros clips del proyecto para cambiar la toma. */
+  swaps: { id: string; name: string; thumb: string | null }[];
+  busy: string;
+  onSwap: (r: ShotRef, id: string) => void;
 };
 
 /** Desde y hasta: mientras mueves el dedo se ve el cuadro; al soltar se aplica. */
@@ -182,6 +187,22 @@ export function ShotEditor(p: Props) {
               {p.rows.map((_, x) => <option key={x} value={x}>{x + 1}{x === 0 ? ' (al inicio)' : x === p.rows.length - 1 ? ' (al final)' : ''}</option>)}
             </select>
           </label>
+
+          <h3>Volumen</h3>
+          <label>
+            {(s.vol ?? 1) === 0 ? 'Sin sonido' : `${Math.round((s.vol ?? 1) * 100)}%`}
+            <input type="range" min={0} max={2} step={0.05} value={s.vol ?? 1} disabled={p.disabled} onChange={(e) => { const v = Number(e.target.value); set({ vol: v === 1 ? undefined : v }, 'vol'); }} />
+          </label>
+
+          {p.swaps.length > 1 && (
+            <details className="shot-swap">
+              <summary>Cambiar esta toma por otro clip</summary>
+              {p.busy && <p className="muted" role="status">{p.busy}</p>}
+              <div className="el-row">
+                {p.swaps.map((c) => <button type="button" key={c.id} disabled={p.disabled || Boolean(p.busy)} aria-label={`Usar ${c.name}`} onClick={() => p.onSwap(row, c.id)}>{c.thumb ? <img src={c.thumb} alt="" /> : c.name}</button>)}
+              </div>
+            </details>
+          )}
 
           <h3>Subtítulo</h3>
           {p.hasVoice && <p className="muted">Tienes tu voz encima: el texto en pantalla sale de esa voz, no de aquí.</p>}

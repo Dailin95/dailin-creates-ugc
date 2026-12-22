@@ -1,18 +1,25 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { Link } from 'react-router-dom';
+import { brainChanged, useBrain } from '../lib/brain';
+import './estratega.css';
 
 type Note = { id: string; section: string; body: string };
 const SECTIONS = [
   { id: 'historia', label: 'Mis historias', hint: 'Cosas que te pasaron de verdad y puedes contar.', ph: 'Ejemplo: por qué empecé en UGC' },
   { id: 'meta', label: 'Mis metas', hint: 'Lo que quieres lograr con tu contenido.', ph: 'Ejemplo: publicar tres videos por semana' },
+  { id: 'audiencia', label: 'A quién le hablo', hint: 'Quién te ve, qué le preocupa y qué quiere lograr.', ph: 'Ejemplo: mujeres que quieren empezar en UGC sin experiencia' },
   { id: 'frase', label: 'Mis frases', hint: 'Palabras que sí dices frente a la cámara.', ph: 'Ejemplo: una frase que siempre repites' },
+  { id: 'estrategia', label: 'Mi estrategia', hint: 'Los temas de los que siempre hablas y para qué.', ph: 'Ejemplo: un tema que quieres repetir cada semana' },
+  { id: 'edicion', label: 'Mi estilo de edición', hint: 'Cómo te gustan tus videos: ritmo, textos, música y lo que no soportas.', ph: 'Ejemplo: subtítulos tranquilos y cortes limpios' },
   { id: 'gusto', label: 'Lo que uso y me gusta', hint: 'Apps, productos y temas que conoces.', ph: 'Ejemplo: una app que usas cada día' },
   { id: 'limite', label: 'Lo que no quiero', hint: 'Temas, palabras o marcas que no van contigo.', ph: 'Ejemplo: no hablar de mi familia' }
 ];
 
 export function MiMarca() {
   const toast = useToast();
+  const brain = useBrain();
   const [notes, setNotes] = useState<Note[] | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [edit, setEdit] = useState<Note | null>(null);
@@ -22,6 +29,7 @@ export function MiMarca() {
     const { data, error: e } = await supabase.from('brand_notes').select('id,section,body').order('created_at');
     if (e) setError('No pude cargar tus notas.');
     setNotes((data ?? []) as Note[]);
+    brainChanged();
   }, []);
   useEffect(() => void load(), [load]);
 
@@ -51,12 +59,26 @@ export function MiMarca() {
 
   return (
     <div>
-      <h1 className="h1">Mi marca</h1>
-      <p className="lead">Tu equipo lee esto antes de escribir. Mientras más real, más suena a ti.</p>
+      <h1 className="h1">Mi cerebro</h1>
+      <p className="lead">Todo lo que tu equipo sabe de ti. Lo lee antes de escribir, así suena a ti.</p>
       {error && <div className="error">{error}</div>}
+      {brain && (
+        <div className="br">
+          <section className="card br-me">
+            <div className="br-ring" style={{ '--p': brain.pct } as CSSProperties} role="img" aria-label={`Tu equipo te conoce ${brain.pct}%`}><b>{brain.pct}%</b></div>
+            <p>{brain.pct >= 90 ? 'Tu equipo te conoce muy bien.' : `Lo que más ayuda ahora: ${[...brain.parts].sort((a, b) => a.pct - b.pct)[0].label.toLowerCase()}.`}</p>
+          </section>
+          <div className="br-list">
+            {brain.parts.map((x) => {
+              const inner = (<><span>{x.label}</span><span>{x.pct}%</span><i style={{ '--p': x.pct } as CSSProperties} /></>);
+              return x.to ? <Link key={x.id} to={x.to}>{inner}</Link> : <button type="button" key={x.id} onClick={() => document.getElementById(`cb-${x.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>{inner}</button>;
+            })}
+          </div>
+        </div>
+      )}
       {notes === null && <div className="skeleton" />}
       {notes && SECTIONS.map((s) => (
-        <section key={s.id} className="card form">
+        <section key={s.id} id={`cb-${s.id}`} className="card form">
           <h2>{s.label}</h2>
           <p className="muted">{s.hint}</p>
           {notes.filter((n) => n.section === s.id).map((n) =>

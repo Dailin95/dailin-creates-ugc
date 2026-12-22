@@ -1,3 +1,4 @@
+import { shrinkImage } from '../lib/shrink';
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -91,7 +92,7 @@ export function MediaKit() {
     if (!u.user) return toast('Sesión vencida. Entra de nuevo.', 'error');
     setUploading(true);
     const added: string[] = [];
-    for (const file of files) {
+    for (let file of files) {
       if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
         toast(`${file.name}: solo foto o video`, 'error');
         continue;
@@ -100,6 +101,7 @@ export function MediaKit() {
         toast(`${file.name} pesa más de ${MAX_MB} MB. Expórtalo más liviano e inténtalo otra vez.`, 'error');
         continue;
       }
+      file = await shrinkImage(file, 1600);
       const path = `${u.user.id}/mediakit/${Date.now()}-${file.name.replace(/[^\w.-]+/g, '_')}`;
       const r = await supabase.storage.from('portfolio').upload(path, file, { contentType: file.type, upsert: false });
       if (r.error) toast(`No se pudo subir ${file.name}`, 'error');

@@ -24,6 +24,8 @@ import { Plan } from './pages/Plan';
 import { Bandeja } from './pages/Bandeja';
 import { Equipo } from './pages/Equipo';
 import { MiMarca } from './pages/MiMarca';
+import { Estratega } from './pages/Estratega';
+import { Ganchos } from './pages/Ganchos';
 import { Resultados } from './pages/Resultados';
 import { Solicitudes } from './pages/Solicitudes';
 import { Cobros } from './pages/Cobros';
@@ -111,6 +113,8 @@ export function App() {
             <Route path="bandeja" element={<Bandeja />} />
             <Route path="equipo" element={<Equipo />} />
             <Route path="mi-marca" element={<MiMarca />} />
+            <Route path="estratega" element={<Estratega />} />
+            <Route path="ganchos" element={<Ganchos />} />
             <Route path="resultados" element={<Resultados />} />
             <Route path="solicitudes" element={<Solicitudes />} />
             <Route path="cobros" element={<Cobros />} />

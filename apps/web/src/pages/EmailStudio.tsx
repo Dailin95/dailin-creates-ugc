@@ -1,3 +1,4 @@
+import { shrinkImage } from '../lib/shrink';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { supabase } from '../lib/supabase';
@@ -327,7 +328,7 @@ export function EmailStudio() {
     e.target.value = '';
     if (!files.length || !uid) return;
     setUp(true);
-    for (const f of files) {
+    for (let f of files) {
       if (!f.type.startsWith('image/')) {
         toast(`${f.name}: solo fotos`, 'error');
         continue;
@@ -336,6 +337,7 @@ export function EmailStudio() {
         toast(`${f.name}: máximo ${MAX_MB} MB`, 'error');
         continue;
       }
+      f = await shrinkImage(f, 1400);
       const safe = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const path = `${uid}/email/${Date.now()}-${safe}`;
       const { error } = await supabase.storage.from('portfolio').upload(path, f, { contentType: f.type });

@@ -5,3 +5,10 @@
   .shell.collapsed .side{display:none!important}
   .side-open{display:grid}
 }
+/* Menú por secciones */
+.side details>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:36px}
+.side details>summary::-webkit-details-marker{display:none}
+.side details>summary::after{content:'';width:7px;height:7px;margin-right:4px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
+.side details[open]>summary::after{transform:rotate(45deg)}
+.side-new{display:flex;align-items:center;justify-content:center;min-height:46px;margin:4px 4px 6px;border-radius:99px;background:#fff;color:#121A3E;font-weight:700;font-size:15px;text-decoration:none}
+.side-new:focus-visible,.side summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
