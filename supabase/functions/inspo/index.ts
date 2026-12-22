@@ -35,9 +35,6 @@ async function expand(u: URL): Promise<URL> {
   }
   return u;
 }
-const plain = (html: string) => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')
-  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(0x10ffff, Number(n)))).replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-
 async function read(raw: string) {
   let u: URL;
   try {
@@ -63,8 +60,7 @@ async function read(raw: string) {
     return { ...base, author: '', caption: '', error: 'unavailable' };
   }
   const d = (await res.json()) as { title?: string; author_name?: string; author_url?: string; html?: string };
-  const text = plain(d.html ?? '');
-  const handle = /@([\w.]{2,30})/.exec(`${d.author_url ?? ''} ${net === 'instagram' ? text : ''}`)?.[1] ?? '';
+  const handle = (net === 'instagram' ? /\(@([\w.]{2,30})\)/.exec(d.html ?? '') : /\/@([\w.-]{2,30})/.exec(d.author_url ?? ''))?.[1] ?? '';
   return { ...base, author: handle ? `@${handle}` : (d.author_name ?? '').slice(0, 60), caption: (d.title ?? '').slice(0, 600) };
 }
 
