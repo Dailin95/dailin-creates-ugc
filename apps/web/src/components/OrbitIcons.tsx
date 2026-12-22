@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
  *  Basado en «Orbiting icons» de la Motion Library de BrewedOps, sin GSAP y con los colores del portafolio. */
 const [CX, CY] = [160, 116];
 // radio x, radio y, segundos por vuelta (negativo: al revés), punto de salida
-const ORBIT: [number, number, number, number][] = [[124, 60, 22, 0.05], [124, 60, 22, 0.38], [124, 60, 22, 0.71], [72, 33, -15, 0.1], [72, 33, -15, 0.6]];
+const ORBIT: [number, number, number, number][] = [[124, 80, 22, 0.05], [124, 80, 22, 0.38], [124, 80, 22, 0.71], [72, 40, -15, 0.1], [72, 40, -15, 0.6]];
 const ICONS = [
   <><path d="M9 18h6M10 22h4" /><path d="M8.5 14.5A6.5 6.5 0 1 1 15.5 14.5C15 15.2 15 15.6 15 16H9c0-.4 0-.8-.5-1.5Z" /></>,
   <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></>,
@@ -46,9 +46,9 @@ export function OrbitIcons() {
     return () => { cancelAnimationFrame(raf); io.disconnect(); };
   }, []);
   return (
-    <svg ref={ref} className="pfx-orbit" viewBox="14 34 292 166" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <ellipse className="ring" cx={CX} cy={CY} rx="124" ry="60" />
-      <ellipse className="ring" cx={CX} cy={CY} rx="72" ry="33" />
+    <svg ref={ref} className="pfx-orbit" viewBox="14 16 292 204" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <ellipse className="ring" cx={CX} cy={CY} rx="124" ry="80" />
+      <ellipse className="ring" cx={CX} cy={CY} rx="72" ry="40" />
       <circle className="pulse" cx={CX} cy={CY} r="24" />
       <circle className="core" cx={CX} cy={CY} r="24" />
       <path className="star" d="M160 103Q161.6 114.4 173 116Q161.6 117.6 160 129Q158.4 117.6 147 116Q158.4 114.4 160 103Z" />
