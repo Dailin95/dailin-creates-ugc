@@ -22,6 +22,8 @@ const VIEW_KEY = 'dc-pa-view';
 
 export function PortfolioAdmin() {
   const [view, setViewRaw] = useState<View>(() => {
+    // El buscador lleva directo a una muestra o a un proyecto web.
+    if (new URLSearchParams(window.location.search).get('abrir')) return 'fotos';
     try {
       const v = sessionStorage.getItem(VIEW_KEY) as View | null;
       return TABS.some((t) => t[0] === v) ? (v as View) : 'portada';

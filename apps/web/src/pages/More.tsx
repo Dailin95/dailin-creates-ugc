@@ -1,3 +1,5 @@
+import { FindAll } from '../components/Palette';
+import { matches } from '../lib/match';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MODULES, type Module } from '../lib/modules';
@@ -6,7 +8,6 @@ import { Icon } from '../components/Icon';
 
 const GROUPS = Array.from(new Set(MODULES.map((m) => m.group)));
 const KEY = 'dc-menu-group';
-const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 function Tile({ m }: { m: Module }) {
   // El detalle entre paréntesis solo hace falta en el menú lateral.
@@ -45,12 +46,13 @@ export function More() {
       /* sin almacenamiento */
     }
   };
-  const t = norm(q.trim());
-  const list = t ? MODULES.filter((m) => norm(`${m.label} ${m.group}`).includes(t)) : MODULES.filter((m) => m.group === group);
+  const t = q.trim();
+  const list = t ? MODULES.filter((m) => matches(`${m.label} ${m.group}`, t)) : MODULES.filter((m) => m.group === group);
   return (
     <>
       <h1 className="h1">Menú</h1>
       <input className="mm-find" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar pantalla" aria-label="Buscar pantalla" />
+      <FindAll q={q} />
       <div className="mm-tabs">
         {GROUPS.map((g) => (
           <button key={g} type="button" className={`chip-btn${!t && g === group ? ' on' : ''}`} aria-pressed={!t && g === group} onClick={() => setGroup(g)}>

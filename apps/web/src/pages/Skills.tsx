@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { FindAll } from '../components/Palette';
+import { matches } from '../lib/match';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { SKILL_GROUPS, groupOf } from '../lib/skillGroups';
@@ -69,7 +71,7 @@ export function Skills() {
     }
   }
 
-  const list = (skills ?? []).filter((s) => `${s.name} ${s.description ?? ''}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const list = (skills ?? []).filter((s) => matches(`${s.name} ${s.description ?? ''} ${s.content_md}`, q));
   const sections = [...SKILL_GROUPS.map((g) => ({ id: g.id, label: g.label, hint: g.hint })), { id: 'otras', label: 'Otras', hint: '' }]
     .map((g) => ({ ...g, items: list.filter((s) => groupOf(s.slug) === g.id) }))
     .filter((g) => g.items.length > 0);
@@ -104,6 +106,7 @@ export function Skills() {
           </button>
         </div>
       )}
+      <FindAll q={q} />
       {skills && skills.length === 0 && <div className="empty">Aún no hay skills cargadas. Toca "Cargar las skills del proyecto".</div>}
       {skills && skills.length > 0 && list.length === 0 && <div className="empty">Ninguna skill coincide con tu búsqueda.</div>}
       {sections.map((g) => (

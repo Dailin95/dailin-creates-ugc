@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { getClip } from '../lib/clipcache';
@@ -59,6 +59,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
   const [stage, setStage] = useState<Stage | 'all'>(() => STAGES.find(([k]) => k === new URLSearchParams(window.location.search).get('etapa'))?.[0] ?? 'all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Partial<Piece>>({});
+  const wanted = useRef(new URLSearchParams(window.location.search).get('p'));
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newSerie, setNewSerie] = useState('');
@@ -102,6 +103,13 @@ export function Studio({ ai = false }: { ai?: boolean }) {
     if (ai && mine.length === 1) setSerie(mine[0].id);
     const myPieces = (p.data as Piece[]).filter((x) => (x.series_id ? ids.has(x.series_id) : !ai));
     setPieces(myPieces);
+    // Llega desde el buscador con una pieza elegida: se abre una sola vez.
+    const want = wanted.current && myPieces.find((x) => x.id === wanted.current);
+    if (want) {
+      setOpenId(want.id);
+      setDraft({ ...want });
+    }
+    wanted.current = null;
     const fIds = myPieces.map((x) => x.final_asset_id).filter((x): x is string => Boolean(x));
     if (fIds.length) {
       const { data: fs } = await supabase.from('media_assets').select('id,drive_file_id,drive_web_link,thumbnail').in('id', fIds);

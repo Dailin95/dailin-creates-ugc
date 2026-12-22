@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { matches } from '../lib/match';
+import { FindAll } from './Palette';
 import { supabase } from '../lib/supabase';
 
 export type Field = {
@@ -150,10 +152,9 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
   }
 
   const byKey = new Map(cfg.fields.map((f) => [f.key, f]));
-  const needle = q.trim().toLowerCase();
   const shown = (rows ?? []).filter((r) => {
     if (cfg.filter && chip !== 'all' && str(r[cfg.filter.key]) !== chip) return false;
-    if (needle && !`${str(r[cfg.titleKey ?? 'title'])} ${cfg.show.map((k) => str(r[k])).join(' ')}`.toLowerCase().includes(needle)) return false;
+    if (q.trim() && !matches(`${str(r[cfg.titleKey ?? 'title'])} ${cfg.show.map((k) => str(r[k])).join(' ')}`, q)) return false;
     return true;
   });
   const count = (v: string) => (rows ?? []).filter((r) => str(r[cfg.filter?.key ?? '']) === v).length;
@@ -248,6 +249,7 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
         </div>
       )}
       {rows && rows.length > 0 && shown.length === 0 && <div className="empty">Nada coincide con ese filtro.</div>}
+      <FindAll q={q} />
 
       <div className="list">
         {shown.map((r) => (

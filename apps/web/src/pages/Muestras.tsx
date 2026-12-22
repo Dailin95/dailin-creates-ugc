@@ -113,6 +113,8 @@ export function Muestras({ items, uploading, onUpload, onChange, onMany, onOrder
   const groups = groupItems(items);
   const names = groups.filter((g) => g.kind === 'col').map((g) => g.name);
   const [open, setOpenRaw] = useState<string | null>(() => {
+    const want = new URLSearchParams(window.location.search).get('abrir');
+    if (want) return want;
     try {
       return sessionStorage.getItem('dc-ms-open');
     } catch {
