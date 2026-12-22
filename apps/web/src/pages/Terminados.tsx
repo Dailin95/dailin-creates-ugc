@@ -5,7 +5,8 @@ import { getClip } from '../lib/clipcache';
 import { fmtDur, fmtSize } from '../lib/clipmeta';
 import { FINAL_COLS, finalsWithEdit, type Final } from '../lib/edits';
 import { VIDEO_CATS } from '../lib/portfolio';
-import { norm } from '../lib/search';
+import { FindAll } from '../components/Palette';
+import { matches } from '../lib/match';
 import { useToast } from '../lib/toast';
 import './terminados.css';
 
@@ -118,8 +119,7 @@ export function Terminados() {
     if (t && t !== nameOf(f)) void change(f, { title: t }, 'Nombre cambiado');
   }
 
-  const words = norm(q).split(/\s+/).filter(Boolean);
-  const has = (f: Final) => words.every((w) => norm(`${f.title ?? ''} ${f.filename ?? ''} ${f.project_name ?? ''}`).includes(w));
+  const has = (f: Final) => matches(`${f.title ?? ''} ${f.filename ?? ''} ${f.project_name ?? ''}`, q);
   const now = (rows ?? []).filter((f) => !f.archived_at);
   const before = (rows ?? []).filter((f) => f.archived_at);
   const shown = (old ? before : now).filter(has);
@@ -143,6 +143,7 @@ export function Terminados() {
           )}
         </div>
       )}
+      <FindAll q={q} />
       {rows && rows.length > 0 && shown.length === 0 && <div className="empty">{q ? 'Ningún video coincide.' : 'No hay videos en esta vista.'}</div>}
 
       <div className="tv-grid">

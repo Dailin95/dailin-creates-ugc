@@ -36,8 +36,9 @@ type Form = { id: string | null; title: string; kind: string; day: string; time:
 export function CalendarMonth() {
   const toast = useToast();
   const today = key(new Date());
-  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
-  const [sel, setSel] = useState(today);
+  // Llega desde el buscador con un día elegido (?d=2027-01-16).
+  const [sel, setSel] = useState(() => { const d = new URLSearchParams(window.location.search).get('d') ?? ''; return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : today; });
+  const [month, setMonth] = useState(() => new Date(Number(sel.slice(0, 4)), Number(sel.slice(5, 7)) - 1, 1));
   const [items, setItems] = useState<Item[] | null>(null);
   const [nextPost, setNextPost] = useState<Item | null | undefined>(undefined);
   const [sheet, setSheet] = useState<Item | null>(null);
