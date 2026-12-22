@@ -12,6 +12,19 @@
 .hk p{margin:0;font-size:17px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
 .hk small{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
 .hk .actions{margin-top:auto}
+/* Fórmulas de tus referencias */
+.fx-wrap{display:grid;gap:12px;margin-bottom:22px;grid-template-columns:minmax(0,1fr)}
+.fx-wrap>*{margin:0}
+.fx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}
+.fx{display:grid;gap:4px;align-content:start;min-height:64px;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.7);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.fx b{font-size:16px;line-height:1.25}
+.fx small{font-size:13px;color:var(--muted)}
+.fx[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.fx[aria-expanded=true] small{color:rgba(255,255,255,.8)}
+.fx:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.fx-open{display:grid;gap:12px}
+.fx-open>*{margin:0;min-width:0;overflow-wrap:anywhere}
+.fx-open ol{padding-left:20px;display:grid;gap:8px}
 /* Escáner de inspiraciones */
 .ib{display:grid;gap:14px;min-width:0}
 .ib-drop{display:grid;gap:12px;margin:0;border:2px dashed transparent}

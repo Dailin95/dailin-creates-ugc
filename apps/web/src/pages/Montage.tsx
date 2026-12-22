@@ -19,7 +19,7 @@ import { DUCK, loadSound, renderMontage } from '../lib/render';
 import { fillThumbs, thumbOf } from '../lib/thumbs';
 import { VideoCutout } from '../lib/segment';
 import { LOOKS, brandText, loadBrand, newSlide, photoBg, queueOpen, saveBrand, withLook, type Brand, type Look } from '../lib/design';
-import { captionForLook, drawLookHeadline } from '../lib/videolook';
+import { captionForLook, drawFixedHeadline, drawLookHeadline } from '../lib/videolook';
 import { decodeVoice, loadVoice, removeVoice, startMic, storeVoice, storeVoiceText, type Voice } from '../lib/voiceover';
 import { deleteFile, getFile, listFiles, putFile } from '../lib/mediastore';
 import { Icon } from '../components/Icon';
@@ -42,6 +42,7 @@ import { bestMoment, speakSecs, type Moment } from '../lib/bestshots';
 import { TALK, timeline, type ScriptLine } from '../lib/prompter';
 import { VoiceCoach } from '../components/VoiceCoach';
 import { VoiceScript } from '../components/VoiceScript';
+import { formulaOf } from '../lib/formulas';
 import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../lib/recipes';
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
 
@@ -215,6 +216,9 @@ export function Montage() {
   const [headLook, setHeadLook] = useState<'look' | 'classic'>('look');
   const brandRef = useRef(brand);
   brandRef.current = brand;
+  const [headHold, setHeadHold] = useState(false);
+  const headHoldRef = useRef(headHold);
+  headHoldRef.current = headHold;
   const headLookRef = useRef(headLook);
   headLookRef.current = headLook;
   function pickLook(k: Look) {
@@ -276,6 +280,7 @@ export function Montage() {
     setLayout(r.layout);
     setTrans(r.transition);
     setTex(r.texture);
+    setHeadHold(Boolean(r.hold));
     viewMem.current = newMem();
     viewMotion.current = newMotionMem();
     setStyle((st) => {
@@ -685,7 +690,10 @@ export function Montage() {
       if (auto && list.length) {
         // Tomas sin voz: llevan las frases del guion de su pieza como texto en pantalla.
         const piece = pieceFor(project, pieces);
-        const lines = scriptLines(piece);
+        const fm = formulaOf(piece?.title);
+        // Si el titular se queda fijo con esa misma frase, no se repite abajo.
+        const fixed = fm?.title === 'fijo' ? (piece?.cover_text || piece?.hook || '') : '';
+        const lines = scriptLines(piece).filter((l) => !fixed.includes(l));
         // Cada toma recibe solo el texto que se alcanza a leer mientras dura; lo que no cabe pasa a la siguiente.
         const fill = () => {
           const queue = [...lines];
@@ -731,8 +739,8 @@ export function Montage() {
         res.checks.push({ ok: len / Math.max(1, shots) <= 6, text: `Una toma nueva cada ${(len / Math.max(1, shots)).toFixed(1)} s${len / Math.max(1, shots) > 6 ? ': agrega más tomas para que no se caiga la atención' : ''}` });
         res.checks.push({ ok: true, text: 'Efectos de pantalla según cada toma y subtítulos que destacan la palabra clave' });
         if (lines.length) res.checks.push(filled.left ? { ok: false, text: `Al guion de «${piece?.title}» le faltan ${filled.left} frases en pantalla: no hay tomas para leerlas con calma. Agrega más tomas o acorta el guion` } : { ok: true, text: `El guion de «${piece?.title}» va sobre las tomas sin voz, con tiempo para leerlo` });
-        if (piece?.cover_text || piece?.hook) res.headline = (piece.cover_text || piece.hook || '').trim();
-        const r = recipeOf(vtype ?? detectType(list.map(kindOf), list.map((it) => it.asset.clip_type), `${piece?.title ?? ''} ${lines.join(' ')} ${project}`));
+        if (piece?.cover_text || piece?.hook) res.headline = fm?.title === 'no' ? '' : (piece.cover_text || piece.hook || '').trim();
+        const r = recipeOf(vtype ?? fm?.type ?? detectType(list.map(kindOf), list.map((it) => it.asset.clip_type), `${piece?.title ?? ''} ${lines.join(' ')} ${project}`));
         res.checks.push({ ok: true, text: `Tipo de video: ${r.label}. Seguí ${r.skills.join(', ')}` });
         if (r.look) {
           res.style = { ...res.style, ...pickLookStyle(captionForLook(withLook(brandRef.current, r.look))) };
@@ -750,6 +758,7 @@ export function Montage() {
         setLayout(r.layout);
         setTrans(r.transition);
         setTex(r.texture);
+        setHeadHold(fm ? fm.title === 'fijo' : Boolean(r.hold));
         setWithOutro(true);
         viewMem.current = newMem();
         viewMotion.current = newMotionMem();
@@ -783,7 +792,7 @@ export function Montage() {
       project,
       items: itemsRef.current.map((it) => ({ asset_id: it.asset.id, segments: it.segs, bestT: it.bestT })),
       headline: verHook.current ?? headline,
-      style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, pace, script, talk, els, music, ref: refLens, brand, headLook, vtype, hooks,
+      style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, pace, script, talk, els, music, ref: refLens, brand, headLook, headHold, vtype, hooks,
       voice: voice && o?.voice && voiceSaved.current === voice.blob ? { ...o.voice, transcript: voice.transcript } : null,
       localVoice: Boolean(voice && voiceSaved.current !== voice.blob)
     };
@@ -847,6 +856,7 @@ export function Montage() {
     if (edit.fx) setFx(edit.fx);
     if (edit.brand) setBrandState(edit.brand);
     if (edit.headLook) setHeadLook(edit.headLook);
+    setHeadHold(edit.headHold ?? false);
     if (edit.hooks) setHooks(edit.hooks);
     setVtype(edit.vtype ?? null);
     setLayout(edit.layout ?? 'full');
@@ -968,7 +978,7 @@ export function Montage() {
     }, 2500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, project, exporting, headline, style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, pace, script, talk, els, music, refLens, brand, headLook, vtype, hooks, voice]);
+  }, [items, project, exporting, headline, style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, pace, script, talk, els, music, refLens, brand, headLook, headHold, vtype, hooks, voice]);
 
   const total = items.reduce((a, it) => a + keptOf(it).reduce((x, s) => x + segLen(s), 0), 0);
   totalRef.current = total;
@@ -1939,7 +1949,9 @@ export function Montage() {
     }
     if (headlineRef.current.trim()) {
       const ht = montageTime(itemsRef.current, i, t);
-      if (headLookRef.current === 'look') drawLookHeadline(g, headlineRef.current, ht, W, H, brandRef.current);
+      const last = totalRef.current - (outroRef.current && totalRef.current > OUTRO + 1 ? OUTRO : 0);
+      if (headHoldRef.current) drawFixedHeadline(g, headlineRef.current, ht, last, W, H, brandRef.current);
+      else if (headLookRef.current === 'look') drawLookHeadline(g, headlineRef.current, ht, W, H, brandRef.current);
       else drawHeadline(g, headlineRef.current, ht, W, H);
     }
     if (outroRef.current && totalRef.current > OUTRO + 1) outro(g, totalRef.current - montageTime(itemsRef.current, i, t), W, H, brandRef.current);
@@ -2800,9 +2812,13 @@ export function Montage() {
                   <>
           <div className="card form">
             <label>
-              Titular grande (primeros 3 segundos)
+              Titular
               <input value={headline} onChange={(e) => setHeadline(e.target.value)} placeholder="Déjalo vacío para no poner titular" />
             </label>
+            <div className="actions" role="group" aria-label="Cuánto dura el titular">
+              <button type="button" className={headHold ? 'btn ghost small' : 'btn dark small'} aria-pressed={!headHold} onClick={() => setHeadHold(false)}>Grande, 3 segundos</button>
+              <button type="button" className={headHold ? 'btn dark small' : 'btn ghost small'} aria-pressed={headHold} onClick={() => setHeadHold(true)}>Pequeño, todo el video</button>
+            </div>
             <p className="muted">Estilo del video (titular y subtítulos), sacado de tus referencias</p>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               {(Object.keys(LOOKS) as Look[]).map((k) => (

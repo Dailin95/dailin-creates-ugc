@@ -28,6 +28,8 @@ export type Edit = {
   pace?: number;
   brand?: Brand;
   headLook?: 'look' | 'classic';
+  /** El titular se queda todo el video. */
+  headHold?: boolean;
   vtype?: VideoType | null;
   hooks?: string[];
   /** Tu voz encima, guardada en Drive para abrirla en cualquier dispositivo. */
