@@ -47,7 +47,7 @@ export const EMPTY_HERO: HeroCfg = {
   els: []
 };
 
-export const BLOCKS = ['marquee', 'work', 'create', 'services', 'process', 'about', 'picks', 'photos', 'contact'] as const;
+export const BLOCKS = ['marquee', 'work', 'web', 'create', 'services', 'process', 'about', 'picks', 'photos', 'contact'] as const;
 export type Block = (typeof BLOCKS)[number];
 export type SiteCfg = { paper: string; ink: string; accent: string; hide: Block[]; order: Block[]; texts: Record<string, Two> };
 export const EMPTY_SITE: SiteCfg = { paper: '#F9F7F2', ink: '#1B1B17', accent: '#33452F', hide: [], order: [...BLOCKS], texts: {} };

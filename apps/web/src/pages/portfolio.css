@@ -78,6 +78,18 @@
 .pfx-pack h3{font-size:30px;font-weight:400}
 .pfx-pack p{margin:0 0 12px;opacity:.75}
 .pfx-pack .pfx-pill{margin-top:auto}
+.pfx-web{display:grid;margin-top:28px;border-radius:28px;overflow:hidden;background:var(--sand);border:1px solid var(--pl)}
+.pfx-web-img{display:block;overflow:hidden;background:#071d5c}
+.pfx-web-img img{display:block;width:100%;height:100%;aspect-ratio:3/2;object-fit:cover;transition:transform .6s ease}
+.pfx-web>div{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;padding:26px 24px 28px}
+.pfx-web h3{font-size:clamp(32px,4.4vw,48px);font-weight:400;line-height:1.05}
+.pfx-web p{margin:0;font-size:17px;line-height:1.4}
+.pfx-web small{font-size:13.5px;color:#5B564B}
+.pfx-web .pfx-pill{margin-top:14px;min-height:52px;color:var(--on-g);background:var(--g)}
+.pfx-web a:focus-visible{outline:3px solid var(--g);outline-offset:3px}
+@media (hover:hover){.pfx-web:hover img{transform:scale(1.025)}.pfx-web .pfx-pill:hover{filter:brightness(.88)}}
+@media (min-width:900px){.pfx-web{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.pfx-web>div{padding:40px}}
+@media (prefers-reduced-motion:reduce){.pfx-web-img img{transition:none}}
 .pfx-steps{list-style:none;margin:30px 0 0;padding:0;display:grid;gap:0 16px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .pfx-steps li{border-top:1px solid var(--ink);padding:16px 4px 22px;display:flex;flex-direction:column;gap:6px}
 .pfx-steps span{font-size:12px}
