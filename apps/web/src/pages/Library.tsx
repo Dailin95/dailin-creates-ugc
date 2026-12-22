@@ -3,12 +3,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { getClip } from '../lib/clipcache';
 import { folderName, confirmPick, connectDrive, driveConnected, driveInfo, driveThumb, ensureProjectFolder, pickFromDrive, restoreDrive, takePicked, trashDriveFile, uploadFile, type Picked } from '../lib/drive';
-import { autoName, fmtDur, fmtSize, readMeta } from '../lib/clipmeta';
+import { autoName, fmtDur, fmtSize, isLowRes, readMeta } from '../lib/clipmeta';
 import { CLIP_TYPES, clipType } from '../lib/cliptype';
 import { useToast } from '../lib/toast';
 import { extraCopies, findDuplicate, missingNumbers, originalName } from '../lib/dupes';
 import { renameProject } from '../lib/projectLink';
 import './library.css';
+import './terminados.css';
 import { toSrt, transcribeDriveClip, type Transcript } from '../lib/transcribe';
 
 type Clip = {
@@ -497,6 +498,10 @@ export function Library() {
                   </div>
                 )}
                 {view === 'proyecto' && (() => {
+                  const n = list.filter((x) => x.kind === 'video' && isLowRes(x)).length;
+                  return n > 0 ? <p className="low-note" style={{ margin: '12px 0 0' }}><span><b>{n === 1 ? '1 clip está' : `${n} clips están`} en baja calidad</b> y se {n === 1 ? 've borroso' : 'ven borrosos'} en el video. Suele pasar cuando llegan por WhatsApp o Messenger. Sube los originales desde Fotos con «Sumar videos».</span></p> : null;
+                })()}
+                {view === 'proyecto' && (() => {
                   const gaps = missingNumbers(list.map((x) => originalName(x).toUpperCase()));
                   return gaps.length > 0 ? (
                     <p className="muted" style={{ margin: '10px 0 0' }}>
@@ -509,6 +514,7 @@ export function Library() {
                     <button key={x.id} type="button" className={`lib-clip${x.id === sel ? ' on' : ''}`} aria-pressed={x.id === sel} aria-label={x.filename ?? 'clip'} onClick={() => setSel(x.id === sel ? null : x.id)}>
                       {x.thumbnail ? <img src={x.thumbnail} alt="" loading="lazy" /> : <span>{x.filename}</span>}
                       {x.kind === 'video' && x.duration_seconds != null && <small>{fmtDur(x.duration_seconds)}</small>}
+                      {x.kind === 'video' && isLowRes(x) && <em className="low-tag">Baja calidad</em>}
                     </button>
                   ))}
                 </div>

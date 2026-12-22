@@ -14,3 +14,6 @@ video.tv-screen{max-height:70vh;object-fit:contain}
 .tv-info summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
 .mt-finals{margin-bottom:14px}
 .content .mt-open{display:grid;gap:10px}
+.low-tag{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:#7a1f12;color:#fff;font-style:normal;font-size:11.5px;font-weight:700;white-space:nowrap}
+.low-note{display:grid;gap:10px;margin:12px 0;padding:12px 14px;border-radius:16px;background:#fff1ec;color:#4a130b;border:1px solid #e9b6a8}
+.lib-clip .low-tag{position:absolute;left:5px;top:5px;margin:0;padding:1px 7px;font-size:10.5px}
