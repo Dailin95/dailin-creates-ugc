@@ -1,4 +1,4 @@
-import type { Seg } from './segments';
+import { segLen, speedOf, type Seg } from './segments';
 import { fmtDur } from './clipmeta';
 import { PRESETS, type Format, type SubStyle } from './substyle';
 
@@ -31,13 +31,13 @@ export function pickHeadline(segs: Seg[][]): string {
 /** Tiempo del montaje (segundos) en el punto `t` del clip `idx`, contando solo lo conservado. */
 export function montageTime(items: { segs: Seg[] }[], idx: number, t: number): number {
   let sum = 0;
-  for (let i = 0; i < idx && i < items.length; i++) for (const s of items[i].segs) if (s.keep) sum += s.end - s.start;
+  for (let i = 0; i < idx && i < items.length; i++) for (const s of items[i].segs) if (s.keep) sum += segLen(s);
   const cur = items[idx];
   if (!cur) return sum;
   for (const s of cur.segs) {
     if (!s.keep) continue;
-    if (t >= s.end) sum += s.end - s.start;
-    else if (t > s.start) sum += t - s.start;
+    if (t >= s.end) sum += segLen(s);
+    else if (t > s.start) sum += (t - s.start) / speedOf(s);
   }
   return sum;
 }
