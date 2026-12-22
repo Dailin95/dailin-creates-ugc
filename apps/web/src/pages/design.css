@@ -110,7 +110,7 @@
 .ex-list button{position:relative;flex:none;padding:0;border:0;border-radius:12px;background:none;outline:3px solid var(--pink);cursor:pointer}
 .ex-list button:disabled{color:inherit;opacity:1}
 .ex-list .off{outline-color:transparent;opacity:.45}
-.ex-list img{display:block;height:min(42dvh,380px);border-radius:12px}
+.ex-list img,.ex-list video{display:block;height:min(42dvh,380px);border-radius:12px}
 .ex-list span{position:absolute;left:8px;top:8px;padding:2px 9px;border-radius:99px;background:#121A3E;color:#fff;font-weight:700;font-size:13px}
 .ex-learn{display:flex!important;align-items:center;gap:10px;font-weight:600;min-height:44px}
 @media (max-width:999px){
@@ -168,3 +168,12 @@
 .ds-empty b{text-decoration:none;font-weight:500;display:inline-block}
 @media (max-width:999px){.ds-parts{margin:0 6px 6px;border-radius:16px}.ds-parts button{padding:0 8px!important}}
 @media (min-width:1000px){.ds:has(>.ds-parts){grid-template-rows:auto auto minmax(0,1fr)}.ds>.ds-parts{grid-column:1/-1;grid-row:2;justify-self:start;max-width:100%}.ds>.ds-parts button{padding:0 26px}.ds>.ds-parts~:is(.ds-tools,.ds-panel,.ds-stage){grid-row:3}}
+
+.ds-fonts>div{display:flex;gap:6px;align-items:center;flex:none}
+.ds-fonts small{flex:none;max-width:64px;font-size:12px;line-height:1.15;opacity:.75;padding-left:4px}
+.ds-pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.ds-pairs button{display:grid;gap:3px;text-align:left;padding:12px 14px;border:2px solid transparent;border-radius:16px;background:rgba(255,255,255,.75);color:var(--ink);cursor:pointer;min-width:0}
+.ds-pairs .on{border-color:var(--ink);background:#fff}
+.ds-pairs small{font-size:12px;opacity:.75}
+.ds-pairs b{font-size:20px;line-height:1.15}
+.ds-pairs span{font-size:15px}

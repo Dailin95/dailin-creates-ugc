@@ -60,7 +60,13 @@ export const FONTS: Record<string, { name: string; css: string }> = {
   simple: { name: 'Simple', css: "'DM Sans',system-ui,sans-serif" },
   gruesa: { name: 'Gruesa', css: "'Archivo Black','DM Sans',sans-serif" },
   alta: { name: 'Alta', css: "'Bebas Neue','DM Sans',sans-serif" },
-  elegante: { name: 'Elegante', css: "'Playfair Display',Georgia,serif" }
+  elegante: { name: 'Elegante', css: "'Playfair Display',Georgia,serif" },
+  montserrat: { name: 'Montserrat', css: "Montserrat,'DM Sans',sans-serif" },
+  oswald: { name: 'Oswald', css: "Oswald,'DM Sans',sans-serif" },
+  spartan: { name: 'League Spartan', css: "'League Spartan','DM Sans',sans-serif" },
+  syne: { name: 'Syne', css: "Syne,'DM Sans',sans-serif" },
+  opensans: { name: 'Open Sans', css: "'Open Sans','DM Sans',sans-serif" },
+  garamond: { name: 'Garamond', css: "'EB Garamond',Georgia,serif" }
 };
 /** Dibujos propios en una caja de 100 × 100. */
 export const SHAPES: Record<string, { name: string; d: string; line?: boolean }> = {

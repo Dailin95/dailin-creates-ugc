@@ -4,6 +4,7 @@ import { ensureDrive, getClip, putClip } from './clipcache';
 import { ensureProjectFolder, uploadFile } from './drive';
 import { fontOf } from './substyle';
 import type { Brand } from './design';
+import { firstChars, poseAt, seedOf, type InFx, type LoopFx, type OutFx } from './fx';
 
 /** `file` = copia en este dispositivo; `drive` = copia en tu Drive. Nada de esto va a Supabase. */
 export type MediaRef = { file?: string; drive?: string; mime: string; name: string };
@@ -21,7 +22,14 @@ export type El = {
   media?: MediaRef;
   text?: string;
   color?: string;
-  anim: 'pop' | 'up' | 'fade' | 'none';
+  anim: InFx;
+  loop?: LoopFx;
+  /** Sin elegir: se va suave. */
+  out?: OutFx;
+  /** Segundos que tarda en entrar. */
+  len?: number;
+  /** Letra de la tarjeta; sin elegir usa la de tus títulos. */
+  font?: string;
   /** Sonido suave al aparecer. */
   pop: boolean;
 };
@@ -84,27 +92,26 @@ export const activeAt = (e: El, now: number) => now >= e.from && now < e.to;
 /** Segundo del video de encima que toca en `now` (se queda en el último cuadro si se acaba). */
 export const innerTime = (e: El, l: Loaded, now: number) => Math.min(Math.max(0, now - e.from), Math.max(0, (l.video?.duration || 0) - 0.06));
 
-const back = (x: number) => {
-  const p = Math.min(1, Math.max(0, x));
-  return 1 + 2.7 * Math.pow(p - 1, 3) + 1.7 * Math.pow(p - 1, 2);
-};
-const out3 = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
-
 export function drawEl(g: CanvasRenderingContext2D, e: El, src: CanvasImageSource | null, size: { w: number; h: number } | null, now: number, W: number, H: number, brand: Brand) {
   if (!activeAt(e, now)) return;
-  const inn = (now - e.from) / 0.32;
-  const leave = Math.min(1, (e.to - now) / 0.18);
+  const pose = poseAt({ in: e.anim, loop: e.loop, out: e.out ?? 'fade', len: e.len }, now - e.from, e.to - now, e.kind === 'card' ? (e.text ?? '').trim().length : 0, seedOf(e.id));
+  if (!pose) return;
   const S = Math.min(W, H);
   const bw = (W * e.w) / 100;
   g.save();
-  g.globalAlpha = Math.min(1, e.anim === 'none' ? 1 : inn * 1.6) * leave;
-  g.translate((W * e.x) / 100, (H * e.y) / 100 + (e.anim === 'up' ? (1 - out3(inn)) * H * 0.08 : 0));
-  const k = e.anim === 'pop' ? 0.7 + 0.3 * back(inn) : 1;
-  g.scale(k, k);
+  g.globalAlpha = pose.a;
+  g.translate((W * e.x) / 100 + pose.x * S, (H * e.y) / 100 + pose.y * S);
+  g.rotate(pose.r);
+  g.scale(pose.sx, pose.sy);
+  if (pose.show < 1) {
+    g.beginPath();
+    g.rect(-bw * 0.55, -H, bw * 1.1 * pose.show, H * 2);
+    g.clip();
+  }
   if (e.kind === 'card') {
     const text = (e.text ?? '').trim();
     if (text) {
-      const f = fontOf(brand.titleFont);
+      const f = fontOf(e.font ?? brand.titleFont);
       const lines = text.split('\n').slice(0, 5);
       let fs = S * 0.06;
       g.font = `${f.weight} ${fs}px ${f.css}`;
@@ -121,9 +128,10 @@ export function drawEl(g: CanvasRenderingContext2D, e: El, src: CanvasImageSourc
       g.fill();
       g.shadowColor = 'transparent';
       g.fillStyle = dark(e.color ?? '#FFF1A8') ? '#fff' : '#17131c';
-      g.textAlign = 'center';
+      g.textAlign = 'left';
       g.textBaseline = 'middle';
-      lines.forEach((l, i) => g.fillText(l, 0, (i - (lines.length - 1) / 2) * fs * 1.22));
+      const seen = pose.chars < 1 ? firstChars(lines, pose.chars) : lines;
+      lines.forEach((l, i) => g.fillText(seen[i], -g.measureText(l).width / 2, (i - (lines.length - 1) / 2) * fs * 1.22));
     }
   } else if (src && size) {
     const bh = (bw * size.h) / size.w;
