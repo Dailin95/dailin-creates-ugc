@@ -1,3 +1,4 @@
+import { shrinkImage } from '../lib/shrink';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '../lib/supabase';
@@ -81,6 +82,7 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
       toast('Sesión no encontrada', 'error');
       return;
     }
+    f = await shrinkImage(f, 1600);
     const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
     const path = `${uid}/posts/${Date.now()}.${ext || 'jpg'}`;
     const { error } = await supabase.storage.from('portfolio').upload(path, f, { contentType: f.type || undefined });

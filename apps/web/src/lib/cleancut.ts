@@ -90,3 +90,34 @@ export function trimBroll(total: number): Seg[] {
   const start = Math.min(0.5, total * 0.12);
   return [{ start, end: Math.min(total, start + 2.8), text: '', keep: true }];
 }
+
+/** Saca los silencios largos de una toma: queda partida en pedazos con sonido, sin cortar palabras. */
+export function cutSilences(s: Seg, l: { step: number; rms: Float32Array }, gap = 0.45): Seg[] {
+  const all = Array.from(l.rms).sort((a, b) => a - b);
+  const floor = all[Math.floor(all.length * 0.15)] ?? 0;
+  const peak = all[Math.floor(all.length * 0.95)] ?? 0;
+  const thr = Math.max(0.008, floor + (peak - floor) * 0.1);
+  const runs: { a: number; b: number }[] = [];
+  for (let t = s.start; t < s.end; t += l.step) {
+    if ((l.rms[Math.round(t / l.step)] ?? 0) <= thr) continue;
+    const last = runs[runs.length - 1];
+    if (last && t - last.b < gap) last.b = t;
+    else runs.push({ a: t, b: t });
+  }
+  // Un ruidito suelto no es una frase.
+  const good = runs.filter((r) => r.b - r.a > 0.12);
+  if (!good.length) return [s];
+  const cuts = good.map((r) => ({ a: Math.max(s.start, r.a - 0.08), b: Math.min(s.end, r.b + 0.16) }));
+  const total = cuts.reduce((x, r) => x + r.b - r.a, 0);
+  if (cuts.length === 1 && s.end - s.start - total < 0.2) return [s];
+  const w = s.text.split(/\s+/).filter(Boolean);
+  let used = 0;
+  let done = 0;
+  return cuts.map((r, i) => {
+    done += r.b - r.a;
+    const upTo = i === cuts.length - 1 ? w.length : Math.round((w.length * done) / total);
+    const text = w.slice(used, upTo).join(' ');
+    used = upTo;
+    return { ...s, start: r.a, end: r.b, text, ...(i ? { trans: undefined } : {}) };
+  });
+}

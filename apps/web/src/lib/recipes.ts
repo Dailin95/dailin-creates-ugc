@@ -37,11 +37,11 @@ export const RECIPES: Recipe[] = [
     hint: 'Tú cuentas algo mirando a la cámara.',
     skills: ['dc-facecammaxxing', 'dc-herk-edit-kit', 'dc-glass-edit'],
     fx: 'auto',
-    effect: 'destacar',
-    layout: 'glass',
+    effect: 'pila',
+    layout: 'full',
     transition: 'none',
     texture: 'none',
-    does: ['Corta muletillas y tomas repetidas', 'Acercamiento lento y casi invisible, sin saltos entre tomas', 'Subtítulos con la palabra clave grande', 'Subtítulos en un panel de cristal y tu usuario arriba (Glass Edit)', 'O texto detrás de ti en «Estilo de subtítulos» (Facecammaxxing)']
+    does: ['Corta muletillas y tomas repetidas', 'Acercamiento lento y casi invisible, sin saltos entre tomas', 'Subtítulos «Creadora» sobre tu cabeza: palabra importante enorme, que entra letra por letra', 'Paneles de cristal en «Diseño del cuadro» (Glass Edit)', 'O texto detrás de ti en «Estilo de subtítulos» (Facecammaxxing)']
   },
   {
     id: 'tutorial',

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { matches } from '../lib/match';
@@ -86,6 +87,15 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
     for (const f of cfg.fields) v[f.key] = f.defaultValue ?? '';
     return v;
   }, [cfg.fields]);
+
+  // «+ Nueva idea» del menú abre el formulario directo.
+  const fresh = useSearchParams()[0].get('nueva');
+  useEffect(() => {
+    if (!fresh) return;
+    setValues(blank());
+    setEditing(null);
+    setOpen(true);
+  }, [fresh, blank]);
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase

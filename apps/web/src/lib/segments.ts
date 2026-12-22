@@ -22,6 +22,8 @@ export type Seg = {
   /** Segundos mínimos de cada grupo de palabras. */
   hold?: number;
   capOff?: boolean;
+  /** Volumen de esta toma (1 = igual que el clip, 0 = sin sonido). */
+  vol?: number;
 };
 
 export const speedOf = (s: Seg) => Math.min(2, Math.max(0.5, s.speed ?? 1));

@@ -16,7 +16,7 @@ export type SubStyle = {
   outline: boolean;
   shadow: boolean;
   upper: boolean;
-  effect: 'none' | 'pop' | 'karaoke' | 'fade' | 'type' | 'marker' | 'destacar' | 'rise' | 'blur' | 'scramble' | 'shine' | 'wave' | 'underline';
+  effect: 'none' | 'pop' | 'karaoke' | 'fade' | 'type' | 'marker' | 'destacar' | 'rise' | 'blur' | 'scramble' | 'shine' | 'wave' | 'underline' | 'pila';
 };
 
 export type Format = { id: string; label: string; note: string; w: number; h: number };
@@ -85,7 +85,8 @@ const RAW_PRESETS: { name: string; style: PresetBase }[] = [
   { name: 'Amarillo TikTok', style: { font: 'moderna', size: 6.2, y: 70, color: '#ffe14a', hl: '#ffffff', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: true, shadow: false, upper: false, effect: 'pop' } },
   { name: 'Rosa', style: { font: 'moderna', size: 5.4, y: 76, color: '#ffffff', hl: '#ffffff', bgMode: 'pill', bgColor: '#e6247c', bgOp: 0.92, outline: false, shadow: false, upper: false, effect: 'pop' } },
   { name: 'Karaoke', style: { font: 'impacto', size: 7, y: 68, color: '#ffffff', hl: '#ffe14a', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: true, shadow: false, upper: true, effect: 'karaoke' } },
-  { name: 'Minimal', style: { font: 'moderna', size: 4.6, y: 82, color: '#ffffff', hl: '#ffffff', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: false, shadow: true, upper: false, effect: 'none' } }
+  { name: 'Minimal', style: { font: 'moderna', size: 4.6, y: 82, color: '#ffffff', hl: '#ffffff', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: false, shadow: true, upper: false, effect: 'none' } },
+  { name: 'Creadora', style: { font: 'poppins', size: 5.4, y: 21, color: '#ffffff', hl: '#C9F2B4', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: false, shadow: true, upper: false, effect: 'pila' } }
 ];
 export const PRESETS: { name: string; style: SubStyle }[] = RAW_PRESETS.map((p) => ({ name: p.name, style: { ...p.style, x: 50, layer: 'front' as const } }));
 export const DEFAULT_STYLE = PRESETS[0].style;
@@ -132,6 +133,7 @@ function countUp(word: string, since: number): string {
 }
 
 export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number, hold = HOLD) {
+  if (st.effect === 'pila') return drawStack(g, st, seg, t, W, H, hold);
   if (st.effect === 'destacar') return drawKeyCaption(g, st, seg, t, W, H, hold);
   const base = Math.min(W, H);
   const fs = Math.round((base * st.size) / 100);
@@ -420,6 +422,90 @@ function drawKeyCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: 
       x += it.w + space;
     }
     y += ln.h;
+  }
+  g.restore();
+}
+
+/** «Creadora»: palabras chicas arriba y la palabra importante enorme debajo, que entra letra por letra desde borroso. */
+function drawStack(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number, hold: number) {
+  const words = seg.text.split(/\s+/).filter(Boolean);
+  if (!words.length) return;
+  const dur = Math.max(0.2, seg.end - seg.start);
+  const sum = words.reduce((a, w) => a + w.length + 2, 0);
+  let acc = 0;
+  const at = words.map((w) => {
+    const x = seg.start + (dur * acc) / sum;
+    acc += w.length + 2;
+    return x;
+  });
+  const groups = pacedGroups(words, at, seg.start + dur, hold);
+  let gi = 0;
+  while (gi < groups.length - 1 && t >= at[groups[gi + 1][0]]) gi++;
+  const grp = groups[gi];
+  const key = grp.reduce((b, i) => (keyScore(words[i]) >= keyScore(words[b]) ? i : b), grp[0]);
+  const tidy = (i: number) => words[i].replace(/[.,;:]+$/, '');
+  const rows: { ids: number[]; big: boolean }[] = [
+    { ids: grp.filter((i) => i < key), big: false },
+    { ids: [key], big: true },
+    { ids: grp.filter((i) => i > key), big: false }
+  ].filter((r) => r.ids.length);
+  const S = Math.min(W, H);
+  const f = fontOf(st.font);
+  const accent = gi % 2 === 1;
+  const face = (n: number, big: boolean) => `${big && accent ? 'italic ' : ''}${f.weight} ${Math.round(n)}px ${f.css}`;
+  const lay = rows.map((r) => {
+    const txt = r.ids.map(tidy).join(' ');
+    let fs = (S * st.size * (r.big ? 2.5 : 1)) / 100;
+    g.font = face(fs, r.big);
+    const w = g.measureText(txt).width;
+    if (w > W * 0.86) fs *= (W * 0.86) / w;
+    return { ...r, txt, fs };
+  });
+  const total = lay.reduce((a, r) => a + r.fs * (r.big ? 1.02 : 1.3), 0);
+  let y = (H * st.y) / 100 - total / 2;
+  const cx = (W * st.x) / 100;
+  g.save();
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  if (st.shadow) {
+    g.shadowColor = 'rgba(0,0,0,.45)';
+    g.shadowBlur = S * 0.02;
+    g.shadowOffsetY = S * 0.004;
+  }
+  for (const r of lay) {
+    const h = r.fs * (r.big ? 1.02 : 1.3);
+    g.font = face(r.fs, r.big);
+    const spacing = r.big ? -r.fs * 0.03 : 0;
+    const letters = [...r.txt];
+    const full = g.measureText(r.txt).width + spacing * (letters.length - 1);
+    let x = cx - full / 2;
+    // Cada letra entra cuando toca su palabra.
+    let word = 0;
+    let inWord = 0;
+    letters.forEach((ch, k) => {
+      const w = g.measureText(letters.slice(0, k + 1).join('')).width - g.measureText(letters.slice(0, k).join('')).width;
+      const e = easeOut3((t - at[r.ids[Math.min(word, r.ids.length - 1)]] - inWord * 0.022) / 0.24);
+      if (e > 0) {
+        g.save();
+        g.globalAlpha = e;
+        g.fillStyle = r.big && accent ? st.hl : st.color;
+        if (e < 1) {
+          // Desenfoque hecho con copias suaves: funciona igual en iPhone.
+          const d = (1 - e) * r.fs * 0.09;
+          g.globalAlpha = e * 0.35;
+          for (const s of [-1, 1]) g.fillText(ch, x + s * d, y + h / 2 + (1 - e) * r.fs * 0.12);
+          g.globalAlpha = e;
+        }
+        g.fillText(ch, x, y + h / 2 + (1 - e) * r.fs * 0.12);
+        g.restore();
+      }
+      x += w + spacing;
+      if (ch === ' ') {
+        word++;
+        inWord = 0;
+      } else inWord++;
+    });
+    y += h;
   }
   g.restore();
 }

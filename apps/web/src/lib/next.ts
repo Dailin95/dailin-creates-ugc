@@ -92,7 +92,7 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
     out.push({ key: `slot-${t.id}`, score: 50, minutes: 10, verb: 'Completa', title: t.title, why: `Al guion le falta ${t.slots.slice(0, 3).join(', ')}.`, cta: 'Abrir guiones', to: '/centro/guiones' });
   for (const a of (plan.data ?? []) as { id: string; title: string }[])
     out.push({ key: `plan-${a.id}`, score: 45, minutes: 20, verb: 'Hoy', title: a.title, why: 'Está en tu plan de hoy.', cta: 'Ver el plan', to: '/centro/plan', done: { table: 'plan_items', id: a.id, title: a.title }, doneLabel: 'Hecho' });
-  if ((notes.count ?? 0) === 0) out.push({ key: 'marca', score: 42, minutes: 10, verb: 'Escribe', title: '5 cosas tuyas en Mi marca', why: 'Tu equipo escribe sin conocerte. Una historia, una meta, una frase, un gusto y un límite.', cta: 'Abrir Mi marca', to: '/centro/mi-marca' });
+  if ((notes.count ?? 0) === 0) out.push({ key: 'marca', score: 42, minutes: 10, verb: 'Escribe', title: '5 cosas tuyas en Mi cerebro', why: 'Tu equipo escribe sin conocerte. Una historia, una meta, una frase, un gusto y un límite.', cta: 'Abrir Mi cerebro', to: '/centro/mi-marca' });
   for (const t of takes.filter((x) => !x.script).slice(0, 3))
     out.push({ key: `write-${t.id}`, score: 40, minutes: 20, verb: 'Escribe el guion de', title: t.title, why: 'Está para grabar, pero no tiene guion.', cta: 'Abrir Publicaciones', to: '/centro/publicaciones' });
   if (published > (res.count ?? 0)) out.push({ key: 'results', score: 35, minutes: 10, verb: 'Anota', title: 'Los números de lo que publicaste', why: 'Con 4 videos anotados, tu equipo empieza a usar lo que funciona.', cta: 'Abrir Resultados', to: '/centro/resultados' });

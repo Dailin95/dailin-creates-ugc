@@ -4,6 +4,7 @@
  */
 import { segLen, speedOf, type Seg } from './segments';
 import { stretch } from './stretch';
+import { popSound } from './elements';
 import { extractAdts } from './audiotrack';
 
 export type RenderItem = { blob: Blob; url: string; name: string; segs: Seg[] };
@@ -14,6 +15,12 @@ export type RenderInput = {
   fit: 'cover' | 'contain';
   voice: AudioBuffer | null;
   clipVol: number;
+  /** Música de fondo: baja sola en los momentos de `talk`. */
+  music?: { buffer: AudioBuffer; vol: number; talk: { from: number; to: number }[] } | null;
+  /** Segundos donde suena un «pop» suave. */
+  pops?: number[];
+  /** Prepara los videos que van encima antes de dibujar el cuadro del segundo `now`. */
+  prep?: (now: number) => Promise<void>;
   /** Dibuja subtítulos y titular encima del cuadro ya colocado. */
   overlay: (g: CanvasRenderingContext2D, frame: HTMLCanvasElement, idx: number, t: number, voiceT: number | null) => void;
   /** Coloca el cuadro con efectos (zoom, destello). Si no viene, se dibuja tal cual. */
@@ -26,6 +33,8 @@ const FPS = 30;
 // Cada toma se lee más grande que el video final: así los zooms no la ablandan.
 const OVER = 1.25;
 const RATE = 48000;
+/** Cuánto baja la música cuando hablas. */
+export const DUCK = 0.28;
 type Source = { at: (times: number[]) => AsyncGenerator<CanvasImageSource | null, void, unknown>; close: () => void };
 
 /** Si el navegador no puede abrir el video cuadro por cuadro, se avanza un <video> a cada instante. */
@@ -113,7 +122,7 @@ async function clipAudio(ctx: OfflineAudioContext, blob: Blob): Promise<AudioBuf
 export async function renderMontage(o: RenderInput): Promise<Blob | null> {
   if (typeof VideoEncoder === 'undefined') throw new Error('Este navegador no puede crear el video. Actualiza tu iPhone o iPad e inténtalo otra vez.');
   const mb = await import('mediabunny');
-  const cuts = o.items.flatMap((it, i) => it.segs.filter((s) => s.keep && s.end > s.start).map((s) => ({ i, start: s.start, speed: speedOf(s), len: segLen(s) })));
+  const cuts = o.items.flatMap((it, i) => it.segs.filter((s) => s.keep && s.end > s.start).map((s) => ({ i, start: s.start, speed: speedOf(s), len: segLen(s), vol: s.vol ?? 1 })));
   const clipsDur = cuts.reduce((a, c) => a + c.len, 0);
   if (!cuts.length) throw new Error('No quedó ningún clip para exportar.');
   const total = Math.max(clipsDur, o.voice?.duration ?? 0);
@@ -147,9 +156,16 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
       if (!o.items.some((x, j) => j > i && x.blob === blob)) read.delete(blob);
       if (o.isCancelled()) return null;
       for (const c of mine) {
-        if (audio && c.start < audio.duration) {
+        if (audio && c.start < audio.duration && c.vol > 0) {
           const n = mix.createBufferSource();
-          n.connect(gain);
+          // Cada corte entra y sale en centésimas de segundo: sin chasquidos.
+          const cut = mix.createGain();
+          const soft = Math.min(0.015, c.len / 4);
+          cut.gain.setValueAtTime(0, off);
+          cut.gain.linearRampToValueAtTime(c.vol, off + soft);
+          cut.gain.setValueAtTime(c.vol, Math.max(off + soft, off + c.len - soft));
+          cut.gain.linearRampToValueAtTime(0, off + c.len);
+          n.connect(cut).connect(gain);
           if (c.speed === 1) {
             n.buffer = audio;
             n.start(off, c.start, c.len);
@@ -169,6 +185,24 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
     n.connect(mix.destination);
     n.start();
   }
+  if (o.music && o.music.vol > 0) {
+    const n = mix.createBufferSource();
+    const m = mix.createGain();
+    n.buffer = o.music.buffer;
+    n.loop = true;
+    const { vol, talk } = o.music;
+    m.gain.setValueAtTime(vol, 0);
+    for (const x of talk) {
+      m.gain.setTargetAtTime(vol * DUCK, Math.max(0, x.from - 0.12), 0.08);
+      m.gain.setTargetAtTime(vol, x.to + 0.1, 0.25);
+    }
+    const end = mix.createGain();
+    end.gain.setValueAtTime(1, Math.max(0, total - 1.2));
+    end.gain.linearRampToValueAtTime(0, total);
+    n.connect(m).connect(end).connect(mix.destination);
+    n.start(0);
+  }
+  for (const p of o.pops ?? []) if (p < total) popSound(mix, mix.destination, p);
   const sound = await mix.startRendering();
 
   const canvas = document.createElement('canvas');
@@ -200,6 +234,7 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
       o.place(hg, src, idx, t);
     } else if (src) hg.drawImage(src, 0, 0, o.W, o.H);
     g.drawImage(hold, 0, 0);
+    await o.prep?.(n / FPS);
     o.overlay(g, hold, idx, t, o.voice ? n / FPS : null);
     await video.add(n / FPS, 1 / FPS);
     n++;

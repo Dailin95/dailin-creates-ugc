@@ -1,3 +1,4 @@
+import { shrinkImage } from '../lib/shrink';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -227,7 +228,8 @@ export function Studio({ ai = false }: { ai?: boolean }) {
     if (!uid) return;
     let ok = 0;
     const skipped: string[] = [];
-    for (const f of Array.from(files)) {
+    for (const f0 of Array.from(files)) {
+      const f = await shrinkImage(f0);
       const key = only ? only.scene_key : /ep\d{2}-s\d{2}/i.exec(f.name)?.[0].toLowerCase();
       const scene = only ?? scenes.find((s) => s.scene_key === key);
       if (!scene) {
