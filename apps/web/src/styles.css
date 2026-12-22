@@ -76,3 +76,12 @@ label.btn{text-align:center;line-height:1.2}
 /* Modo ligero: después de varias caídas seguidas, sin cristal ni movimiento. */
 .calm *,.calm *::before,.calm *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important;transition:none!important}
 .calm .glow{display:none}
+/* Palabras que no digo */
+.wb{display:grid;gap:8px}.wb>*{margin:0!important}.wb>.btn{justify-self:start}
+.wb-ideas{display:flex;flex-wrap:wrap;gap:8px}
+.wb-note{line-height:1.45}
+.wb-list{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:10px}
+.wb-list li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;border-radius:18px;background:rgba(255,255,255,.7);border:1px solid var(--line)}
+.wb-list li>span{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}.wb-list .actions{margin:0}.wb-list .wb{flex:1 1 100%}
+.wb-miss{margin:0 0 16px;padding:14px;border-radius:18px;background:#FFF7DA}.wb-miss p{margin:0 0 8px}
+.wb-fold summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer;text-decoration:underline}

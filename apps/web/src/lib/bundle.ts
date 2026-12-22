@@ -27,6 +27,7 @@ const setMano = (fn: (p: Pieces) => Pieces) => {
   const m = mano();
   if (m?.pieces) localStorage.setItem(MANO_KEY, JSON.stringify({ ...m, pieces: fn(m.pieces) }));
 };
+let line: Promise<unknown> = Promise.resolve();
 type Week = { doc: Doc; files: string[] };
 const readWeek = async (id: string): Promise<Week | null> => {
   const b = await downCloud(`${WEEK}/${id}.json`);
@@ -48,6 +49,21 @@ export async function weekEdits(ids: string[]): Promise<Record<string, Doc>> {
   }));
   return out;
 }
+/** Cambia el texto de un carrusel de la semana ya editado. Devuelve si cambió algo. */
+export async function editWeek(id: string, fn: (d: Doc) => Doc): Promise<boolean> {
+  let hit = false;
+  const job = line.then(async () => {
+    const w = await readWeek(id);
+    if (!w) return;
+    const doc = fn(w.doc);
+    if (doc === w.doc) return;
+    await upCloud(`${WEEK}/${id}.json`, new Blob([JSON.stringify({ ...w, doc })], { type: 'application/json' }));
+    hit = true;
+  });
+  line = job.catch(() => undefined);
+  await job;
+  return hit;
+}
 export async function dropWeek(id: string): Promise<void> {
   const w = await readWeek(id);
   if (!w) return;
@@ -65,7 +81,6 @@ export async function readBundle(id: string): Promise<Bundle | null> {
   const p = await readPack(id);
   return p ? { id, title: p.title, parts: { reel: p.pieces.reel, post: p.pieces.post, carousel: p.pieces.carousel, stories: p.pieces.stories }, captions: p.pieces.captions } : null;
 }
-let line: Promise<unknown> = Promise.resolve();
 /** Guarda una parte (y se acuerda de que la cambiaste tú). */
 export async function savePart(id: string, part: Part, d: Doc): Promise<void> {
   const doc: Doc = { ...d, from: undefined, cur: 0, touched: true };

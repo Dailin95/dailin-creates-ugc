@@ -12,6 +12,7 @@ import { Palette } from './Palette';
 import { Icon } from './Icon';
 import { RefreshButton } from './RefreshButton';
 import { UpdateWatch } from './UpdateWatch';
+import { WordWatch } from './WordBox';
 import { PackWatch } from './PackWatch';
 import '../motion.css';
 import '../wide.css';
@@ -169,6 +170,7 @@ export function Shell() {
       <Palette />
       <UpdateWatch />
       <PackWatch />
+      <WordWatch pathname={pathname} />
       <RefreshButton onRefresh={() => setRev((r) => r + 1)} />
       <div className="glow" aria-hidden="true">
         <i />

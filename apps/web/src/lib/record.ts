@@ -3,6 +3,7 @@ import { findSlots } from './slots';
 import { outfitFor } from './outfit';
 import { parseScript, spokenText } from './scriptSections';
 import { slug } from './clipmeta';
+import { mySay } from './words';
 
 export type Script = { id: string; idea_id: string | null; title: string; hook: string | null; body: string; cta: string | null; language: string | null; teleprompter_wpm: number };
 export type Take = {
@@ -26,7 +27,7 @@ export const projectOf = (title: string) => slug(title) || 'grabacion';
 /** Lo que se lee en el teleprompter: el gancho (si el guion no lo repite) y solo la parte hablada. */
 export function promptText(s: { hook: string | null; body: string }): string {
   const say = spokenText(s.body);
-  return s.hook && !say.startsWith(s.hook) ? `${s.hook}\n\n${say}` : say;
+  return mySay(s.hook && !say.startsWith(s.hook) ? `${s.hook}\n\n${say}` : say);
 }
 
 export function shotsOf(body: string): string[] {
