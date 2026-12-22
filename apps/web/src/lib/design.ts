@@ -39,6 +39,8 @@ export type ShapeL = Common & { type: 'shape'; kind: ShapeKind; color: string; x
 export type ImgL = Common & { type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid'; fit?: Fit; shape?: Frame; cx?: number; cy?: number; cz?: number; shadow?: boolean; border?: number; borderColor?: string; adj?: Adj };
 export type Layer = TextL | ImgL | ShapeL;
 export const isSticker = (id: string) => id.startsWith('stk:');
+/** Papel o textura de tu colección: es fondo, no una foto tuya. */
+export const isPaper = (bg: Bg) => bg.kind === 'img' && bg.fileId.startsWith('fdo:');
 export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string };
@@ -161,7 +163,7 @@ export function applyBrand(d: Doc, b: Brand): Doc {
   return {
     ...d,
     slides: d.slides.map((s) => {
-      const onPhoto = s.bg.kind === 'img' || s.layers.some((l) => l.type === 'img' && l.w >= 90);
+      const onPhoto = (s.bg.kind === 'img' && !isPaper(s.bg)) || s.layers.some((l) => l.type === 'img' && l.w >= 90);
       const bg: Bg = s.bg.kind === 'img' ? s.bg : { ...s.bg, color: b.bg, color2: b.bg2 };
       const layers = s.layers.map((l) => {
         if (l.type !== 'text') return l;

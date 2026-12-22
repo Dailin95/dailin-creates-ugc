@@ -9,7 +9,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback((text: string, kind: 'ok' | 'error' = 'ok') => {
     const id = ++n.current;
     setList((l) => [...l.slice(-2), { id, text, kind }]);
-    setTimeout(() => setList((l) => l.filter((x) => x.id !== id)), 3600);
+    setTimeout(() => setList((l) => l.filter((x) => x.id !== id)), kind === 'error' ? 8000 : 3600);
   }, []);
   return (
     <Ctx.Provider value={push}>
