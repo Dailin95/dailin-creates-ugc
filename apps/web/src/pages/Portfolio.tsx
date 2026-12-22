@@ -2,7 +2,7 @@ import { InquiryForm } from '../components/InquiryForm';
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { AI_TAG, areaOf, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
+import { AI_TAG, areaOf, shotOf, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
 import { textsFor, type Lang } from '../lib/portfolioText';
 import { onColor, type Block } from '../lib/site';
 import { setIcon } from '../lib/favicon';
@@ -224,14 +224,32 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       </div>
     </Reveal>
   );
-  /** Fila de fotos de una colección. `tall` = escenas verticales, sin recorte. */
-  const colRow = (g: { name: string; items: Item[] }, tall = false) => (
+  /** Portadas de los capítulos de una serie que aún no salen: número, nombre y «Próximamente». */
+  const series = (g: { name: string; items: Item[] }) => (
     <Reveal key={g.name} className="pfx-col">
       <div className="pfx-col-h">
         <h3>{g.name}</h3>
         <p>{[catName(g.items[0].category ?? ''), g.items.every((i) => i.description === AI_TAG) ? t.ai : ''].filter(Boolean).join(' · ')}</p>
       </div>
-      <div className={`pfx-row${tall ? ' tall' : ''}`} tabIndex={0} role="group" aria-label={g.name}>
+      <ol className="pfx-eps" tabIndex={0} aria-label={g.name}>
+        {g.items.map((it, i) => (
+          <li key={it.id}>
+            <img src={mediaUrl(it.media_path as string)} alt="" width={900} height={1600} loading="lazy" />
+            <em>{t.epSoon}</em>
+            <div><small>{t.ep} {i + 1}</small><b>{(lang === 'en' && it.title_en?.trim()) || shotOf(it)}</b></div>
+          </li>
+        ))}
+      </ol>
+    </Reveal>
+  );
+  /** Fila de fotos de una colección. */
+  const colRow = (g: { name: string; items: Item[] }) => (
+    <Reveal key={g.name} className="pfx-col">
+      <div className="pfx-col-h">
+        <h3>{g.name}</h3>
+        <p>{[catName(g.items[0].category ?? ''), g.items.every((i) => i.description === AI_TAG) ? t.ai : ''].filter(Boolean).join(' · ')}</p>
+      </div>
+      <div className="pfx-row" tabIndex={0} role="group" aria-label={g.name}>
         {g.items.map((it) => (
           <button key={it.id} className="pfx-shot" onClick={() => setBox(mediaUrl(it.media_path as string))} aria-label={`${t.enlarge} ${titleFor(it)}`}>
             <img src={mediaUrl(it.media_path as string)} alt={titleFor(it)} loading="lazy" />
@@ -328,7 +346,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       (aiVids.length > 0 || aiPhotos.length > 0) && (
         <section id="ia" className="pfx-sec">
           <Head kicker={t.aiK} sub={t.aiS}>{t.aiH1} <i>{t.aiH2}</i></Head>
-          {byCol(aiPhotos).map((g) => colRow(g, true))}
+          {byCol(aiPhotos).map((g) => series(g))}
           {aiVids.length > 0 && phones(aiVids)}
         </section>
       )
