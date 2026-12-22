@@ -128,6 +128,7 @@
   .ds-tools button{min-height:52px;min-width:64px}
   .ds .ds-panel{flex:none;height:33%;overflow:auto;border-radius:0;padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 16px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 }
+@media (max-width:350px){.ds-top .ds-i[aria-label=Rehacer]{display:none}}
 @media (max-width:380px){.ds-top .ds-i{width:34px}.ds-seg button{padding:0 6px;font-size:13px}.ds-top .btn{padding:0 9px!important}}
 @media (min-width:1280px){.ds-exit{display:none!important}}
 @media (min-width:744px){

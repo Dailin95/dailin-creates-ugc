@@ -4,7 +4,7 @@ import { useToast } from '../lib/toast';
 import { CUSTOM_FONTS, FONT_LABELS, fontOf, registerCustomFont } from '../lib/substyle';
 import { cutoutFlat, cutoutPerson } from '../lib/segment';
 import { deleteFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
-import { addSticker, dropCloud, fetchFile, fitImage, knownStickers, listStickers, type Sticker } from '../lib/cloudfiles';
+import { addSticker, dropCloud, fetchFile, fitImage, knownStickers, listStickers, openPack, type Sticker } from '../lib/cloudfiles';
 import {
   LOOKS, SIZES, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, newSlide, peekOpen,
   refitSlide, renderBlob, saveBrand, saveDoc, slideImgIds, stack, swatchesFor, takeOpen, withLook,
@@ -289,7 +289,17 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
 
   // ---------- Fotos ----------
   async function upload(list: FileList | File[] | null, into: 'foto' | 'sticker' = 'foto') {
-    const fs = Array.from(list ?? []).filter((f) => !f.type || f.type.startsWith('image/'));
+    let fs = Array.from(list ?? []).filter((f) => !f.type || f.type.startsWith('image/') || /\.zip$/i.test(f.name));
+    if (fs.some((f) => /\.zip$/i.test(f.name))) {
+      into = 'sticker';
+      setBusy('Abriendo tu paquete…');
+      try {
+        fs = (await Promise.all(fs.map((f) => (/\.zip$/i.test(f.name) ? openPack(f) : [f])))).flat();
+      } catch (e) {
+        setBusy('');
+        return void toast((e as Error).message, 'error');
+      }
+    }
     if (!fs.length) return;
     setBusy(into === 'sticker' ? 'Guardando tus stickers…' : fs.length > 1 ? 'Preparando tus fotos…' : 'Preparando tu foto…');
     const ids: string[] = [];
@@ -298,7 +308,8 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       try {
         if (into === 'sticker') {
           const s = await addSticker(f, f.name.replace(/\.[^.]+$/, ''));
-          setStks((o) => [s, ...o]);
+          setStks((o) => [s, ...o.filter((x) => x.id !== s.id)]);
+          if (fs.length > 4) setBusy(`Guardando tus stickers… ${fs.indexOf(f) + 1} de ${fs.length}`);
         } else ids.push((await putFile('img', f.name.replace(/\.[^.]+$/, ''), await fitImage(f, 2600))).id);
       } catch (e) {
         bad = (e as Error).name === 'QuotaExceededError' ? 'Este dispositivo no tiene espacio para más fotos. Borra algunas de «Fotos».' : (e as Error).message;
@@ -306,7 +317,10 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     }
     setBusy('');
     if (bad) toast(bad, 'error');
-    if (into === 'sticker') return void (!bad && toast('Guardado en tu colección.'));
+    if (into === 'sticker') {
+      void listStickers().catch(() => undefined);
+      return void (!bad && toast(fs.length > 1 ? `${fs.length} stickers en tu colección.` : 'Guardado en tu colección.'));
+    }
     await refreshFiles();
     if (!ids.length) return;
     // La primera foto va directo al lienzo: no hay que buscarla abajo.
@@ -551,7 +565,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   const uploadBtn = (label: string, into: 'foto' | 'sticker' = 'foto', cls = 'btn pink') => (
     <label className={`${cls} ds-up`}>
       {label}
-      <input type="file" accept="image/*" multiple hidden onChange={(e) => { void upload(e.target.files ? Array.from(e.target.files) : null, into); e.target.value = ''; }} />
+      <input type="file" accept={into === 'sticker' ? 'image/*,.zip,application/zip' : 'image/*'} multiple hidden onChange={(e) => { void upload(e.target.files ? Array.from(e.target.files) : null, into); e.target.value = ''; }} />
     </label>
   );
   const photoGrid = (act: (id: string) => void, now = '') => (
@@ -604,7 +618,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           <Chip on={!stkGroup} onClick={() => setStkGroup('')}>Todos</Chip>
           {[...new Set(stks.map((s) => s.group))].map((x) => <Chip key={x} on={stkGroup === x} onClick={() => setStkGroup(x)}>{GROUPS[x] ?? x}</Chip>)}
         </Chips>
-        {!stks.length && <p className="muted">Tu colección está vacía. Sube stickers en PNG sin fondo y quedan en todos tus dispositivos.</p>}
+        {!stks.length && <p className="muted">Tu colección está vacía. Sube el paquete de stickers (.zip) o tus PNG sin fondo: quedan en todos tus dispositivos.</p>}
         <div className="ds-grid stk">
           {stks.filter((s) => !stkGroup || s.group === stkGroup).map((s) => (
             <button key={s.id} type="button" aria-label={s.name} onClick={() => void cache.load(s.id).then((im) => (im ? add(stickerLayer(s.id)) : toast('No pude bajar ese sticker. Revisa tu conexión.', 'error')))}>{stkUrl[s.id] ? <img src={stkUrl[s.id]} alt="" /> : <i />}</button>

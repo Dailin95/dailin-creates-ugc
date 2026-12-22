@@ -97,7 +97,31 @@ export async function fitImage(src: Blob, max: number, small = false): Promise<B
   if (!out) throw new Error('No se pudo preparar esa imagen.');
   return out;
 }
-export async function addSticker(file: Blob, name: string): Promise<Sticker> {
+/** Abre un paquete .zip sin comprimir (como el de tu colección) y saca sus imágenes. */
+export async function openPack(file: Blob): Promise<File[]> {
+  const buf = await file.arrayBuffer();
+  const v = new DataView(buf);
+  const out: File[] = [];
+  let p = 0;
+  while (p + 30 < buf.byteLength && v.getUint32(p, true) === 0x04034b50) {
+    if (v.getUint16(p + 8, true) !== 0 || v.getUint16(p + 6, true) & 8) throw new Error('Ese .zip viene comprimido. Ábrelo primero y sube las imágenes.');
+    const size = v.getUint32(p + 18, true);
+    const n = v.getUint16(p + 26, true);
+    const from = p + 30 + n + v.getUint16(p + 28, true);
+    const name = new TextDecoder().decode(new Uint8Array(buf, p + 30, n)).split('/').pop() ?? '';
+    if (/\.(webp|png)$/.test(name) && from + size <= buf.byteLength) out.push(new File([buf.slice(from, from + size)], name, { type: name.endsWith('png') ? 'image/png' : 'image/webp' }));
+    p = from + size;
+  }
+  if (!out.length) throw new Error('No encontré stickers en ese archivo.');
+  return out;
+}
+export async function addSticker(file: File, name: string): Promise<Sticker> {
+  // Los del paquete ya vienen listos y con su grupo en el nombre.
+  if (/^[a-z]+__[a-z0-9-]+\.webp$/.test(file.name) && file.size < 300_000) {
+    await upCloud(`stickers/${file.name}`, file);
+    await putFile('sticker', file.name, file, `stk:${file.name}`);
+    return stickerOf(file.name);
+  }
   const blob = await fitImage(file, 640, true);
   const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'sticker';
   const f = `mios__${slug}-${Date.now().toString(36).slice(-4)}1.${blob.type === 'image/webp' ? 'webp' : 'png'}`;
