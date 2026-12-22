@@ -1,12 +1,16 @@
 import { InquiryForm } from '../components/InquiryForm';
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { AI_TAG, areaOf, shotOf, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
-import { textsFor, type Lang } from '../lib/portfolioText';
+import { saveLang, startLang, textsFor, type Lang } from '../lib/portfolioText';
 import { onColor, type Block } from '../lib/site';
 import { setIcon } from '../lib/favicon';
 import { PfHero } from '../components/PfHero';
+import { PfFooter } from '../components/PfFooter';
+import { OrbitIcons } from '../components/OrbitIcons';
+import { Ribbon } from '../components/Ribbon';
+import { magnetize } from '../lib/magnet';
 import { fullDraft, formToRow, type DraftForm } from '../lib/draft';
 import './portfolio.css';
 
@@ -33,15 +37,6 @@ type Item = {
 /** Portada de un video del sitio: mismo nombre en .webp. Los subidos a Storage usan su primer cuadro. */
 const coverOf = (i: Item) => (i.media_path?.startsWith('site/') ? mediaUrl(i.media_path.replace(/\.mp4$/, '.webp')) : '');
 const CAT_EN: Record<string, string> = { 'Skincare y belleza': 'Skincare & beauty', 'Tech y apps': 'Tech & apps', 'Estilo de vida': 'Lifestyle', Temporada: 'Seasonal', Perfumes: 'Fragrance', 'Serie animada en producción': 'Animated series in production' };
-function startLang(q: string | null): Lang {
-  if (q === 'en' || q === 'es') return q;
-  try {
-    const saved = localStorage.getItem('dc-pf-lang');
-    if (saved === 'en' || saved === 'es') return saved;
-  } catch { /* sin almacenamiento */ }
-  return typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
-}
-
 const num = (i: number) => String(i + 1).padStart(2, '0');
 
 function Reveal({ children, className = '' }: { children: ReactNode; className?: string }) {
@@ -95,11 +90,12 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const [box, setBox] = useState<string | null>(null);
   const [clip, setClip] = useState<Item | null>(null);
   const [copied, setCopied] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
   const [lang, setLangRaw] = useState<Lang>(() => startLang(params.get('lang')));
   function setLang(l: Lang) {
     setLangRaw(l);
     setCat('Todo');
-    try { localStorage.setItem('dc-pf-lang', l); } catch { /* sin almacenamiento */ }
+    saveLang(l);
   }
   // La app instalable es solo del Centro: la página pública no la ofrece.
   useEffect(() => {
@@ -135,6 +131,14 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       setReady(true);
     })();
   }, [wantsPreview]);
+
+  const live = ready && !!settings;
+  useEffect(() => (live && page.current ? magnetize(page.current) : undefined), [live]);
+  // Un enlace a una sección (desde el pie o desde Legal) espera a que la página tenga su contenido.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (live && hash.length > 1) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [live, hash]);
 
   useEffect(() => {
     if (!clip) return;
@@ -298,17 +302,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     ),
     marquee: (
       c.specialties.length > 1 && (
-        <div className="pfx-marquee" aria-hidden="true">
-          <div>
-            {[0, 1].map((k) => (
-              <span key={k}>
-                {c.specialties.map((s) => (
-                  <i key={s + k}>{s}<b>·</b></i>
-                ))}
-              </span>
-            ))}
-          </div>
-        </div>
+        <Ribbon words={c.specialties.map((s) => ({ text: s, img: cover(items.find((i) => i.category && catName(i.category) === s && i.media_kind === 'image' && i.media_path && areaOf(i) === 'campaigns')) }))} label={t.specs} pause={t.pauseR} play={t.playR} />
       )
     ),
     areas: (
@@ -434,7 +428,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         {shownGroups.map((g) => colRow(g))}
         {canFold && (
           <div className="pfx-more">
-            <button type="button" className="pfx-pill ghost" aria-expanded={more} onClick={() => { if (more) document.getElementById('fotos')?.scrollIntoView(); setMore(!more); }}>{more ? t.seeLess : t.seeMore}</button>
+            <button type="button" className="pfx-pill ghost" data-mag="" aria-expanded={more} onClick={() => { if (more) document.getElementById('fotos')?.scrollIntoView(); setMore(!more); }}><span data-mag-in="">{more ? t.seeLess : t.seeMore}</span></button>
           </div>
         )}
         </section>
@@ -472,7 +466,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
                   <article className="pfx-pack">
                     <h3>{p.name}</h3>
                     {p.text && <p>{p.text}</p>}
-                    {email && <a className="pfx-pill ghost" href={mail(`${t.quoteSubj}: ${p.name}`)}>{t.quote}</a>}
+                    {email && <a className="pfx-pill ghost" data-mag="" href={mail(`${t.quoteSubj}: ${p.name}`)}><span data-mag-in="">{t.quote}</span></a>}
                   </article>
                 </Reveal>
               ))}
@@ -484,15 +478,20 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     process: (
       (c.process.length > 0 || c.faq.length > 0 || preview) && (
         <section id="proceso" className="pfx-sec">
+          <div className="pfx-flow">
+          <div>
           <Head kicker={t.procK}>{t.procH1} <i>{t.procH2}</i></Head>
           {c.process.length === 0 && <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Proceso.</div>}
           {c.process.length > 0 && (
             <Reveal>
               <ol className="pfx-steps">
-                {c.process.map((s, i) => (<li key={s}><span aria-hidden="true">▸</span><em>{num(i)}</em><b>{s}</b></li>))}
+                {c.process.map((s, i) => (<li key={s}><em>{i + 1}</em><b>{s}</b></li>))}
               </ol>
             </Reveal>
           )}
+          </div>
+          {c.process.length > 0 && <OrbitIcons />}
+          </div>
           {(c.faq.length > 0 || preview) && (
             <Reveal className="pfx-faq">
               <h3>{t.faq}</h3>
@@ -545,11 +544,17 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       </Reveal>
     )
   };
-  const look = { '--cream': c.site.paper, '--ink': c.site.ink, '--g': c.site.accent, '--on-g': onColor(c.site.accent) } as CSSProperties;
+  const look = { '--cream': c.site.paper, '--ink': c.site.ink, '--g': c.site.accent, '--on-g': onColor(c.site.accent), '--foot': c.hero.bg } as CSSProperties;
   const shows = (b: Block) => !c.site.hide.includes(b);
+  const sections = [
+    !!firstWork && { id: 'trabajo', name: t.work },
+    shows('services') && (c.services.length > 0 || c.packages.length > 0) && { id: 'servicios', name: t.services },
+    shows('process') && (c.process.length > 0 || c.faq.length > 0) && { id: 'proceso', name: t.process },
+    shows('about') && !!c.bio && { id: 'sobre-mi', name: t.about }
+  ].filter((x): x is { id: string; name: string } => !!x);
 
   return (
-    <div className="pfx" id="inicio" style={look}>
+    <div className="pfx" id="inicio" style={look} ref={page}>
       {preview && (
         <div className="pfx-prev">
           {t.prev}: {settings?.is_published ? t.pub : t.unpub}
@@ -566,10 +571,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
           <span><b>Dailin</b><small>Creates UGC</small></span>
         </a>
         <nav aria-label="Principal">
-          {firstWork && <a href="#trabajo">{t.work}</a>}
-          {shows('services') && (c.services.length > 0 || c.packages.length > 0) && <a href="#servicios">{t.services}</a>}
-          {shows('process') && (c.process.length > 0 || c.faq.length > 0) && <a href="#proceso">{t.process}</a>}
-          {shows('about') && c.bio && <a href="#sobre-mi">{t.about}</a>}
+          {sections.map((x) => <a key={x.id} href={`#${x.id}`}>{x.name}</a>)}
         </nav>
         <div className="pfx-navr">
           <div className="pfx-lang" role="group" aria-label="Language / Idioma">
@@ -577,7 +579,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
             <span aria-hidden="true">/</span>
             <button type="button" className={lang === 'es' ? 'on' : ''} aria-pressed={lang === 'es'} onClick={() => setLang('es')}>ES</button>
           </div>
-          {shows('contact') && <a className="pfx-talk" href="#contacto">{t.talk}</a>}
+          {shows('contact') && <a className="pfx-talk" href="#contacto" data-mag=""><span data-mag-in="">{t.talk}</span></a>}
         </div>
       </header>
 
@@ -585,11 +587,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
       {order.map((b) => <Fragment key={b}>{b === firstWork && <div id="trabajo" />}{blocks[b]}</Fragment>)}
 
-      <footer className="pfx-foot">
-        <span>Dailin <i>Creates</i> UGC</span>
-        <span>{t.footRole}</span>
-        <span><a href="#inicio">{t.top}</a></span>
-      </footer>
+      <PfFooter lang={lang} line={c.headline} links={sections} email={email} ig={ig} tt={tt} role={t.footRole} form={shows('contact')} />
 
       {clip && (
         <div className="pfx-box" role="dialog" aria-modal="true" aria-label={titleFor(clip)} onClick={() => setClip(null)}>
