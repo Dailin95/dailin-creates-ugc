@@ -1,0 +1,258 @@
+// «Mi manera»: el último diseño que Dailin guardó sirve de molde para los próximos posts.
+// Copia lugares, letras, colores, formas y stickers; solo cambia el texto (que sale de su guion) y las fotos.
+import { DEFAULT_BRAND, SIZES, brandText, isSticker, layoutText, measureCtx, roleOf, stack, fixOrder, type Brand, type DesignMode, type Doc, type ImgL, type Layer, type Slide, type TextL } from './design';
+import { downCloud, fetchFile, fitImage, upCloud, knownStickers, type Sticker } from './cloudfiles';
+import { uid } from './mediastore';
+import { buildCarousel } from './repurpose';
+
+export type Manera = { doc: Doc; at: number };
+const KEY = (m: DesignMode, prev = false) => `dc_manera_v1_${m}${prev ? '_antes' : ''}`;
+const read = (k: string): Manera | null => {
+  try {
+    const m = JSON.parse(localStorage.getItem(k) ?? 'null') as Manera | null;
+    return m?.doc?.slides?.length ? m : null;
+  } catch {
+    return null;
+  }
+};
+const write = (k: string, m: Manera) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(m));
+  } catch { /* sin almacenamiento */ }
+};
+export const maneraOf = (mode: DesignMode) => read(KEY(mode));
+export const maneraBefore = (mode: DesignMode) => read(KEY(mode, true));
+
+const LEARN = 'dc_manera_aprende';
+export const learns = () => {
+  try {
+    return localStorage.getItem(LEARN) !== 'no';
+  } catch {
+    return true;
+  }
+};
+export const setLearns = (on: boolean) => {
+  try {
+    localStorage.setItem(LEARN, on ? 'si' : 'no');
+  } catch { /* sin almacenamiento */ }
+};
+
+/** ¿Tiene algo que enseñar? Un diseño casi vacío no reemplaza tu manera. */
+export const worthLearning = (d: Doc) => d.slides.some((s) => s.layers.some((l) => l.type === 'text' && l.text.trim())) && d.slides.reduce((n, s) => n + s.layers.length, 0) >= 2;
+
+/** Guarda el diseño como tu manera, en este dispositivo y en tu espacio privado (las fotos van achicadas). */
+export async function saveManera(mode: DesignMode, d: Doc): Promise<void> {
+  const old = maneraOf(mode);
+  const m: Manera = { doc: { ...d, cur: 0, script: undefined, slides: d.slides.map((s) => ({ ...s, script: undefined })) }, at: Date.now() };
+  if (old) write(KEY(mode, true), old);
+  write(KEY(mode), m);
+  const ids = new Set<string>();
+  for (const s of d.slides) {
+    if (s.bg.kind === 'img' && s.bg.fileId) ids.add(s.bg.fileId);
+    for (const l of s.layers) {
+      if (l.type === 'img' && l.fileId && !isSticker(l.fileId)) ids.add(l.fileId);
+      if (l.type === 'text' && l.font.startsWith('custom:')) ids.add(l.font.slice(7));
+    }
+  }
+  for (const id of ids) {
+    const f = await fetchFile(id);
+    if (f) await upCloud(`diseno/${id}`, f.kind === 'font' ? f.blob : await fitImage(f.blob, 1400, true));
+  }
+  await upCloud(`estilo/${mode}.json`, new Blob([JSON.stringify(m)], { type: 'application/json' }));
+}
+export async function undoManera(mode: DesignMode): Promise<boolean> {
+  const p = maneraBefore(mode);
+  if (!p) return false;
+  const m = { ...p, at: Date.now() };
+  write(KEY(mode), m);
+  await upCloud(`estilo/${mode}.json`, new Blob([JSON.stringify(m)], { type: 'application/json' }));
+  return true;
+}
+/** Trae la manera guardada desde otro dispositivo si es más nueva. */
+export async function syncManera(mode: DesignMode): Promise<Manera | null> {
+  const here = maneraOf(mode);
+  try {
+    const b = await downCloud(`estilo/${mode}.json`);
+    const there = b ? (JSON.parse(await b.text()) as Manera) : null;
+    if (there?.doc?.slides?.length && there.at > (here?.at ?? 0)) {
+      write(KEY(mode), there);
+      return there;
+    }
+  } catch { /* sin conexión: se usa la de aquí */ }
+  return here;
+}
+
+// ---------- Stickers según el tema ----------
+const TOPIC: [RegExp, string[]][] = [
+  [/luz|light|aro|ventana/i, ['luz__aro-de-luz-y-cafe', 'luz__camara-escritorio']],
+  [/portafolio|portfolio|laptop|computador|web|p[aá]gina|link|editar|edit/i, ['luz__laptop-pastel', 'rosa__laptop', 'luz__laptop-rosa']],
+  [/canva|dise[ñn]|ipad|tableta|herramienta|tool|\bia\b|\bai\b|inteligencia/i, ['luz__tableta-creativa', 'icono__idea']],
+  [/plan|organiz|calendario|agenda|semana|contrato|derecho|acuerdo|permiso/i, ['luz__agenda-rosa', 'icono__plan-de-contenido', 'icono__lista']],
+  [/idea|tip|truco|consejo|c[oó]mo/i, ['icono__idea']],
+  [/meta|objetivo|goal|marca|cliente|brand/i, ['icono__objetivo', 'icono__megafono']],
+  [/voz|micr[oó]fono|audio|podcast|hablar/i, ['luz__podcast-pastel', 'icono__microfono']],
+  [/empez|comenz|start|cero|primer|again/i, ['icono__cohete', 'creadora__lapiz-rosa']],
+  [/lista|paso|check|step/i, ['icono__lista']],
+  [/publicidad|anuncio|\bads?\b|pagad/i, ['icono__megafono']],
+  [/app|tel[eé]fono|celular|phone|reel|tiktok|instagram|redes|social/i, ['luz__telefono-redes', 'icono__telefono-reels']],
+  [/c[aá]mara|grab|foto|toma|film|record|video/i, ['luz__camara-pastel', 'rosa__camara', 'luz__camara-escritorio']]
+];
+const SHINY = ['brillo__corazon-rosa', 'brillo__mariposa', 'brillo__flor-durazno', 'rosa__lazo', 'brillo__corazon-con-lazo'];
+/** Elige un sticker de la colección que vaya con el texto. Vacío si nada va con el tema. */
+export function stickerFor(text: string, list: Sticker[], used: Set<string>, shiny = false): string {
+  const has = (n: string) => list.find((s) => s.id.startsWith(`stk:${n}.`) && !used.has(s.id))?.id;
+  if (!shiny) for (const [re, names] of TOPIC) if (re.test(text)) for (const n of names) if (has(n)) return has(n)!;
+  if (shiny) for (const n of SHINY) if (has(n)) return has(n)!;
+  return '';
+}
+export const stickerLayer = (fileId: string, at: Partial<ImgL> = {}): ImgL => ({ id: uid(), type: 'img', fileId, origId: fileId, x: 50, y: 50, w: 26, rot: 0, opacity: 1, flip: false, cut: false, z: 900, ...at });
+
+/** Suma pocos stickers y con motivo: portada, uno que cruza a la segunda, y donde el tema lo pide. */
+export function dressUp(d: Doc, list: Sticker[] = knownStickers()): Doc {
+  if (!list.length) return d;
+  const used = new Set<string>();
+  const say = (s: Slide) => s.script ?? s.layers.map((l) => (l.type === 'text' ? l.text : '')).join(' ');
+  const n = d.slides.length;
+  return {
+    ...d,
+    slides: d.slides.map((s, i) => {
+      const put = (id: string, at: Partial<ImgL>) => {
+        used.add(id);
+        add.push(stickerLayer(id, at));
+      };
+      const add: Layer[] = [];
+      if (i === 0) {
+        const id = stickerFor(d.slides.map(say).join(' '), list, used);
+        if (id) put(id, { x: 76, y: 82, w: 34, rot: 6 });
+        const sh = n > 1 ? stickerFor('', list, used, true) : '';
+        if (sh) put(sh, { x: 100, y: 22, w: 20, rot: -10 });
+      } else if (i === n - 1) {
+        const id = stickerFor('', list, used, true);
+        if (id) put(id, { x: 50, y: 20, w: 26, rot: -6 });
+      } else {
+        const id = stickerFor(say(s), list, used);
+        if (id) put(id, { x: 80, y: 18, w: 24, rot: i % 2 ? 6 : -6 });
+      }
+      const keep = add.length ? s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco')) : s.layers;
+      return { ...s, layers: [...keep, ...add] };
+    })
+  };
+}
+
+// ---------- Poner texto nuevo en tu molde ----------
+/** Baja el tamaño hasta que el texto ocupe más o menos lo mismo que ocupaba el tuyo. Nunca lo agranda. */
+export function fitText(l: TextL, text: string, W: number, H: number, room: number): TextL {
+  const g = measureCtx();
+  const was = layoutText(g, l, W).h;
+  const max = l.text ? Math.max(was * 1.12, H * room) : H * room;
+  let next: TextL = { ...l, text };
+  while (next.size > 3.2) {
+    const t = layoutText(g, next, W);
+    if (t.h <= max && t.w <= (W * Math.max(90, l.wrap ?? 0)) / 100) break;
+    next = { ...next, size: Math.round((next.size - 0.2) * 100) / 100 };
+  }
+  // Que no se salga por arriba ni por abajo.
+  const half = (layoutText(g, next, W).h / 2 / H) * 100;
+  return { ...next, y: Math.min(96 - half, Math.max(4 + half, next.y)) };
+}
+/** Reparte una frase entre varios títulos, según cuánto texto tenía cada uno. */
+function share(text: string, parts: number[]): string[] {
+  const words = text.split(/\s+/);
+  const total = parts.reduce((a, b) => a + b, 0) || 1;
+  const out: string[] = [];
+  let from = 0;
+  let acc = 0;
+  parts.forEach((p, i) => {
+    acc += p;
+    const to = i === parts.length - 1 ? words.length : Math.max(from + 1, Math.min(words.length - (parts.length - 1 - i), Math.round((acc / total) * words.length)));
+    out.push(words.slice(from, to).join(' '));
+    from = to;
+  });
+  return out;
+}
+function split(block: string): [string, string] {
+  const nl = block.indexOf('\n');
+  if (nl > 0) return [block.slice(0, nl).trim(), block.slice(nl + 1).trim()];
+  const m = /^(.{3,60}?[:.?!…=])\s+(.{12,})$/s.exec(block);
+  return m ? [m[1].replace(/[:=]$/, '').trim(), m[2].trim()] : ['', block];
+}
+
+function fillSlide(tpl: Slide, block: string, i: number, n: number, from: number, W: number, H: number, frame: string, list: Sticker[], used: Set<string>): Slide {
+  const isTxt = (l: Layer): l is TextL => l.type === 'text';
+  const texts = tpl.layers.filter(isTxt).filter((l) => l.text.trim());
+  const flat = (l: TextL) => l.text.trim();
+  const isNum = (l: TextL) => /^\d{1,2}[.)]?$/.test(flat(l));
+  const isCount = (l: TextL) => /^\d+\s*\/\s*\d+$/.test(flat(l));
+  const main = texts.filter((l) => !isNum(l) && !isCount(l) && ['title', 'body'].includes(roleOf(l))).sort((a, b) => a.y - b.y);
+  const titles = main.filter((l) => roleOf(l) === 'title');
+  const bodies = main.filter((l) => roleOf(l) === 'body');
+  const put = new Map<string, TextL | null>(main.map((l) => [l.id, null]));
+  const [head, rest] = split(block);
+  const big = (ls: TextL[]) => [...ls].sort((a, b) => layoutText(measureCtx(), b, W).h - layoutText(measureCtx(), a, W).h)[0];
+  const cover = i === 0 || i === n - 1;
+  if (cover && titles.length && block.split(/\s+/).length >= titles.length) {
+    const bits = share(block, titles.map((l) => l.text.length));
+    titles.forEach((l, k) => put.set(l.id, fitText(l, bits[k], W, H, titles.length > 1 ? 0.12 : 0.24)));
+  } else if (titles.length && bodies.length && head) {
+    const t = big(titles);
+    const b = big(bodies);
+    put.set(t.id, fitText(t, head, W, H, 0.12));
+    put.set(b.id, fitText(b, rest, W, H, 0.28));
+  } else if (main.length) {
+    const l = bodies.length ? big(bodies) : big(titles);
+    put.set(l.id, fitText(l, block, W, H, 0.34));
+  }
+  const swap = Boolean(frame);
+  const layers = tpl.layers.flatMap((l): Layer[] => {
+    const id = uid();
+    if (l.type === 'text') {
+      if (put.has(l.id)) {
+        const p = put.get(l.id);
+        return p ? [{ ...p, id, behind: swap ? false : p.behind }] : [];
+      }
+      if (isNum(l)) return [{ ...l, id, text: String(i).padStart(flat(l).replace(/\D/g, '').length, '0') + flat(l).replace(/\d/g, '') }];
+      if (isCount(l)) return [{ ...l, id, text: `${i + 1}/${n}` }];
+      if (/\d/.test(l.text) && roleOf(l) === 'label' && from > 0) return [{ ...l, id, text: l.text.replace(String(from), String(i)) }];
+      return [{ ...l, id }];
+    }
+    if (l.type === 'shape') return [{ ...l, id }];
+    if (isSticker(l.fileId)) {
+      const s = stickerFor(block, list, used);
+      if (s) used.add(s);
+      return [{ ...l, id, ...(s ? { fileId: s, origId: s } : {}) }];
+    }
+    if (l.cut && swap) return [];
+    return [swap ? { ...l, id, fileId: frame, origId: frame, cx: 0, cy: 0, cz: 1 } : { ...l, id }];
+  });
+  if (main.length === 0) layers.push({ ...brandText(DEFAULT_BRAND, 'title', block, { y: 50, size: 7 }), z: 999 });
+  const bg = swap && tpl.bg.kind === 'img' ? { ...tpl.bg, fileId: frame } : tpl.bg;
+  return { ...tpl, id: uid(), bg, layers, script: block };
+}
+
+/** Un carrusel nuevo con tu molde: portada, puntos y cierre salen de tus diapositivas. */
+export function fromManera(m: Doc, blocks: string[], frames: string[] = [], list: Sticker[] = knownStickers()): Doc {
+  const { w: W, h: H } = SIZES[m.size];
+  const src = fixOrder(m, stack(m)).slides;
+  const n = blocks.length;
+  const mids = src.length > 2 ? src.slice(1, -1) : [src[Math.min(1, src.length - 1)]];
+  const used = new Set<string>();
+  const slides = blocks.map((b, i) => {
+    const k = i === 0 ? 0 : i === n - 1 && src.length > 1 ? src.length - 1 : src.indexOf(mids[(i - 1) % mids.length]);
+    return fillSlide(src[k], b, i, n, k, W, H, frames.length ? frames[i % frames.length] : '', list, used);
+  });
+  // Una foto o banda que cruzaba todo el carrusel se estira al largo nuevo.
+  const N = src.length;
+  if (slides[0] && N > 1)
+    slides[0] = { ...slides[0], layers: slides[0].layers.map((l) => (l.type !== 'text' && l.w > 110 ? ({ ...l, w: l.w * Math.max(1, n / N), x: n > N ? l.x * (n / N) : l.x } as Layer) : l)) };
+  return { size: m.size, slides, cur: 0, script: blocks.join('\n\n') };
+}
+
+/** Carrusel desde un guion: con tu manera si ya la tienes; si no, con tu estilo y tus stickers. */
+export function autoCarousel(script: string, b: Brand, frames: string[] = [], list: Sticker[] = knownStickers(), m = maneraOf('carousel')): Doc | null {
+  const blocks = script.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).slice(0, 20);
+  if (!blocks.length) return null;
+  if (blocks.length === 1) blocks.push('Guárdalo para después.');
+  if (m) return fromManera(m.doc, blocks, frames, list);
+  const d = buildCarousel(blocks[0], blocks.slice(1, -1), blocks[blocks.length - 1], b, '45', frames[0] ?? '', frames);
+  return { ...dressUp(d, list), script };
+}

@@ -1,813 +1,987 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useToast } from '../lib/toast';
 import { CUSTOM_FONTS, FONT_LABELS, fontOf, registerCustomFont } from '../lib/substyle';
 import { cutoutFlat, cutoutPerson } from '../lib/segment';
-import { deleteFile, getFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
+import { deleteFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
+import { addSticker, dropCloud, fetchFile, fitImage, knownStickers, listStickers, type Sticker } from '../lib/cloudfiles';
 import {
-  SIZES, applyBrand, autoFit, boundsOf, brandFromText, brandText, exportPngs, fitPhoto, refitSlide, loadBrand, loadDoc, makeImgCache, newSlide, order, peekOpen,
-  renderSlide, saveBrand, saveDoc, slideImgIds, swatchesFor, takeOpen, LOOKS, withLook, type Look,
-  type Bg, type Brand, type DesignMode, type Doc, type GetImg, type ImgL, type Layer, type SizeKey, type Slide, type TextL
+  LOOKS, SIZES, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, newSlide, peekOpen,
+  refitSlide, renderBlob, saveBrand, saveDoc, slideImgIds, stack, swatchesFor, takeOpen, withLook,
+  type Adj, type Bg, type Brand, type DesignMode, type Doc, type Frame, type ImgL, type Layer, type Look, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL
 } from '../lib/design';
-import { carouselFromScript } from '../lib/repurpose';
+import { KITS, acrossWidth, flowBg, makeKit, photoLayer, shapeLayer, type Kit } from '../lib/kits';
+import { autoCarousel, dressUp, learns, maneraBefore, maneraOf, saveManera, setLearns, stickerLayer, syncManera, undoManera, worthLearning } from '../lib/manera';
+import { Stage, twinsOf } from '../components/design/Stage';
+import { ColorPick, paletteOf } from '../components/design/ColorPick';
+import { ExportSheet } from '../components/design/ExportSheet';
+import './design.css';
 
-type Patch = Partial<Omit<TextL, 'type'> & Omit<ImgL, 'type'>>;
-const PREVIEW = 0.5;
-const newText = (text = 'Tu título aquí', b: Brand = loadBrand()): TextL => brandText(b, 'title', text, { size: 10 });
-const newImg = (fileId: string, cut = false): ImgL => ({ id: uid(), type: 'img', fileId, origId: fileId, x: 50, y: 50, w: 80, rot: 0, opacity: 1, flip: false, cut });
+type Tool = 'fotos' | 'texto' | 'stickers' | 'formas' | 'fondo' | 'plantillas' | 'guion' | 'capas' | 'estilo' | 'disenos' | 'ajustes';
+type Patch = Partial<Omit<TextL, 'type'>> & Partial<Omit<ImgL, 'type' | 'shape'>> & { shape?: Frame } & Partial<Pick<ShapeL, 'kind' | 'r' | 'stroke'>>;
+const MAX = 20;
+const TOOLS: { id: Tool; label: string; icon: string; only?: DesignMode }[] = [
+  { id: 'fotos', label: 'Fotos', icon: '🖼️' },
+  { id: 'texto', label: 'Texto', icon: 'Aa' },
+  { id: 'stickers', label: 'Stickers', icon: '🎀' },
+  { id: 'formas', label: 'Formas', icon: '★' },
+  { id: 'fondo', label: 'Fondo', icon: '◐' },
+  { id: 'plantillas', label: 'Plantillas', icon: '▦', only: 'carousel' },
+  { id: 'guion', label: 'Guion', icon: '✎', only: 'carousel' },
+  { id: 'estilo', label: 'Mi estilo', icon: '♥' },
+  { id: 'capas', label: 'Capas', icon: '≡' },
+  { id: 'disenos', label: 'Mis diseños', icon: '▤' }
+];
+const GROUPS: Record<string, string> = { mios: 'Míos', luz: 'Mi espacio', brillo: 'Brillo', dije: 'Dijes', creadora: 'Creadora', icono: 'Íconos', rosa: 'Rosa' };
+const SHAPES: ShapeKind[] = ['scribble', 'underline', 'arrow', 'wave', 'line', 'tape', 'sparkle', 'star', 'heart', 'burst', 'bubble', 'rect', 'circle'];
+const SHAPE_ES: Record<ShapeKind, string> = { scribble: 'Círculo a mano', underline: 'Subrayado', arrow: 'Flecha', wave: 'Onda', line: 'Línea', tape: 'Cinta', sparkle: 'Destello', star: 'Estrella', heart: 'Corazón', burst: 'Sello', bubble: 'Globo', rect: 'Rectángulo', circle: 'Círculo' };
+const FRAMES: [Frame | '', string][] = [['', 'Original'], ['round', 'Redondeada'], ['square', 'Cuadrada'], ['tall', 'Vertical'], ['wide', 'Ancha'], ['arch', 'Arco'], ['circle', 'Círculo']];
+const ADJ: [keyof Adj, string][] = [['light', 'Luz'], ['contrast', 'Contraste'], ['color', 'Color'], ['warm', 'Calidez']];
+const NOADJ: Adj = { light: 0, contrast: 0, color: 0, warm: 0 };
 
-function Editor({ mode }: { mode: DesignMode }) {
+function Range({ label, min, max, step = 1, value, onChange, unit = '' }: { label: string; min: number; max: number; step?: number; value: number; onChange: (v: number) => void; unit?: string }) {
+  return (
+    <label className="rg">
+      <span>{label}<em>{Math.round(value * 10) / 10}{unit}</em></span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  );
+}
+const Chips = ({ children }: { children: ReactNode }) => <div className="ds-chips">{children}</div>;
+const Chip = ({ on = false, onClick, children, disabled = false }: { on?: boolean; onClick: () => void; children: ReactNode; disabled?: boolean }) => (
+  <button type="button" className={on ? 'chip-btn on' : 'chip-btn'} aria-pressed={on} disabled={disabled} onClick={onClick}>{children}</button>
+);
+
+function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) => void }) {
   const toast = useToast();
   const [doc, setDoc] = useState<Doc>(() => {
-    const queued = takeOpen(mode);
-    if (queued && Array.isArray(queued.slides) && queued.slides.length) {
-      const prev = loadDoc(mode);
-      try {
-        sessionStorage.setItem(`dc_design_prev_${mode}`, JSON.stringify(prev));
-      } catch {
-        /* ignorar */
-      }
-      return { ...queued, cur: 0 };
+    const q = takeOpen(mode);
+    if (q && Array.isArray(q.slides) && q.slides.length) {
+      const old = loadDoc(mode);
+      if (old.slides.some((s) => s.layers.length)) void keepDesign(old, mode).catch(() => undefined);
+      return { ...q, cur: 0 };
     }
     return loadDoc(mode);
   });
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  const cache = useMemo(() => makeImgCache(), []);
+  const [tick, setTick] = useState(0);
   const [selId, setSelId] = useState<string | null>(null);
+  const [tool, setTool] = useState<Tool>('fotos');
+  const [zoom, setZoom] = useState(1);
+  const [drop, setDrop] = useState<((hex: string) => void) | null>(null);
   const [files, setFiles] = useState<StoredFile[]>([]);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
-  const [tick, setTick] = useState(0);
+  const [fileSel, setFileSel] = useState('');
+  const [fresh, setFresh] = useState<string[]>([]);
+  const [stks, setStks] = useState<Sticker[]>(knownStickers);
+  const [stkUrl, setStkUrl] = useState<Record<string, string>>({});
+  const [stkGroup, setStkGroup] = useState('');
   const [busy, setBusy] = useState('');
   const [tol, setTol] = useState(40);
-  const [exporting, setExporting] = useState(false);
-  const cv = useRef<HTMLCanvasElement>(null);
-  const cache = useMemo(() => makeImgCache(), []);
-  const [brand, setBrandState] = useState<Brand>(() => loadBrand());
+  const [saving, setSaving] = useState<Doc | null>(null);
+  const [learn, setLearn] = useState(learns);
+  const [brand, setBrandState] = useState<Brand>(loadBrand);
+  const [designs, setDesigns] = useState<{ id: string; name: string; mode: DesignMode; doc: Doc; thumb: string; at: number }[]>([]);
+  const [mine, setMine] = useState(() => Boolean(maneraOf(mode)));
+  const textBox = useRef<HTMLTextAreaElement>(null);
+  const past = useRef<string[]>([]);
+  const next = useRef<string[]>([]);
+  const lastSnap = useRef(0);
   const setBrand = (b: Brand) => {
     setBrandState(b);
     saveBrand(b);
   };
-  const hist = useRef<string[]>([]);
-  const lastSnap = useRef(0);
-  const docRef = useRef(doc);
-  docRef.current = doc;
-  const ptrs = useRef(new Map<number, { x: number; y: number }>());
-  const drag = useRef<{ id: string; sx: number; sy: number; lx: number; ly: number; d0: number; s0: number } | null>(null);
-  const meas = useRef<CanvasRenderingContext2D | null>(null);
 
   const { w: W, h: H } = SIZES[doc.size];
-  const slide = doc.slides[doc.cur];
-  const sel = slide.layers.find((l) => l.id === selId) ?? null;
-  const chip = (on: boolean) => (on ? 'btn dark small' : 'btn ghost small');
+  const cur = Math.min(doc.cur, doc.slides.length - 1);
+  const slide = doc.slides[cur];
+  const home = doc.slides.findIndex((s) => s.layers.some((l) => l.id === selId));
+  const sel = home >= 0 ? doc.slides[home].layers.find((l) => l.id === selId) ?? null : null;
+  const swatches = useMemo(() => swatchesFor(brand).map((c) => c.toUpperCase()), [brand]);
 
-  const loadImg = (id: string) => cache.load(id);
-  const getImg: GetImg = cache.get;
-
-  async function refreshFiles() {
-    const fs = await listFiles('img');
+  // ---------- Archivos ----------
+  const refreshFiles = useCallback(async () => {
+    const fs = await listFiles('img').catch(() => []);
     setFiles(fs);
     setThumbs((old) => {
-      const next: Record<string, string> = {};
-      for (const f of fs) next[f.id] = old[f.id] ?? URL.createObjectURL(f.blob);
-      for (const k of Object.keys(old)) if (!next[k]) URL.revokeObjectURL(old[k]);
-      return next;
+      const nx: Record<string, string> = {};
+      for (const f of fs) nx[f.id] = old[f.id] ?? URL.createObjectURL(f.blob);
+      for (const k of Object.keys(old)) if (!nx[k]) URL.revokeObjectURL(old[k]);
+      return nx;
     });
-  }
+  }, []);
+  const refreshDesigns = useCallback(async () => {
+    const fs = await listFiles('design').catch(() => []);
+    const out = [];
+    for (const f of fs) {
+      try {
+        const x = JSON.parse(await f.blob.text()) as { mode: DesignMode; doc: Doc; thumb: string };
+        out.push({ id: f.id, name: f.name, at: f.at, ...x });
+      } catch { /* diseño dañado: se salta */ }
+    }
+    setDesigns(out);
+  }, []);
   useEffect(() => {
+    void navigator.storage?.persist?.().catch(() => false);
     void refreshFiles();
+    void refreshDesigns();
     void listFiles('font').then(async (fs) => {
       for (const f of fs) await registerCustomFont(f.id, f.name, f.blob).catch(() => undefined);
       setTick((n) => n + 1);
     });
     void document.fonts?.ready.then(() => setTick((n) => n + 1));
-  }, []);
-
-  // texto sugerido desde Publicaciones (solo portada)
+    void syncManera(mode).then((m) => setMine(Boolean(m)));
+    void listStickers().then(setStks).catch(() => undefined);
+  }, [mode, refreshFiles, refreshDesigns]);
+  // Los stickers se bajan una vez y quedan en el dispositivo.
+  useEffect(() => {
+    if (tool !== 'stickers') return undefined;
+    let on = true;
+    void (async () => {
+      for (const s of stks) {
+        if (!on) return;
+        if (stkUrl[s.id]) continue;
+        const f = await fetchFile(s.id).catch(() => null);
+        if (f && on) setStkUrl((o) => ({ ...o, [s.id]: URL.createObjectURL(f.blob) }));
+      }
+    })();
+    return () => {
+      on = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tool, stks]);
   useEffect(() => {
     if (mode !== 'cover') return;
     try {
       const seed = sessionStorage.getItem('dc_cover_seed');
       if (!seed) return;
       sessionStorage.removeItem('dc_cover_seed');
-      const t = newText(seed);
-      setDoc((d) => {
-        const slides = d.slides.map((sl, i) => (i === d.cur ? { ...sl, layers: [...sl.layers, t] } : sl));
-        return { ...d, slides };
-      });
-      setSelId(t.id);
-    } catch {
-      /* sin almacenamiento */
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // guarda y precarga las imágenes de esta diapositiva
+      add(brandText(loadBrand(), 'title', seed, { size: 10 }));
+    } catch { /* sin almacenamiento */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     saveDoc(mode, doc);
-    void Promise.all(slideImgIds(slide).map(loadImg)).then(() => setTick((n) => n + 1));
-  }, [doc]); // eslint-disable-line react-hooks/exhaustive-deps
+    let on = true;
+    void loadDocAll(doc, cache).then(() => on && setTick((n) => n + 1));
+    return () => {
+      on = false;
+    };
+    // Solo cuando cambian las imágenes o las letras que usa el diseño.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc.slides.flatMap(slideImgIds).join(), doc.slides.flatMap((s) => s.layers.map((l) => (l.type === 'text' ? l.font : ''))).join()]);
+  useEffect(() => saveDoc(mode, doc), [mode, doc]);
 
-  // dibuja la vista previa
-  useEffect(() => {
-    const c = cv.current;
-    if (!c) return;
-    c.width = Math.round(W * PREVIEW);
-    c.height = Math.round(H * PREVIEW);
-    const g = c.getContext('2d');
-    if (!g) return;
-    g.setTransform(PREVIEW, 0, 0, PREVIEW, 0, 0);
-    renderSlide(g, slide, W, H, getImg, selId);
-  }, [doc, selId, tick, W, H]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  function snap(force = false) {
+  // ---------- Cambios ----------
+  const snap = useCallback((force = true) => {
     const now = Date.now();
     if (!force && now - lastSnap.current < 700) return;
     lastSnap.current = now;
-    hist.current.push(JSON.stringify(docRef.current));
-    if (hist.current.length > 40) hist.current.shift();
-  }
-  function undo() {
-    const last = hist.current.pop();
-    if (!last) return toast('No hay nada que deshacer.');
-    setDoc(JSON.parse(last) as Doc);
-    setSelId(null);
-  }
-  const patchDoc = (fn: (d: Doc) => Doc, record = true) => {
-    if (record) snap();
-    setDoc((d) => fn(d));
+    past.current.push(JSON.stringify(docRef.current));
+    if (past.current.length > 50) past.current.shift();
+    next.current = [];
+  }, []);
+  const undo = useCallback(() => {
+    const s = past.current.pop();
+    if (!s) return;
+    next.current.push(JSON.stringify(docRef.current));
+    setDoc(JSON.parse(s) as Doc);
+  }, []);
+  const redo = useCallback(() => {
+    const s = next.current.pop();
+    if (!s) return;
+    past.current.push(JSON.stringify(docRef.current));
+    setDoc(JSON.parse(s) as Doc);
+  }, []);
+  const change = useCallback((fn: (d: Doc) => Doc) => setDoc(fn), []);
+  const edit = (fn: (d: Doc) => Doc, force = true) => {
+    snap(force);
+    setDoc(fn);
   };
-  const patchSlide = (fn: (s: Slide) => Slide, record = true) =>
-    patchDoc((d) => ({ ...d, slides: d.slides.map((s, i) => (i === d.cur ? fn(s) : s)) }), record);
-  const patchLayer = (id: string, p: Patch, record = true) =>
-    patchSlide((s) => ({ ...s, layers: s.layers.map((l) => (l.id === id ? ({ ...l, ...p } as Layer) : l)) }), record);
-  const patchBg = (p: Partial<Bg>) => patchSlide((s) => ({ ...s, bg: { ...s.bg, ...p } }));
+  const onSlide = (i: number, fn: (s: Slide) => Slide) => (d: Doc): Doc => ({ ...d, slides: d.slides.map((s, j) => (j === i ? fn(s) : s)) });
+  const patch = (p: Patch) => {
+    if (!sel) return;
+    const ids = 'adj' in p || 'opacity' in p || 'w' in p || 'x' in p || 'y' in p || 'rot' in p || 'flip' in p ? twinsOf(doc, home, sel) : [sel.id];
+    edit(onSlide(home, (s) => ({ ...s, layers: s.layers.map((l) => (ids.includes(l.id) ? ({ ...l, ...p } as Layer) : l)) })), false);
+  };
+  const patchBg = (p: Partial<Bg>, all = false) => edit((d) => ({ ...d, slides: d.slides.map((s, j) => (all || j === cur ? { ...s, bg: { ...s.bg, ...p } } : s)) }), false);
+  const topZ = (d: Doc) => Math.max(0, ...d.slides.flatMap((s) => s.layers.map((l) => l.z ?? 0))) + 1;
+  function add(l: Layer) {
+    const put: Layer = { ...l, z: topZ(docRef.current) } as Layer;
+    edit((d) => onSlide(Math.min(d.cur, d.slides.length - 1), (s) => ({ ...s, layers: [...s.layers, put] }))(d));
+    setSelId(put.id);
+    setTool('ajustes');
+  }
+  const pick = (id: string | null, j: number) => {
+    setSelId(id);
+    if (j !== docRef.current.cur) setDoc((d) => ({ ...d, cur: j }));
+    if (id) setTool('ajustes');
+    else setTool((t) => (t === 'ajustes' ? 'fotos' : t));
+  };
+  const goTo = (i: number) => setDoc((d) => ({ ...d, cur: i }));
+  /** Orden en todo el lienzo: +1/-1 un paso entre lo que se ve ahí, 99/-99 hasta el frente o el fondo. */
+  function reorder(id: string, dir: number) {
+    edit((d) => {
+      const list = stack(d);
+      const i = list.findIndex((p) => p.l.id === id);
+      if (i < 0) return d;
+      const [x] = list.splice(i, 1);
+      let to = dir > 0 ? list.length : 0;
+      if (Math.abs(dir) === 1) {
+        const near = (p: (typeof list)[number]) => Math.abs(p.j - x.j) <= 1;
+        to = i;
+        if (dir > 0) {
+          while (to < list.length && !near(list[to])) to++;
+          to = Math.min(list.length, to + 1);
+        } else {
+          while (to > 0 && !near(list[to - 1])) to--;
+          to = Math.max(0, to - 1);
+        }
+      }
+      list.splice(to, 0, x.l.type === 'text' && x.l.behind ? { ...x, l: { ...x.l, behind: false } } : x);
+      return fixOrder({ ...d, slides: d.slides.map((s) => ({ ...s, layers: s.layers.map((l) => (l.id === id && l.type === 'text' ? { ...l, behind: false } : l)) })) }, list);
+    });
+  }
+  function remove() {
+    if (!sel) return;
+    const ids = [sel.id];
+    edit(onSlide(home, (s) => {
+      const layers = s.layers.filter((l) => !ids.includes(l.id));
+      const fill = s.bg.kind === 'img' && s.bg.fit === 'blur' && !layers.some((l) => l.type === 'img' && l.origId === s.bg.fileId);
+      return { ...s, layers, bg: fill ? { ...s.bg, kind: 'color', fileId: '', fit: 'cover' } : s.bg };
+    }));
+    pick(null, cur);
+  }
+  const copy = () => sel && add({ ...sel, id: uid(), x: sel.x + 5, y: Math.min(95, sel.y + 5) } as Layer);
 
-  function addLayer(l: Layer) {
-    patchSlide((s) => ({ ...s, layers: [...s.layers, l] }), true);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement).matches?.('input:not([type=range]):not([type=checkbox]),textarea,select');
+      const cmd = e.metaKey || e.ctrlKey;
+      if (cmd && e.key.toLowerCase() === 'z' && !typing) {
+        e.preventDefault();
+        return e.shiftKey ? redo() : undo();
+      }
+      if (typing || saving) return undefined;
+      if (e.key === 'Escape') return pick(null, cur);
+      if (!sel) return undefined;
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        return remove();
+      }
+      if (cmd && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        return copy();
+      }
+      const go = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (go && !sel.lock) {
+        e.preventDefault();
+        const q = e.shiftKey ? 2 : 0.4;
+        patch({ x: sel.x + go[0] * q, y: sel.y + go[1] * q });
+      }
+      return undefined;
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
+
+  // ---------- Fotos ----------
+  async function upload(list: FileList | File[] | null, into: 'foto' | 'sticker' = 'foto') {
+    const fs = Array.from(list ?? []).filter((f) => !f.type || f.type.startsWith('image/'));
+    if (!fs.length) return;
+    setBusy(into === 'sticker' ? 'Guardando tus stickers…' : fs.length > 1 ? 'Preparando tus fotos…' : 'Preparando tu foto…');
+    const ids: string[] = [];
+    let bad = '';
+    for (const f of fs) {
+      try {
+        if (into === 'sticker') {
+          const s = await addSticker(f, f.name.replace(/\.[^.]+$/, ''));
+          setStks((o) => [s, ...o]);
+        } else ids.push((await putFile('img', f.name.replace(/\.[^.]+$/, ''), await fitImage(f, 2600))).id);
+      } catch (e) {
+        bad = (e as Error).name === 'QuotaExceededError' ? 'Este dispositivo no tiene espacio para más fotos. Borra algunas de «Fotos».' : (e as Error).message;
+      }
+    }
+    setBusy('');
+    if (bad) toast(bad, 'error');
+    if (into === 'sticker') return void (!bad && toast('Guardado en tu colección.'));
+    await refreshFiles();
+    if (!ids.length) return;
+    // La primera foto va directo al lienzo: no hay que buscarla abajo.
+    if (sel?.type === 'img' && !sel.fileId) await fillSlot(ids[0]);
+    else if (ids.length === 1) await addPhoto(ids[0]);
+    setFresh(ids.length > 1 ? ids : []);
+    if (ids.length > 1) setTool('fotos');
+  }
+  async function addPhoto(id: string) {
+    const im = await cache.load(id);
+    if (!im) return toast('No encontré esa foto en este dispositivo.', 'error');
+    const l = photoLayer(id);
+    const i = docRef.current.cur;
+    const empty = !docRef.current.slides[i].layers.some((x) => x.type === 'img');
+    if (empty) {
+      const z = Math.min(0, ...docRef.current.slides.flatMap((s) => s.layers.map((x) => x.z ?? 0))) - 1;
+      edit(onSlide(i, (s) => fitPhoto({ ...s, layers: [{ ...l, z }, ...s.layers] }, { ...l, z }, W, H, 'auto', cache.get)));
+      setSelId(l.id);
+      setTool('ajustes');
+    } else add({ ...l, w: Math.min(60, (100 * im.naturalWidth * H * 0.6) / (im.naturalHeight * W)) });
+    return undefined;
+  }
+  async function fillSlot(id: string) {
+    if (sel?.type !== 'img') return;
+    await cache.load(id);
+    patch({ fileId: id, origId: id, cut: false, cx: 0, cy: 0, cz: 1 });
+  }
+  async function across(id: string) {
+    const im = await cache.load(id);
+    if (!im) return;
+    const n = docRef.current.slides.length;
+    const w = acrossWidth(im, doc.size, n);
+    const l = photoLayer(id, { w, x: n * 50, y: 50 });
+    edit((d) => {
+      const z = Math.min(0, ...d.slides.flatMap((s) => s.layers.map((x) => x.z ?? 0))) - 1;
+      return onSlide(0, (s) => ({ ...s, layers: [{ ...l, z }, ...s.layers] }))(d);
+    });
     setSelId(l.id);
+    setTool('ajustes');
+    toast(w > n * 100 + 1 ? 'Lista. Arrástrala a los lados para elegir qué parte se ve.' : `Lista: una sola foto en las ${n} diapositivas.`);
   }
-  async function addPhoto(fileId: string) {
-    const im = await loadImg(fileId);
-    const l = newImg(fileId);
-    const first = !slide.layers.some((x) => x.type === 'img');
-    patchSlide((s) => {
-      const next = { ...s, layers: [...s.layers, l] };
-      if (first) return fitPhoto(next, l, W, H, 'auto', getImg);
-      const whole = im ? Math.min(100, (100 * im.naturalWidth * H) / (im.naturalHeight * W)) : 70;
-      return { ...s, layers: [...s.layers, { ...l, w: Math.min(70, whole) }] };
+  async function onePerSlide(ids: string[]) {
+    await Promise.all(ids.map(cache.load));
+    edit((d) => {
+      const slides = [...d.slides];
+      let i = d.cur;
+      for (const id of ids.slice(0, MAX)) {
+        if (!slides[i] || slides[i].layers.some((l) => l.type === 'img')) {
+          if (slides.length >= MAX) break;
+          i = Math.min(i + 1, slides.length);
+          slides.splice(i, 0, newSlide(brand));
+        }
+        const l = photoLayer(id, { z: -1 });
+        slides[i] = fitPhoto({ ...slides[i], layers: [l, ...slides[i].layers] }, l, W, H, 'cover', cache.get);
+        i++;
+      }
+      return { ...d, slides };
     });
-    setSelId(l.id);
+    setFresh([]);
   }
-  const fitTo = (l: ImgL, fit: 'cover' | 'whole') => patchSlide((s) => fitPhoto(s, l, W, H, fit, getImg));
-  /** Cambia el tamaño y reajusta las fotos de todas las diapositivas. */
-  async function changeSize(k: SizeKey) {
-    if (k === docRef.current.size) return;
-    await Promise.all(docRef.current.slides.flatMap(slideImgIds).map(loadImg));
-    patchDoc((d) => ({ ...d, size: k, slides: d.slides.map((s) => refitSlide(s, d.size, k, getImg)) }));
+  async function dropFile(id: string) {
+    if (!window.confirm('¿Borrar esta foto de este dispositivo? Se quita también de tu diseño abierto.')) return;
+    await deleteFile(id);
+    cache.forget(id);
+    setFileSel('');
+    setDoc((d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, bg: s.bg.fileId === id ? { ...s.bg, kind: 'color', fileId: '' } : s.bg, layers: s.layers.filter((l) => !(l.type === 'img' && (l.fileId === id || l.origId === id))) })) }));
+    await refreshFiles();
   }
-  /** Quita el relleno desenfocado si ya no hace falta. */
-  const dropFill = (s: Slide): Slide => (s.bg.kind === 'img' && s.bg.fit === 'blur' ? { ...s, bg: { ...s.bg, kind: 'color', fileId: '', fit: 'cover' } } : s);
-  function moveLayer(id: string, dir: -1 | 1) {
-    patchSlide((s) => {
-      const i = s.layers.findIndex((l) => l.id === id);
-      const j = i + dir;
-      if (i < 0 || j < 0 || j >= s.layers.length) return s;
-      const a = [...s.layers];
-      [a[i], a[j]] = [a[j], a[i]];
-      return { ...s, layers: a };
-    });
-  }
-  function removeLayer(id: string) {
-    patchSlide((s) => {
-      const next = { ...s, layers: s.layers.filter((l) => l.id !== id) };
-      return next.layers.some((l) => l.type === 'img' && l.origId === s.bg.fileId) ? next : dropFill(next);
-    });
-    setSelId(null);
-  }
-  function dupLayer(l: Layer) {
-    addLayer({ ...l, id: uid(), x: Math.min(95, l.x + 4), y: Math.min(95, l.y + 4) } as Layer);
-  }
-
-  // Slides
-  function addSlide() {
-    if (doc.slides.length >= 10) return toast('Instagram permite hasta 10 diapositivas.');
-    patchDoc((d) => ({ ...d, slides: [...d.slides, { ...newSlide(brand), bg: slide.bg.kind === 'img' ? newSlide(brand).bg : { ...slide.bg } }], cur: d.slides.length }), true);
-    setSelId(null);
-  }
-  function dupSlide() {
-    if (doc.slides.length >= 10) return toast('Instagram permite hasta 10 diapositivas.');
-    patchDoc((d) => {
-      const copy: Slide = { ...slide, id: uid(), layers: slide.layers.map((l) => ({ ...l, id: uid() }) as Layer) };
-      const a = [...d.slides];
-      a.splice(d.cur + 1, 0, copy);
-      return { ...d, slides: a, cur: d.cur + 1 };
-    });
-    setSelId(null);
-  }
-  function delSlide() {
-    if (doc.slides.length === 1) return toast('Debe quedar al menos una.');
-    patchDoc((d) => ({ ...d, slides: d.slides.filter((_, i) => i !== d.cur), cur: Math.max(0, d.cur - 1) }));
-    setSelId(null);
-  }
-  function shiftSlide(dir: -1 | 1) {
-    patchDoc((d) => {
-      const j = d.cur + dir;
-      if (j < 0 || j >= d.slides.length) return d;
-      const a = [...d.slides];
-      [a[d.cur], a[j]] = [a[j], a[d.cur]];
-      return { ...d, slides: a, cur: j };
-    });
-  }
-
-  // Biblioteca
-  async function uploadImgs(list: FileList | null) {
-    if (!list || !list.length) return;
-    setBusy('Guardando tus fotos…');
+  async function cutPerson(behind: boolean) {
+    if (sel?.type !== 'img') return;
+    const l = sel;
+    setBusy('Recortando… la primera vez baja un archivo y tarda un poco.');
     try {
-      for (const f of Array.from(list)) await putFile('img', f.name.replace(/\.[^.]+$/, ''), f);
+      const src = await fetchFile(l.origId || l.fileId);
+      if (!src) throw new Error('No encontré la foto original en este dispositivo.');
+      const f = await putFile('img', `${src.name} (recorte)`, await cutoutPerson(src.blob));
+      await cache.load(f.id);
       await refreshFiles();
-      toast(list.length > 1 ? 'Fotos agregadas.' : 'Foto agregada.');
-    } catch {
-      toast('No se pudo guardar. Puede que el almacenamiento del navegador esté lleno.');
+      if (behind) {
+        const top: ImgL = { ...l, id: uid(), fileId: f.id, cut: true };
+        const words: TextL = { ...brandText(brand, 'title', 'TU TÍTULO'), behind: true, size: 17, y: 34, color: '#FFFFFF', bg: 'none', upper: true, font: 'anton' };
+        edit((d0) => {
+          const d = fixOrder(d0);
+          return onSlide(home, (s) => {
+            const z = s.layers.find((x) => x.id === l.id)?.z ?? 0;
+            const had = s.layers.some((x) => x.type === 'text');
+            return { ...s, layers: [...s.layers.map((x) => (x.type === 'text' && !x.role?.match(/handle|small|deco/) && had && s.layers.filter((y) => y.type === 'text').length === 1 ? { ...x, behind: true } : x)), ...(had ? [] : [{ ...words, z: z + 0.2 }]), { ...top, z: z + 0.5 }] };
+          })(d);
+        });
+        toast('Listo. Muévelo con el dedo. En cada texto eliges «Delante» o «Detrás de mí».');
+      } else {
+        edit(onSlide(home, (s) => ({ ...s, bg: s.bg.fit === 'blur' ? { ...s.bg, kind: 'color', fileId: '', fit: 'cover' } : s.bg, layers: s.layers.map((x) => (x.id === l.id ? ({ ...x, fileId: f.id, cut: true, fit: undefined } as Layer) : x)) })));
+        toast('Fondo quitado.');
+      }
+    } catch (e) {
+      toast((e as Error).message || 'No se pudo recortar. Prueba con una foto donde se vea bien la persona.', 'error');
     }
     setBusy('');
   }
-  async function removeFile(id: string) {
-    if (!window.confirm('¿Borrar esta foto de tu biblioteca? Se quitará también de los diseños donde esté.')) return;
-    await deleteFile(id);
-    cache.forget(id);
-    setDoc((d) => ({
-      ...d,
-      slides: d.slides.map((s) => ({
-        ...s,
-        bg: s.bg.fileId === id ? { ...s.bg, kind: 'color', fileId: '' } : s.bg,
-        layers: s.layers.filter((l) => !(l.type === 'img' && (l.fileId === id || l.origId === id)))
-      }))
-    }));
-    await refreshFiles();
+  async function cutFlat() {
+    if (sel?.type !== 'img') return;
+    const l = sel;
+    setBusy('Quitando el fondo liso…');
+    try {
+      const src = await fetchFile(l.origId || l.fileId);
+      if (!src) throw new Error('No encontré la foto original en este dispositivo.');
+      const f = await putFile('img', `${src.name} (sin fondo)`, await cutoutFlat(src.blob, tol));
+      await cache.load(f.id);
+      await refreshFiles();
+      edit(onSlide(home, (s) => ({ ...s, bg: s.bg.fit === 'blur' ? { ...s.bg, kind: 'color', fileId: '', fit: 'cover' } : s.bg, layers: s.layers.map((x) => (x.id === l.id ? ({ ...x, fileId: f.id, fit: undefined } as Layer) : x)) })));
+    } catch (e) {
+      toast((e as Error).message || 'No se pudo quitar el fondo.', 'error');
+    }
+    setBusy('');
   }
   async function addFont(file: File) {
     try {
       const f = await putFile('font', file.name.replace(/\.[^.]+$/, ''), file);
       await registerCustomFont(f.id, f.name, f.blob);
-      if (sel && sel.type === 'text') patchLayer(sel.id, { font: `custom:${f.id}` });
+      if (sel?.type === 'text') patch({ font: `custom:${f.id}` });
       setTick((n) => n + 1);
       toast('Letra agregada.');
     } catch {
-      toast('Ese archivo de letra no se pudo leer. Usa .ttf, .otf o .woff.');
+      toast('Ese archivo de letra no se pudo leer. Usa .ttf, .otf o .woff.', 'error');
     }
   }
-
-  // Quitar fondo
-  async function srcBlob(l: ImgL): Promise<{ blob: Blob; name: string } | null> {
-    const f = await getFile(l.origId || l.fileId);
-    return f ? { blob: f.blob, name: f.name } : null;
-  }
-  async function removePerson(l: ImgL, keepBehind: boolean) {
-    setBusy('Recortando a la persona… la primera vez baja un archivo pequeño y tarda un poco.');
-    try {
-      const src = await srcBlob(l);
-      if (!src) throw new Error('No encontré la foto original.');
-      const out = await cutoutPerson(src.blob);
-      const f = await putFile('img', `${src.name} (recorte)`, out);
-      await loadImg(f.id);
-      await refreshFiles();
-      if (keepBehind) {
-        const copy: ImgL = { ...l, id: uid(), fileId: f.id, cut: true };
-        patchSlide((s) => {
-          const i = s.layers.findIndex((x) => x.id === l.id);
-          const a = [...s.layers];
-          a.splice(i + 1, 0, copy);
-          if (!a.some((x) => x.type === 'text')) a.splice(i + 1, 0, { ...newText('TU TÍTULO'), behind: true, size: 16, y: 38, color: '#FFFFFF', upper: true, font: 'anton' });
-          return { ...s, layers: a };
-        });
-        setSelId(copy.id);
-        toast('Listo. El texto quedó detrás de ti: tócalo para moverlo o cambiarlo.');
-      } else {
-        patchSlide((s) => dropFill({ ...s, layers: s.layers.map((x) => (x.id === l.id ? ({ ...x, fileId: f.id, cut: true } as Layer) : x)) }));
-        toast('Fondo quitado.');
+  useEffect(() => {
+    const paste = (e: ClipboardEvent) => {
+      const fs = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'));
+      if (fs.length) {
+        e.preventDefault();
+        void upload(fs);
       }
-    } catch (e) {
-      toast(e instanceof Error && e.message ? e.message : 'No se pudo quitar el fondo. Revisa tu internet y prueba con una foto donde se vea bien la persona.');
-    }
-    setBusy('');
-  }
-  async function removeFlat(l: ImgL) {
-    setBusy('Quitando el fondo liso…');
-    try {
-      const src = await srcBlob(l);
-      if (!src) throw new Error('No encontré la foto original.');
-      const out = await cutoutFlat(src.blob, tol);
-      const f = await putFile('img', `${src.name} (sin fondo)`, out);
-      await loadImg(f.id);
-      await refreshFiles();
-      patchSlide((s) => dropFill({ ...s, layers: s.layers.map((x) => (x.id === l.id ? ({ ...x, fileId: f.id, cut: false } as Layer) : x)) }));
-      toast('Fondo quitado. Si quedó de más o de menos, cambia la fuerza y repite.');
-    } catch (e) {
-      toast(e instanceof Error && e.message ? e.message : 'No se pudo quitar el fondo.');
-    }
-    setBusy('');
-  }
-
-  // Tocar y arrastrar sobre el lienzo
-  function ctx2d(): CanvasRenderingContext2D {
-    if (!meas.current) meas.current = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
-    return meas.current;
-  }
-  function pt(e: RPE<HTMLCanvasElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    return { px: ((e.clientX - r.left) / r.width) * W, py: ((e.clientY - r.top) / r.height) * H };
-  }
-  function hit(px: number, py: number): Layer | null {
-    const g = ctx2d();
-    const list = [...order(slide.layers)].reverse();
-    const test = (l: Layer) => {
-      const b = boundsOf(g, l, W, getImg);
-      const dx = px - (l.x / 100) * W;
-      const dy = py - (l.y / 100) * H;
-      const a = (-l.rot * Math.PI) / 180;
-      const lx = dx * Math.cos(a) - dy * Math.sin(a);
-      const ly = dx * Math.sin(a) + dy * Math.cos(a);
-      return Math.abs(lx) <= b.w / 2 && Math.abs(ly) <= b.h / 2;
     };
-    return list.find((l) => l.type === 'text' && test(l)) ?? list.find((l) => l.type === 'img' && !l.cut && test(l)) ?? list.find((l) => test(l)) ?? null;
-  }
-  function down(e: RPE<HTMLCanvasElement>) {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const { px, py } = pt(e);
-    ptrs.current.set(e.pointerId, { x: px, y: py });
-    if (ptrs.current.size === 2 && sel) {
-      const [a, b] = [...ptrs.current.values()];
-      drag.current = { id: sel.id, sx: 0, sy: 0, lx: sel.x, ly: sel.y, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, s0: sel.type === 'text' ? sel.size : sel.w };
-      return;
-    }
-    const h = hit(px, py);
-    if (!h) {
-      setSelId(null);
-      drag.current = null;
-      return;
-    }
-    snap(true);
-    setSelId(h.id);
-    drag.current = { id: h.id, sx: px, sy: py, lx: h.x, ly: h.y, d0: 0, s0: 0 };
-  }
-  function move(e: RPE<HTMLCanvasElement>) {
-    if (!ptrs.current.has(e.pointerId)) return;
-    const { px, py } = pt(e);
-    ptrs.current.set(e.pointerId, { x: px, y: py });
-    const d = drag.current;
-    if (!d) return;
-    const l = docRef.current.slides[docRef.current.cur].layers.find((x) => x.id === d.id);
-    if (!l) return;
-    if (ptrs.current.size >= 2 && d.d0) {
-      const [a, b] = [...ptrs.current.values()];
-      const k = (Math.hypot(a.x - b.x, a.y - b.y) || 1) / d.d0;
-      if (l.type === 'text') patchLayer(l.id, { size: Math.min(40, Math.max(2, d.s0 * k)) }, false);
-      else patchLayer(l.id, { w: Math.min(300, Math.max(5, d.s0 * k)), fit: undefined }, false);
-      return;
-    }
-    if (ptrs.current.size === 1 && !d.d0) {
-      patchLayer(l.id, { x: Math.min(110, Math.max(-10, d.lx + ((px - d.sx) / W) * 100)), y: Math.min(110, Math.max(-10, d.ly + ((py - d.sy) / H) * 100)) }, false);
-    }
-  }
-  function up(e: RPE<HTMLCanvasElement>) {
-    ptrs.current.delete(e.pointerId);
-    if (ptrs.current.size === 0) drag.current = null;
-    else if (ptrs.current.size === 1) drag.current = null;
-  }
+    window.addEventListener('paste', paste);
+    return () => window.removeEventListener('paste', paste);
+  });
 
-  // Exportar
-  async function exportSlides(list: Slide[]) {
-    setExporting(true);
-    try {
-      const r = await exportPngs(list, doc.size, mode === 'cover' ? 'portada' : 'carrusel', cache);
-      if (r === 'downloaded') toast('Descargando las imágenes.');
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'No se pudo exportar.');
-    }
-    setExporting(false);
-  }
-
-  // Mi estilo
-  function applyMine() {
-    snap(true);
-    setDoc((d) => applyBrand(d, brand));
-    toast('Tu estilo quedó aplicado en todo el diseño.');
-  }
-  function takeStyle() {
-    if (!sel || sel.type !== 'text') return toast('Toca primero un texto que te guste.');
-    setBrand(brandFromText(brand, sel, slide));
-    toast('Guardé ese estilo como el tuyo. Los diseños nuevos salen así.');
-  }
-  // Guion del carrusel
-  const fullScript = doc.script ?? '';
-  function buildFromScript() {
-    const d = carouselFromScript(fullScript, brand, doc.size);
-    if (!d) return toast('Escribe el guion primero: un bloque por diapositiva, separados por una línea en blanco.');
-    if (d.slides.length > 10) d.slides = [...d.slides.slice(0, 9), d.slides[d.slides.length - 1]];
-    snap(true);
-    setDoc({ ...d, script: fullScript });
+  // ---------- Diapositivas ----------
+  function addSlide(copyThis = false) {
+    if (doc.slides.length >= MAX) return toast(`Instagram permite hasta ${MAX} diapositivas.`);
+    edit((d) => {
+      const base = d.slides[cur];
+      const s: Slide = copyThis ? { ...base, id: uid(), layers: base.layers.filter((l) => l.type === 'text' || l.w <= 110).map((l) => ({ ...l, id: uid() }) as Layer) } : { ...newSlide(brand), bg: base.bg.kind === 'img' ? newSlide(brand).bg : { ...base.bg } };
+      const a = [...d.slides];
+      a.splice(cur + 1, 0, s);
+      return { ...d, slides: a, cur: cur + 1 };
+    });
     setSelId(null);
-    toast(`Listo: ${d.slides.length} diapositivas con tu estilo. Cada una lleva su parte del guion.`);
+    return undefined;
   }
-  async function copyScript() {
-    const t = doc.slides.map((s, i) => `${i + 1}. ${(s.script ?? '').trim() || '(sin guion)'}`).join('\n\n');
-    try {
-      await navigator.clipboard.writeText(t);
-      toast('Guion copiado.');
-    } catch {
-      toast('No pude copiar. Mantén presionado el texto para copiarlo.');
-    }
+  const moveSlide = (dir: -1 | 1) => edit((d) => {
+    const j = cur + dir;
+    if (j < 0 || j >= d.slides.length) return d;
+    const a = [...d.slides];
+    [a[cur], a[j]] = [a[j], a[cur]];
+    return { ...d, slides: a, cur: j };
+  });
+  function delSlide() {
+    if (doc.slides.length === 1) return toast('Debe quedar al menos una.');
+    edit((d) => ({ ...d, slides: d.slides.filter((_, i) => i !== cur), cur: Math.max(0, cur - 1) }));
+    setSelId(null);
+    return undefined;
   }
-  function restorePrev() {
-    try {
-      const raw = sessionStorage.getItem(`dc_design_prev_${mode}`);
-      if (!raw) return;
-      snap(true);
-      setDoc(JSON.parse(raw) as Doc);
-      sessionStorage.removeItem(`dc_design_prev_${mode}`);
-      setSelId(null);
-      toast('Volviste a tu diseño anterior.');
-    } catch {
-      /* ignorar */
-    }
+  async function changeSize(k: SizeKey) {
+    if (k === doc.size) return;
+    await Promise.all(doc.slides.flatMap(slideImgIds).map(cache.load));
+    edit((d) => ({ ...d, size: k, slides: d.slides.map((s) => refitSlide(s, d.size, k, cache.get)) }));
   }
-  const hasPrev = (() => {
+
+  // ---------- Diseños, plantillas y mi manera ----------
+  async function keep(d = docRef.current, name?: string) {
+    let thumb = '';
     try {
-      return Boolean(sessionStorage.getItem(`dc_design_prev_${mode}`));
+      const b = await renderBlob({ ...d, cur: 0 }, 0, cache, 'image/jpeg', 0.2);
+      thumb = await new Promise<string>((r) => {
+        const fr = new FileReader();
+        fr.onload = () => r(String(fr.result));
+        fr.readAsDataURL(b);
+      });
+    } catch { /* sin miniatura */ }
+    await keepDesign(d, mode, thumb, name);
+    await refreshDesigns();
+  }
+  async function start(d: Doc, note = '') {
+    if (docRef.current.slides.some((s) => s.layers.length)) await keep().catch(() => undefined);
+    snap();
+    setDoc(d);
+    setSelId(null);
+    setZoom(1);
+    if (note) toast(note);
+  }
+  const words = () => (doc.script ?? '').split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+  function useKit(k: Kit) {
+    const w = words();
+    const photos = [...new Set([...fresh, ...doc.slides.flatMap(slideImgIds).filter((x) => !isSticker(x))])];
+    const d = makeKit(k, brand, photos, stks, doc.size, w, w.length >= 3 ? Math.min(MAX, w.length) : 5);
+    void Promise.all(d.slides.flatMap(slideImgIds).map(cache.load)).then(() => {
+      const first = d.slides[0].layers[0];
+      const im = first.type === 'img' && first.w > 110 ? cache.get(first.fileId) : undefined;
+      if (im && first.type === 'img') first.w = acrossWidth(im, d.size, d.slides.length);
+      void start({ ...d, script: doc.script }, 'Plantilla lista. Lo que tenías quedó en «Mis diseños».');
+    });
+  }
+  function fromScript() {
+    const d = autoCarousel(doc.script ?? '', brand, fresh, stks);
+    if (!d) return toast('Escribe el guion primero: un bloque por diapositiva, separados por una línea en blanco.');
+    void start({ ...d, script: doc.script }, `${d.slides.length} diapositivas ${mine ? 'a tu manera' : 'con tu estilo y tus stickers'}.`);
+    return undefined;
+  }
+  async function learnThis(quiet = false) {
+    const d = docRef.current;
+    if (!worthLearning(d)) return quiet ? undefined : toast('Agrega al menos un texto y un elemento para poder aprender de este diseño.');
+    try {
+      await saveManera(mode, d);
+      setMine(true);
+      toast('Aprendí tu manera: los próximos salen así.');
     } catch {
-      return false;
+      setMine(true);
+      toast('Aprendí tu manera en este dispositivo. Sin conexión no pude guardarla para los demás.', 'error');
     }
-  })();
+    return undefined;
+  }
+  const dropper = (fn: (hex: string) => void) => setDrop((o: ((hex: string) => void) | null) => (o ? null : fn));
 
-  const fontOptions = useMemo(
-    () => [...Object.entries(FONT_LABELS), ...Object.entries(CUSTOM_FONTS).map(([k, v]) => [k, `Mía: ${v.label}`] as [string, string])],
-    [tick] // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  // foto que controlan los botones de ajuste: la seleccionada o la primera
-  const mainPhoto = (sel?.type === 'img' ? sel : slide.layers.find((l) => l.type === 'img')) as ImgL | undefined;
-  const mainImg = mainPhoto && getImg(mainPhoto.fileId);
-  const fitNow = mainImg && mainPhoto.fit === 'auto' ? autoFit(mainImg, W, H) : mainPhoto?.fit;
-  const hasCut = slide.layers.some((l) => l.type === 'img' && l.cut);
-
-  return (
-    <div>
-      <div className="card sticky-preview" style={{ padding: 12 }}>
-        <div style={{ display: 'flex', justifyContent: 'center' }}>
-          <canvas
-            ref={cv}
-            onPointerDown={down}
-            onPointerMove={move}
-            onPointerUp={up}
-            onPointerCancel={up}
-            style={{ maxWidth: '100%', maxHeight: 'min(52vh, 560px)', borderRadius: 14, background: '#fff', touchAction: 'none', boxShadow: '0 2px 18px rgba(0,0,0,.12)' }}
-          />
-        </div>
-        {mainPhoto && (
-          <div className="actions" style={{ flexWrap: 'wrap', marginTop: 10 }}>
-            <button className={chip(fitNow === 'whole')} onClick={() => fitTo(mainPhoto, 'whole')}>Foto completa</button>
-            <button className={chip(fitNow === 'cover')} onClick={() => fitTo(mainPhoto, 'cover')}>Llenar el cuadro</button>
-          </div>
-        )}
-        <p className="muted">Toca un elemento y arrástralo. Con dos dedos lo haces más grande o más pequeño.</p>
-        <div className="actions" style={{ flexWrap: 'wrap', marginBottom: 6 }}>
-          <button className="btn dark small" onClick={() => addLayer(newText('', brand))}>+ Texto</button>
-          {slide.layers.filter((l) => l.type === 'text').length > 0 && !sel && <small className="muted">Toca un texto para editarlo.</small>}
-        </div>
-        {sel && sel.type === 'text' && (
-          <label style={{ display: 'block', marginBottom: 8 }}>
-            Escribe tu texto
-            <textarea
-              rows={2}
-              autoFocus
-              placeholder="Escribe aquí lo que quieras"
-              value={sel.text}
-              onChange={(e) => patchLayer(sel.id, { text: e.target.value })}
-              style={{ width: '100%', fontSize: 16 }}
-            />
-          </label>
-        )}
-        {busy && <p className="muted">{busy}</p>}
-        <div className="actions" style={{ flexWrap: 'wrap' }}>
-          <button className="btn ghost small" onClick={undo}>
-            Deshacer
-          </button>
-          <button className={`btn pink small${exporting ? ' busy' : ''}`} disabled={exporting} onClick={() => void exportSlides([slide])}>
-            {mode === 'carousel' ? 'Guardar esta' : 'Guardar imagen'}
-          </button>
-          {mode === 'carousel' && doc.slides.length > 1 && (
-            <button className="btn dark small" disabled={exporting} onClick={() => void exportSlides(doc.slides)}>
-              Guardar las {doc.slides.length}
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="card" style={{ padding: 14 }}>
-        <p className="muted" style={{ marginTop: 0 }}>Tamaño</p>
-        <div className="actions" style={{ flexWrap: 'wrap' }}>
-          {(Object.keys(SIZES) as SizeKey[]).map((k) => (
-            <button key={k} className={chip(doc.size === k)} onClick={() => void changeSize(k)}>
-              {SIZES[k].label}
-            </button>
-          ))}
-        </div>
-        {mode === 'carousel' && (
-          <>
-            <p className="muted">Diapositivas</p>
-            <div className="actions" style={{ flexWrap: 'wrap' }}>
-              {doc.slides.map((s, i) => (
-                <button key={s.id} className={chip(i === doc.cur)} onClick={() => { patchDoc((d) => ({ ...d, cur: i }), false); setSelId(null); }}>
-                  {i + 1}
-                </button>
-              ))}
-              <button className="btn ghost small" onClick={addSlide}>+ Nueva</button>
-              <button className="btn ghost small" onClick={dupSlide}>Duplicar</button>
-              <button className="btn ghost small" onClick={() => shiftSlide(-1)}>◀</button>
-              <button className="btn ghost small" onClick={() => shiftSlide(1)}>▶</button>
-              <button className="btn ghost small" onClick={delSlide}>Eliminar</button>
-            </div>
-          </>
-        )}
-      </div>
-
-      {mode === 'carousel' && (
-        <div className="card" style={{ padding: 14 }}>
-          <h2>Guion del carrusel</h2>
-          <label>
-            Guion de la diapositiva {doc.cur + 1}
-            <textarea
-              rows={3}
-              placeholder="Lo que explicas o dices en esta diapositiva. No sale en la imagen."
-              value={slide.script ?? ''}
-              onChange={(e) => patchSlide((s) => ({ ...s, script: e.target.value }))}
-              style={{ width: '100%', fontSize: 16 }}
-            />
-          </label>
-          <label>
-            Guion completo
-            <textarea
-              rows={7}
-              placeholder={'Gancho de la portada\n\nPunto 1\n\nPunto 2\n\nPunto 3\n\nCierre (CTA)'}
-              value={fullScript}
-              onChange={(e) => patchDoc((d) => ({ ...d, script: e.target.value }))}
-              style={{ width: '100%', fontSize: 16 }}
-            />
-          </label>
-          <p className="muted">Un bloque por diapositiva, separados por una línea en blanco. El primero es la portada y el último el cierre. Máximo 10.</p>
-          <div className="actions" style={{ flexWrap: 'wrap' }}>
-            <button className="btn pink small" onClick={buildFromScript}>Crear diapositivas con mi estilo</button>
-            <button className="btn ghost small" onClick={() => void copyScript()}>Copiar guion</button>
-          </div>
-        </div>
-      )}
-
-      <div className="card" style={{ padding: 14 }}>
-        <h2>Mi estilo</h2>
-        <p className="muted" style={{ marginTop: 0 }}>Todo lo nuevo sale con estas letras y colores. Se guarda en este dispositivo.</p>
-        <p className="muted">Estilos de tus referencias</p>
-        <div className="actions" style={{ flexWrap: 'wrap' }}>
-          {(Object.keys(LOOKS) as Look[]).map((k) => (
-            <button key={k} className={chip(brand.look === k)} title={LOOKS[k].note} onClick={() => setBrand(withLook(brand, k))}>
-              {LOOKS[k].label}
-            </button>
-          ))}
-        </div>
-        <p className="muted">{LOOKS[brand.look].note}. Toca «Aplicar mi estilo a todo» para cambiar el diseño abierto.</p>
-        <label>
-          Letra a mano (acentos)
-          <select value={brand.script} onChange={(e) => setBrand({ ...brand, script: e.target.value })}>
-            {fontOptions.map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
-        </label>
-        <div className="actions" style={{ flexWrap: 'wrap' }}>
-          <button className="btn pink small" onClick={applyMine}>Aplicar mi estilo a todo</button>
-          {sel && sel.type === 'text' && <button className="btn dark small" onClick={takeStyle}>Usar este texto como mi estilo</button>}
-          {hasPrev && <button className="btn ghost small" onClick={restorePrev}>Volver a mi diseño anterior</button>}
-        </div>
-        <label>
-          Letra de títulos
-          <select value={brand.titleFont} onChange={(e) => setBrand({ ...brand, titleFont: e.target.value })}>
-            {fontOptions.map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Letra de textos
-          <select value={brand.bodyFont} onChange={(e) => setBrand({ ...brand, bodyFont: e.target.value })}>
-            {fontOptions.map(([k, v]) => (
-              <option key={k} value={k}>{v}</option>
-            ))}
-          </select>
-        </label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-          <label>Fondo<input type="color" value={brand.bg} onChange={(e) => setBrand({ ...brand, bg: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
-          <label>Segundo color<input type="color" value={brand.bg2} onChange={(e) => setBrand({ ...brand, bg2: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
-          <label>Texto<input type="color" value={brand.ink} onChange={(e) => setBrand({ ...brand, ink: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
-          <label>Acento<input type="color" value={brand.accent} onChange={(e) => setBrand({ ...brand, accent: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
-          <label>Estrellitas<input type="color" value={brand.star} onChange={(e) => setBrand({ ...brand, star: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
-        </div>
-        <label>
-          Fondo de los títulos
-          <select value={brand.textBg} onChange={(e) => setBrand({ ...brand, textBg: e.target.value as Brand['textBg'] })}>
-            <option value="none">Sin fondo</option>
-            <option value="pill">Burbuja</option>
-            <option value="box">Caja recta</option>
-          </select>
-        </label>
-        <label>
-          Tu usuario
-          <input value={brand.handle} onChange={(e) => setBrand({ ...brand, handle: e.target.value })} style={{ fontSize: 16 }} />
-        </label>
-        <div className="actions" style={{ flexWrap: 'wrap' }}>
-          <button className={chip(brand.upper)} onClick={() => setBrand({ ...brand, upper: !brand.upper })}>Títulos en MAYÚSCULAS</button>
-        </div>
-      </div>
-
-      <div className="card" style={{ padding: 14 }}>
-        <h2>Fondo</h2>
-        <div className="actions" style={{ flexWrap: 'wrap' }}>
-          <button className={chip(slide.bg.kind === 'color')} onClick={() => patchBg({ kind: 'color' })}>Color</button>
-          <button className={chip(slide.bg.kind === 'grad')} onClick={() => patchBg({ kind: 'grad' })}>Degradado</button>
-          <button className={chip(slide.bg.kind === 'img')} onClick={() => patchBg({ kind: 'img' })}>Mi foto</button>
-        </div>
-        {slide.bg.kind !== 'img' && (
-          <>
-            <div className="actions" style={{ flexWrap: 'wrap', marginTop: 10 }}>
-              {swatchesFor(brand).map((c) => (
-                <button key={c} aria-label={`Color ${c}`} onClick={() => patchBg({ color: c })} style={{ width: 44, height: 44, borderRadius: 999, background: c, border: slide.bg.color === c ? '3px solid #111' : '1.5px solid #cfc8b8' }} />
-              ))}
-              <input type="color" value={slide.bg.color} onChange={(e) => patchBg({ color: e.target.value })} style={{ width: 52, height: 44 }} />
-            </div>
-            {slide.bg.kind === 'grad' && (
-              <label>
-                Color de abajo
-                <input type="color" value={slide.bg.color2} onChange={(e) => patchBg({ color2: e.target.value })} style={{ width: '100%', height: 44 }} />
-              </label>
-            )}
-          </>
-        )}
-        {slide.bg.kind === 'img' && (
-          <>
-            {!slide.bg.fileId && <p className="muted">Sube una foto abajo en «Mis fotos» y toca «De fondo».</p>}
-            <div className="actions" style={{ flexWrap: 'wrap' }}>
-              <button className={chip(slide.bg.fit === 'whole')} onClick={() => patchBg({ fit: 'whole', zoom: 1, ox: 0, oy: 0 })}>Foto completa</button>
-              <button className={chip(!slide.bg.fit || slide.bg.fit === 'cover')} onClick={() => patchBg({ fit: 'cover', zoom: 1, ox: 0, oy: 0 })}>Llenar el cuadro</button>
-              <button className={chip(slide.bg.fit === 'blur')} onClick={() => patchBg({ fit: 'blur' })}>Desenfocada</button>
-            </div>
-            <label>Zoom<input type="range" min={1} max={3} step={0.05} value={slide.bg.zoom} onChange={(e) => patchBg({ zoom: Number(e.target.value) })} /></label>
-            <label>Izquierda ↔ derecha<input type="range" min={-50} max={50} step={1} value={slide.bg.ox} onChange={(e) => patchBg({ ox: Number(e.target.value) })} /></label>
-            <label>Arriba ↔ abajo<input type="range" min={-50} max={50} step={1} value={slide.bg.oy} onChange={(e) => patchBg({ oy: Number(e.target.value) })} /></label>
-          </>
-        )}
-      </div>
-
-      <div className="card" style={{ padding: 14 }}>
-        <h2>Capas</h2>
-        <div className="actions" style={{ flexWrap: 'wrap' }}>
-          <button className="btn dark small" onClick={() => addLayer(newText('Tu título aquí', brand))}>+ Texto</button>
-          <button className="btn ghost small" onClick={() => addLayer(brandText(brand, 'label', brand.look === 'pop' ? '[ tu etiqueta ]' : 'tu etiqueta', { y: 60 }))}>+ Etiqueta</button>
-          <button className="btn ghost small" onClick={() => addLayer(brandText(brand, 'deco', brand.look === 'butter' ? '✦' : '★', { x: 80, y: 20 }))}>+ Estrellita</button>
-        </div>
-        {slide.layers.length === 0 && <p className="muted">Aún no hay nada. Agrega un texto o toca una foto de «Mis fotos».</p>}
-        {[...slide.layers].reverse().map((l) => (
-          <div key={l.id} className="row" style={{ cursor: 'pointer', borderColor: l.id === selId ? '#111' : undefined }} onClick={() => setSelId(l.id)}>
-            <b>{l.type === 'text' ? `Texto: ${l.text.slice(0, 22)}` : l.cut ? 'Foto recortada' : 'Foto'}</b>
-            {l.type === 'text' && l.behind && <small>detrás de mí</small>}
-          </div>
-        ))}
-        <p className="muted">Arriba de la lista = delante en el diseño.</p>
-      </div>
-
-      {sel && (
-        <div className="card" style={{ padding: 14 }}>
-          <h2>{sel.type === 'text' ? 'Texto seleccionado' : 'Foto seleccionada'}</h2>
-          <div className="actions" style={{ flexWrap: 'wrap' }}>
-            <button className="btn ghost small" onClick={() => moveLayer(sel.id, 1)}>Subir capa</button>
-            <button className="btn ghost small" onClick={() => moveLayer(sel.id, -1)}>Bajar capa</button>
-            <button className="btn ghost small" onClick={() => dupLayer(sel)}>Duplicar</button>
-            <button className="btn ghost small" onClick={() => removeLayer(sel.id)}>Quitar</button>
-          </div>
-          <label>Giro<input type="range" min={-90} max={90} step={1} value={sel.rot} onChange={(e) => patchLayer(sel.id, { rot: Number(e.target.value) })} /></label>
-
-          {sel.type === 'text' && (
-            <>
-              <label>
-                Texto
-                <textarea rows={3} value={sel.text} onChange={(e) => patchLayer(sel.id, { text: e.target.value })} />
-              </label>
-              <label>
-                Letra
-                <select value={sel.font} onChange={(e) => patchLayer(sel.id, { font: e.target.value })}>
-                  {fontOptions.map(([k, v]) => (
-                    <option key={k} value={k}>{v}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="btn ghost small" style={{ cursor: 'pointer' }}>
-                Subir mi letra
-                <input type="file" accept=".ttf,.otf,.woff,.woff2,font/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void addFont(f); e.target.value = ''; }} />
-              </label>
-              <label>Tamaño<input type="range" min={2} max={40} step={0.5} value={sel.size} onChange={(e) => patchLayer(sel.id, { size: Number(e.target.value) })} /></label>
-              <label>Color<input type="color" value={sel.color} onChange={(e) => patchLayer(sel.id, { color: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
-              <div className="actions" style={{ flexWrap: 'wrap' }}>
-                <button className={chip(sel.upper)} onClick={() => patchLayer(sel.id, { upper: !sel.upper })}>MAYÚSCULAS</button>
-                <button className={chip(sel.outline)} onClick={() => patchLayer(sel.id, { outline: !sel.outline })}>Contorno</button>
-                <button className={chip(sel.shadow)} onClick={() => patchLayer(sel.id, { shadow: !sel.shadow })}>Sombra</button>
-              </div>
-              <label>
-                Fondo del texto
-                <select value={sel.bg} onChange={(e) => patchLayer(sel.id, { bg: e.target.value as TextL['bg'] })}>
-                  <option value="none">Sin fondo</option>
-                  <option value="pill">Burbuja</option>
-                  <option value="box">Caja recta</option>
-                  <option value="card">Tarjeta (nota)</option>
-                </select>
-              </label>
-              <div className="actions" style={{ flexWrap: 'wrap' }}>
-                <button className={chip(sel.align !== 'left')} onClick={() => patchLayer(sel.id, { align: 'center' })}>Centrado</button>
-                <button className={chip(sel.align === 'left')} onClick={() => patchLayer(sel.id, { align: 'left' })}>A la izquierda</button>
-              </div>
-              {sel.bg !== 'none' && (
-                <label>Color del fondo<input type="color" value={sel.bgColor} onChange={(e) => patchLayer(sel.id, { bgColor: e.target.value })} style={{ width: '100%', height: 44 }} /></label>
-              )}
-              <div className="actions" style={{ flexWrap: 'wrap' }}>
-                <button
-                  className={chip(sel.behind)}
-                  onClick={() => {
-                    if (!hasCut && !sel.behind) return toast('Primero toca una foto tuya y usa «Texto detrás de mí».');
-                    patchLayer(sel.id, { behind: !sel.behind });
-                  }}
-                >
-                  {sel.behind ? 'Detrás de mí: sí' : 'Detrás de mí: no'}
-                </button>
-              </div>
-            </>
-          )}
-
-          {sel.type === 'img' && (
-            <>
-              <label>Tamaño<input type="range" min={5} max={250} step={1} value={sel.w} onChange={(e) => patchLayer(sel.id, { w: Number(e.target.value), fit: undefined })} /></label>
-              <label>Transparencia<input type="range" min={0.1} max={1} step={0.05} value={sel.opacity} onChange={(e) => patchLayer(sel.id, { opacity: Number(e.target.value) })} /></label>
-              <div className="actions" style={{ flexWrap: 'wrap' }}>
-                <button className={chip(sel.flip)} onClick={() => patchLayer(sel.id, { flip: !sel.flip })}>Voltear</button>
-                <button className={chip(sel.frame === 'polaroid')} onClick={() => patchLayer(sel.id, { frame: sel.frame === 'polaroid' ? 'none' : 'polaroid' })}>Marco polaroid</button>
-                <button className="btn ghost small" onClick={() => patchSlide((s) => ({ ...s, bg: { ...s.bg, kind: 'img', fileId: sel.origId, fit: 'cover' } }))}>Usar de fondo</button>
-              </div>
-              <h2 style={{ marginTop: 14 }}>Texto detrás de ti / quitar fondo</h2>
-              <div className="actions" style={{ flexWrap: 'wrap' }}>
-                <button className="btn pink small" disabled={!!busy} onClick={() => void removePerson(sel, true)}>Texto detrás de mí</button>
-                <button className="btn ghost small" disabled={!!busy} onClick={() => void removePerson(sel, false)}>Quitar fondo (persona)</button>
-              </div>
-              <p className="muted">«Texto detrás de mí» recorta tu figura y deja un texto entre tú y el fondo. Detecta personas; para un producto sobre fondo liso usa lo de abajo.</p>
-              <label>Fuerza para fondo liso: {tol}<input type="range" min={5} max={100} step={1} value={tol} onChange={(e) => setTol(Number(e.target.value))} /></label>
-              <div className="actions" style={{ flexWrap: 'wrap' }}>
-                <button className="btn ghost small" disabled={!!busy} onClick={() => void removeFlat(sel)}>Quitar fondo liso</button>
-                {sel.fileId !== sel.origId && (
-                  <button className="btn ghost small" onClick={() => patchLayer(sel.id, { fileId: sel.origId, cut: false })}>Restaurar original</button>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      <div className="card" style={{ padding: 14 }}>
-        <h2>Mis fotos y elementos</h2>
-        <label className="btn pink small" style={{ cursor: 'pointer' }}>
-          Subir fotos
-          <input type="file" accept="image/*" multiple hidden onChange={(e) => { void uploadImgs(e.target.files); e.target.value = ''; }} />
-        </label>
-        <p className="muted">Fotos, fondos, stickers o logos (PNG con transparencia también). Se guardan en este dispositivo.</p>
-        {files.length === 0 && <p className="muted">Todavía no has subido nada.</p>}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: 10 }}>
-          {files.map((f) => (
-            <div key={f.id} style={{ border: '1px solid #ddd6c6', borderRadius: 14, padding: 6, background: 'repeating-conic-gradient(#eee 0% 25%, #fff 0% 50%) 50% / 16px 16px' }}>
-              {thumbs[f.id] && <img src={thumbs[f.id]} alt={f.name} style={{ width: '100%', aspectRatio: '1', objectFit: 'contain', borderRadius: 8 }} />}
-              <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
-                <button className="btn dark small" style={{ minHeight: 36, padding: '0 8px' }} onClick={() => void addPhoto(f.id)}>Agregar</button>
-                <button className="btn ghost small" style={{ minHeight: 36, padding: '0 8px' }} onClick={() => patchBg({ kind: 'img', fileId: f.id, fit: 'cover' })}>De fondo</button>
-                <button className="btn ghost small" style={{ minHeight: 36, padding: '0 8px' }} onClick={() => void removeFile(f.id)}>Borrar</button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+  const fonts = useMemo(() => [...Object.entries(FONT_LABELS), ...Object.entries(CUSTOM_FONTS).map(([k, v]) => [k, v.label] as [string, string])], [tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const photoIm = (sel?.type === 'img' ? sel : slide.layers.find((l) => l.type === 'img' && l.fileId && !isSticker(l.fileId))) as ImgL | undefined;
+  const photoKey = photoIm?.fileId || (slide.bg.kind === 'img' ? slide.bg.fileId : '');
+  const photoColors = useMemo(() => {
+    const im = photoKey ? cache.get(photoKey) : undefined;
+    return im ? paletteOf(im) : [];
+  }, [photoKey, tick, cache]);
+  const color = (label: string, value: string, fn: (hex: string) => void) => <ColorPick label={label} value={value} onChange={fn} brand={swatches} photo={photoColors} dropping={Boolean(drop)} onDropper={() => dropper(fn)} />;
+  const fontRow = (value: string, fn: (k: string) => void) => (
+    <div className="ds-fonts">
+      {fonts.map(([k, v]) => {
+        const f = fontOf(k);
+        return <button key={k} type="button" className={k === value ? 'on' : ''} style={{ fontFamily: f.css, fontWeight: f.weight }} onClick={() => fn(k)}>{v.replace(/ \(.*\)/, '')}</button>;
+      })}
     </div>
   );
+  const uploadBtn = (label: string, into: 'foto' | 'sticker' = 'foto', cls = 'btn pink') => (
+    <label className={`${cls} ds-up`}>
+      {label}
+      <input type="file" accept="image/*" multiple hidden onChange={(e) => { void upload(e.target.files ? Array.from(e.target.files) : null, into); e.target.value = ''; }} />
+    </label>
+  );
+  const photoGrid = (act: (id: string) => void, now = '') => (
+    <div className="ds-grid">
+      {files.map((f) => <button key={f.id} type="button" className={now === f.id ? 'on' : ''} onClick={() => act(f.id)}><img src={thumbs[f.id]} alt={f.name} loading="lazy" /></button>)}
+    </div>
+  );
+
+  // ---------- Paneles ----------
+  const panels: Record<Tool, () => ReactNode> = {
+    fotos: () => (
+      <>
+        {uploadBtn('Subir mis fotos')}
+        {fresh.length > 1 && mode === 'carousel' && (
+          <div className="ds-tip">
+            <b>{fresh.length} fotos nuevas</b>
+            <button type="button" className="btn dark small" onClick={() => void onePerSlide(fresh)}>Una en cada diapositiva</button>
+          </div>
+        )}
+        {files.length === 0 ? <p className="muted">Sube una foto y entra directo al lienzo. En la computadora también puedes arrastrarla o pegarla.</p> : <p className="muted">Toca una foto para ponerla.</p>}
+        {fileSel && files.some((f) => f.id === fileSel) && (
+          <div className="ds-tip">
+            <button type="button" className="btn dark small" onClick={() => void addPhoto(fileSel)}>Agregar</button>
+            <button type="button" className="btn ghost small" onClick={() => patchBg({ kind: 'img', fileId: fileSel, fit: 'cover', zoom: 1, ox: 0, oy: 0 })}>De fondo</button>
+            {doc.slides.length > 1 && <button type="button" className="btn ghost small" onClick={() => void across(fileSel)}>En todo el carrusel</button>}
+            <button type="button" className="btn ghost small" onClick={() => void dropFile(fileSel)}>Borrar</button>
+          </div>
+        )}
+        {photoGrid((id) => setFileSel(fileSel === id ? '' : id), fileSel)}
+      </>
+    ),
+    texto: () => (
+      <>
+        <div className="ds-adds">
+          <button type="button" style={{ fontFamily: fontOf(brand.titleFont).css, fontSize: 24 }} onClick={() => add(brandText(brand, 'title', 'Tu título', { size: 11 }))}>Título</button>
+          <button type="button" style={{ fontFamily: fontOf(brand.bodyFont).css, fontSize: 17 }} onClick={() => add(brandText(brand, 'body', 'Escribe tu idea aquí', { bg: 'none' }))}>Texto</button>
+          <button type="button" style={{ fontFamily: fontOf(brand.script).css, fontSize: 24 }} onClick={() => add(brandText(brand, 'body', 'a mano', { font: brand.script, size: 9, color: brand.accent, bg: 'none', rot: -4 }))}>A mano</button>
+          <button type="button" onClick={() => add(brandText(brand, 'label', brand.look === 'pop' ? '[ etiqueta ]' : 'etiqueta', { bg: 'pill', bgColor: brand.accent, color: '#FFFFFF' }))}><mark style={{ background: brand.accent }}>Etiqueta</mark></button>
+          <button type="button" style={{ fontFamily: 'Anton, Impact, sans-serif', fontSize: 24 }} onClick={() => add(brandText(brand, 'title', 'GIGANTE', { font: 'anton', size: 24, upper: true, bg: 'none', wrap: 200 }))}>GIGANTE</button>
+          <button type="button" onClick={() => add(brandText(brand, 'body', 'Escribe tu nota', { bg: 'card', bgColor: '#FFFFFF', color: '#14110E' }))}>Nota</button>
+          <button type="button" onClick={() => add(brandText(brand, 'handle', brand.handle, { y: 93 }))}>{brand.handle}</button>
+        </div>
+        <p className="muted">Arrástralo a donde quieras. Con las esquinas lo agrandas y con ⟳ lo giras.</p>
+      </>
+    ),
+    stickers: () => (
+      <>
+        {uploadBtn('Subir sticker', 'sticker', 'btn dark')}
+        <Chips>
+          <Chip on={!stkGroup} onClick={() => setStkGroup('')}>Todos</Chip>
+          {[...new Set(stks.map((s) => s.group))].map((x) => <Chip key={x} on={stkGroup === x} onClick={() => setStkGroup(x)}>{GROUPS[x] ?? x}</Chip>)}
+        </Chips>
+        {!stks.length && <p className="muted">Tu colección está vacía. Sube stickers en PNG sin fondo y quedan en todos tus dispositivos.</p>}
+        <div className="ds-grid stk">
+          {stks.filter((s) => !stkGroup || s.group === stkGroup).map((s) => (
+            <button key={s.id} type="button" aria-label={s.name} onClick={() => void cache.load(s.id).then((im) => (im ? add(stickerLayer(s.id)) : toast('No pude bajar ese sticker. Revisa tu conexión.', 'error')))}>{stkUrl[s.id] ? <img src={stkUrl[s.id]} alt="" /> : <i />}</button>
+          ))}
+        </div>
+      </>
+    ),
+    formas: () => (
+      <div className="ds-adds shapes">
+        {SHAPES.map((k) => <button key={k} type="button" onClick={() => add(shapeLayer(k, brand.accent, k === 'tape' ? { opacity: 0.8, color: brand.bg2, w: 30 } : {}))}>{SHAPE_ES[k]}</button>)}
+      </div>
+    ),
+    fondo: () => (
+      <>
+        <Chips>
+          <Chip on={slide.bg.kind === 'color'} onClick={() => patchBg({ kind: 'color' })}>Color</Chip>
+          <Chip on={slide.bg.kind === 'grad'} onClick={() => patchBg({ kind: 'grad', dir: 'v' })}>Degradado</Chip>
+          <Chip on={slide.bg.kind === 'img'} onClick={() => (slide.bg.fileId || fileSel ? patchBg({ kind: 'img', fileId: slide.bg.fileId || fileSel }) : toast('Elige abajo la foto que va de fondo.'))}>Foto</Chip>
+        </Chips>
+        {slide.bg.kind !== 'img' && color(slide.bg.kind === 'grad' ? 'Color de inicio' : 'Color', slide.bg.color, (c) => patchBg({ color: c }))}
+        {slide.bg.kind === 'grad' && color('Color final', slide.bg.color2, (c) => patchBg({ color2: c }))}
+        {slide.bg.kind === 'img' && (
+          <>
+            <Chips>
+              <Chip on={!slide.bg.fit || slide.bg.fit === 'cover'} onClick={() => patchBg({ fit: 'cover', zoom: 1, ox: 0, oy: 0 })}>Llenar</Chip>
+              <Chip on={slide.bg.fit === 'whole'} onClick={() => patchBg({ fit: 'whole', zoom: 1, ox: 0, oy: 0 })}>Completa</Chip>
+              <Chip on={slide.bg.fit === 'blur'} onClick={() => patchBg({ fit: 'blur' })}>Desenfocada</Chip>
+            </Chips>
+            <Range label="Acercar" min={1} max={3} step={0.05} value={slide.bg.zoom} onChange={(v) => patchBg({ zoom: v })} unit="×" />
+            <Range label="Izquierda y derecha" min={-50} max={50} value={slide.bg.ox} onChange={(v) => patchBg({ ox: v })} />
+            <Range label="Arriba y abajo" min={-50} max={50} value={slide.bg.oy} onChange={(v) => patchBg({ oy: v })} />
+            {photoGrid((id) => patchBg({ kind: 'img', fileId: id }), slide.bg.fileId)}
+          </>
+        )}
+        <p className="ds-sub">Papel</p>
+        <Chips>
+          {([[undefined, 'Liso'], ['grid', 'Cuadrícula'], ['lines', 'Rayas'], ['dots', 'Puntos']] as [Bg['pattern'], string][]).map(([k, t]) => <Chip key={t} on={slide.bg.pattern === k} onClick={() => patchBg({ pattern: k })}>{t}</Chip>)}
+        </Chips>
+        {doc.slides.length > 1 && (
+          <Chips>
+            <Chip onClick={() => edit((d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, bg: { ...slide.bg } })) }))}>Este fondo en todas</Chip>
+            <Chip onClick={() => edit((d) => flowBg(d, slide.bg.color, slide.bg.color2))}>Degradado que sigue en todas</Chip>
+          </Chips>
+        )}
+      </>
+    ),
+    plantillas: () => (
+      <>
+        {mine && (
+          <div className="ds-tip">
+            <b>Mi manera</b>
+            <button type="button" className="btn pink small" onClick={() => { const m = maneraOf(mode); if (m) void start({ ...structuredClone(m.doc), cur: 0, script: doc.script }, 'Tu manera, lista para editar.'); }}>Abrir mi manera</button>
+          </div>
+        )}
+        <div className="ds-kits">
+          {KITS.map((k) => <button key={k.id} type="button" onClick={() => useKit(k.id)}><b>{k.label}</b><small>{k.note}</small></button>)}
+        </div>
+        <p className="muted">Usa las fotos y el guion de tu diseño. Donde falte foto queda un hueco: tócalo y elige una.</p>
+      </>
+    ),
+    guion: () => (
+      <>
+        <label>
+          Guion completo
+          <textarea rows={9} placeholder={'Gancho de la portada\n\nPunto 1\n\nPunto 2\n\nCierre'} value={doc.script ?? ''} onChange={(e) => { const v = e.target.value; edit((d) => ({ ...d, script: v }), false); }} />
+        </label>
+        <p className="muted">Un bloque por diapositiva, separados por una línea en blanco.</p>
+        <button type="button" className="btn pink" onClick={fromScript}>{mine ? 'Crear a mi manera' : 'Crear con mi estilo'}</button>
+        <label>
+          Lo que explicas en la diapositiva {cur + 1}
+          <textarea rows={3} placeholder="No sale en la imagen." value={slide.script ?? ''} onChange={(e) => { const v = e.target.value; edit(onSlide(cur, (s) => ({ ...s, script: v })), false); }} />
+        </label>
+      </>
+    ),
+    estilo: () => (
+      <>
+        <div className="ds-tip">
+          <b>{mine ? 'Ya conozco tu manera de editar' : 'Todavía no conozco tu manera'}</b>
+          <p className="muted">{mine ? 'Los próximos carruseles salen con tus lugares, letras, colores y stickers.' : 'Haz un diseño a tu gusto y guárdalo: los próximos salen igual.'}</p>
+          <button type="button" className="btn pink small" onClick={() => void learnThis()}>Aprender de este diseño</button>
+          {maneraBefore(mode) && <button type="button" className="btn ghost small" onClick={() => void undoManera(mode).then(() => toast('Volví a tu manera anterior.')).catch(() => toast('Volví a la anterior solo en este dispositivo.', 'error'))}>Volver a la anterior</button>}
+        </div>
+        <p className="ds-sub">Estilos</p>
+        <Chips>{(Object.keys(LOOKS) as Look[]).map((k) => <Chip key={k} on={brand.look === k} onClick={() => setBrand(withLook(brand, k))}>{LOOKS[k].label}</Chip>)}</Chips>
+        <Chips>
+          <Chip onClick={() => { edit((d) => applyBrand(d, brand)); toast('Tu estilo quedó en todo el diseño.'); }}>Aplicar a todo el diseño</Chip>
+          {sel?.type === 'text' && <Chip onClick={() => { setBrand(brandFromText(brand, sel, doc.slides[home])); toast('Guardé ese texto como tu estilo.'); }}>Usar el texto elegido</Chip>}
+        </Chips>
+        <p className="ds-sub">Letra de títulos</p>
+        {fontRow(brand.titleFont, (f) => setBrand({ ...brand, titleFont: f }))}
+        <p className="ds-sub">Letra de textos</p>
+        {fontRow(brand.bodyFont, (f) => setBrand({ ...brand, bodyFont: f }))}
+        <p className="ds-sub">Letra a mano</p>
+        {fontRow(brand.script, (f) => setBrand({ ...brand, script: f }))}
+        {([['Fondo', 'bg'], ['Segundo color', 'bg2'], ['Texto', 'ink'], ['Acento', 'accent']] as [string, 'bg' | 'bg2' | 'ink' | 'accent'][]).map(([t, k]) => <div key={k}>{color(t, brand[k], (c) => setBrand({ ...brand, [k]: c }))}</div>)}
+        <label>Tu usuario<input value={brand.handle} onChange={(e) => setBrand({ ...brand, handle: e.target.value })} /></label>
+      </>
+    ),
+    capas: () => (
+      <div className="ds-layers">
+        {stack(doc).filter((x) => Math.abs(x.j - cur) < 1).reverse().map(({ l, j }) => (
+          <div key={l.id} className={l.id === selId ? 'on' : ''}>
+            <button type="button" className="nm" onClick={() => { setSelId(l.id); goTo(j); }}>
+              {l.type === 'text' ? `Aa  ${l.text.slice(0, 26) || 'Texto vacío'}` : l.type === 'shape' ? SHAPE_ES[l.kind] : !l.fileId ? 'Hueco para foto' : isSticker(l.fileId) ? 'Sticker' : l.cut ? 'Foto recortada' : 'Foto'}
+            </button>
+            <button type="button" aria-label="Traer adelante" onClick={() => reorder(l.id, 1)}>↑</button>
+            <button type="button" aria-label="Llevar atrás" onClick={() => reorder(l.id, -1)}>↓</button>
+          </div>
+        ))}
+        {!slide.layers.length && <p className="muted">Esta diapositiva está vacía.</p>}
+      </div>
+    ),
+    disenos: () => (
+      <>
+        <button type="button" className="btn dark small" onClick={() => void keep().then(() => toast('Guardado en este dispositivo.')).catch(() => toast('No hay espacio en este dispositivo.', 'error'))}>Guardar una copia</button>
+        <button type="button" className="btn ghost small" onClick={() => void start({ size: doc.size, slides: [newSlide(brand)], cur: 0 }, 'Lienzo nuevo.')}>Empezar uno nuevo</button>
+        <div className="ds-grid des">
+          {designs.map((x) => (
+            <div key={x.id}>
+              <button type="button" onClick={() => { if (x.mode === mode) void start({ ...x.doc, cur: 0 }); else { sessionStorage.setItem('dc_design_open', JSON.stringify({ mode: x.mode, doc: x.doc })); setMode(x.mode); } }}>
+                {x.thumb ? <img src={x.thumb} alt={x.name} /> : <i />}<small>{x.name}</small>
+              </button>
+              <button type="button" className="del" aria-label={`Borrar ${x.name}`} onClick={() => window.confirm('¿Borrar este diseño?') && void deleteFile(x.id).then(refreshDesigns)}>✕</button>
+            </div>
+          ))}
+        </div>
+        <p className="muted">Tus diseños viven en este dispositivo. Tu manera y tus stickers sí están en todos.</p>
+      </>
+    ),
+    ajustes: () => (!sel ? <p className="muted">Toca algo del lienzo para ajustarlo.</p> : sel.type === 'text' ? textPanel(sel) : sel.type === 'img' ? imgPanel(sel) : shapePanel(sel))
+  };
+
+  const place = (l: Layer) => (
+    <details>
+      <summary>Lugar y giro</summary>
+      <Range label="Izquierda y derecha" min={-20} max={120} step={0.5} value={l.x} onChange={(v) => patch({ x: v })} />
+      <Range label="Arriba y abajo" min={-10} max={110} step={0.5} value={l.y} onChange={(v) => patch({ y: v })} />
+      <Range label="Giro" min={-180} max={180} value={l.rot} onChange={(v) => patch({ rot: v })} unit="°" />
+      <Chips>
+        <Chip onClick={() => patch({ x: 50 })}>Centrar a lo ancho</Chip>
+        <Chip onClick={() => patch({ y: 50 })}>Centrar a lo alto</Chip>
+        {doc.slides.length > 1 && home < doc.slides.length - 1 && <Chip onClick={() => patch({ x: 100 })}>Justo en el corte</Chip>}
+      </Chips>
+    </details>
+  );
+  const textPanel = (l: TextL) => (
+    <>
+      <textarea ref={textBox} className="ds-text" rows={2} aria-label="Texto" placeholder="Escribe aquí" value={l.text} onChange={(e) => patch({ text: e.target.value })} />
+      {fontRow(l.font, (f) => patch({ font: f }))}
+      {color('Color', l.color, (c) => patch({ color: c }))}
+      <Range label="Tamaño" min={2} max={50} step={0.5} value={l.size} onChange={(v) => patch({ size: v })} />
+      <Chips>
+        <Chip on={(l.align ?? 'center') === 'left'} onClick={() => patch({ align: 'left' })}>Izquierda</Chip>
+        <Chip on={(l.align ?? 'center') === 'center'} onClick={() => patch({ align: 'center' })}>Centro</Chip>
+        <Chip on={l.align === 'right'} onClick={() => patch({ align: 'right' })}>Derecha</Chip>
+        <Chip on={l.upper} onClick={() => patch({ upper: !l.upper })}>AA</Chip>
+      </Chips>
+      <p className="ds-sub">Detrás o delante de ti</p>
+      <Chips>
+        <Chip on={!l.behind} onClick={() => patch({ behind: false })}>Delante</Chip>
+        <Chip on={l.behind} onClick={() => {
+          const s = doc.slides[home];
+          if (s.layers.some((x) => x.type === 'img' && x.cut)) return patch({ behind: true });
+          const ph = s.layers.find((x) => x.type === 'img' && x.fileId && !isSticker(x.fileId));
+          if (!ph) return toast('Pon primero una foto tuya como foto, no como fondo.');
+          setSelId(ph.id);
+          return toast('Ahora toca «Texto detrás de mí» para recortar tu figura.');
+        }}>Detrás de mí</Chip>
+      </Chips>
+      <p className="ds-sub">Fondo del texto</p>
+      <Chips>{([['none', 'Sin fondo'], ['pill', 'Burbuja'], ['box', 'Caja'], ['card', 'Nota']] as [TextL['bg'], string][]).map(([k, t]) => <Chip key={k} on={l.bg === k} onClick={() => patch({ bg: k })}>{t}</Chip>)}</Chips>
+      {l.bg !== 'none' && color('Color del fondo', l.bgColor, (c) => patch({ bgColor: c }))}
+      <details>
+        <summary>Más ajustes</summary>
+        <Chips>
+          <Chip on={l.outline} onClick={() => patch({ outline: !l.outline })}>Contorno</Chip>
+          <Chip on={l.shadow} onClick={() => patch({ shadow: !l.shadow })}>Sombra</Chip>
+        </Chips>
+        {l.outline && color('Color del contorno', l.outColor ?? '#000000', (c) => patch({ outColor: c }))}
+        <Range label="Ancho del texto" min={10} max={200} value={l.wrap ?? (l.bg === 'card' ? 70 : 84)} onChange={(v) => patch({ wrap: v })} unit="%" />
+        <Range label="Espacio entre líneas" min={0.8} max={2} step={0.02} value={l.lh ?? 1.18} onChange={(v) => patch({ lh: v })} />
+        <Range label="Transparencia" min={10} max={100} value={(l.opacity ?? 1) * 100} onChange={(v) => patch({ opacity: v / 100 })} unit="%" />
+        <label className="btn ghost small ds-up">Subir mi letra<input type="file" accept=".ttf,.otf,.woff,.woff2,font/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void addFont(f); e.target.value = ''; }} /></label>
+      </details>
+      {place(l)}
+    </>
+  );
+  const imgPanel = (l: ImgL) => {
+    const st = isSticker(l.fileId);
+    const a = l.adj ?? NOADJ;
+    if (!l.fileId) return (
+      <>
+        <b>Elige la foto que va aquí</b>
+        {uploadBtn('Subir foto')}
+        {photoGrid((id) => void fillSlot(id))}
+      </>
+    );
+    return (
+      <>
+        {!st && (
+          <>
+            <Chips>
+              <Chip onClick={() => edit(onSlide(home, (s) => fitPhoto({ ...s, layers: s.layers.map((x) => (x.id === l.id && x.type === 'img' ? { ...x, shape: undefined, frame: 'none' as const } : x)) }, { ...l, shape: undefined, frame: 'none' }, W, H, 'cover', cache.get)))}>Llenar el cuadro</Chip>
+              <Chip onClick={() => edit(onSlide(home, (s) => fitPhoto({ ...s, layers: s.layers.map((x) => (x.id === l.id && x.type === 'img' ? { ...x, shape: undefined, frame: 'none' as const } : x)) }, { ...l, shape: undefined, frame: 'none' }, W, H, 'whole', cache.get)))}>Foto completa</Chip>
+              {doc.slides.length > 1 && <Chip onClick={() => { const im = cache.get(l.fileId); if (im) edit((d0) => { const d = fixOrder(d0); const n = d.slides.length; const moved = { ...l, w: acrossWidth(im, d.size, n), x: n * 50, y: 50, rot: 0, shape: undefined, frame: 'none' as const, z: -1 }; return { ...d, cur: 0, slides: d.slides.map((s, j) => { const rest = s.layers.filter((x) => x.id !== l.id); return { ...s, layers: j === 0 ? [moved, ...rest] : rest }; }) }; }); }}>En todo el carrusel</Chip>}
+            </Chips>
+            <div className="ds-tip">
+              <button type="button" className="btn pink small" disabled={!!busy} onClick={() => void cutPerson(true)}>Texto detrás de mí</button>
+              <button type="button" className="btn dark small" disabled={!!busy} onClick={() => void cutPerson(false)}>Quitar fondo</button>
+            </div>
+            <p className="ds-sub">Forma</p>
+            <Chips>
+              {FRAMES.map(([k, t]) => <Chip key={t} on={(l.shape ?? '') === k && l.frame !== 'polaroid'} onClick={() => patch({ shape: k || undefined, frame: 'none', fit: undefined })}>{t}</Chip>)}
+              <Chip on={l.frame === 'polaroid'} onClick={() => patch({ frame: 'polaroid', shape: undefined, fit: undefined, w: Math.min(l.w, 70) })}>Polaroid</Chip>
+            </Chips>
+            {(l.shape || l.frame === 'polaroid') && (
+              <details>
+                <summary>Mover la foto dentro de la forma</summary>
+                <Range label="Acercar" min={1} max={4} step={0.05} value={l.cz ?? 1} onChange={(v) => patch({ cz: v })} unit="×" />
+                <Range label="Izquierda y derecha" min={-50} max={50} value={l.cx ?? 0} onChange={(v) => patch({ cx: v })} />
+                <Range label="Arriba y abajo" min={-50} max={50} value={l.cy ?? 0} onChange={(v) => patch({ cy: v })} />
+              </details>
+            )}
+            <p className="ds-sub">Ajustes de la foto</p>
+            {ADJ.map(([k, t]) => <Range key={k} label={t} min={-100} max={100} value={a[k]} onChange={(v) => patch({ adj: { ...a, [k]: v } })} />)}
+            {l.adj && <Chips><Chip onClick={() => patch({ adj: undefined })}>Quitar ajustes</Chip></Chips>}
+          </>
+        )}
+        <Range label="Tamaño" min={4} max={Math.max(250, Math.ceil(l.w))} value={l.w} onChange={(v) => patch({ w: v, fit: undefined })} unit="%" />
+        <Range label="Transparencia" min={10} max={100} value={l.opacity * 100} onChange={(v) => patch({ opacity: v / 100 })} unit="%" />
+        <Chips>
+          <Chip on={l.flip} onClick={() => patch({ flip: !l.flip })}>Voltear</Chip>
+          <Chip on={!!l.shadow} onClick={() => patch({ shadow: !l.shadow })}>Sombra</Chip>
+          <Chip on={!!l.border} onClick={() => patch({ border: l.border ? 0 : st || l.cut ? 2.5 : 3 })}>Borde</Chip>
+        </Chips>
+        {!!l.border && <><Range label="Grosor del borde" min={0.5} max={8} step={0.5} value={l.border} onChange={(v) => patch({ border: v })} />{color('Color del borde', l.borderColor ?? '#FFFFFF', (c) => patch({ borderColor: c }))}</>}
+        {!st && (
+          <details>
+            <summary>Quitar un fondo liso</summary>
+            <Range label="Fuerza" min={5} max={100} value={tol} onChange={setTol} />
+            <Chips>
+              <Chip disabled={!!busy} onClick={() => void cutFlat()}>Quitar fondo liso</Chip>
+              {l.fileId !== l.origId && <Chip onClick={() => patch({ fileId: l.origId, cut: false })}>Volver a la original</Chip>}
+            </Chips>
+          </details>
+        )}
+        {st && l.fileId.startsWith('stk:mios__') && <Chips><Chip onClick={() => window.confirm('¿Borrar este sticker de tu colección?') && void dropCloud(`stickers/${l.fileId.slice(4)}`).then(async () => { await deleteFile(l.fileId); setStks((o) => o.filter((x) => x.id !== l.fileId)); toast('Borrado de tu colección.'); }).catch(() => toast('No se pudo borrar.', 'error'))}>Borrar de mi colección</Chip></Chips>}
+        {place(l)}
+      </>
+    );
+  };
+  const shapePanel = (l: ShapeL) => (
+    <>
+      {color('Color', l.color, (c) => patch({ color: c }))}
+      <Range label="Tamaño" min={3} max={Math.max(200, Math.ceil(l.w))} value={l.w} onChange={(v) => patch({ w: v })} unit="%" />
+      <Range label="Alto" min={0.02} max={3} step={0.01} value={l.r} onChange={(v) => patch({ r: v })} />
+      <Range label={isLine(l.kind) ? 'Grosor' : 'Solo borde'} min={isLine(l.kind) ? 0.2 : 0} max={isLine(l.kind) ? 30 : 6} step={0.1} value={l.stroke} onChange={(v) => patch({ stroke: v })} />
+      <Range label="Transparencia" min={10} max={100} value={l.opacity * 100} onChange={(v) => patch({ opacity: v / 100 })} unit="%" />
+      <Chips>
+        <Chip on={!!l.shadow} onClick={() => patch({ shadow: !l.shadow })}>Sombra</Chip>
+        {doc.slides.length > 1 && <Chip onClick={() => patch({ w: doc.slides.length * 106, x: (doc.slides.length / 2 - home) * 100, r: l.r * (l.w / (doc.slides.length * 106)) })}>De punta a punta</Chip>}
+      </Chips>
+      {place(l)}
+    </>
+  );
+
+  // Con el teclado abierto, el editor se encoge al espacio que queda a la vista.
+  const shell = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+    const fit = () => {
+      shell.current?.style.setProperty('--vh', `${vv.height}px`);
+      shell.current?.style.setProperty('--vt', `${vv.offsetTop}px`);
+    };
+    fit();
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    document.documentElement.classList.add('ds-open');
+    return () => {
+      vv.removeEventListener('resize', fit);
+      vv.removeEventListener('scroll', fit);
+      document.documentElement.classList.remove('ds-open');
+    };
+  }, []);
+
+  const tabs = TOOLS.filter((t) => !t.only || t.only === mode);
+  return (
+    <div ref={shell} className="ds" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(Array.from(e.dataTransfer.files)); }}>
+      <div className="ds-top">
+        <Link className="ds-i ds-exit" to="/centro" aria-label="Salir del editor">‹</Link>
+        <div className="ds-seg" role="tablist">
+          <button type="button" role="tab" aria-selected={mode === 'cover'} onClick={() => setMode('cover')}>Portada</button>
+          <button type="button" role="tab" aria-selected={mode === 'carousel'} onClick={() => setMode('carousel')}>Carrusel</button>
+        </div>
+        <button type="button" className="ds-i" aria-label="Deshacer" onClick={undo}>↶</button>
+        <button type="button" className="ds-i" aria-label="Rehacer" onClick={redo}>↷</button>
+        <span className="ds-zoom">
+            <button type="button" aria-label="Alejar" onClick={() => setZoom((z) => Math.max(0.5, z / 1.25))}>−</button>
+            <button type="button" aria-label="Ajustar a la pantalla" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+            <button type="button" aria-label="Acercar" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>+</button>
+          </span>
+        <button type="button" className="btn pink small" onClick={() => { setSelId(null); setSaving(doc); }}>Guardar</button>
+      </div>
+      <div className="ds-stage">
+        <Stage
+          doc={doc.cur === cur ? doc : { ...doc, cur }} getImg={cache.get} tick={tick} selId={selId} zoom={zoom} picking={Boolean(drop)}
+          onSelect={pick} onCur={goTo} onZoom={setZoom} onStart={snap} change={change}
+          onEdit={(id) => { setSelId(id); setTool('ajustes'); setTimeout(() => { textBox.current?.focus(); textBox.current?.select(); }, 60); }}
+          onPick={(hex) => { drop?.(hex); setDrop(null); }}
+        />
+        {busy && <div className="ds-busy" role="status">{busy}</div>}
+        {sel && !drop && (
+          <div className="ds-quick" role="toolbar" aria-label="Elemento elegido">
+            <button type="button" onClick={() => reorder(sel.id, 99)}>Al frente</button>
+            <button type="button" aria-label="Un paso adelante" onClick={() => reorder(sel.id, 1)}>↑</button>
+            <button type="button" aria-label="Un paso atrás" onClick={() => reorder(sel.id, -1)}>↓</button>
+            <button type="button" onClick={() => reorder(sel.id, -99)}>Al fondo</button>
+            <button type="button" onClick={copy}>Duplicar</button>
+            <button type="button" aria-pressed={!!sel.lock} onClick={() => patch({ lock: !sel.lock })}>{sel.lock ? 'Soltar' : 'Fijar'}</button>
+            <button type="button" className="red" onClick={remove}>Borrar</button>
+          </div>
+        )}
+        <div className="ds-strip">
+          <select aria-label="Tamaño" value={doc.size} onChange={(e) => void changeSize(e.target.value as SizeKey)}>{(Object.keys(SIZES) as SizeKey[]).map((k) => <option key={k} value={k}>{SIZES[k].label}</option>)}</select>
+          {mode === 'carousel' && (
+            <>
+              <button type="button" className="step" aria-label="Diapositiva a la izquierda" disabled={cur === 0} onClick={() => goTo(cur - 1)}>‹</button>
+              <div className="nums">{doc.slides.map((s, i) => <button key={s.id} type="button" ref={i === cur ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined} className={i === cur ? 'on' : ''} aria-label={`Diapositiva ${i + 1}`} onClick={() => goTo(i)}>{i + 1}</button>)}</div>
+              <button type="button" className="step" aria-label="Diapositiva a la derecha" disabled={cur === doc.slides.length - 1} onClick={() => goTo(cur + 1)}>›</button>
+              <button type="button" className="plus" onClick={() => addSlide()}>+ Nueva</button>
+              <details className="ds-more">
+                <summary aria-label="Opciones de la diapositiva">⋯</summary>
+                <div onClick={(e) => { (e.currentTarget.parentElement as HTMLDetailsElement).open = false; }}>
+                  <button type="button" onClick={() => addSlide(true)}>Duplicar esta</button>
+                  <button type="button" disabled={cur === 0} onClick={() => moveSlide(-1)}>Mover antes</button>
+                  <button type="button" disabled={cur === doc.slides.length - 1} onClick={() => moveSlide(1)}>Mover después</button>
+                  <button type="button" onClick={() => edit((d) => dressUp(d, stks))}>Poner stickers por mí</button>
+                  <button type="button" onClick={delSlide}>Eliminar esta</button>
+                </div>
+              </details>
+            </>
+          )}
+        </div>
+      </div>
+      <nav className="ds-tools" aria-label="Herramientas">
+        {sel && <button type="button" className={tool === 'ajustes' ? 'on sel' : 'sel'} onClick={() => setTool('ajustes')}><i aria-hidden="true">⚙</i>Ajustes</button>}
+        {tabs.map((t) => <button key={t.id} type="button" className={tool === t.id ? 'on' : ''} onClick={() => setTool(t.id)}><i aria-hidden="true">{t.icon}</i>{t.label}</button>)}
+      </nav>
+      <section className="ds-panel card">{panels[tool]()}</section>
+      {saving && (
+        <ExportSheet
+          doc={saving} base={mode === 'cover' ? 'portada' : 'carrusel'} cache={cache} learn={learn} onLearn={(on) => { setLearn(on); setLearns(on); }}
+          onClose={() => setSaving(null)}
+          onSaved={() => { void keep().catch(() => undefined); if (learn) void learnThis(true); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Guarda un diseño en este dispositivo (máximo 40: se quita el más viejo). */
+async function keepDesign(d: Doc, mode: DesignMode, thumb = '', name?: string) {
+  const first = d.slides[0].layers.filter((l): l is TextL => l.type === 'text').sort((a, b) => b.size - a.size)[0]?.text;
+  const all = await listFiles('design');
+  const body = JSON.stringify({ mode, doc: { ...d, cur: 0 }, thumb });
+  const id = `des:${d.slides[0].id}`;
+  await putFile('design', name ?? (first?.slice(0, 40) || 'Sin título'), new Blob([body], { type: 'application/json' }), id);
+  for (const old of all.filter((x) => x.id !== id).slice(39)) await deleteFile(old.id);
 }
 
 export function DesignStudio() {
   const [mode, setMode] = useState<DesignMode>(() => peekOpen()?.mode ?? 'cover');
   return (
-    <div>
-      <h1 className="h1">Portadas y carruseles</h1>
-      <p className="lead">Portadas y carruseles con tu estilo, tus fotos y texto detrás de ti. Para sacar 6 piezas de un video usa <Link to="/centro/reutilizar" style={{ textDecoration: 'underline' }}>1 video → 6 piezas</Link>.</p>
-      <div className="actions" style={{ marginBottom: 14 }}>
-        <button className={mode === 'cover' ? 'btn dark small' : 'btn ghost small'} onClick={() => setMode('cover')}>Cover Studio</button>
-        <button className={mode === 'carousel' ? 'btn dark small' : 'btn ghost small'} onClick={() => setMode('carousel')}>Carrusel Studio</button>
-      </div>
-      <Editor key={mode} mode={mode} />
+    <div className="ds-page">
+      <div className="ds-title"><h1 className="h1">Portadas y carruseles</h1><Link to="/centro/reutilizar">1 video → 6 piezas</Link></div>
+      <Editor key={mode} mode={mode} setMode={setMode} />
     </div>
   );
 }

@@ -143,7 +143,7 @@ export function buildPost(p: Parts, b: Brand): Doc {
 
 /** Carrusel: portada + un punto por diapositiva + cierre. Cada diapositiva lleva su guion. */
 export function buildCarousel(hook: string, points: string[], cta: string, b: Brand, size: SizeKey = '45', frame = '', frames: string[] = []): Doc {
-  const pts = points.slice(0, 8);
+  const pts = points.slice(0, 18);
   const cover = coverSlide(b, hook, 'Desliza →', frame, size === '916');
   cover.script = hook;
   const pool = frames.length ? frames : frame ? [frame] : [];

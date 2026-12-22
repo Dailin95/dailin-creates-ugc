@@ -2,9 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, renderSlide, slideImgIds, type DesignMode, type Doc, type ImgCache, type Slide } from '../lib/design';
-import { buildAll, carouselFromScript, grabFrames, type Pieces, type Source } from '../lib/repurpose';
+import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, loadDocAll, renderSlideOf, type DesignMode, type Doc, type ImgCache } from '../lib/design';
+import { buildAll, grabFrames, type Pieces, type Source } from '../lib/repurpose';
 import { getFile } from '../lib/mediastore';
+import { knownStickers, listStickers } from '../lib/cloudfiles';
+import { autoCarousel, dressUp, fromManera, maneraOf, syncManera } from '../lib/manera';
 
 type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
 type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
@@ -21,14 +23,14 @@ function loadSaved(): Saved {
   return { src: { title: '', hook: '', body: '', cta: '' }, frames: [], pieces: null };
 }
 
-function Thumb({ slide, size, cache, w = 120 }: { slide: Slide; size: Doc['size']; cache: ImgCache; w?: number }) {
+function Thumb({ doc, i, cache, w = 120 }: { doc: Doc; i: number; cache: ImgCache; w?: number }) {
+  const size = doc.size;
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let live = true;
     const { w: W, h: H } = SIZES[size];
     const k = (w * 2) / W;
-    void Promise.all(slideImgIds(slide).map(cache.load)).then(async () => {
-      await document.fonts?.ready;
+    void loadDocAll(doc, cache).then(() => {
       const c = ref.current;
       if (!live || !c) return;
       c.width = Math.round(W * k);
@@ -36,13 +38,26 @@ function Thumb({ slide, size, cache, w = 120 }: { slide: Slide; size: Doc['size'
       const g = c.getContext('2d');
       if (!g) return;
       g.setTransform(k, 0, 0, k, 0, 0);
-      renderSlide(g, slide, W, H, cache.get, null);
+      renderSlideOf(g, doc, i, cache.get);
     });
     return () => {
       live = false;
     };
-  }, [slide, size, cache, w]);
+  }, [doc, i, size, cache, w]);
   return <canvas ref={ref} style={{ width: w, borderRadius: 10, boxShadow: '0 2px 10px rgba(0,0,0,.12)', background: '#fff', flex: '0 0 auto' }} />;
+}
+
+/** Las 6 piezas con tu manera de editar: el carrusel siempre; la portada, si tu molde es del mismo tamaño. */
+function buildMine(src: Source, b: ReturnType<typeof loadBrand>, frames: string[]): Pieces {
+  const p = buildAll(src, b, frames);
+  const list = knownStickers();
+  const script = p.carousel.slides.map((s) => s.script ?? '').join('\n\n');
+  const cover = maneraOf('cover')?.doc;
+  return {
+    ...p,
+    carousel: maneraOf('carousel') ? (autoCarousel(script, b, frames, list) ?? p.carousel) : dressUp(p.carousel, list),
+    reel: cover?.size === '916' ? fromManera(cover, [p.reel.slides[0].script ?? src.hook], frames, list) : dressUp(p.reel, list)
+  };
 }
 
 export function Repurpose() {
@@ -62,9 +77,14 @@ export function Repurpose() {
     const b = withLook(brand, k);
     setBrandState(b);
     saveBrand(b);
-    if (pieces) setPieces(buildAll(src, b, frames));
+    if (pieces) setPieces(buildMine(src, b, frames));
   }
-  const draftDocs = useMemo(() => drafts.map((d) => carouselFromScript(d.script, brand)), [drafts, brand]);
+  // Stickers y manera guardados en otro dispositivo: al llegar, los carruseles se vuelven a armar.
+  const [kit, setKit] = useState(0);
+  useEffect(() => {
+    void Promise.allSettled([listStickers(), syncManera('carousel'), syncManera('cover')]).then(() => setKit((n) => n + 1));
+  }, []);
+  const draftDocs = useMemo(() => drafts.map((d) => autoCarousel(d.script, brand)), [drafts, brand, kit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void supabase
@@ -147,14 +167,14 @@ export function Repurpose() {
 
   function create() {
     if (!src.body.trim() && !src.hook.trim()) return toast('Elige un guion o pega lo que dices en el video.');
-    setPieces(buildAll(src, brand, frames));
+    setPieces(buildMine(src, brand, frames));
     toast('Tus 6 piezas están listas abajo.');
   }
 
-  async function save(d: Doc, base: string, slides = d.slides) {
+  async function save(d: Doc, base: string, only?: number) {
     setBusy('Preparando las imágenes…');
     try {
-      const r = await exportPngs(slides, d.size, base, cache);
+      const r = await exportPngs(d, base, cache, only === undefined ? undefined : [only]);
       if (r === 'downloaded') toast('Descargando las imágenes.');
     } catch (e) {
       toast(e instanceof Error ? e.message : 'No se pudo guardar.');
@@ -187,8 +207,8 @@ export function Repurpose() {
     );
   const strip = (d: Doc, w = 120) => (
     <div style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '4px 2px 10px', WebkitOverflowScrolling: 'touch' }}>
-      {d.slides.map((s) => (
-        <Thumb key={s.id} slide={s} size={d.size} cache={cache} w={w} />
+      {d.slides.map((s, i) => (
+        <Thumb key={s.id} doc={d} i={i} cache={cache} w={w} />
       ))}
     </div>
   );
@@ -201,7 +221,7 @@ export function Repurpose() {
       {drafts.length > 0 && (
         <div className="card" style={{ padding: 14 }}>
           <h2>Carruseles de la semana ({drafts.length})</h2>
-          <p className="muted" style={{ marginTop: 0 }}>Los prepara el agente cada domingo con lo que ya grabaste y una investigación del tema. Salen con tu estilo; ábrelos para ajustar.</p>
+          <p className="muted" style={{ marginTop: 0 }}>Los prepara el agente cada domingo con lo que ya grabaste y una investigación del tema. {maneraOf('carousel') ? 'Salen a tu manera, con tus stickers.' : 'Salen con tu estilo y tus stickers.'} Ábrelos para ajustar.</p>
           {drafts.map((d, i) => {
             const doc = draftDocs[i];
             if (!doc) return null;
@@ -211,7 +231,7 @@ export function Repurpose() {
                 {d.topic && <p className="muted" style={{ marginTop: 2 }}>{d.topic}</p>}
                 {strip(doc, 96)}
                 <div className="actions" style={{ flexWrap: 'wrap' }}>
-                  <button className="btn pink small" onClick={() => openDraft(d, doc)}>Abrir con mi estilo</button>
+                  <button className="btn pink small" onClick={() => openDraft(d, doc)}>Abrir y ajustar</button>
                   <button className="btn dark small" disabled={!!busy} onClick={() => void save(doc, 'carrusel')}>Guardar las {doc.slides.length}</button>
                   {d.caption && <button className="btn ghost small" onClick={() => void copy(d.caption ?? '')}>Copiar caption</button>}
                   <button className="btn ghost small" onClick={() => void closeDraft(d, 'done')}>Hecho</button>
@@ -331,11 +351,11 @@ export function Repurpose() {
             <div key={s.id} className="card" style={{ padding: 14 }}>
               <h2>{4 + i} · Historia {i + 1}: {['avance', 'tip', 'pregunta'][i]}</h2>
               <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                <Thumb slide={s} size={pieces.stories.size} cache={cache} w={110} />
+                <Thumb doc={pieces.stories} i={i} cache={cache} w={110} />
                 <p className="muted" style={{ flex: '1 1 160px' }}>{s.script}</p>
               </div>
               <div className="actions" style={{ flexWrap: 'wrap' }}>
-                <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.stories, `historia-${i + 1}`, [s])}>Guardar historia</button>
+                <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.stories, `historia-${i + 1}`, i)}>Guardar historia</button>
                 <button className="btn dark small" onClick={() => edit('carousel', { ...pieces.stories, cur: i })}>Editar las 3</button>
               </div>
             </div>

@@ -2,7 +2,7 @@
 const DB = 'dc_studio_media';
 const STORE = 'files';
 
-export type StoredKind = 'img' | 'font' | 'voice' | 'el';
+export type StoredKind = 'img' | 'font' | 'voice' | 'el' | 'sticker' | 'design';
 export type StoredFile = { id: string; kind: StoredKind; name: string; blob: Blob; at: number };
 
 function open(): Promise<IDBDatabase> {
