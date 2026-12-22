@@ -1,5 +1,6 @@
 import { bundleOf } from '../lib/bundle';
 import { brandText, loadBrand, newSlide, queueOpen } from '../lib/design';
+import { isPost, postDoc } from '../lib/single';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -16,10 +17,11 @@ type Pub = {
   hooks_alt: string | null;
   story: string | null;
   script: string | null;
+  scenes: string | null;
   cover_done: boolean;
 };
 
-const COLS = 'id,title,format,status,hook,cover_text,cover_note,hooks_alt,story,script,cover_done';
+const COLS = 'id,title,format,status,hook,cover_text,cover_note,hooks_alt,story,script,scenes,cover_done';
 
 const PLAYBOOK: readonly (readonly [string, string[]])[] = [
   ['Portada', [
@@ -107,6 +109,11 @@ export function Publicaciones() {
     setBusy(true);
     await save();
     const text = (draft.cover_text ?? '').trim();
+    if (isPost(cur)) {
+      const { mode, doc } = postDoc({ ...cur, cover_text: text }, loadBrand());
+      queueOpen(mode, doc);
+      return nav('/centro/portadas');
+    }
     try {
       const b = await bundleOf({ id: cur.id, title: cur.title, hook: draft.hook ?? cur.hook, script: cur.script }, text);
       if (b?.parts.reel) queueOpen('cover', { ...b.parts.reel, cur: 0, from: { pack: b.id, part: 'reel' } });
@@ -190,8 +197,8 @@ export function Publicaciones() {
               </label>
               <div className="actions" style={{ flexWrap: 'wrap' }}>
                 <button className="btn dark small" onClick={() => void save()}>Guardar</button>
-                <button className="btn pink small" disabled={busy} onClick={() => void makeCover()}>{busy ? 'Abriendo…' : withScript.includes(r.title) ? 'Editar el post entero' : 'Hacer portada'}</button>
-                <button className="btn dark small" disabled={withScript.includes(r.title)} onClick={() => void toScript()}>{withScript.includes(r.title) ? 'Ya tiene guion' : 'Pasar a guion'}</button>
+                <button className="btn pink small" disabled={busy} onClick={() => void makeCover()}>{busy ? 'Abriendo…' : isPost(r) ? 'Hacer este post' : withScript.includes(r.title) ? 'Editar el post entero' : 'Hacer portada'}</button>
+                {!isPost(r) && <button className="btn dark small" disabled={withScript.includes(r.title)} onClick={() => void toScript()}>{withScript.includes(r.title) ? 'Ya tiene guion' : 'Pasar a guion'}</button>}
                 <button className="btn ghost small" onClick={() => void save({ cover_done: !r.cover_done })}>{r.cover_done ? 'Marcar pendiente' : 'Marcar portada lista'}</button>
               </div>
             </div>

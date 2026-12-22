@@ -10,3 +10,13 @@
 .ib-g summary small{color:var(--muted);font-weight:400}
 .ib-i{border-top:1px solid var(--line);padding:8px 0}
 .ib-i p{margin:2px 0 0;font-size:14px;color:var(--ink2)}
+
+.ib-post{border-top:1px solid var(--line)}
+.ib-post>summary{display:flex;align-items:center;min-height:50px;font-weight:700;cursor:pointer}
+.ib-post[open]{padding-bottom:18px}
+.ib-post>b{display:block;margin:12px 0 4px}
+.ib-post p,.ib-post ul{margin:0 0 10px}
+.ib-post ul{padding-left:20px}
+.ib-post li{margin-bottom:5px}
+.ib-post .btn{display:block;width:100%;margin-top:8px;text-align:center}
+.ib-cap{white-space:pre-line;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.7)}
