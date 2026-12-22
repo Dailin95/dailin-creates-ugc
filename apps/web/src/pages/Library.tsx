@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { FindAll } from '../components/Palette';
+import { matches } from '../lib/match';
 import { supabase } from '../lib/supabase';
 import { getClip } from '../lib/clipcache';
 import { folderName, confirmPick, connectDrive, driveConnected, driveInfo, driveThumb, ensureProjectFolder, pickFromDrive, restoreDrive, takePicked, trashDriveFile, uploadFile, type Picked } from '../lib/drive';
@@ -377,7 +379,7 @@ export function Library() {
   const needle = q.trim().toLowerCase();
   const live = (clips ?? []).filter((c) => !c.archived_at);
   const old = Array.from(new Set((clips ?? []).filter((c) => c.archived_at).map((c) => c.project_name ?? NONE)));
-  const shown = live.filter((c) => !needle || `${c.filename ?? ''} ${c.project_name ?? ''} ${c.transcript?.text ?? ''}`.toLowerCase().includes(needle));
+  const shown = live.filter((c) => !needle || matches(`${c.filename ?? ''} ${c.project_name ?? ''} ${c.notes ?? ''} ${c.transcript?.text ?? ''}`, q));
   const typeLabel = (c: Clip) => CLIP_TYPES.find((t) => t.id === clipType(c))?.label ?? 'Por ordenar';
   const groupOf = (c: Clip) => (view === 'tipo' ? typeLabel(c) : c.project_name ?? NONE);
   const groups =
@@ -469,6 +471,7 @@ export function Library() {
           <input className="crud-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre o por lo que dices" aria-label="Buscar clips" />
         </div>
       )}
+      <FindAll q={q} />
       {live.length > 0 && shown.length === 0 && <div className="empty">Ningún clip coincide con tu búsqueda.</div>}
 
       {clips && clips.length === 0 && <div className="empty">Aún no hay material. Sube tu primera grabación arriba.</div>}

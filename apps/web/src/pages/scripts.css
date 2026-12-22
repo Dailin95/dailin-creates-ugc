@@ -12,3 +12,5 @@
 .sc-actions{display:flex;flex-wrap:wrap;gap:8px}
 .sc-actions .btn{min-height:44px;display:inline-flex;align-items:center}
 .sc-form textarea{min-height:180px}
+
+.sc-find{display:block;width:100%;max-width:520px;margin:14px 0 0}

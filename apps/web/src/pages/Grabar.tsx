@@ -40,7 +40,7 @@ export function Grabar() {
   const scriptOf = (p: Piece) => scripts.find((s) => s.title === p.title);
   const clipsOf = (p: Piece) => clips.filter((c) => c.notes === `Guion: ${p.title}`);
   const pending = useMemo(() => pieces.filter((p) => p.status !== 'edit' && !done.includes(p.id)), [pieces, done]);
-  const doneList = useMemo(() => pieces.filter((p) => done.includes(p.id) || (p.status === 'edit' && clips.some((c) => c.notes === `Guion: ${p.title}`))), [pieces, done, clips]);
+  const doneList = useMemo(() => pieces.filter((p) => done.includes(p.id) || p.status === 'edit'), [pieces, done]);
 
   async function mark(p: Piece, recorded: boolean) {
     // Grabado pasa a Edición; deshacer vuelve a Grabación.
@@ -91,7 +91,7 @@ export function Grabar() {
           )}
           {sc && <Link className="btn pink small" to={`/centro/teleprompter?s=${sc.id}&rec=1`}>Grabar con teleprompter</Link>}
           {sc && <Link className="btn ghost small" to={`/centro/teleprompter?s=${sc.id}`}>Solo leer</Link>}
-          <Link className="btn ghost small" to="/centro/guiones">Editar guion</Link>
+          <Link className="btn ghost small" to={sc ? `/centro/guiones?g=${sc.id}` : '/centro/guiones'}>Editar guion</Link>
         </div>
       </div>
     );
@@ -107,7 +107,8 @@ export function Grabar() {
       {pending.map((p, i) => row(p, i, false))}
       {doneList.length > 0 && (
         <>
-          <h2>Grabadas hoy ({doneList.length})</h2>
+          <h2>Ya grabadas ({doneList.length})</h2>
+          <p className="muted">Pasaron a Edición. Si alguna aún no la grabaste, toca «Deshacer» y vuelve a la lista de arriba.</p>
           {doneList.map((p, i) => row(p, i, true))}
         </>
       )}

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { FindAll } from '../components/Palette';
+import { matches } from '../lib/match';
 import { parseScript, SCRIPT_TEMPLATE } from '../lib/scriptSections';
 import './studio.css';
 import './scripts.css';
@@ -56,7 +58,7 @@ export function Scripts() {
   const [lang, setLang] = useState<'all' | 'es' | 'en'>('all');
   const [params] = useSearchParams();
   const [q, setQ] = useState(() => params.get('q') ?? '');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(() => params.get('g'));
   const [editId, setEditId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [error, setError] = useState<string | null>(null);
@@ -74,8 +76,7 @@ export function Scripts() {
   }, [load]);
 
   const shown = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return rows.filter((r) => (lang === 'all' || r.language === lang) && (!t || `${r.title} ${r.hook ?? ''}`.toLowerCase().includes(t)));
+    return rows.filter((r) => (lang === 'all' || r.language === lang) && matches(`${r.title} ${r.hook ?? ''} ${r.body} ${r.cta ?? ''} guion grabar`, q));
   }, [rows, lang, q]);
 
   function startEdit(r: Row | null) {
@@ -157,6 +158,7 @@ export function Scripts() {
         </form>
       )}
 
+      <input className="crud-search sc-find" type="search" placeholder="Buscar un guion" aria-label="Buscar guiones" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="st-chips" style={{ marginTop: 14 }}>
         <button className={`st-chip ${lang === 'all' ? 'on' : ''}`} onClick={() => setLang('all')}>
           Todo<small>{rows.length}</small>
@@ -167,9 +169,9 @@ export function Scripts() {
         <button className={`st-chip ${lang === 'en' ? 'on' : ''}`} onClick={() => setLang('en')}>
           English<small>{count('en')}</small>
         </button>
-        <input type="search" placeholder="Buscar…" aria-label="Buscar guiones" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
+      <FindAll q={q} />
       {loaded && shown.length === 0 && <div className="empty">No hay guiones en esta vista.</div>}
 
       <div className="sc-list">
@@ -187,8 +189,11 @@ export function Scripts() {
                   <ScriptBody body={r.body} cta={r.cta} />
                   <div className="sc-body">
                     <div className="sc-actions">
-                      <Link className="btn pink small" to={`/centro/teleprompter?s=${r.id}`}>
-                        Leer en teleprompter
+                      <Link className="btn pink small" to={`/centro/teleprompter?s=${r.id}&rec=1`}>
+                        Grabar con teleprompter
+                      </Link>
+                      <Link className="btn ghost small" to={`/centro/teleprompter?s=${r.id}`}>
+                        Solo leer
                       </Link>
                       <button className="btn ghost small" onClick={() => startEdit(r)}>
                         Editar
