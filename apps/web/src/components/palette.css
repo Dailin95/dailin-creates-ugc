@@ -26,3 +26,5 @@
 @keyframes found{0%,70%{box-shadow:0 0 0 4px #e6247c}100%{box-shadow:0 0 0 4px transparent}}
 .find-bar em{font-style:normal}
 @media (max-width:743px){.find-bar:not(.inline) em{display:none}}
+@media (max-width:743px){.find-bar.alone:not(.inline){left:12px}}
+@media (min-width:744px){.find-bar.alone:not(.inline){left:18px}.shell.collapsed .find-bar.alone:not(.inline){left:68px}.find-bar.alone+.content{padding-top:84px}}

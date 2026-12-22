@@ -1,228 +1,139 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { loadPrefs } from '../lib/prefs';
-import { CountUp } from '../components/CountUp';
-import { Hero } from '../components/Hero';
+import { localDay } from '../lib/record';
 import { NowCard } from '../components/NowCard';
+import { WeekCard } from '../components/WeekCard';
+import { Wins } from '../components/Wins';
 import { AGENTS, AgentFace } from '../components/AgentFace';
 import { Icon } from '../components/Icon';
-import './overview.css';
 import './equipo.css';
+import './overview.css';
 
-type Data = {
-  brands: number;
-  campaigns: number;
-  receivable: number;
-  opps: Record<string, number>;
-  pieces: Record<string, number>;
-  series: number;
-  deadlines: { title: string; on: string; kind: string }[];
-  calendar: { title: string; on: string }[];
-};
+type Data = { brands: number; opps: number; replied: number; campaigns: number; receivable: number; review: number; inquiries: number; deadlines: { title: string; on: string }[]; pieces: Record<string, number> };
 
-const PIECE_LABEL: Record<string, string> = { idea: 'Ideas', script: 'Guion', shoot: 'Grabar', edit: 'Edición', ready: 'Listas', scheduled: 'Programadas', published: 'Publicadas' };
-const PIECE_ORDER = ['idea', 'script', 'shoot', 'edit', 'ready', 'scheduled', 'published'];
+const STAGES = [['idea', 'Ideas'], ['script', 'Guion'], ['shoot', 'Grabar'], ['edit', 'Editar'], ['ready', 'Listos'], ['published', 'Publicados']] as const;
+const QUICK = [
+  ['/centro/biblioteca', 'Subir clips', 'M12 16V4M7 9l5-5 5 5M4 20h16'],
+  ['/centro/montaje', 'Montaje', 'M2 6h6v12H2zM9 6h6v12H9zM16 6h6v12h-6z'],
+  ['/centro/desarrollar', 'Idea a guion', 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z'],
+  ['/centro/teleprompter', 'Teleprompter', 'M5 3l14 9-14 9z'],
+  ['/centro/calendario', 'Calendario', 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18'],
+  ['/centro/portadas', 'Portadas', 'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z']
+] as const;
 
 function greeting(): string {
   const h = new Date().getHours();
   return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
 }
-
-const tally = (rows: { status: string | null }[] | null) => {
-  const o: Record<string, number> = {};
-  for (const r of rows ?? []) o[r.status ?? '—'] = (o[r.status ?? '—'] ?? 0) + 1;
-  return o;
-};
-
-function MiniCalendar({ marks }: { marks: Set<string> }) {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth();
-  const first = (new Date(y, m, 1).getDay() + 6) % 7;
-  const days = new Date(y, m + 1, 0).getDate();
-  const key = (n: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(n).padStart(2, '0')}`;
-  return (
-    <section className="card">
-      <div className="cal-head">
-        <h2 className="ov-h" style={{ margin: 0, textTransform: 'capitalize' }}>{now.toLocaleDateString('es', { month: 'long', year: 'numeric' })}</h2>
-        <Link to="/centro/calendario" className="muted">Abrir</Link>
-      </div>
-      <div className="cal" role="grid" aria-label="Calendario del mes">
-        {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d, i) => (
-          <b key={i}>{d}</b>
-        ))}
-        {Array.from({ length: first }, (_, i) => (
-          <span key={`e${i}`} />
-        ))}
-        {Array.from({ length: days }, (_, i) => (
-          <span key={i} className={`${marks.has(key(i + 1)) ? 'has' : ''}${i + 1 === now.getDate() ? ' today' : ''}`}>
-            {i + 1}
-          </span>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-const fmtDay = (d: string) => new Date(d.length <= 10 ? `${d}T00:00:00` : d).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' });
+const money = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: n % 1 ? 2 : 0, minimumFractionDigits: n % 1 ? 2 : 0 })}`;
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function Overview() {
   const [d, setD] = useState<Data | null>(null);
-  const [team, setTeam] = useState<number | null>(null);
+  const [error, setError] = useState(false);
+  // Lo que marcas en una tarjeta se refleja en las demás.
+  const [rev, setRev] = useState(0);
+  const changed = useCallback(() => setRev((r) => r + 1), []);
 
   useEffect(() => {
-    void supabase.from('agent_packages').select('id', { count: 'exact', head: true }).eq('status', 'review').then(({ count, error }) => setTeam(error ? null : count ?? 0));
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const today = new Date().toISOString().slice(0, 10);
-      const [b, c, tx, o, p, s, cal] = await Promise.all([
-        supabase.from('brands').select('id', { count: 'exact', head: true }),
-        supabase.from('campaigns').select('id', { count: 'exact', head: true }),
+    let live = true;
+    void (async () => {
+      const head = { count: 'exact' as const, head: true };
+      const today = localDay();
+      const soon = new Date();
+      soon.setDate(soon.getDate() + 7);
+      const [b, c, tx, o, p, s, pk, iq] = await Promise.all([
+        supabase.from('brands').select('id', head),
+        supabase.from('campaigns').select('id', head),
         supabase.from('transactions').select('amount').eq('kind', 'income').eq('status', 'pending'),
         supabase.from('opportunities').select('title,status,deadline'),
-        supabase.from('studio_pieces').select('status'),
-        supabase.from('studio_series').select('id', { count: 'exact', head: true }),
-        supabase.from('calendar_items').select('title,starts_at,done').eq('done', false).gte('starts_at', new Date().toISOString()).order('starts_at').limit(5)
+        supabase.from('studio_pieces').select('status,series_id'),
+        supabase.from('studio_series').select('id').eq('kind', 'ai_series'),
+        supabase.from('agent_packages').select('id', head).eq('status', 'review'),
+        supabase.from('inquiries').select('id', head).eq('status', 'nueva')
       ]);
-      if (!alive) return;
-      const oppRows = (o.data as { title: string; status: string; deadline: string | null }[] | null) ?? [];
-      const calRows = ((cal.data as { title: string; starts_at: string }[] | null) ?? []).map((r) => ({ title: r.title, on: r.starts_at }));
+      if (!live) return;
+      setError([b, c, tx, o, p, s, pk, iq].some((x) => x.error));
+      const opps = (o.data ?? []) as { title: string; status: string; deadline: string | null }[];
+      const ai = new Set(((s.data ?? []) as { id: string }[]).map((x) => x.id));
+      const pieces: Record<string, number> = {};
+      for (const x of (p.data ?? []) as { status: string; series_id: string | null }[]) if (!(x.series_id && ai.has(x.series_id))) pieces[x.status] = (pieces[x.status] ?? 0) + 1;
       setD({
         brands: b.count ?? 0,
         campaigns: c.count ?? 0,
-        receivable: ((tx.data as { amount: number }[] | null) ?? []).reduce((a, r) => a + Number(r.amount), 0),
-        opps: tally(oppRows),
-        pieces: tally(p.data as { status: string }[] | null),
-        series: s.count ?? 0,
-        deadlines: oppRows
-          .filter((r) => r.deadline && r.deadline >= today && !['rejected', 'expired'].includes(r.status))
-          .sort((x, y) => String(x.deadline).localeCompare(String(y.deadline)))
-          .slice(0, 5)
-          .map((r) => ({ title: r.title, on: String(r.deadline), kind: 'Postulación' })),
-        calendar: calRows
+        opps: opps.length,
+        replied: opps.filter((x) => x.status === 'replied').length,
+        receivable: ((tx.data ?? []) as { amount: number }[]).reduce((a, r) => a + Number(r.amount), 0),
+        review: pk.count ?? 0,
+        inquiries: iq.count ?? 0,
+        deadlines: opps.filter((x) => x.deadline && x.deadline >= today && x.deadline <= localDay(soon) && x.status === 'found').sort((x, y) => String(x.deadline).localeCompare(String(y.deadline))).slice(0, 3).map((x) => ({ title: x.title, on: String(x.deadline) })),
+        pieces
       });
     })();
     return () => {
-      alive = false;
+      live = false;
     };
-  }, []);
+  }, [rev]);
 
-  const oppTotal = d ? Object.values(d.opps).reduce((a, v) => a + v, 0) : 0;
-  const pieceTotal = d ? Object.values(d.pieces).reduce((a, v) => a + v, 0) : 0;
-  const inProd = d ? (d.pieces.script ?? 0) + (d.pieces.shoot ?? 0) + (d.pieces.edit ?? 0) : 0;
-  const maxBar = d ? Math.max(1, ...Object.values(d.pieces)) : 1;
-  const bars = d ? [...PIECE_ORDER.filter((k) => d.pieces[k]), ...Object.keys(d.pieces).filter((k) => !PIECE_ORDER.includes(k))] : [];
-
-  const events = d ? [...d.deadlines.map((x) => ({ ...x })), ...d.calendar.map((x) => ({ ...x, kind: 'Calendario' }))].sort((a, b) => a.on.localeCompare(b.on)) : [];
-  const marks = new Set(events.map((e) => new Date(e.on.length <= 10 ? `${e.on}T00:00:00` : e.on)).map((t) => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`));
+  const date = new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+  const n = (v: number | undefined) => (d ? v ?? 0 : '…');
 
   return (
     <>
-      <h1 className="display">
-        {greeting()}, <i>{loadPrefs().name.trim() || 'Dailin'}</i>
-      </h1>
-      <p className="lead">Tu negocio UGC en un solo lugar.</p>
+      <p className="in-date">{date.charAt(0).toUpperCase() + date.slice(1)}</p>
+      <h1 className="display">{greeting()}, <i>{loadPrefs().name.trim() || 'Dailin'}</i></h1>
+      {error && <p className="error" role="alert" style={{ marginTop: 14 }}>Algunos números no cargaron. Toca el botón de actualizar, arriba.</p>}
 
-      <NowCard />
+      <div className="in-cols">
+        <div>
+          <NowCard rev={rev} onChange={changed} />
 
-      <Link to="/centro/equipo" className="card ov-team">
-        <div>{AGENTS.map((a) => <AgentFace key={a.id} id={a.id} size={44} />)}</div>
-        <span>
-          {team ? `${team} ${team > 1 ? 'trabajos esperan' : 'trabajo espera'} tu aprobación` : 'Tu equipo'}
-          <small>{team ? 'Toca para revisar y aprobar' : 'Mira qué están preparando'}</small>
-        </span>
-      </Link>
-
-      <Hero />
-
-      <button type="button" className="find-bar inline" onClick={() => window.dispatchEvent(new Event('dc:palette'))}>
-        <Icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5" />
-        Buscar en todo tu Centro
-      </button>
-
-      <div className="ov-layout">
-      <div className="ov-main">
-      <div className="ov-grid">
-        <Link to="/centro/marcas" className="tile butter">
-          <b>Marcas</b>
-          <span className="big">{d ? <CountUp value={d.brands} /> : '…'}</span>
-          <small>En tu CRM</small>
-        </Link>
-        <Link to="/centro/oportunidades" className="tile pink">
-          <b>Postulaciones</b>
-          <span className="big">{d ? <CountUp value={oppTotal} /> : '…'}</span>
-          <small>{d?.opps.replied ? `${d.opps.replied} con respuesta` : 'Seguimiento'}</small>
-        </Link>
-        <Link to="/centro/campanas" className="tile sage">
-          <b>Campañas</b>
-          <span className="big">{d ? <CountUp value={d.campaigns} /> : '…'}</span>
-          <small>Colaboraciones</small>
-        </Link>
-        <Link to="/centro/studio" className="tile sky">
-          <b>Piezas</b>
-          <span className="big">{d ? <CountUp value={pieceTotal} /> : '…'}</span>
-          <small>{d ? `${inProd} en producción` : ''}</small>
-        </Link>
-        <Link to="/centro/finanzas" className="tile butter">
-          <b>Por cobrar</b>
-          <span className="big">{d ? <CountUp value={d.receivable} prefix="$" decimals={d.receivable % 1 ? 2 : 0} /> : '…'}</span>
-          <small>Ingresos pendientes</small>
-        </Link>
-      </div>
-
-      <div className="ov-cols">
-        <section className="card">
-          <h2 className="ov-h">Tus piezas</h2>
-          {!d && <div className="skeleton" />}
-          {d && bars.length === 0 && <p className="muted">Aún no hay piezas en el Studio.</p>}
-          {bars.map((k) => (
-            <div className="ov-bar" key={k}>
-              <span>{PIECE_LABEL[k] ?? k}</span>
-              <i style={{ width: `${((d?.pieces[k] ?? 0) / maxBar) * 55 + 4}%` }} />
-              <b>{d?.pieces[k]}</b>
-            </div>
-          ))}
-          {d && d.series > 0 && <p className="muted" style={{ marginTop: 12 }}>{d.series} series activas</p>}
-        </section>
-
-        <section className="card ov-metri">
-          <h2 className="ov-h">Metricool</h2>
-          <p className="muted">Sin conectar. Cuando crees la cuenta de Metricool de Dailin Creates UGC, aquí verás tus métricas y podrás programar publicaciones desde el calendario.</p>
-        </section>
-      </div>
-
-      <h2 className="ov-h" style={{ marginTop: 26 }}>Accesos rápidos</h2>
-      <div className="ov-quick">
-        <Link to="/centro/biblioteca">Biblioteca<small>Sube tu material</small></Link>
-        <Link to="/centro/edicion">Edit room<small>Transcribe y corta</small></Link>
-        <Link to="/centro/montaje">Montaje<small>Une clips y exporta</small></Link>
-        <Link to="/centro/desarrollar">Idea a guion<small>Escribe y programa</small></Link>
-        <Link to="/centro/grabacion">Días de grabación<small>Tus videos por etapa</small></Link>
-        <Link to="/centro/teleprompter">Teleprompter<small>Graba con guion</small></Link>
-        <Link to="/centro/calendario">Calendario<small>Planea la semana</small></Link>
-        <Link to="/centro/skills">Skills de edición<small>Técnicas por tipo de video</small></Link>
-      </div>
-      </div>
-      <aside className="ov-rail" aria-label="Calendario y próximas fechas">
-        <MiniCalendar marks={marks} />
-        <section className="card">
-          <h2 className="ov-h">Próximas fechas</h2>
-          {!d && <div className="skeleton" />}
-          {d && events.length === 0 && <p className="muted">Sin fechas próximas. Agrega una fecha límite a una postulación o programa algo en el calendario.</p>}
-          <ul className="tl">
-            {events.map((x) => (
-              <li key={x.title + x.on}>
-                <b>{x.title}</b>
-                <small>{fmtDay(x.on)} · {x.kind}</small>
-              </li>
+          <section className="card in-todo" aria-label="Por atender">
+            <Link to="/centro/equipo">
+              <span className="in-faces">{AGENTS.map((a) => <AgentFace key={a.id} id={a.id} size={34} />)}</span>
+              <span><b>Tu equipo</b><small>{d?.review ? 'Esperan tu aprobación' : 'Nada por aprobar'}</small></span>
+              {Boolean(d?.review) && <em>{d?.review}</em>}
+            </Link>
+            {Boolean(d?.inquiries) && <Link to="/centro/solicitudes"><span><b>Solicitudes nuevas</b><small>Te escribieron desde tu portafolio</small></span><em>{d?.inquiries}</em></Link>}
+            {d?.deadlines.map((x) => (
+              <Link key={x.title + x.on} to="/centro/oportunidades"><span><b>{x.title}</b><small>Cierra el {new Date(`${x.on}T12:00:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric' })}</small></span></Link>
             ))}
-          </ul>
-        </section>
-      </aside>
+          </section>
+
+          <section className="card in-videos">
+            <div className="in-head"><h2>Tus videos</h2><Link to="/centro/studio">Ver todos</Link></div>
+            <div className="in-stages">
+              {STAGES.map(([k, l]) => (
+                <Link key={k} to={`/centro/studio?etapa=${k}`} className={d && !d.pieces[k] ? 'zero' : ''}><b>{n(d?.pieces[k])}</b><small>{l}</small></Link>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        <div>
+          <WeekCard rev={rev} onChange={changed} />
+
+          <section className="card">
+            <div className="in-head"><h2>Accesos rápidos</h2></div>
+            <div className="in-quick">
+              {QUICK.map(([to, l, i]) => <Link key={to} to={to}><Icon d={i} />{l}</Link>)}
+            </div>
+          </section>
+
+          <section className="card">
+            <div className="in-head"><h2>Tu negocio</h2></div>
+            <div className="in-biz">
+              <Link to="/centro/finanzas"><small>Por cobrar</small><b>{d ? money(d.receivable) : '…'}</b></Link>
+              <Link to="/centro/marcas"><small>Marcas</small><b>{n(d?.brands)}</b></Link>
+              <Link to="/centro/oportunidades"><small>Postulaciones</small><b>{n(d?.opps)}</b>{Boolean(d?.replied) && <i>{plural(d!.replied, 'respuesta', 'respuestas')}</i>}</Link>
+              <Link to="/centro/campanas"><small>Campañas</small><b>{n(d?.campaigns)}</b></Link>
+            </div>
+          </section>
+
+          <Wins rev={rev} />
+        </div>
       </div>
     </>
   );

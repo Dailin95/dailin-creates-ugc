@@ -27,7 +27,7 @@ function read(): Saved {
   }
 }
 
-export function NowCard() {
+export function NowCard({ rev = 0, onChange }: { rev?: number; onChange?: () => void }) {
   const toast = useToast();
   const [steps, setSteps] = useState<Step[] | null>(null);
   const [error, setError] = useState('');
@@ -43,7 +43,7 @@ export function NowCard() {
       setError('No pude ver qué te toca. Revisa tu internet y toca «Reintentar».');
     }
   }, []);
-  useEffect(() => void load(), [load]);
+  useEffect(() => void load(), [load, rev]);
 
   const keep = (s: Saved) => {
     setSaved(s);
@@ -60,8 +60,8 @@ export function NowCard() {
   async function write(d: Done, undo: boolean): Promise<boolean> {
     // Solo cambia la pieza si sigue en la etapa que ves aquí.
     const q =
-      d.table === 'plan_items'
-        ? supabase.from('plan_items').update({ done: !undo }).eq('id', d.id).select('id')
+      d.table !== 'studio_pieces'
+        ? supabase.from(d.table).update({ done: !undo }).eq('id', d.id).select('id')
         : supabase.from('studio_pieces').update({ status: undo ? d.from : d.to }).eq('id', d.id).eq('status', undo ? d.to : d.from).select('id');
     const { data, error: e } = await q;
     if (e || !data?.length) {
@@ -77,6 +77,7 @@ export function NowCard() {
       setLast(d);
       if (d.table === 'studio_pieces' && d.to === 'ready') toast(await planPublish(d.id, d.title));
       await load();
+      onChange?.();
     }
     setBusy(false);
   }
@@ -85,6 +86,7 @@ export function NowCard() {
     setBusy(true);
     if (await write(last, true)) {
       await load();
+      onChange?.();
     }
     setLast(null);
     setBusy(false);

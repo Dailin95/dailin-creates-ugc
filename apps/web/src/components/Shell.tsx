@@ -175,7 +175,7 @@ export function Shell() {
           </svg>
         </button>
       )}
-      <div className={`shell${collapsed ? ' collapsed' : ''}${showBack ? ' has-back' : ''}`}>
+      <div className={`shell${collapsed ? ' collapsed' : ''}${pathname.endsWith('/portafolio/vista') ? '' : ' has-back'}`}>
         <nav className={`side${gSide.show ? ' has-glide' : ''}`} aria-label="Navegación" ref={side}>
           <span className={`glide${gSide.ready ? ' ready' : ''}`} style={glideStyle(gSide)} aria-hidden="true" />
           <button type="button" className="side-toggle" onClick={toggleSide} aria-label="Ocultar menú">
@@ -220,10 +220,10 @@ export function Shell() {
               Atrás
             </button>
           )}
-          {showBack && (
-            <button type="button" className="find-bar" onClick={() => window.dispatchEvent(new Event('dc:palette'))} aria-label="Buscar en todo tu Centro">
+          {!pathname.endsWith('/portafolio/vista') && (
+            <button type="button" className={`find-bar${showBack ? '' : ' alone'}`} onClick={() => window.dispatchEvent(new Event('dc:palette'))} aria-label="Buscar en todo tu Centro">
               <Icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5" />
-              <span>Buscar<em>{here ? ` en ${here} y todo` : ''}</em></span>
+              <span>Buscar<em>{here && showBack ? ` en ${here} y todo` : ' en todo tu Centro'}</em></span>
             </button>
           )}
           <div className="content page" key={`${pathname}:${rev}:${asked}`} ref={content}>

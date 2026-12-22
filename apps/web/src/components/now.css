@@ -1,5 +1,4 @@
-.now{margin:18px 0 14px;padding:22px 20px}
-.now-h{font-family:Fraunces,serif;font-weight:500;font-size:22px;margin:0 0 12px}
+.card .now-h{margin-bottom:12px}
 .now-times{display:flex;gap:8px;margin-bottom:18px}
 .now-times .chip-btn{flex:1 1 0;padding:0 8px;justify-content:center;text-align:center}
 @media (min-width:744px){.now-times .chip-btn{flex:0 0 96px}}

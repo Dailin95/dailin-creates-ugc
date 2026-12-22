@@ -71,3 +71,4 @@ label.btn{text-align:center;line-height:1.2}
 .login .login-show input{width:22px;height:22px;min-height:0;margin:0;padding:0}
 .login-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;margin-top:10px}
 .login-links button{min-height:44px;padding:0 6px;border:0;background:none;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.ov-h{font-family:Fraunces,serif;font-weight:500;font-size:22px;margin:0 0 10px}

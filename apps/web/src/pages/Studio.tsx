@@ -56,7 +56,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
   const [scenes, setScenes] = useState<Scene[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [serie, setSerie] = useState<string>('all');
-  const [stage, setStage] = useState<Stage | 'all'>('all');
+  const [stage, setStage] = useState<Stage | 'all'>(() => STAGES.find(([k]) => k === new URLSearchParams(window.location.search).get('etapa'))?.[0] ?? 'all');
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Partial<Piece>>({});
   const [creating, setCreating] = useState(false);
