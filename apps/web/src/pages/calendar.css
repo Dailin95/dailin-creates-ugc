@@ -91,6 +91,26 @@
 .pfeed b{display:block;margin-top:8px;font-size:15.5px;line-height:1.3}
 .pfeed button:active .im{transform:scale(.985)}
 .pfeed button:focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:20px}
+/* Varios posts de una marca: una portada con las demás asomadas detrás. */
+.pfeed .pf-sets{padding-top:14px}
+.pf-set.many{position:relative}
+.pf-set.many::before,.pf-set.many::after{content:"";position:absolute;left:0;right:0;top:0;aspect-ratio:4/5;border-radius:20px;background:#FDF0E0;box-shadow:0 8px 20px -12px rgba(18,26,62,.5)}
+.pf-set.many::before{transform:translateY(-12px) scale(.86);transform-origin:top;background:#F6C9D6}
+.pf-set.many::after{transform:translateY(-6px) scale(.93);transform-origin:top}
+.pf-set.many .im{z-index:1}
+.pf-count{color:var(--muted);font-size:15px}
+.pf-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.pf-list button{display:flex;align-items:center;gap:14px;width:100%;padding:10px;border:2px solid rgba(18,26,62,.12);border-radius:20px;background:#fff;color:#121A3E;font:inherit;text-align:left;cursor:pointer}
+.pf-list button.next{border-color:#121A3E}
+.pf-list button.done img{opacity:.55}
+.pf-list button:focus-visible{outline:3px solid #121A3E;outline-offset:2px}
+.pf-list img{flex:none;width:84px;height:auto;aspect-ratio:4/5;object-fit:cover;border-radius:12px}
+.pf-list span{min-width:0}
+.pf-list em{display:block;font-style:normal;font-size:14px;font-weight:700;color:#A8155A}
+.pf-list b{display:block;margin:2px 0;font-size:16.5px;line-height:1.25}
+.pf-list small{display:block;font-size:14.5px;color:#4A5072}
+.pf-list small::first-letter{text-transform:uppercase}
+@media (min-width:744px){.pf-list{grid-template-columns:1fr 1fr}}
 /* El título del día nunca se aplasta: si no caben, los botones bajan. */
 .cal-item{flex-wrap:wrap}
 .cal-item>div:nth-child(2){flex:1 1 200px!important}
