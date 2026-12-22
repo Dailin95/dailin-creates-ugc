@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { findSlots } from '../lib/slots';
-import { spokenText } from '../lib/scriptSections';
+import { promptText } from '../lib/record';
+import { readTime } from '../components/ScrollText';
 import { RecordStudio } from './RecordStudio';
 import { supabase } from '../lib/supabase';
 
@@ -27,6 +28,7 @@ export function Teleprompter() {
   }, []);
 
   const current = scripts?.find((s) => s.id === id);
+  const said = current ? promptText(current) : '';
   const slots = findSlots(current ? `${current.hook ?? ''}\n${current.body}` : '');
 
   useEffect(() => {
@@ -37,22 +39,26 @@ export function Teleprompter() {
 
   useEffect(() => {
     if (!running) return;
-    // ~5 palabras por línea: velocidad en píxeles por segundo
-    const pxPerSec = (wpm / 60 / 5) * size * 1.5;
     let last = performance.now();
     let raf = 0;
+    // La posición exacta se lleva aparte: Safari redondea scrollTop y el texto no avanzaba.
+    let pos = box.current?.scrollTop ?? 0;
     const tick = (now: number) => {
       const el = box.current;
       if (el) {
-        el.scrollTop += (pxPerSec * (now - last)) / 1000;
-        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1) setRunning(false);
+        const end = el.scrollHeight - el.clientHeight;
+        // Si lo moviste con el dedo, sigue desde ahí.
+        if (Math.abs(el.scrollTop - pos) > 2) pos = el.scrollTop;
+        pos = Math.min(end, pos + (end / readTime(said, wpm)) * (Math.min(now - last, 250) / 1000));
+        el.scrollTop = pos;
+        if (pos >= end - 1) setRunning(false);
       }
       last = now;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [running, wpm, size]);
+  }, [running, wpm, said]);
 
   return (
     <>
@@ -129,8 +135,7 @@ export function Teleprompter() {
             transform: mirror ? 'scaleX(-1)' : undefined
           }}
         >
-          {current.hook && !spokenText(current.body).startsWith(current.hook) ? `${current.hook}\n\n` : ''}
-          {spokenText(current.body)}
+          {said}
         </div>
       )}
     </>
