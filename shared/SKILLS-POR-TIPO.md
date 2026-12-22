@@ -8,7 +8,7 @@ Qué Skills de edición (`.claude/skills/dc-*`) usa cada tipo de video. El Centr
 3. Escribe en el guion o shot list: `Tipo de video: …` y `Skills: …`.
 4. Indica el «Diseño del cuadro» que va: Montaje lo tiene (Pantalla completa, Paneles de cristal, Pantalla dividida, Diario con fotos y papel, Producto en tarjeta animada, Tarjetas de datos).
 
-## Los seis tipos
+## Los siete tipos
 
 ### Hablando a cámara
 Dailin cuenta algo mirando a la cámara.
@@ -52,6 +52,13 @@ Producto o app para una marca.
 - Diseño: Tarjetas de datos. Cada frase que empieza con «primero», «número dos», «3.» o «por último» sube el número y la barra; «de 3» sale si el título o gancho dice «3 errores».
 - Para las agentes: decir el número en el gancho («3 errores»); empezar cada punto con «primero», «segundo», «por último»; un punto por toma; cerrar con el más fuerte.
 
+### Detrás de cámaras
+Enseña cómo graba algo y después cómo quedó.
+- Skills: `dc-herk-edit-kit`, `dc-frontend-design`, `dc-theme-factory`.
+- Centro: titular pequeño y fijo arriba todo el video, corte directo del proceso al resultado, movimiento muy suave.
+- Diseño: Pantalla completa.
+- Para las agentes: elegir una fórmula de `shared/REFERENCIAS-HOOKS.md`; pedir la toma del proceso (abierta, de lado) además del resultado.
+
 ## Movimiento (Biblioteca de Motion)
 Montaje también tiene transiciones entre tomas, texturas, cierre con tu usuario y efectos de texto. Cada tipo trae los suyos:
 - Hablando a cámara: corte directo (los saltos de plano ya dan ritmo).
@@ -62,4 +69,5 @@ Nova puede pedir otra transición o textura en el plan de edición con su nombre
 
 ## Siempre
 - `video-editing` es el flujo general (de la grabación al final).
+- Los ganchos y formas de grabar que le gustan a Dailin están en `shared/REFERENCIAS-HOOKS.md`.
 - Junto con esta guía aplica `shared/EDICION-Y-RETENCION.md`.

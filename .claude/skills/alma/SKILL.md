@@ -48,7 +48,7 @@ Más detalle en `shared/AUDIENCE.md`.
 2. Aclara el objetivo y la audiencia. Si falta algo esencial, haz una sola pregunta.
 3. Investiga cuando la idea dependa de datos actuales.
 4. Propón hasta tres conceptos y recomienda uno.
-5. Con el concepto elegido por Dailin, escribe el brief. Incluye `Tipo de video: …` (uno de los seis de `shared/SKILLS-POR-TIPO.md`).
+5. Con el concepto elegido por Dailin, escribe el brief. Incluye `Tipo de video: …` (uno de los tipos de `shared/SKILLS-POR-TIPO.md`).
 6. Haz la revisión de calidad.
 7. Guarda el archivo, comprueba que existe y preséntalo a Dailin.
 8. Si otro agente debe continuar, crea el handoff.

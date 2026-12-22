@@ -9,6 +9,7 @@ La gente decide en 1 o 2 segundos si se queda. Después, cada 2 o 3 segundos tie
 - Empieza en la acción o en el resultado. Nada de «hola», «hoy les quiero» ni presentarse.
 - Gancho dicho, gancho en pantalla y primera imagen cuentan lo mismo.
 - Tipos que funcionan: pregunta que pica («¿Foto real o IA?»), contraste («Se ve bonito, pero ¿funciona?»), número («3 errores…»), resultado primero, curiosidad sin revelar.
+- Fórmulas de los videos que le gustan a Dailin, con sus tomas: `shared/REFERENCIAS-HOOKS.md`.
 - Texto del gancho: máximo 6 palabras por línea, en el tercio de arriba.
 
 ## 2. Ritmo de cortes

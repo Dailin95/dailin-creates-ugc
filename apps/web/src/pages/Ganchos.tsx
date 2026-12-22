@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '../lib/toast';
 import { matches } from '../lib/match';
 import { FindAll } from '../components/Palette';
+import { Formulas } from '../components/Formulas';
 import { HOOK_KINDS, addHook, askTeam, dropResource, hookKind, listHooks, type Hook, type HookKind } from '../lib/inspo';
 import './estratega.css';
 
@@ -48,6 +49,7 @@ export function Ganchos() {
       <h1 className="h1">Banco de ganchos</h1>
       <p className="lead">{all ? `${all.length} ganchos listos para usar: los que guardas y los de tus piezas.` : 'Cargando tus ganchos…'}</p>
       {error && <div className="error">{error}</div>}
+      <Formulas />
       <section className="card form">
         <label>Guardar un gancho<input value={text} maxLength={200} placeholder="Escribe o pega el gancho" onChange={(e) => setText(e.target.value)} /></label>
         <div className="actions">

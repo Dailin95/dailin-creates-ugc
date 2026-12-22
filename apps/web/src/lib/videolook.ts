@@ -46,6 +46,22 @@ export function headlineLayers(b: Brand, text: string): Layer[] {
   return layers;
 }
 
+/** Titular fijo: pequeño, arriba y quieto todo el video, para no tapar el producto. Se va antes del cierre. */
+export function drawFixedHeadline(g: CanvasRenderingContext2D, text: string, t: number, end: number, W: number, H: number, b: Brand) {
+  const s = text.trim();
+  if (!s || t >= end) return;
+  const key = `fijo|${b.look}|${b.titleFont}|${b.accent}|${b.ink}|${b.textBg}|${s}`;
+  let layers = cache.get(key);
+  if (!layers) {
+    layers = [brandText(b, 'title', s, { y: 18.5, x: 50, size: Math.max(4.4, 6.2 - Math.max(0, s.length - 26) * 0.045), align: 'center', rot: 0 }, true)];
+    cache.set(key, layers);
+  }
+  g.save();
+  g.globalAlpha = Math.min(1, t / 0.2, Math.max(0, (end - t) / 0.25));
+  renderLayers(g, layers, W, H, noImg);
+  g.restore();
+}
+
 const cache = new Map<string, Layer[]>();
 const noImg = () => undefined;
 

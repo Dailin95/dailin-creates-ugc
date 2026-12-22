@@ -8,7 +8,7 @@ import type { Texture, Transition } from './vmotion';
  * Recetas por tipo de video: qué Skills de edición sigue cada una y qué aplica el Centro.
  * Las agentes leen lo mismo en shared/SKILLS-POR-TIPO.md. Si cambias algo aquí, cámbialo allá.
  */
-export type VideoType = 'hablando' | 'tutorial' | 'lugar' | 'diario' | 'producto' | 'lista';
+export type VideoType = 'hablando' | 'tutorial' | 'lugar' | 'diario' | 'producto' | 'lista' | 'detras';
 
 export type Recipe = {
   id: VideoType;
@@ -24,6 +24,8 @@ export type Recipe = {
   texture: Texture;
   /** Estilo de tus referencias que le va mejor; si no hay, se queda el tuyo. */
   look?: Look;
+  /** El titular se queda pequeño arriba todo el video, como en sus referencias. */
+  hold?: boolean;
   /** Lo que el Centro hace con esta receta. */
   does: string[];
   /** Lo que piden las Skills y aún no hace el Centro. */
@@ -105,6 +107,19 @@ export const RECIPES: Recipe[] = [
     transition: 'blinds',
     texture: 'none',
     does: ['Un corte por punto de la lista, con persianas entre puntos', 'Los números salen grandes con marcador', 'Tarjeta de datos: número del paso, «de 3» y barra de avance (HyperFrames)']
+  },
+  {
+    id: 'detras',
+    label: 'Detrás de cámaras',
+    hint: 'Enseñas cómo grabas algo y después cómo quedó.',
+    skills: ['dc-herk-edit-kit', 'dc-frontend-design', 'dc-theme-factory'],
+    fx: 'suave',
+    effect: 'rise',
+    layout: 'full',
+    transition: 'none',
+    texture: 'none',
+    hold: true,
+    does: ['El gancho se queda pequeño arriba todo el video', 'Corte directo del proceso al resultado, sin transición', 'Pantalla completa y movimiento muy suave, para que se vea tu espacio real']
   }
 ];
 
@@ -115,6 +130,7 @@ export const recipesForSkill = (slug: string) => RECIPES.filter((r) => r.skills.
 
 const LIST = /\b(\d+|tres|cuatro|cinco|seis|siete|diez)\s+(errores|cosas|apps|aplicaciones|pasos|tips|consejos|razones|formas|herramientas|ideas)\b/i;
 const DIARY = /\b(mi d[ií]a|vlog|rutina|diario|conmigo|un d[ií]a)\b/i;
+const BEHIND = /\b(detr[aá]s de (la )?c[aá]maras?|lo que hago|lo que ves|prueba de que no necesitas|montaje sencillo|as[ií] lo grab[eé]|behind the scenes)\b/i;
 const PRODUCT = /\b(producto|marca|anuncio|review|reseña|unboxing)\b/i;
 
 /**
@@ -125,6 +141,7 @@ export function detectType(kinds: Kind[], clipTypes: (string | null | undefined)
   const n = Math.max(1, kinds.length);
   const screen = kinds.filter((k) => k === 'screen').length;
   const broll = kinds.filter((k) => k === 'broll').length;
+  if (BEHIND.test(text) && screen === 0) return 'detras';
   if (clipTypes.some((c) => c === 'producto') || PRODUCT.test(text)) return 'producto';
   if (screen > 0) return 'tutorial';
   if (LIST.test(text)) return 'lista';
