@@ -85,8 +85,10 @@ export function firstLine(text: string): string {
   const s = /^.{8,140}?[.!?…](?=\s|$)/.exec(t)?.[0] ?? t.slice(0, 120).replace(/\s\S*$/, (x) => (t.length > 120 ? '' : x));
   return s.trim();
 }
-export async function scanVideo(file: Blob, lang: 'spanish' | 'english', say: (s: string) => void): Promise<VideoInfo> {
+export async function scanVideo(picked: Blob, lang: 'spanish' | 'english', say: (s: string) => void): Promise<VideoInfo> {
   say('Abriendo el video…');
+  // Se abre siempre como video, diga lo que diga el archivo: así nunca se interpreta como otra cosa.
+  const file = await new Response(picked, { headers: { 'content-type': 'video/mp4' } }).blob();
   const dur = await lengthOf(file);
   if (!Number.isFinite(dur) || dur <= 0) throw new Error('No pude leer ese video.');
   if (dur > 300) throw new Error('Ese video pasa de 5 minutos. Recórtalo o sube solo el pedazo que te gustó.');
