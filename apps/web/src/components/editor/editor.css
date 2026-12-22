@@ -149,3 +149,11 @@ html .desk.desk .sticky-preview.sticky-preview { background: #221f2a; padding: 1
   .tab-portada, .tab-exportar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'top top' 'view tools'; }
 }
 .desk input[hidden] { display: none !important; }
+
+/* Gráficos animados */
+.gfx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 10px; }
+.gfx-grid button { display: grid; gap: 3px; align-content: start; min-width: 0; padding: 0 0 12px; border: 0; border-radius: 16px; background: #3b3548; color: #fff; font: inherit; text-align: left; overflow: hidden; cursor: pointer; }
+.gfx-grid canvas { display: block; width: 100%; aspect-ratio: 220 / 180; background: linear-gradient(160deg, #6d6480, #4a4259); }
+.gfx-grid b { padding: 8px 12px 0; font-size: 15px; line-height: 1.25; }
+.gfx-grid small { padding: 0 12px; font-size: 13px; color: #d8d2e4; }
+.gfx-grid button:focus-visible { outline: 3px solid #ff8fc4; outline-offset: 2px; }

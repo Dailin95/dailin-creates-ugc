@@ -4,13 +4,16 @@ import { ensureDrive, getClip, putClip } from './clipcache';
 import { ensureProjectFolder, uploadFile } from './drive';
 import { fontOf } from './substyle';
 import type { Brand } from './design';
+import { drawGfx, type Gfx } from './gfx';
 import { firstChars, poseAt, seedOf, type InFx, type LoopFx, type OutFx } from './fx';
 
 /** `file` = copia en este dispositivo; `drive` = copia en tu Drive. Nada de esto va a Supabase. */
 export type MediaRef = { file?: string; drive?: string; mime: string; name: string };
 export type El = {
   id: string;
-  kind: 'screen' | 'card' | 'sticker';
+  kind: 'screen' | 'card' | 'sticker' | 'gfx';
+  /** Cuál gráfico animado es (kind: 'gfx'). Su texto va en `text` y puede llevar una foto. */
+  gfx?: Gfx;
   name: string;
   /** Segundos del video final. */
   from: number;
@@ -108,7 +111,8 @@ export function drawEl(g: CanvasRenderingContext2D, e: El, src: CanvasImageSourc
     g.rect(-bw * 0.55, -H, bw * 1.1 * pose.show, H * 2);
     g.clip();
   }
-  if (e.kind === 'card') {
+  if (e.kind === 'gfx') drawGfx(g, e.gfx ?? 'pasos', e.text ?? '', now - e.from, e.to - e.from, bw, brand, e.color, e.font, src && size ? { src, w: size.w, h: size.h } : null);
+  else if (e.kind === 'card') {
     const text = (e.text ?? '').trim();
     if (text) {
       const f = fontOf(e.font ?? brand.titleFont);

@@ -1,6 +1,6 @@
 import type { Seg } from './segments';
 
-export type FontKey = 'moderna' | 'editorial' | 'impacto' | 'maquina' | 'anton' | 'bebas' | 'oswald' | 'montserrat' | 'poppins' | 'playfair' | 'abril' | 'archivo' | 'pacifico' | 'dancing' | 'caveat' | 'marker' | 'bangers' | 'lobster' | 'fraunces' | 'dmsans' | 'spartan' | 'syne' | 'opensans' | 'roboto' | 'playfairt' | 'lato' | 'garamond' | 'inter';
+export type FontKey = 'moderna' | 'editorial' | 'impacto' | 'maquina' | 'anton' | 'bebas' | 'oswald' | 'montserrat' | 'poppins' | 'playfair' | 'abril' | 'archivo' | 'pacifico' | 'dancing' | 'caveat' | 'marker' | 'bangers' | 'lobster' | 'fraunces' | 'dmsans' | 'spartan' | 'syne' | 'opensans' | 'roboto' | 'playfairt' | 'lato' | 'garamond' | 'inter' | 'barlow' | 'instrument';
 
 export type SubStyle = {
   font: string; // clave de FONTS o 'custom:<id>' para una letra que subiste
@@ -72,16 +72,20 @@ export const FONTS: Record<FontKey, { css: string; weight: number }> = {
   playfairt: { css: '"Playfair Display", Georgia, serif', weight: 400 },
   lato: { css: 'Lato, "Helvetica Neue", sans-serif', weight: 400 },
   garamond: { css: '"EB Garamond", "Times New Roman", serif', weight: 400 },
-  inter: { css: 'Inter, "Helvetica Neue", sans-serif', weight: 400 }
+  inter: { css: 'Inter, "Helvetica Neue", sans-serif', weight: 400 },
+  barlow: { css: '"Barlow Condensed", "Arial Narrow", Impact, sans-serif', weight: 900 },
+  // Solo se carga la cursiva, así que siempre sale en cursiva.
+  instrument: { css: '"Instrument Serif", Georgia, serif', weight: 400 }
 };
 /** Las letras ordenadas por para qué sirven. */
 export const FONT_GROUPS: { label: string; keys: FontKey[] }[] = [
-  { label: 'Para títulos', keys: ['montserrat', 'bebas', 'oswald', 'spartan', 'syne', 'poppins', 'fraunces', 'playfair', 'anton', 'archivo', 'abril', 'moderna', 'impacto', 'bangers', 'editorial'] },
+  { label: 'Para títulos', keys: ['barlow', 'instrument', 'montserrat', 'bebas', 'oswald', 'spartan', 'syne', 'poppins', 'fraunces', 'playfair', 'anton', 'archivo', 'abril', 'moderna', 'impacto', 'bangers', 'editorial'] },
   { label: 'Para textos', keys: ['opensans', 'roboto', 'playfairt', 'lato', 'garamond', 'inter', 'dmsans', 'maquina'] },
   { label: 'A mano', keys: ['caveat', 'dancing', 'pacifico', 'marker', 'lobster'] }
 ];
 /** Título + texto que combinan bien. */
 export const FONT_PAIRS: { label: string; title: FontKey; body: FontKey }[] = [
+  { label: 'Food truck', title: 'barlow', body: 'dmsans' },
   { label: 'Educativo', title: 'montserrat', body: 'opensans' },
   { label: 'Impactante', title: 'bebas', body: 'inter' },
   { label: 'Elegante', title: 'oswald', body: 'playfairt' }
@@ -96,6 +100,7 @@ export function preloadFonts(): Promise<unknown> {
 }
 if (typeof document !== 'undefined') void preloadFonts();
 export const FONT_LABELS: Record<FontKey, string> = {
+  barlow: 'Barlow (truck)', instrument: 'Instrument (cursiva fina)',
   moderna: 'Moderna', editorial: 'Editorial', impacto: 'Impacto', maquina: 'Máquina', anton: 'Anton (fuerte)', bebas: 'Bebas (alta y fina)', oswald: 'Oswald', montserrat: 'Montserrat', poppins: 'Poppins', playfair: 'Playfair (elegante)', abril: 'Abril (revista)', archivo: 'Archivo Black', pacifico: 'Pacifico (cursiva)', dancing: 'Dancing (manuscrita)', caveat: 'Caveat (a mano)', marker: 'Marcador', bangers: 'Bangers (cómic)', lobster: 'Lobster', fraunces: 'Fraunces (mi marca)', dmsans: 'DM Sans (mi marca)', spartan: 'League Spartan', syne: 'Syne', opensans: 'Open Sans', roboto: 'Roboto', playfairt: 'Playfair (texto)', lato: 'Lato', garamond: 'Garamond', inter: 'Inter'
 };
 

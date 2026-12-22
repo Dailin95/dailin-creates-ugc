@@ -2,6 +2,7 @@
 // Sigue los Skills dc-theme-factory (paleta con roles en títulos, subtítulos y CTA), dc-frontend-design
 // (jerarquía editorial) y la regla común de los Skills: 9:16 y textos dentro de la zona segura de Reels/TikTok.
 import { LOOKS, brandText, renderLayers, withLook, type Brand, type Layer, type Look } from './design';
+import { truckHeadline } from './truck';
 import { HEADLINE_SECS } from './autoedit';
 import type { SubStyle } from './substyle';
 
@@ -17,6 +18,8 @@ export function captionForLook(b: Brand): SubStyle {
       return { ...base, font: b.script, size: 7, color: '#1A1A1A', bgMode: 'box', bgColor: '#FFFFFF', bgOp: 0.95, shadow: false, effect: 'fade' };
     case 'butter':
       return { ...base, font: b.titleFont, size: 5.6, color: b.bg, bgMode: 'box', bgColor: b.ink, bgOp: 0.92, shadow: false, effect: 'fade' };
+    case 'truck':
+      return { ...base, font: b.titleFont, size: 8, color: '#FDF0E0', hl: b.accent, upper: true, effect: 'marker' };
     default:
       return { ...base, font: b.titleFont, bgMode: 'pill', bgColor: b.ink, bgOp: 0.78, shadow: false };
   }
@@ -27,12 +30,13 @@ export function lookCaptionPresets(b: Brand): { name: string; style: SubStyle }[
   return (Object.keys(LOOKS) as Look[]).map((k) => ({ name: LOOKS[k].label, style: captionForLook(withLook(b, k)) }));
 }
 
-const LABEL: Record<Look, string> = { mia: 'Mira esto', pop: '[ mira esto ]', editorial: 'mira esto', scrapbook: 'nota para ti', butter: 'mira esto' };
+const LABEL: Record<Look, string> = { mia: 'Mira esto', pop: '[ mira esto ]', editorial: 'mira esto', scrapbook: 'nota para ti', butter: 'mira esto', truck: 'mira esto' };
 
 /** Capas del titular: etiqueta arriba, gancho grande y estrellitas, dentro de la zona segura. */
 export function headlineLayers(b: Brand, text: string): Layer[] {
   const t = text.trim();
   if (!t) return [];
+  if (b.look === 'truck') return truckHeadline(b, t);
   const size = Math.max(8, Math.min(b.look === 'pop' ? 12 : 10.5, 12 - (t.length - 24) * 0.09));
   const layers: Layer[] = [
     brandText(b, 'label', LABEL[b.look] ?? 'Mira esto', { y: 19 }, true),
@@ -53,7 +57,7 @@ export function drawFixedHeadline(g: CanvasRenderingContext2D, text: string, t: 
   const key = `fijo|${b.look}|${b.titleFont}|${b.accent}|${b.ink}|${b.textBg}|${s}`;
   let layers = cache.get(key);
   if (!layers) {
-    layers = [brandText(b, 'title', s, { y: 18.5, x: 50, size: Math.max(4.4, 6.2 - Math.max(0, s.length - 26) * 0.045), align: 'center', rot: 0 }, true)];
+    layers = [brandText(b, 'title', s, { y: 18.5, x: 50, size: Math.max(4.4, 6.2 - Math.max(0, s.length - 26) * 0.045) * (b.look === 'truck' ? 1.4 : 1), align: 'center', rot: 0 }, true)];
     cache.set(key, layers);
   }
   g.save();

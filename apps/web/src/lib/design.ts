@@ -31,10 +31,10 @@ export type TextL = Common & {
 };
 /** `cover`: llena el cuadro y recorta. `whole`: foto completa. `auto`: elige según cuánto se perdería. */
 export type Fit = 'cover' | 'whole' | 'auto';
-export type Frame = 'round' | 'circle' | 'square' | 'tall' | 'arch' | 'wide';
+export type Frame = 'round' | 'circle' | 'square' | 'tall' | 'arch' | 'wide' | 'torn';
 /** Ajustes de la foto, de -100 a 100. */
 export type Adj = { light: number; contrast: number; color: number; warm: number };
-export type ShapeKind = 'rect' | 'circle' | 'line' | 'arrow' | 'underline' | 'scribble' | 'star' | 'sparkle' | 'heart' | 'tape' | 'bubble' | 'burst' | 'wave';
+export type ShapeKind = 'rect' | 'circle' | 'line' | 'arrow' | 'underline' | 'scribble' | 'star' | 'sparkle' | 'heart' | 'tape' | 'bubble' | 'burst' | 'wave' | 'check' | 'awning';
 /** `r`: alto dividido por ancho. `stroke`: grosor del borde en % del ancho; 0 es relleno. */
 export type ShapeL = Common & { type: 'shape'; kind: ShapeKind; color: string; x: number; y: number; w: number; r: number; rot: number; opacity: number; stroke: number; shadow?: boolean };
 export type ImgL = Common & { type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid'; fit?: Fit; shape?: Frame; cx?: number; cy?: number; cz?: number; shadow?: boolean; border?: number; borderColor?: string; adj?: Adj };
@@ -57,7 +57,7 @@ export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {
 };
 
 // ---------- Mi estilo ----------
-export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter';
+export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck';
 export type Brand = {
   look: Look;
   script: string; // letra de acentos a mano
@@ -92,7 +92,8 @@ export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Bran
   pop: { label: 'Rosa pop', note: 'Foto, letra gruesa, etiquetas rosas y estrellitas', brand: { script: 'caveat', star: '#F7C531', titleFont: 'montserrat', bodyFont: 'poppins', bg: '#EFEAE4', bg2: '#F7D6E4', ink: '#1A1A1A', accent: '#EC4C8F', upper: false, textBg: 'none' } },
   editorial: { label: 'Editorial burdeos', note: 'Burdeos, azul cielo y letra a mano', brand: { script: 'dancing', star: '#E9C46A', titleFont: 'poppins', bodyFont: 'dmsans', bg: '#F6EFE2', bg2: '#CFE0F2', ink: '#6B1E2A', accent: '#6B1E2A', upper: false, textBg: 'none' } },
   scrapbook: { label: 'Libreta', note: 'Notas de papel, letra a mano y pegatinas', brand: { script: 'caveat', star: '#F2B705', titleFont: 'poppins', bodyFont: 'caveat', bg: '#FFF8E7', bg2: '#FFE27A', ink: '#1A1A1A', accent: '#F2B705', upper: false, textBg: 'none' } },
-  butter: { label: 'Mantequilla y azul', note: 'Amarillo suave, azul marino y polaroids', brand: { script: 'caveat', star: '#F2C94C', titleFont: 'playfair', bodyFont: 'montserrat', bg: '#F8EDB5', bg2: '#FFF7D6', ink: '#1F3A6B', accent: '#2F5AA8', upper: false, textBg: 'none' } }
+  butter: { label: 'Mantequilla y azul', note: 'Amarillo suave, azul marino y polaroids', brand: { script: 'caveat', star: '#F2C94C', titleFont: 'playfair', bodyFont: 'montserrat', bg: '#F8EDB5', bg2: '#FFF7D6', ink: '#1F3A6B', accent: '#2F5AA8', upper: false, textBg: 'none' } },
+  truck: { label: 'Food truck', note: 'Letra gigante, cursiva fina, papel roto y cuadritos (tus posts de Red Mile)', brand: { script: 'caveat', star: '#C4161C', titleFont: 'barlow', bodyFont: 'dmsans', bg: '#FDF0E0', bg2: '#F3D9A5', ink: '#041B2A', accent: '#C4161C', upper: true, textBg: 'none' } }
 };
 export const withLook = (b: Brand, look: Look): Brand => ({ ...b, ...LOOKS[look].brand, look });
 const BRAND_KEY = 'dc_brand_v1';
@@ -130,6 +131,12 @@ export function brandText(b: Brand, role: TextRole, text: string, at: Partial<Te
 function styleFor(b: Brand, role: TextRole, onPhoto: boolean): Partial<TextL> {
   const lk = b.look ?? 'mia';
   const light = onPhoto ? '#FFFFFF' : b.ink;
+  if (lk === 'truck') {
+    if (role === 'title') return { font: b.titleFont, size: 15, color: light, upper: true, bg: 'none', shadow: onPhoto, align: 'left', lh: 0.95 };
+    if (role === 'label') return { font: 'instrument', size: 9, color: onPhoto ? '#FF8A78' : b.accent, upper: false, bg: 'none', shadow: onPhoto, lh: 0.98 };
+    if (role === 'number') return { font: 'instrument', size: 24, color: b.accent, upper: false, bg: 'none' };
+    if (role === 'deco') return { font: b.script, size: 5, color: light, bg: 'none', upper: false, shadow: onPhoto };
+  }
   if (role === 'deco') return { font: 'dmsans', size: 6, color: b.star, bg: 'none', upper: false, shadow: false };
   if (role === 'label') {
     if (lk === 'pop' || lk === 'mia') return { font: b.bodyFont, size: 3.8, color: '#FFFFFF', upper: false, bg: 'box', bgColor: b.accent, shadow: false };
@@ -309,7 +316,7 @@ export function boundsOf(g: CanvasRenderingContext2D, l: Layer, W: number, getIm
   return { w, h: im ? (w * im.naturalHeight) / im.naturalWidth : w };
 }
 
-const FRAME_R: Record<Frame, number | null> = { round: null, circle: 1, square: 1, tall: 1.25, arch: 1.35, wide: 0.66 };
+const FRAME_R: Record<Frame, number | null> = { round: null, circle: 1, square: 1, tall: 1.25, arch: 1.35, wide: 0.66, torn: 0.62 };
 /** Las sombras del lienzo no siguen la escala: sin esto la descarga salía distinta a la vista previa. */
 function scaleOf(g: CanvasRenderingContext2D): number {
   const m = g.getTransform();
@@ -391,7 +398,21 @@ function edgeOf(im: HTMLImageElement, pct: number, color: string): { c: HTMLCanv
   return out;
 }
 
+/** Papel roto arriba y abajo. `grow`: cuánto asoma el borde blanco. Siempre el mismo corte. */
+function tornPath(w: number, h: number, grow = 0): Path2D {
+  const p = new Path2D();
+  const n = 72;
+  const cut = (i: number, k: number) => {
+    const r = (a: number) => { const v = Math.sin((i + 3) * a + k * 78.2) * 43758.5; return v - Math.floor(v) - 0.5; };
+    return h * (0.03 * Math.sin(i * 0.33 + k) + 0.02 * Math.sin(i * 0.91 + k * 2) + 0.022 * r(12.9));
+  };
+  for (let i = 0; i <= n; i++) p[i ? 'lineTo' : 'moveTo'](-w / 2 + (w * i) / n, -h / 2 + h * 0.07 + cut(i, 1) - grow * (1 + 0.5 * Math.sin(i * 1.7)));
+  for (let i = n; i >= 0; i--) p.lineTo(-w / 2 + (w * i) / n, h / 2 - h * 0.07 + cut(i, 4) + grow * (1 + 0.5 * Math.sin(i * 2.1)));
+  p.closePath();
+  return p;
+}
 function framePath(shape: Frame, w: number, h: number): Path2D {
+  if (shape === 'torn') return tornPath(w, h);
   const p = new Path2D();
   if (shape === 'circle') p.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
   else if (shape === 'arch') {
@@ -437,6 +458,12 @@ function shapePath(kind: ShapeKind, w: number, h: number): Path2D {
   } else if (kind === 'wave') {
     p.moveTo(-w / 2, 0);
     for (let i = 0; i < 6; i++) p.quadraticCurveTo(-w / 2 + (w * (i + 0.5)) / 6, i % 2 ? h : -h, -w / 2 + (w * (i + 1)) / 6, 0);
+  } else if (kind === 'check') {
+    const s = h / 2;
+    for (let r = 0; r < 2; r++) for (let i = r; i * s < w - 0.5; i += 2) p.rect(-w / 2 + i * s, -h / 2 + r * s, Math.min(s, w - i * s), s);
+  } else if (kind === 'awning') {
+    const s = w / 9;
+    for (let i = 0; i < 9; i += 2) p.roundRect(-w / 2 + i * s, -h / 2, s, h, [0, 0, s / 2, s / 2]);
   } else if (kind === 'star') poly(5, 0.46);
   else if (kind === 'burst') poly(14, 0.8);
   else if (kind === 'sparkle') {
@@ -541,7 +568,13 @@ function drawImg(g: CanvasRenderingContext2D, l: ImgL, W: number, getImg: GetImg
   if (l.shape) {
     const q = FRAME_R[l.shape] ?? im.naturalHeight / im.naturalWidth;
     const p = framePath(l.shape, w, w * q);
-    if (l.shadow) {
+    if (l.shape === 'torn') {
+      g.save();
+      shade(g, 'rgba(0,0,0,.34)', w * 0.02, w * 0.008);
+      g.fillStyle = l.borderColor ?? '#FFFFFF';
+      g.fill(tornPath(w, w * q, w * 0.013));
+      g.restore();
+    } else if (l.shadow) {
       g.save();
       shade(g, 'rgba(0,0,0,.32)', w * 0.06, w * 0.02);
       g.fillStyle = '#fff';

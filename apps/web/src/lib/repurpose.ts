@@ -1,6 +1,7 @@
 // «1 video → 6 piezas»: del guion de un video salen reel, post, carrusel y 3 historias con tu estilo.
 // Todo el texto sale de tu guion; no se inventan cifras ni experiencias.
 import { brandText, newSlide, photoBg, type Brand, type Doc, type ImgL, type SizeKey, type Slide, type TextL } from './design';
+import { truckCover, truckEnd, truckPoint, truckPost } from './truck';
 import { spokenText } from './scriptSections';
 import { putFile, uid } from './mediastore';
 
@@ -55,6 +56,7 @@ function polaroid(fileId: string, x = 50, y = 60, rot = -4, w = 60): ImgL {
 }
 /** Portada según tu estilo: foto de fondo (Rosa pop, Editorial, Mi marca) o polaroid (Libreta, Mantequilla). */
 function coverSlide(b: Brand, title: string, sub: string, frame: string, tall: boolean): Slide {
+  if (b.look === 'truck') return truckCover(b, title, sub.replace(/\s*[→↓]$/, '').toLowerCase(), frame, tall ? '916' : '45');
   const s = newSlide(b);
   const polar = b.look === 'butter' || b.look === 'scrapbook';
   if (frame && !polar) {
@@ -85,6 +87,7 @@ function coverSlide(b: Brand, title: string, sub: string, frame: string, tall: b
   return s;
 }
 function pointSlide(b: Brand, i: number, n: number, text: string, frame: string): Slide {
+  if (b.look === 'truck') return truckPoint(b, i, n, text, frame);
   const s = newSlide(b);
   const num = String(i + 1).padStart(2, '0');
   if (b.look === 'pop' && frame) {
@@ -110,6 +113,7 @@ function pointSlide(b: Brand, i: number, n: number, text: string, frame: string)
   return s;
 }
 function endSlide(b: Brand, cta: string): Slide {
+  if (b.look === 'truck') return truckEnd(b, cta);
   const s = newSlide(b);
   s.bg = { ...s.bg, kind: 'grad' };
   s.layers = [
@@ -131,6 +135,7 @@ export function buildReelCover(p: Parts, b: Brand, frame = ''): Doc {
 
 /** Post 4:5 con la frase más fuerte del video. */
 export function buildPost(p: Parts, b: Brand): Doc {
+  if (b.look === 'truck') return doc('45', [truckPost(b, p.quote)]);
   const s = newSlide(b);
   if (b.look === 'scrapbook' || b.look === 'pop') {
     s.layers = [brandText(b, 'label', lab(b, 'Nota para ti'), { y: 22 }), brandText(b, 'body', p.quote, { y: 52, size: 5.6 }), brandText(b, 'handle', b.handle, { y: 90 }), ...stars(b, [[84, 18], [14, 78]])];
@@ -164,12 +169,12 @@ export function buildStories(p: Parts, b: Brand, frames: string[]): Doc {
   const f1 = frames[0] ?? '';
   const f3 = frames[2] ?? frames[1] ?? '';
   const a = coverSlide(b, p.hook, 'Video nuevo', f1, true);
-  a.layers.push(brandText(b, 'small', 'Míralo en mi perfil ↓', { y: 82 }, Boolean(f1) && b.look !== 'butter' && b.look !== 'scrapbook'));
+  if (b.look !== 'truck') a.layers.push(brandText(b, 'small', 'Míralo en mi perfil ↓', { y: 82 }, Boolean(f1) && b.look !== 'butter' && b.look !== 'scrapbook'));
   a.script = 'Avance: sube esta historia cuando publiques el reel y añade el sticker de enlace al reel.';
   const tip = p.points[0] ?? p.quote;
-  const t = newSlide(b);
-  t.bg = { ...t.bg, kind: 'grad' };
-  t.layers = [brandText(b, 'label', lab(b, 'Tip rápido'), { y: 26 }), brandText(b, 'body', tip, { y: 50, size: b.look === 'scrapbook' || b.look === 'pop' ? 5.4 : 6.5 }), brandText(b, 'handle', b.handle, { y: 90 }), ...stars(b, [[84, 20], [16, 70]])];
+  const t = b.look === 'truck' ? truckPoint(b, 0, 1, tip, f1, '916') : newSlide(b);
+  if (b.look !== 'truck') t.bg = { ...t.bg, kind: 'grad' };
+  if (b.look !== 'truck') t.layers = [brandText(b, 'label', lab(b, 'Tip rápido'), { y: 26 }), brandText(b, 'body', tip, { y: 50, size: b.look === 'scrapbook' || b.look === 'pop' ? 5.4 : 6.5 }), brandText(b, 'handle', b.handle, { y: 90 }), ...stars(b, [[84, 20], [16, 70]])];
   t.script = tip;
   // Si tu cierre ya es una pregunta, esa es la que preguntas en la historia.
   const ask = /^¿?[^.!]*\?\s*$/.test(p.cta) ? p.cta : '¿Tú qué harías?';

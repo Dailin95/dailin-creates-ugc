@@ -33,6 +33,7 @@ import { VARIANTS, applyVariant, type Variant } from '../lib/variants';
 import { Timeline, type Block } from '../components/editor/Timeline';
 import { PlayBar } from '../components/editor/PlayBar';
 import { ScriptList } from '../components/editor/ScriptList';
+import { gfxOf, type Gfx } from '../lib/gfx';
 import { AskPanel, CoverPanel, ElementsPanel, PacePanel, SoundPanel } from '../components/editor/panels';
 import '../components/editor/editor.css';
 import { openClip } from '../lib/render';
@@ -1464,7 +1465,7 @@ export function Montage() {
     setEls((x) => [...x, el]);
     setSelEl(el.id);
     // Se enseña ya puesto, no a media entrada.
-    seekTo(Math.min(el.to - 0.05, el.from + 0.6));
+    seekTo(Math.min(el.to - 0.05, el.from + (el.kind === 'gfx' ? (el.to - el.from) * 0.72 : 0.6)));
     return el;
   }
   /** Donde no tapa los subtítulos: abajo si van arriba, y al revés. */
@@ -1478,6 +1479,25 @@ export function Montage() {
       if (drive) setEls((x) => x.map((y) => (y.id === e.id || y.media?.file === media.file ? { ...y, media: { ...media, drive } } : y)));
       else toast('El elemento quedó en este dispositivo. Conecta tu Drive para abrirlo también en otro.');
     });
+  }
+  /** Entre el titular (arriba) y los subtítulos (abajo), para que nada se pise. */
+  function addGfx(k: Gfx) {
+    stopAll();
+    const x = gfxOf(k);
+    addEl({ kind: 'gfx', gfx: k, name: x.label, text: x.text, x: 50, y: k === 'feed' ? 50 : styleRef.current.y > 62 ? 52 : besideText(), w: x.w, anim: 'pop', pop: true }, x.secs);
+  }
+  /** La foto que aparece dentro del teléfono animado. */
+  async function gfxPhoto(id: string, f: File) {
+    try {
+      const media = await stash(f, f.name, f.type);
+      loaded.current.set(id, await loadMedia(media));
+      patchEl(id, { media });
+      const drive = await toDrive(f, media, projectRef.current);
+      if (drive) setEls((x) => x.map((y) => (y.id === id && y.media?.file === media.file ? { ...y, media: { ...media, drive } } : y)));
+      else toast('La foto quedó en este dispositivo. Conecta tu Drive para abrirla también en otro.');
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
   }
   async function addFiles(files: File[], kind: 'screen' | 'sticker') {
     stopAll();
@@ -1519,7 +1539,7 @@ export function Montage() {
       const e = elsRef.current.find((x) => x.id === id);
       if (!e) return;
       const from = part === 'out' ? Math.max(e.from, e.to - 1) : Math.max(0, e.from - 0.3);
-      const to = part === 'out' ? e.to + 0.3 : Math.min(e.to, e.from + Math.max(2.4, inLen({ in: e.anim, len: e.len }, (e.text ?? '').length) + 0.8));
+      const to = part === 'out' ? e.to + 0.3 : Math.min(e.to, e.from + Math.max(e.kind === 'gfx' ? e.to - e.from : 2.4, inLen({ in: e.anim, len: e.len }, (e.text ?? '').length) + 0.8));
       if (playing.current) stopAll();
       playFrom(from);
       tryStop.current = window.setTimeout(() => {
@@ -1533,7 +1553,7 @@ export function Montage() {
   function styleEls(s: FxStyle) {
     remember(`els-${s}`);
     setEls((l) => l.map((e, n) => {
-      const x = styleFx(s, e.kind === 'card' ? 'text' : e.kind === 'screen' ? 'photo' : 'sticker', n);
+      const x = styleFx(s, e.kind === 'card' ? 'text' : e.kind === 'screen' || e.kind === 'gfx' ? 'photo' : 'sticker', n);
       return { ...e, anim: x.in, loop: x.loop, len: undefined };
     }));
     toast('Listo: todos tus elementos se animan igual.');
@@ -2831,6 +2851,9 @@ export function Montage() {
                     stickers={stickers}
                     clips={inProject.map((a) => ({ id: a.id, name: a.filename ?? 'Clip', thumb: a.thumbnail }))}
                     onAdd={(fs, kind) => void addFiles(fs, kind)}
+                    brand={brand}
+                    onGfx={addGfx}
+                    onPhoto={(id, f) => void gfxPhoto(id, f)}
                     onCard={() => addEl({ kind: 'card', name: 'Tarjeta', text: 'Escribe aquí', color: '#FFF1A8', x: 50, y: 60, w: 62, anim: 'pop', pop: true })}
                     onSticker={(id) => void getFile(id).then((x) => x && addMedia(x.blob, x.name.replace(/^diario:/, ''), x.blob.type || 'image/png', 'sticker')).catch((e: Error) => toast(e.message, 'error'))}
                     onClip={(id) => void addClipEl(id)}
