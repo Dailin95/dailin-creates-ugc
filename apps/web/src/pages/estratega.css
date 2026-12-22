@@ -48,13 +48,4 @@
 .ib-chips{display:flex;flex-wrap:wrap;gap:8px}
 /* Mi cerebro */
 .br{display:grid;gap:14px;margin-bottom:18px}
-.br-me{display:grid;justify-items:center;align-content:center;gap:4px;text-align:center;margin:0}
-.br-ring{position:relative;display:grid;place-items:center;width:150px;height:150px;border-radius:50%;background:conic-gradient(var(--pink) calc(var(--p)*1%),rgba(18,26,62,.12) 0)}
-.br-ring::before{content:'';position:absolute;inset:12px;border-radius:50%;background:#fff}
-.br-ring b{position:relative;font-size:38px;line-height:1;color:#121A3E}
-.br-me p{margin:8px 0 0;max-width:30ch}
-.br-list{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
-.br-list :is(a,button){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;min-height:58px;padding:12px 16px;border:1px solid var(--line);border-radius:18px;background:rgba(255,255,255,.66);color:var(--ink);font:inherit;font-weight:700;text-align:left;text-decoration:none;cursor:pointer}
-.br-list i{grid-column:1/-1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ink) calc(var(--p)*1%),rgba(18,26,62,.14) 0)}
-.br-list :is(a,button):focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-@media (min-width:744px){.br{grid-template-columns:250px minmax(0,1fr)}.br-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+section[id^='cb-']{scroll-margin-top:84px}

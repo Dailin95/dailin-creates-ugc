@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './lib/auth';
 import { configured } from './lib/supabase';
 import { Shell } from './components/Shell';
 import { Portfolio } from './pages/Portfolio';
+import { Legal } from './pages/Legal';
 import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
 import { Brands } from './pages/Brands';
@@ -73,6 +74,7 @@ export function App() {
       <AuthProvider>
         <Routes>
           <Route path="/" element={<Portfolio />} />
+          <Route path="/legal/:doc?" element={<Legal />} />
           <Route path="/contrato/:token" element={<ContratoPublico />} />
           <Route path="/centro/login" element={<Login />} />
           <Route

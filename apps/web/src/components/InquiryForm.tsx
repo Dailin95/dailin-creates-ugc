@@ -1,16 +1,17 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 
 const TX = {
   es: {
     name: 'Tu nombre', email: 'Correo', brand: 'Marca',
     msg: 'Cuéntame la idea', ph: 'Producto, objetivo, plataformas, cantidad de piezas…', send: 'Enviar solicitud', sending: 'Enviando…',
-    fail: 'No se pudo enviar. Intenta otra vez.', ok: '¡Recibido!', okP: 'Gracias por escribirme. Te respondo a tu correo muy pronto.'
+    fail: 'No se pudo enviar. Intenta otra vez.', ok: '¡Recibido!', use: 'Uso tus datos para responderte.', priv: 'Aviso de privacidad', okP: 'Gracias por escribirme. Te respondo a tu correo muy pronto.'
   },
   en: {
     name: 'Your name', email: 'Email', brand: 'Brand',
     msg: 'Tell me about the idea', ph: 'Product, goal, platforms, number of pieces…', send: 'Send request', sending: 'Sending…',
-    fail: "Couldn't send. Please try again.", ok: 'Received!', okP: "Thanks for reaching out. I'll reply to your email very soon."
+    fail: "Couldn't send. Please try again.", ok: 'Received!', use: 'I use your details to reply.', priv: 'Privacy notice', okP: "Thanks for reaching out. I'll reply to your email very soon."
   }
 } as const;
 
@@ -60,7 +61,8 @@ export function InquiryForm({ lang = 'es' }: { lang?: 'es' | 'en' }) {
       <label>{t.msg}<textarea name="message" required minLength={10} maxLength={4000} rows={3} placeholder={t.ph} /></label>
       <input name="website2" tabIndex={-1} autoComplete="off" aria-hidden="true" className="pfx-hp" />
       {error && <p className="pfx-form-err" role="alert">{error}</p>}
-      <button className="pfx-pill light" type="submit" disabled={state === 'sending'}>{state === 'sending' ? t.sending : t.send}</button>
+      <button className="pfx-pill light" data-mag="" type="submit" disabled={state === 'sending'}><span data-mag-in="">{state === 'sending' ? t.sending : t.send}</span></button>
+      <p className="pfx-form-priv">{t.use} <Link to="/legal/privacidad">{t.priv}</Link></p>
     </form>
   );
 }

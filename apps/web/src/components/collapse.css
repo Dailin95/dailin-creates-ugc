@@ -12,3 +12,13 @@
 .side details[open]>summary::after{transform:rotate(45deg)}
 .side-new{display:flex;align-items:center;justify-content:center;min-height:46px;margin:4px 4px 6px;border-radius:99px;background:#fff;color:#121A3E;font-weight:700;font-size:15px;text-decoration:none}
 .side-new:focus-visible,.side summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* Menú con muesca: la opción abierta sale del borde como una pestaña (idea de «Notch tab», BrewedOps) */
+.side{--tab:#FFFDF7;scrollbar-width:none}
+.side::-webkit-scrollbar{display:none}
+html[data-look='cielo'] .side{--tab:#fff}
+.side .glide{border-radius:20px 0 0 20px;background:var(--tab)}
+.side .glide::before,.side .glide::after{content:'';position:absolute;right:0;width:18px;height:18px}
+.side .glide::before{top:-18px;background:radial-gradient(circle at 0 0,transparent 17.5px,var(--tab) 18px)}
+.side .glide::after{bottom:-18px;background:radial-gradient(circle at 0 100%,transparent 17.5px,var(--tab) 18px)}
+.side .item.active{color:#121A3E;font-weight:700}
+.side .item.active svg{color:#C4256F}

@@ -5,6 +5,7 @@ import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { getClip } from '../lib/clipcache';
 import { planPublish } from '../lib/publishPlan';
+import { PieceBoard } from '../components/PieceBoard';
 import { SceneProduction, type SceneRow } from './SceneProduction';
 import './studio.css';
 
@@ -60,6 +61,15 @@ export function Studio({ ai = false }: { ai?: boolean }) {
   const [serie, setSerie] = useState<string>('all');
   const [stage, setStage] = useState<Stage | 'all'>(() => STAGES.find(([k]) => k === new URLSearchParams(window.location.search).get('etapa'))?.[0] ?? 'all');
   const [openId, setOpenId] = useState<string | null>(null);
+  // Tablero para organizar; lista para editar. Si llegas a una pieza o etapa concreta, abre la lista.
+  const [view, setView] = useState<'board' | 'list'>(() => {
+    if (ai || /[?&](p|etapa)=/.test(window.location.search)) return 'list';
+    try { return localStorage.getItem('dc-studio-view') === 'list' ? 'list' : 'board'; } catch { return 'board'; }
+  });
+  function pickView(v: 'board' | 'list') {
+    setView(v);
+    try { localStorage.setItem('dc-studio-view', v); } catch { /* sin almacenamiento */ }
+  }
   const [draft, setDraft] = useState<Partial<Piece>>({});
   const wanted = useRef(new URLSearchParams(window.location.search).get('p'));
   const [creating, setCreating] = useState(false);
@@ -261,7 +271,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
       <p className="lead">
         {ai
           ? 'Tus series animadas con IA. Por escena: copia el prompt, genera en Higgsfield, sube el clip y apruébalo.'
-          : 'Tus series y piezas, de la idea a publicado. Toca una pieza para editarla.'}
+          : 'Tus piezas, de la idea a publicado. Pásalas de etapa con un toque o arrastra desde ⠿. Toca el nombre para editar.'}
       </p>
       {error && <div className="error">{error}</div>}
       {msg && (
@@ -281,7 +291,15 @@ export function Studio({ ai = false }: { ai?: boolean }) {
           </button>
         ))}
       </div>
-      <div className="st-chips" aria-label="Etapas">
+      {!ai && (
+        <div className="bk-bar">
+          <div className="bk-seg" role="group" aria-label="Vista">
+            <button type="button" aria-pressed={view === 'board'} className={view === 'board' ? 'on' : ''} onClick={() => pickView('board')}>Tablero</button>
+            <button type="button" aria-pressed={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => pickView('list')}>Lista</button>
+          </div>
+        </div>
+      )}
+      {view === 'list' && <div className="st-chips" aria-label="Etapas">
         <button className={`st-chip ${stage === 'all' ? 'on' : ''}`} onClick={() => setStage('all')}>
           Todas las etapas
         </button>
@@ -291,7 +309,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
             <small>{inSerie.filter((p) => p.status === k).length}</small>
           </button>
         ))}
-      </div>
+      </div>}
 
       {!creating ? (
         <button className="btn pink" onClick={() => setCreating(true)}>
@@ -324,13 +342,28 @@ export function Studio({ ai = false }: { ai?: boolean }) {
         </form>
       )}
 
-      {shown.length === 0 && <div className="empty">No hay piezas en esta vista.</div>}
+      {view === 'board' && (
+        <PieceBoard
+          list={inSerie}
+          stages={STAGES}
+          names={seriesName}
+          onMove={(p, s) => void setStatus(p, s as Stage)}
+          onOpen={(p) => {
+            setView('list');
+            setStage('all');
+            setOpenId(p.id);
+            setDraft({ ...p });
+            window.setTimeout(() => document.getElementById(`pz-${p.id}`)?.scrollIntoView({ block: 'start' }), 60);
+          }}
+        />
+      )}
+      {view === 'list' && shown.length === 0 && <div className="empty">No hay piezas en esta vista.</div>}
 
-      {shown.map((p) => {
+      {view === 'list' && shown.map((p) => {
         const isOpen = openId === p.id;
         const pScenes = scenes.filter((s) => s.piece_id === p.id);
         return (
-          <article key={p.id} className="card st-piece">
+          <article key={p.id} id={`pz-${p.id}`} className="card st-piece">
             <button className="st-head" onClick={() => toggle(p)} aria-expanded={isOpen}>
               <span>
                 {p.series_id && <span className="st-tag">{seriesName.get(p.series_id)}</span>}

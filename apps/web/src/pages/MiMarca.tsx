@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import { Link } from 'react-router-dom';
+import { BrainNet } from '../components/BrainNet';
 import { WordsCard } from '../components/WordBox';
 import { isRuleNote, readRules, wordsIn } from '../lib/words';
 import { syncWords } from '../lib/wordsync';
@@ -78,18 +78,10 @@ export function MiMarca() {
       <p className="lead">Todo lo que tu equipo sabe de ti. Lo lee antes de escribir, así suena a ti.</p>
       {error && <div className="error">{error}</div>}
       {brain && (
-        <div className="br">
-          <section className="card br-me">
-            <div className="br-ring" style={{ '--p': brain.pct } as CSSProperties} role="img" aria-label={`Tu equipo te conoce ${brain.pct}%`}><b>{brain.pct}%</b></div>
-            <p>{brain.pct >= 90 ? 'Tu equipo te conoce muy bien.' : `Lo que más ayuda ahora: ${[...brain.parts].sort((a, b) => a.pct - b.pct)[0].label.toLowerCase()}.`}</p>
-          </section>
-          <div className="br-list">
-            {brain.parts.map((x) => {
-              const inner = (<><span>{x.label}</span><span>{x.pct}%</span><i style={{ '--p': x.pct } as CSSProperties} /></>);
-              return x.to ? <Link key={x.id} to={x.to}>{inner}</Link> : <button type="button" key={x.id} onClick={() => document.getElementById(`cb-${x.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>{inner}</button>;
-            })}
-          </div>
-        </div>
+        <section className="card br net">
+          <BrainNet brain={brain} />
+          <p>{brain.pct >= 90 ? 'Tu equipo te conoce muy bien.' : `Lo que más ayuda ahora: ${[...brain.parts].sort((a, b) => a.pct - b.pct)[0].label.toLowerCase()}. Toca un punto para llenarlo.`}</p>
+        </section>
       )}
       {notes === null && <div className="skeleton" />}
       {notes && <WordsCard notes={notes} onChange={() => void load()} />}

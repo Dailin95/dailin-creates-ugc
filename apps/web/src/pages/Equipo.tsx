@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { pieceToScript, type PieceLite } from '../lib/pieceScript';
@@ -32,6 +32,7 @@ export function Equipo() {
   const [who, setWho] = useState<AgentId | ''>('');
   const [idea, setIdea] = useState('');
   const [busy, setBusy] = useState('');
+  const [ok, setOk] = useState('');
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase
@@ -77,6 +78,10 @@ export function Equipo() {
       toast(done ? done.msg : 'Aprobado. Ya está en Series y piezas.', done && !done.ok ? 'error' : 'ok');
     } else toast('Aprobado. El pitch quedó como borrador en Email Studio.');
     setBusy('');
+    // Se ve el paso completo un momento antes de que el paquete baje a «Aprobado».
+    setOk(p.id);
+    await new Promise((r) => setTimeout(r, 1300));
+    setOk('');
     await load();
   }
 
@@ -156,20 +161,32 @@ export function Equipo() {
             </div>
             <h3>{p.title}</h3>
             {p.summary && <p>{p.summary}</p>}
-            <div className="eq-steps">
-              {st.map((s) => (
-                <button key={s.id} type="button" className={cur?.id === s.id ? 'on' : ''} aria-expanded={cur?.id === s.id} onClick={() => setTab((t) => {
-                  const n = { ...t };
-                  if (cur?.id === s.id) delete n[p.id];
-                  else n[p.id] = s.agent;
-                  return n;
-                })}>
-                  <AgentFace id={s.agent} size={40} />
-                  <span>{nameOf(s.agent)}</span>
-                </button>
-              ))}
-            </div>
-            {cur && <div className="eq-text">{cur.content}</div>}
+            <ol className="eq-tl">
+              {st.map((s, i) => {
+                const on = cur?.id === s.id;
+                return (
+                  <li key={s.id} style={{ '--i': i } as CSSProperties}>
+                    <span className="eq-nd"><AgentFace id={s.agent} size={44} /><i aria-hidden="true">✓</i></span>
+                    <div>
+                      <button type="button" className="eq-sbtn" aria-expanded={on} onClick={() => setTab((t) => {
+                        const n = { ...t };
+                        if (on) delete n[p.id];
+                        else n[p.id] = s.agent;
+                        return n;
+                      })}>
+                        <span><b>{nameOf(s.agent)}</b><small>{AGENTS.find((a) => a.id === s.agent)?.does}</small></span>
+                        <em>{on ? 'Cerrar' : 'Ver'}</em>
+                      </button>
+                      <div className={`eq-fold${on ? ' on' : ''}`}><div><div className="eq-text">{s.content}</div></div></div>
+                    </div>
+                  </li>
+                );
+              })}
+              <li aria-current="step">
+                <span className={`eq-you${ok === p.id ? ' ok' : ''}`} aria-hidden="true">{ok === p.id ? '✓' : 'Tú'}</span>
+                <div className="eq-now">
+                  <b role="status">{ok === p.id ? 'Aprobado por ti' : 'Falta tu aprobación'}</b>
+                  {ok !== p.id && <>
             {dropping === p.id ? (
               <div className="eq-ask">
                 <p><b>¿Por qué lo descartas?</b> Así no te lo repiten.</p>
@@ -210,6 +227,10 @@ export function Equipo() {
                 <button type="button" className="btn ghost small" onClick={() => { setDropping(p.id); setWhy(''); }}>Descartar</button>
               </div>
             )}
+                  </>}
+                </div>
+              </li>
+            </ol>
           </article>
         );
       })}

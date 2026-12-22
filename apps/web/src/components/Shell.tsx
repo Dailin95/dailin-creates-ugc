@@ -94,6 +94,13 @@ export function Shell() {
   const content = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const gSide = useGlide(side, '.item.active', pathname);
+  // La opción abierta siempre queda a la vista dentro del menú.
+  useEffect(() => {
+    const [box, it] = [side.current, side.current?.querySelector<HTMLElement>('.item.active')];
+    if (!box || !it) return;
+    const [top, end] = [it.offsetTop - 60, it.offsetTop + it.offsetHeight + 60];
+    if (top < box.scrollTop || end > box.scrollTop + box.clientHeight) box.scrollTop = it.offsetTop - box.clientHeight / 2;
+  }, [pathname]);
   const gTabs = useGlide(tabs, '.tab.active', pathname);
   const [rev, setRev] = useState(0);
   const [collapsed, setCollapsed] = useState(() => {
@@ -186,7 +193,7 @@ export function Shell() {
       )}
       <div className={`shell${collapsed ? ' collapsed' : ''}${pathname.endsWith('/portafolio/vista') ? '' : ' has-back'}`}>
         <nav className={`side${gSide.show ? ' has-glide' : ''}`} aria-label="Navegación" ref={side}>
-          <span className={`glide${gSide.ready ? ' ready' : ''}`} style={glideStyle(gSide)} aria-hidden="true" />
+          <span className={`glide${gSide.ready ? ' ready' : ''}`} style={{ ...glideStyle(gSide), width: `calc(100% - ${gSide.x}px)` }} aria-hidden="true" />
           <button type="button" className="side-toggle" onClick={toggleSide} aria-label="Ocultar menú">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 6l-6 6 6 6" />

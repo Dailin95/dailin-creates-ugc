@@ -3,6 +3,7 @@ import { brandText, loadBrand, newSlide, queueOpen } from '../lib/design';
 import { isPost, postDoc } from '../lib/single';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PostFeed } from '../components/PostFeed';
 import { supabase } from '../lib/supabase';
 import { pieceToScript } from '../lib/pieceScript';
 
@@ -54,6 +55,8 @@ export function Publicaciones() {
   const [filter, setFilter] = useState<'all' | 'todo' | 'done'>('all');
   const [msg, setMsg] = useState('');
   const [showPlay, setShowPlay] = useState(false);
+  // Los posts que ya tienen su imagen salen arriba, no en la lista de portadas por hacer.
+  const [finished, setFinished] = useState<string[]>([]);
   const [withScript, setWithScript] = useState<string[]>([]);
 
   useEffect(() => {
@@ -72,8 +75,8 @@ export function Publicaciones() {
   }, []);
 
   const list = useMemo(
-    () => rows.filter((r) => (filter === 'all' ? true : filter === 'done' ? r.cover_done : !r.cover_done)),
-    [rows, filter]
+    () => rows.filter((r) => !finished.includes(r.id) && (filter === 'all' ? true : filter === 'done' ? r.cover_done : !r.cover_done)),
+    [rows, filter, finished]
   );
   const cur = rows.find((r) => r.id === open) ?? null;
 
@@ -135,10 +138,11 @@ export function Publicaciones() {
       <h1 className="h1">Publicaciones</h1>
       <p className="lead">Portada, ganchos y estructura de cada pieza en un solo lugar. Todo se puede editar.</p>
 
+      <PostFeed onIds={setFinished} />
       <div className="actions" style={{ flexWrap: 'wrap', marginBottom: 12 }}>
         {(['all', 'todo', 'done'] as const).map((k) => (
           <button key={k} className={filter === k ? 'btn dark small' : 'btn ghost small'} onClick={() => setFilter(k)}>
-            {k === 'all' ? `Todas (${rows.length})` : k === 'todo' ? `Portada pendiente (${rows.filter((r) => !r.cover_done).length})` : `Portada lista (${rows.filter((r) => r.cover_done).length})`}
+            {k === 'all' ? `Todas (${rows.length - finished.length})` : k === 'todo' ? `Portada pendiente (${rows.filter((r) => !r.cover_done && !finished.includes(r.id)).length})` : `Portada lista (${rows.filter((r) => r.cover_done && !finished.includes(r.id)).length})`}
           </button>
         ))}
         <button className="btn ghost small" onClick={() => setShowPlay((v) => !v)}>{showPlay ? 'Ocultar guía' : 'Guía rápida'}</button>

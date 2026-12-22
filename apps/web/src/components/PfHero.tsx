@@ -68,7 +68,7 @@ export function PfHero({ cfg, lang, kicker, first, second, headline, aiNote, por
         </div>
       )}
       {show('headline') && headline.trim() && <p className="pfx-lead">{headline}</p>}
-      {show('button') && say(cfg.button).trim() && <a className="pfx-explore" href="#trabajo">{say(cfg.button)} <span aria-hidden="true">↓</span></a>}
+      {show('button') && say(cfg.button).trim() && <a className="pfx-explore" href="#trabajo" data-mag=""><span data-mag-in="">{say(cfg.button)} <span aria-hidden="true">↓</span></span></a>}
       {show('socials') && (ig || tt) && (
         <div className="pfx-socials">
           {ig && (
