@@ -1,5 +1,5 @@
 import { EMPTY_HERO, EMPTY_SITE, readHero, readSite, type HeroCfg, type SiteCfg } from './site';
-import { EMPTY_EN, faqToText, handle, lines, packagesToText, readContent, textToFaq, textToPackages, writeContent } from './portfolio';
+import { EMPTY_EN, faqToText, handle, lines, packagesToText, readContent, readProjects, textToFaq, textToPackages, writeContent, type Project } from './portfolio';
 
 /** Borrador del portafolio tal como se edita en el centro (todo texto). */
 export type DraftForm = {
@@ -27,12 +27,13 @@ export type DraftForm = {
   en_packages: string;
   en_process: string;
   en_faq: string;
+  projects: Project[];
   hero: HeroCfg;
   site: SiteCfg;
   is_published: boolean;
 };
 
-export const EMPTY_FORM: DraftForm = { display_name: '', headline: '', bio: '', contact_email: '', instagram: '', tiktok: '', kicker: '', portrait: '', about_photo: '', specialties: '', formats: '', services: '', packages: '', process: '', faq: '', en_headline: '', en_bio: '', en_kicker: '', en_specialties: '', en_formats: '', en_services: '', en_packages: '', en_process: '', en_faq: '', hero: EMPTY_HERO, site: EMPTY_SITE, is_published: false };
+export const EMPTY_FORM: DraftForm = { display_name: '', headline: '', bio: '', contact_email: '', instagram: '', tiktok: '', kicker: '', portrait: '', about_photo: '', specialties: '', formats: '', services: '', packages: '', process: '', faq: '', en_headline: '', en_bio: '', en_kicker: '', en_specialties: '', en_formats: '', en_services: '', en_packages: '', en_process: '', en_faq: '', projects: [], hero: EMPTY_HERO, site: EMPTY_SITE, is_published: false };
 
 export type SettingsRow = {
   display_name: string | null;
@@ -72,6 +73,7 @@ export function rowToForm(d: SettingsRow): DraftForm {
     en_packages: packagesToText(c.en.packages),
     en_process: c.en.process.join('\n'),
     en_faq: faqToText(c.en.faq),
+    projects: c.projects,
     hero: c.hero,
     site: c.site,
     is_published: Boolean(d.is_published)
@@ -86,7 +88,7 @@ export function formToRow(f: DraftForm) {
     bio: f.bio.trim() || null,
     contact_email: f.contact_email.trim() || null,
     socials: { instagram: handle(f.instagram), tiktok: handle(f.tiktok) },
-    sections: writeContent({ kicker: f.kicker.trim(), portrait: f.portrait, about_photo: f.about_photo ?? '', specialties: lines(f.specialties), formats: lines(f.formats), services: lines(f.services), packages: textToPackages(f.packages), process: lines(f.process), faq: textToFaq(f.faq), en: {
+    sections: writeContent({ kicker: f.kicker.trim(), portrait: f.portrait, about_photo: f.about_photo ?? '', specialties: lines(f.specialties), formats: lines(f.formats), services: lines(f.services), packages: textToPackages(f.packages), projects: readProjects(f.projects), process: lines(f.process), faq: textToFaq(f.faq), en: {
       ...EMPTY_EN,
       headline: (f.en_headline ?? '').trim(),
       bio: (f.en_bio ?? '').trim(),
@@ -102,7 +104,7 @@ export function formToRow(f: DraftForm) {
 }
 
 /** Borrador guardado -> formulario completo (los borradores viejos no traen portada ni secciones). */
-export const fullDraft = (c: Partial<DraftForm>): DraftForm => ({ ...EMPTY_FORM, ...c, hero: readHero(c.hero), site: readSite(c.site) });
+export const fullDraft = (c: Partial<DraftForm>): DraftForm => ({ ...EMPTY_FORM, ...c, projects: readProjects(c.projects), hero: readHero(c.hero), site: readSite(c.site) });
 
 /** Firma para saber si el borrador difiere de lo publicado. */
 export const sig = (f: DraftForm): string => JSON.stringify({ ...f, is_published: false });

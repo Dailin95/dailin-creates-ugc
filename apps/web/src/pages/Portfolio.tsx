@@ -2,7 +2,7 @@ import { InquiryForm } from '../components/InquiryForm';
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { AI_TAG, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, type Content, type Socials } from '../lib/portfolio';
+import { AI_TAG, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
 import { textsFor, type Lang } from '../lib/portfolioText';
 import { onColor, type Block } from '../lib/site';
 import { setIcon } from '../lib/favicon';
@@ -176,6 +176,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const name = (settings?.display_name ?? '').replace(/\s+UGC$/i, '').trim();
   const [first, ...rest] = name.split(' ');
   const portrait = c.portrait ? mediaUrl(c.portrait) : '';
+  const projects = c.projects.filter((p) => p.name.trim() && webUrl(p.url));
   const mail = (subject: string) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
 
   async function copy() {
@@ -261,6 +262,30 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
           </Reveal>
         )}
       </section>
+    ),
+    web: (
+      projects.length > 0 && (
+        <section id="web" className="pfx-sec">
+          <Head kicker={t.webK}>{t.webH1} <i>{t.webH2}</i></Head>
+          {projects.map((p) => {
+            const label = p.button || 'Explore Live Demo';
+            const to = { href: webUrl(p.url), target: '_blank', rel: 'noopener noreferrer' };
+            return (
+              <Reveal key={p.name + p.url}>
+                <article className="pfx-web">
+                  {p.cover && <a {...to} className="pfx-web-img" tabIndex={-1} aria-hidden="true"><img src={mediaUrl(p.cover)} alt="" width={1536} height={1024} loading="lazy" /></a>}
+                  <div>
+                    <h3>{p.name}</h3>
+                    <p>{(lang === 'en' && p.type_en) || p.type || p.type_en}</p>
+                    {p.ai && <small>{t.webAi}</small>}
+                    <a {...to} className="pfx-pill solid" aria-label={`${label}: ${p.name} (${t.newTab})`}>{label} <span aria-hidden="true">↗</span></a>
+                  </div>
+                </article>
+              </Reveal>
+            );
+          })}
+        </section>
+      )
     ),
     photos: (
       hasImage && (

@@ -2,6 +2,8 @@ import { supabase } from './supabase';
 import { EMPTY_HERO, EMPTY_SITE, readHero, readSite, type HeroCfg, type SiteCfg } from './site';
 
 export type Faq = { q: string; a: string };
+/** Proyecto web: se abre en su propia dirección, en otra pestaña. `ai` = las imágenes son de IA (muestra el aviso). */
+export type Project = { name: string; type: string; type_en: string; url: string; cover: string; button: string; ai: boolean };
 export type Pack = { name: string; text: string };
 export type Content = {
   kicker: string;
@@ -12,6 +14,7 @@ export type Content = {
   formats: string[];
   services: string[];
   packages: Pack[];
+  projects: Project[];
   process: string[];
   faq: Faq[];
   en: ContentEn;
@@ -33,7 +36,7 @@ export type ContentEn = {
 export const EMPTY_EN: ContentEn = { headline: '', bio: '', kicker: '', specialties: [], formats: [], services: [], packages: [], process: [], faq: [] };
 export type Socials = { instagram?: string; tiktok?: string };
 
-export const EMPTY_CONTENT: Content = { kicker: '', portrait: '', about_photo: '', specialties: [], formats: [], services: [], packages: [], process: [], faq: [], en: EMPTY_EN, hero: EMPTY_HERO, site: EMPTY_SITE };
+export const EMPTY_CONTENT: Content = { kicker: '', portrait: '', about_photo: '', specialties: [], formats: [], services: [], packages: [], projects: [], process: [], faq: [], en: EMPTY_EN, hero: EMPTY_HERO, site: EMPTY_SITE };
 
 export const lines = (s: string): string[] => s.split('\n').map((x) => x.trim()).filter(Boolean);
 
@@ -43,6 +46,20 @@ const packs = (v: unknown): Pack[] =>
   Array.isArray(v) ? v.filter((x): x is Pack => !!x && typeof (x as Pack).name === 'string').map((x) => ({ name: x.name, text: typeof x.text === 'string' ? x.text : '' })) : [];
 const faqs = (v: unknown): Faq[] =>
   Array.isArray(v) ? v.filter((x): x is Faq => !!x && typeof (x as Faq).q === 'string' && typeof (x as Faq).a === 'string').map((x) => ({ q: x.q, a: x.a })) : [];
+
+/** Solo enlaces https: lo demás no se muestra. */
+export const readProjects = (v: unknown): Project[] =>
+  (Array.isArray(v) ? v : [])
+    .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+    .map((x) => ({ name: str(x.name), type: str(x.type), type_en: str(x.type_en), url: str(x.url), cover: str(x.cover), button: str(x.button), ai: x.ai === true }));
+export const webUrl = (u: string): string => {
+  try {
+    const x = new URL(u.trim());
+    return x.protocol === 'https:' ? x.href : '';
+  } catch {
+    return '';
+  }
+};
 
 function readEn(v: unknown): ContentEn {
   if (!v || typeof v !== 'object') return { ...EMPTY_EN };
@@ -72,6 +89,9 @@ export function readContent(sections: unknown): Content {
       case 'packages':
         out.packages = packs(s.items);
         break;
+      case 'projects':
+        out.projects = readProjects(s.items);
+        break;
       case 'faq':
         out.faq = faqs(s.items);
         break;
@@ -97,6 +117,7 @@ export const writeContent = (c: Content): unknown[] => [
   { type: 'formats', items: c.formats },
   { type: 'services', items: c.services },
   { type: 'packages', items: c.packages },
+  { type: 'projects', items: c.projects },
   { type: 'process', items: c.process },
   { type: 'faq', items: c.faq },
   { type: 'en', items: [c.en] },

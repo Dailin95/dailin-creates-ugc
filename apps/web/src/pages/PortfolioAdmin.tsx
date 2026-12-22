@@ -6,6 +6,7 @@ import { AI_TAG, aboutPhotoUrl, mediaUrl, titleOf } from '../lib/portfolio';
 import { Muestras, type Into, type Item } from './Muestras';
 import { HeroEditor } from './HeroEditor';
 import { SectionsEditor } from './SectionsEditor';
+import { ProjectsEditor } from './ProjectsEditor';
 import { EMPTY_FORM, fullDraft, formToRow, rowToForm, sig, type DraftForm, type SettingsRow } from '../lib/draft';
 import './portfolio.css';
 
@@ -389,6 +390,7 @@ export function PortfolioAdmin() {
       <h2 className="ov-h">Colecciones y videos</h2>
       <p className="muted">Toca una colección para ver sus fotos y toca una foto para editarla. Máx. {MAX_MB} MB por archivo.</p>
       {items === null ? <div className="skeleton" /> : <Muestras items={items} uploading={up} onUpload={(fs, into) => void upload(fs, into)} onChange={(id, p) => void change(id, p)} onMany={(cs) => void changeMany(cs)} onOrder={(n) => void reorder(n)} onDelete={(x) => void del(x)} />}
+      <ProjectsEditor list={f.projects} uploading={!!up} onUpload={uploadHero} onChange={(projects) => setF((x) => ({ ...x, projects }))} />
       </>}
 
       {view === 'textos' && <form className="card form" onSubmit={(e) => e.preventDefault()}>
