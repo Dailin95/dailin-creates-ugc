@@ -87,7 +87,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const [params] = useSearchParams();
   const wantsPreview = forcePreview || params.get('preview') === '1';
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [items, setItems] = useState<Item[]>([]);
+  const [allItems, setItems] = useState<Item[]>([]);
   const [ready, setReady] = useState(false);
   const [preview, setPreview] = useState(false);
   const [cat, setCat] = useState('Todo');
@@ -146,6 +146,13 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const base: Content = useMemo(() => (settings ? readContent(settings.sections) : EMPTY_CONTENT), [settings]);
   const c = useMemo(() => localize(base, settings?.headline ?? null, settings?.bio ?? null, lang), [base, settings, lang]);
   const t = useMemo(() => textsFor(base.site, lang), [base, lang]);
+  const projects = useMemo(() => c.projects.filter((p) => !p.hidden && p.name.trim() && webUrl(p.url)), [c]);
+  // Las fotos cuya colección se llama igual que un demo son sus posts: salen con los demos y no en las campañas.
+  const [items, demoPosts] = useMemo(() => {
+    const names = new Set(projects.map((p) => p.name.trim()));
+    const isPost = (i: Item) => !!i.media_path && names.has(collectionOf(i));
+    return [allItems.filter((i) => !isPost(i)), allItems.filter(isPost)];
+  }, [allItems, projects]);
   useEffect(() => {
     if (settings?.display_name) document.title = `${settings.display_name}${c.headline ? ' · ' + c.headline : ''}`;
   }, [settings, c]);
@@ -179,7 +186,6 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const name = (settings?.display_name ?? '').replace(/\s+UGC$/i, '').trim();
   const [first, ...rest] = name.split(' ');
   const portrait = c.portrait ? mediaUrl(c.portrait) : '';
-  const projects = c.projects.filter((p) => !p.hidden && p.name.trim() && webUrl(p.url));
   const allAi = projects.length > 0 && projects.every((p) => p.ai);
   const mail = (subject: string) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
 
@@ -376,6 +382,18 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
             );
           })}
           </div>
+          {byCol(demoPosts).map((g) => (
+            <Reveal key={g.name} className="pfx-posts">
+              <h3>{g.name} <i>{t.webPosts}</i></h3>
+              <div className="pfx-row" tabIndex={0} role="group" aria-label={`${g.name}: ${t.webPosts}`}>
+                {g.items.map((it) => (
+                  <button key={it.id} className="pfx-shot" onClick={() => setBox(mediaUrl(it.media_path as string))} aria-label={`${t.enlarge} ${titleFor(it)}`}>
+                    <img src={mediaUrl(it.media_path as string)} alt={titleFor(it)} width={1080} height={1350} loading="lazy" />
+                  </button>
+                ))}
+              </div>
+            </Reveal>
+          ))}
           {allAi && <p className="pfx-web-note">{t.webAis}</p>}
         </section>
       )
