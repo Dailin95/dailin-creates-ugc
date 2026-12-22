@@ -1,3 +1,5 @@
+import { bundleOf } from '../lib/bundle';
+import { brandText, loadBrand, newSlide, queueOpen } from '../lib/design';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -43,6 +45,7 @@ const PLAYBOOK: readonly (readonly [string, string[]])[] = [
 
 export function Publicaciones() {
   const nav = useNavigate();
+  const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<Pub[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState<Partial<Pub>>({});
@@ -98,15 +101,24 @@ export function Publicaciones() {
     }
   }
 
+  /** Abre el post entero de la pieza (portada, post, carrusel e historias). Sin guion todavía, empieza la portada con su texto. */
   async function makeCover() {
-    if (!cur) return;
+    if (!cur || busy) return;
+    setBusy(true);
     await save();
+    const text = (draft.cover_text ?? '').trim();
     try {
-      sessionStorage.setItem('dc_cover_seed', (draft.cover_text ?? '').trim() || cur.title);
+      const b = await bundleOf({ id: cur.id, title: cur.title, hook: draft.hook ?? cur.hook, script: cur.script }, text);
+      if (b?.parts.reel) queueOpen('cover', { ...b.parts.reel, cur: 0, from: { pack: b.id, part: 'reel' } });
+      else {
+        const brand = loadBrand();
+        queueOpen('cover', { size: '916', slides: [{ ...newSlide(brand), layers: [brandText(brand, 'title', text || cur.title, { size: 10 })] }], cur: 0 });
+      }
+      nav('/centro/portadas');
     } catch {
-      /* sin almacenamiento */
+      setBusy(false);
+      setMsg('No pude abrir tu post. Revisa tu conexión y prueba otra vez.');
     }
-    nav('/centro/portadas');
   }
 
   const hooksList = (t: string | null | undefined) => (t ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
@@ -178,7 +190,7 @@ export function Publicaciones() {
               </label>
               <div className="actions" style={{ flexWrap: 'wrap' }}>
                 <button className="btn dark small" onClick={() => void save()}>Guardar</button>
-                <button className="btn pink small" onClick={() => void makeCover()}>Hacer portada</button>
+                <button className="btn pink small" disabled={busy} onClick={() => void makeCover()}>{busy ? 'Abriendo…' : withScript.includes(r.title) ? 'Editar el post entero' : 'Hacer portada'}</button>
                 <button className="btn dark small" disabled={withScript.includes(r.title)} onClick={() => void toScript()}>{withScript.includes(r.title) ? 'Ya tiene guion' : 'Pasar a guion'}</button>
                 <button className="btn ghost small" onClick={() => void save({ cover_done: !r.cover_done })}>{r.cover_done ? 'Marcar pendiente' : 'Marcar portada lista'}</button>
               </div>

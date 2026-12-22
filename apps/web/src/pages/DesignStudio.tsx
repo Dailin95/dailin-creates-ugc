@@ -7,19 +7,20 @@ import { deleteFile, listFiles, putFile, uid, type StoredFile } from '../lib/med
 import { addArt, artPath, dropCloud, fetchFile, fitImage, isFondo, knownStickers, listFondos, listStickers, type Added, type Sticker } from '../lib/cloudfiles';
 import {
   LOOKS, SIZES, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, newSlide, peekOpen,
-  refitSlide, renderBlob, saveBrand, saveDoc, slideImgIds, stack, swatchesFor, takeOpen, withLook,
+  refitSlide, renderBlob, saveBrand, saveDoc, slideImgIds, stack, swatchesFor, waiting, clearOpen, queueOpen, withLook,
   type Adj, type Bg, type Brand, type DesignMode, type Doc, type Frame, type ImgL, type Layer, type Look, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL
 } from '../lib/design';
 import { KITS, acrossWidth, flowBg, makeKit, photoLayer, shapeLayer, type Kit } from '../lib/kits';
 import { isZip, openZip, type Item } from '../lib/pack';
 import { autoCarousel, dressUp, learns, maneraBefore, maneraOf, saveManera, setLearns, stickerLayer, syncManera, undoManera, worthLearning } from '../lib/manera';
-import { savePart } from '../lib/paquete';
+import type { Part } from '../lib/paquete';
+import { MANO, backTo, readBundle, saveCaption, savePart, type Bundle, type Cap } from '../lib/bundle';
 import { Stage, twinsOf } from '../components/design/Stage';
 import { ColorPick, paletteOf } from '../components/design/ColorPick';
 import { ExportSheet } from '../components/design/ExportSheet';
 import './design.css';
 
-type Tool = 'fotos' | 'texto' | 'stickers' | 'formas' | 'fondo' | 'plantillas' | 'guion' | 'capas' | 'estilo' | 'disenos' | 'ajustes';
+type Tool = 'caption' | 'fotos' | 'texto' | 'stickers' | 'formas' | 'fondo' | 'plantillas' | 'guion' | 'capas' | 'estilo' | 'disenos' | 'ajustes';
 type Patch = Partial<Omit<TextL, 'type'>> & Partial<Omit<ImgL, 'type' | 'shape'>> & { shape?: Frame } & Partial<Pick<ShapeL, 'kind' | 'r' | 'stroke'>>;
 const MAX = 20;
 const TOOLS: { id: Tool; label: string; icon: string; only?: DesignMode }[] = [
@@ -34,6 +35,7 @@ const TOOLS: { id: Tool; label: string; icon: string; only?: DesignMode }[] = [
   { id: 'capas', label: 'Capas', icon: '≡' },
   { id: 'disenos', label: 'Mis diseños', icon: '▤' }
 ];
+const PARTS: [Part, string][] = [['reel', 'Portada'], ['post', 'Post'], ['carousel', 'Carrusel'], ['stories', 'Historias']];
 const GROUPS: Record<string, string> = { mios: 'Míos', luz: 'Mi espacio', brillo: 'Brillo', dije: 'Dijes', creadora: 'Creadora', icono: 'Íconos', rosa: 'Rosa' };
 const SHAPES: ShapeKind[] = ['scribble', 'underline', 'arrow', 'wave', 'line', 'tape', 'sparkle', 'star', 'heart', 'burst', 'bubble', 'rect', 'circle'];
 const SHAPE_ES: Record<ShapeKind, string> = { scribble: 'Círculo a mano', underline: 'Subrayado', arrow: 'Flecha', wave: 'Onda', line: 'Línea', tape: 'Cinta', sparkle: 'Destello', star: 'Estrella', heart: 'Corazón', burst: 'Sello', bubble: 'Globo', rect: 'Rectángulo', circle: 'Círculo' };
@@ -57,14 +59,16 @@ const Chip = ({ on = false, onClick, children, disabled = false }: { on?: boolea
 function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) => void }) {
   const toast = useToast();
   const [doc, setDoc] = useState<Doc>(() => {
-    const q = takeOpen(mode);
-    if (q && Array.isArray(q.slides) && q.slides.length) {
-      const old = loadDoc(mode);
-      if (old.slides.some((s) => s.layers.length)) void keepDesign(old, mode).catch(() => undefined);
-      return { ...q, cur: 0 };
-    }
-    return loadDoc(mode);
+    const q = waiting(mode);
+    return q ? { ...q, cur: Math.min(q.cur ?? 0, q.slides.length - 1) } : loadDoc(mode);
   });
+  // Lo que estaba abierto antes (si no pertenece a un post) queda en «Mis diseños». Corre antes de guardar el nuevo.
+  useEffect(() => {
+    if (!waiting(mode)) return;
+    const old = loadDoc(mode);
+    if (!old.from && old.slides.some((s) => s.layers.length)) void keepDesign(old, mode).catch(() => undefined);
+    clearOpen(mode);
+  }, [mode]);
   const docRef = useRef(doc);
   docRef.current = doc;
   const cache = useMemo(() => makeImgCache(), []);
@@ -159,16 +163,6 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tool, stks, fondos]);
   useEffect(() => {
-    if (mode !== 'cover') return;
-    try {
-      const seed = sessionStorage.getItem('dc_cover_seed');
-      if (!seed) return;
-      sessionStorage.removeItem('dc_cover_seed');
-      add(brandText(loadBrand(), 'title', seed, { size: 10 }));
-    } catch { /* sin almacenamiento */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
     saveDoc(mode, doc);
     let on = true;
     void loadDocAll(doc, cache).then(() => on && setTick((n) => n + 1));
@@ -179,21 +173,93 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.slides.flatMap(slideImgIds).join(), doc.slides.flatMap((s) => s.layers.map((l) => (l.type === 'text' ? l.font : ''))).join()]);
   useEffect(() => saveDoc(mode, doc), [mode, doc]);
-  // Si vino del paquete de un video, lo que cambies vuelve ahí (sin esperar a que lo descargues).
+  // El post entero: lo que cambies en cualquier parte se guarda solo en su post, sin esperar a que lo descargues.
+  const [post, setPost] = useState<Bundle | null>(null);
   const opened = useRef(doc);
   const owed = useRef<Doc | null>(null);
+  const owedCap = useRef<[string, Cap, string] | null>(null);
+  const [saved, setSaved] = useState('');
   const sendBack = useCallback(() => {
     const d = owed.current;
+    const c = owedCap.current;
     owed.current = null;
-    if (d?.from) void savePart(d.from.pack, d.from.part, d).catch(() => toast('No pude guardar los cambios en tu paquete. Revisa tu conexión.', 'error'));
+    owedCap.current = null;
+    const jobs: Promise<void>[] = [];
+    if (d?.from) jobs.push(savePart(d.from.pack, d.from.part, d));
+    if (c) jobs.push(saveCaption(...c));
+    if (!jobs.length) return;
+    setSaved('Guardando…');
+    void Promise.all(jobs).then(() => setSaved('Guardado ✓')).catch(() => {
+      // No se pierde: se intenta otra vez con el próximo cambio o al salir.
+      owed.current ??= d;
+      owedCap.current ??= c;
+      setSaved('Sin guardar');
+      toast('No pude guardar los cambios de tu post. Revisa tu conexión: aquí siguen.', 'error');
+    });
   }, [toast]);
   useEffect(() => {
     if (!doc.from || doc.slides === opened.current.slides) return undefined;
     owed.current = doc;
+    if (doc.from.pack === MANO) {
+      sendBack();
+      return undefined;
+    }
     const t = setTimeout(sendBack, 1500);
     return () => clearTimeout(t);
   }, [doc, sendBack]);
-  useEffect(() => sendBack, [sendBack]);
+  useEffect(() => {
+    const go = () => document.visibilityState === 'hidden' && sendBack();
+    document.addEventListener('visibilitychange', go);
+    return () => {
+      document.removeEventListener('visibilitychange', go);
+      sendBack();
+    };
+  }, [sendBack]);
+  const postId = doc.from?.pack ?? '';
+  useEffect(() => {
+    let on = true;
+    setPost(null);
+    if (postId) void readBundle(postId).then((x) => on && setPost(x)).catch(() => undefined);
+    return () => {
+      on = false;
+    };
+  }, [postId]);
+  const [going, setGoing] = useState(false);
+  /** Pasa a otra parte del mismo post con lo último que guardaste. */
+  async function goPart(part: Part) {
+    if (!doc.from || doc.from.part === part || going) return;
+    setGoing(true);
+    sendBack();
+    const b = await readBundle(postId).catch(() => null);
+    setGoing(false);
+    const d = (b ?? post)?.parts[part];
+    if (!d) return void toast('No pude abrir esa parte. Revisa tu conexión.', 'error');
+    const to: Doc = { ...d, cur: 0, from: { pack: postId, part } };
+    const m: DesignMode = part === 'reel' || part === 'post' ? 'cover' : 'carousel';
+    if (m !== mode) {
+      queueOpen(m, to);
+      return setMode(m);
+    }
+    opened.current = to;
+    past.current = [];
+    next.current = [];
+    setSelId(null);
+    setZoom(1);
+    if (b) setPost(b);
+    setDoc(to);
+  }
+  const capKey = doc.from && doc.from.part !== 'stories' ? doc.from.part : null;
+  function setCaption(v: string) {
+    if (!post || !capKey) return;
+    setPost({ ...post, captions: { ...post.captions, [capKey]: v } });
+    if (owedCap.current && owedCap.current[1] !== capKey) sendBack();
+    owedCap.current = [postId, capKey, v];
+    if (postId === MANO) return sendBack();
+    clearTimeout(capTimer.current);
+    capTimer.current = window.setTimeout(sendBack, 1200);
+    return undefined;
+  }
+  const capTimer = useRef(0);
 
   // ---------- Cambios ----------
   const snap = useCallback((force = true) => {
@@ -569,6 +635,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   async function start(d: Doc, note = '') {
     if (docRef.current.slides.some((s) => s.layers.length)) await keep().catch(() => undefined);
     snap();
+    if (!d.from) sendBack();
     setDoc(d);
     setSelId(null);
     setZoom(1);
@@ -644,6 +711,15 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   );
   // ---------- Paneles ----------
   const panels: Record<Tool, () => ReactNode> = {
+    caption: () => (
+      <>
+        <label>
+          El texto que acompaña tu publicación
+          <textarea rows={6} value={(capKey && post?.captions[capKey]) ?? ''} onChange={(e) => setCaption(e.target.value)} />
+        </label>
+        <button type="button" className="btn dark small" onClick={() => void navigator.clipboard.writeText((capKey && post?.captions[capKey]) ?? '').then(() => toast('Caption copiado.')).catch(() => toast('No pude copiar. Mantén presionado el texto para copiarlo.', 'error'))}>Copiar caption</button>
+      </>
+    ),
     fotos: () => (
       <>
         {uploadBtn('Subir mis fotos')}
@@ -753,7 +829,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         {mine && (
           <div className="ds-tip">
             <b>Mi manera</b>
-            <button type="button" className="btn pink small" onClick={() => { const m = maneraOf(mode); if (m) void start({ ...structuredClone(m.doc), cur: 0, script: doc.script }, 'Tu manera, lista para editar.'); }}>Abrir mi manera</button>
+            <button type="button" className="btn pink small" onClick={() => { const m = maneraOf(mode); if (m) void start({ ...structuredClone(m.doc), cur: 0, script: doc.script, from: doc.from }, 'Tu manera, lista para editar.'); }}>Abrir mi manera</button>
           </div>
         )}
         <div className="ds-kits">
@@ -988,16 +1064,20 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     };
   }, []);
 
-  const tabs = TOOLS.filter((t) => !t.only || t.only === mode);
+  const tabs = [...TOOLS.filter((t) => !t.only || t.only === mode), ...(post && capKey ? [{ id: 'caption' as Tool, label: 'Caption', icon: '¶' }] : [])];
+  const empty = !doc.from && doc.slides.every((s) => !s.layers.length && s.bg.kind !== 'img');
   return (
     <div ref={shell} className="ds" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(Array.from(e.dataTransfer.files)); }}>
       <div className="ds-top">
-        <Link className="ds-i ds-exit" to={doc.from ? `/centro/reutilizar?p=${doc.from.pack}` : '/centro'} aria-label="Salir del editor">‹</Link>
-        <div className="ds-seg" role="tablist">
-          <button type="button" role="tab" aria-selected={mode === 'cover'} onClick={() => setMode('cover')}>Portada</button>
-          <button type="button" role="tab" aria-selected={mode === 'carousel'} onClick={() => setMode('carousel')}>Carrusel</button>
-        </div>
-        {doc.from && <Link className="chip-btn ds-back" to={`/centro/reutilizar?p=${doc.from.pack}`}>‹ Paquete</Link>}
+        <Link className="ds-i ds-exit" to={doc.from ? backTo(doc.from.pack) : '/centro'} aria-label="Salir del editor">‹</Link>
+        {doc.from ? (
+          <span className="ds-name"><b>{post?.title || 'Tu post'}</b><small role="status">{saved || 'Se guarda solo'}</small></span>
+        ) : (
+          <div className="ds-seg" role="tablist">
+            <button type="button" role="tab" aria-selected={mode === 'cover'} onClick={() => setMode('cover')}>Portada</button>
+            <button type="button" role="tab" aria-selected={mode === 'carousel'} onClick={() => setMode('carousel')}>Carrusel</button>
+          </div>
+        )}
         <button type="button" className="ds-i" aria-label="Deshacer" onClick={undo}>↶</button>
         <button type="button" className="ds-i" aria-label="Rehacer" onClick={redo}>↷</button>
         <span className="ds-zoom">
@@ -1007,7 +1087,13 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           </span>
         <button type="button" className="btn pink small" onClick={() => { setSelId(null); setSaving(doc); }}>Guardar</button>
       </div>
+      {post && (
+        <div className="ds-seg ds-parts" role="tablist" aria-label="Partes de tu post">
+          {PARTS.filter(([k]) => post.parts[k]).map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={doc.from?.part === k} disabled={going} onClick={() => void goPart(k)}>{t}</button>)}
+        </div>
+      )}
       <div className="ds-stage">
+        {empty && !busy && <Link className="ds-empty" to="/centro/reutilizar"><b>Este lienzo es nuevo</b>Abrir un post ya hecho ›</Link>}
         <Stage
           doc={doc.cur === cur ? doc : { ...doc, cur }} getImg={cache.get} tick={tick} selId={selId} zoom={zoom} picking={Boolean(drop)}
           onSelect={pick} onCur={goTo} onZoom={setZoom} onStart={snap} change={change}
@@ -1074,8 +1160,25 @@ async function keepDesign(d: Doc, mode: DesignMode, thumb = '', name?: string) {
   for (const old of all.filter((x) => x.id !== id).slice(39)) await deleteFile(old.id);
 }
 
+const LAST = 'dc_design_last';
 export function DesignStudio() {
-  const [mode, setMode] = useState<DesignMode>(() => peekOpen()?.mode ?? 'cover');
+  const [mode, setMode] = useState<DesignMode>(() => {
+    const p = peekOpen();
+    if (p) return p.mode;
+    // Sin nada en espera vuelve a lo último que editaste, no a un lienzo vacío.
+    const full = (m: DesignMode) => loadDoc(m).slides.some((x) => x.layers.length || x.bg.kind === 'img');
+    let last: DesignMode = 'cover';
+    try {
+      if (localStorage.getItem(LAST) === 'carousel') last = 'carousel';
+    } catch { /* sin almacenamiento */ }
+    const other: DesignMode = last === 'cover' ? 'carousel' : 'cover';
+    return full(last) || !full(other) ? last : other;
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(LAST, mode);
+    } catch { /* sin almacenamiento */ }
+  }, [mode]);
   return (
     <div className="ds-page">
       <div className="ds-title"><h1 className="h1">Portadas y carruseles</h1><Link to="/centro/reutilizar">1 video → 6 piezas</Link></div>

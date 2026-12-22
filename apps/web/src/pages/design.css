@@ -157,3 +157,14 @@
   .ds-exit{display:grid;place-items:center;text-decoration:none}
   html.ds-open .rf-btn{display:none}
 }
+
+/* Un post entero: sus partes en una fila y su nombre arriba */
+.ds-name{flex:1 1 0;min-width:0;display:grid;line-height:1.2}
+.ds-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ds-name small{font-size:13px}
+.ds-parts{flex:none;overflow-x:auto}
+.ds-parts button{flex:1 0 auto}
+.ds-empty{position:absolute;z-index:5;left:50%;top:14px;transform:translateX(-50%);display:grid;gap:2px;width:max-content;max-width:calc(100% - 28px);padding:12px 18px;border-radius:18px;background:#fff;color:var(--ink);text-align:center;font-weight:700;text-decoration:underline;box-shadow:0 8px 24px rgba(18,26,62,.18)}
+.ds-empty b{text-decoration:none;font-weight:500;display:inline-block}
+@media (max-width:999px){.ds-parts{margin:0 6px 6px;border-radius:16px}.ds-parts button{padding:0 8px!important}}
+@media (min-width:1000px){.ds:has(>.ds-parts){grid-template-rows:auto auto minmax(0,1fr)}.ds>.ds-parts{grid-column:1/-1;grid-row:2;justify-self:start;max-width:100%}.ds>.ds-parts button{padding:0 26px}.ds>.ds-parts~:is(.ds-tools,.ds-panel,.ds-stage){grid-row:3}}
