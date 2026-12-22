@@ -7,6 +7,8 @@ import { saveClipToDrive } from '../lib/ingest';
 import { fmtSize } from '../lib/clipmeta';
 import { useToast } from '../lib/toast';
 import { findSlots } from '../lib/slots';
+import '../components/now.css';
+import { ScrollText, readTime } from '../components/ScrollText';
 import { promptText } from '../lib/record';
 
 type Script = { id: string; idea_id: string | null; title: string; hook: string | null; body: string; teleprompter_wpm: number };
@@ -54,7 +56,6 @@ export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: (
   const streamRef = useRef<MediaStream | null>(null);
   const recRef = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
-  const prompter = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const countRef = useRef<number | undefined>(undefined);
 
@@ -80,7 +81,6 @@ export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: (
 
   useEffect(() => {
     if (current) setWpm(current.teleprompter_wpm);
-    prompter.current?.scrollTo({ top: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id]);
 
@@ -121,22 +121,6 @@ export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: (
       if (clipUrl) URL.revokeObjectURL(clipUrl);
     };
   }, [clipUrl]);
-
-  // El teleprompter avanza solo mientras grabas
-  useEffect(() => {
-    if (!recording) return;
-    const pxPerSec = (wpm / 60 / 5) * size * 1.5;
-    let last = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const el = prompter.current;
-      if (el) el.scrollTop += (pxPerSec * (now - last)) / 1000;
-      last = now;
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [recording, wpm, size]);
 
   async function openCamera() {
     setError('');
@@ -183,7 +167,6 @@ export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: (
         mr.start(1000);
         setSecs(0);
         timer.current = window.setInterval(() => setSecs((s) => s + 1), 1000);
-        prompter.current?.scrollTo({ top: 0 });
         setRecording(true);
       } catch (e) {
         setError(`No pude empezar a grabar: ${(e as Error).message}`);
@@ -283,23 +266,13 @@ export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: (
 
   const mm = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 
-  // En una sesión la cámara ocupa toda la pantalla; fuera de ella va dentro de la tarjeta.
+  // La cámara siempre ocupa toda la pantalla: así el guion se lee completo y nada lo tapa.
   const camera = (
     <>
-      <div className="cam-box" style={session ? undefined : { position: 'relative', borderRadius: 24, overflow: 'hidden', background: '#14110E', aspectRatio: '9 / 16', maxHeight: '70vh', margin: '0 auto' }}>
+      <div className="cam-box">
               <video ref={videoRef} autoPlay muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
               {current && showText && (
-                <div
-                  ref={prompter}
-                  aria-label="Teleprompter"
-                  style={{
-                    position: 'absolute', inset: '0 0 35% 0', overflowY: 'hidden', pointerEvents: 'none',
-                    background: 'linear-gradient(rgba(20,17,14,.65), rgba(20,17,14,.2))', color: '#FAF3E3',
-                    padding: session ? 'calc(env(safe-area-inset-top, 0px) + 64px) 20px 30%' : '30% 20px 30%', fontSize: size, lineHeight: 1.45, whiteSpace: 'pre-wrap', fontWeight: 600
-                  }}
-                >
-                  {promptText(current)}
-                </div>
+                <ScrollText text={promptText(current)} running={recording} wpm={wpm} size={size} top="calc(env(safe-area-inset-top, 0px) + 72px)" />
               )}
               {count > 0 && (
                 <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 120, fontWeight: 800, color: '#fff', textShadow: '0 2px 20px rgba(0,0,0,.6)' }}>{count}</div>
@@ -314,7 +287,7 @@ export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: (
                   <button className="btn pink" disabled={count > 0} onClick={startRecording}>
                     Empezar a grabar
                   </button>
-                  <button className={`btn ghost${session ? ' light' : ''}`} disabled={count > 0} onClick={stopCamera}>
+                  <button className={"btn ghost light"} disabled={count > 0} onClick={stopCamera}>
                     Cerrar cámara
                   </button>
                 </>
@@ -378,13 +351,14 @@ export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: (
               {current && showText && (
                 <>
                   <label>
-                    Velocidad: {wpm} palabras por minuto
+                    Velocidad: {wpm} palabras por minuto (unos {Math.round(readTime(promptText(current), wpm))} segundos)
                     <input type="range" min={60} max={300} step={10} value={wpm} onChange={(e) => setWpm(Number(e.target.value))} />
                   </label>
                   <label>
                     Tamaño del texto: {size}px
                     <input type="range" min={20} max={56} step={2} value={size} onChange={(e) => setSize(Number(e.target.value))} />
                   </label>
+                  <p className="muted">Mientras grabas: toca el texto para pausarlo y arrástralo para volver atrás. El video sigue grabando.</p>
                 </>
               )}
             </div>
@@ -406,7 +380,7 @@ export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: (
             </button>
           )}
 
-          {camOn && !clip && (session ? createPortal(<div className="ses-cam" role="dialog" aria-label={`Grabando: ${session.script.title}`}>{camera}</div>, document.body) : camera)}
+          {camOn && !clip && createPortal(<div className="ses-cam" role="dialog" aria-label={current ? `Grabando: ${current.title}` : 'Cámara'}>{camera}</div>, document.body)}
 
           {clip && (
             <>
