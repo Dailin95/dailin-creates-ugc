@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
  *  Basado en «Orbiting icons» de la Motion Library de BrewedOps, sin GSAP y con los colores del portafolio. */
 const [CX, CY] = [160, 116];
 // radio x, radio y, segundos por vuelta (negativo: al revés), punto de salida
-const ORBIT: [number, number, number, number][] = [[124, 80, 22, 0.05], [124, 80, 22, 0.38], [124, 80, 22, 0.71], [72, 40, -15, 0.1], [72, 40, -15, 0.6]];
+const ORBIT: [number, number, number, number][] = [[126, 88, 22, 0.05], [126, 88, 22, 0.38], [126, 88, 22, 0.71], [68, 43, -15, 0.1], [68, 43, -15, 0.6]];
 const ICONS = [
   <><path d="M9 18h6M10 22h4" /><path d="M8.5 14.5A6.5 6.5 0 1 1 15.5 14.5C15 15.2 15 15.6 15 16H9c0-.4 0-.8-.5-1.5Z" /></>,
   <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></>,
@@ -17,7 +17,7 @@ function place(g: SVGGElement, i: number, secs: number) {
   const a = (start + secs / lap) * Math.PI * 2;
   const depth = Math.sin(a);
   // La mitad de abajo está más cerca: crece y se ve completa.
-  g.setAttribute('transform', `translate(${(CX + rx * Math.cos(a)).toFixed(2)} ${(CY + ry * depth).toFixed(2)}) scale(${(1.06 + 0.2 * depth).toFixed(3)})`);
+  g.setAttribute('transform', `translate(${(CX + rx * Math.cos(a)).toFixed(2)} ${(CY + ry * depth).toFixed(2)}) scale(${(1.02 + 0.16 * depth).toFixed(3)})`);
   g.style.opacity = String(0.86 + 0.14 * depth);
 }
 
@@ -46,16 +46,16 @@ export function OrbitIcons() {
     return () => { cancelAnimationFrame(raf); io.disconnect(); };
   }, []);
   return (
-    <svg ref={ref} className="pfx-orbit" viewBox="14 16 292 204" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <ellipse className="ring" cx={CX} cy={CY} rx="124" ry="80" />
-      <ellipse className="ring" cx={CX} cy={CY} rx="72" ry="40" />
+    <svg ref={ref} className="pfx-orbit" viewBox="16 12 288 212" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <ellipse className="ring" cx={CX} cy={CY} rx="126" ry="88" />
+      <ellipse className="ring" cx={CX} cy={CY} rx="68" ry="43" />
       <circle className="pulse" cx={CX} cy={CY} r="24" />
       <circle className="core" cx={CX} cy={CY} r="24" />
       <path className="star" d="M160 103Q161.6 114.4 173 116Q161.6 117.6 160 129Q158.4 117.6 147 116Q158.4 114.4 160 103Z" />
       {ICONS.map((icon, i) => (
         <g key={i} data-chip="">
-          <rect x="-15" y="-15" width="30" height="30" rx="10" />
-          <g transform="translate(-8.4 -8.4) scale(.7)">{icon}</g>
+          <rect x="-13" y="-13" width="26" height="26" rx="8.5" />
+          <g transform="translate(-7.8 -7.8) scale(.65)">{icon}</g>
         </g>
       ))}
     </svg>
