@@ -22,7 +22,7 @@ export type HeroEl = {
   layer: Layer;
 };
 export type Two = { es: string; en: string };
-export const HERO_PARTS = ['kicker', 'chips', 'button', 'socials', 'email'] as const;
+export const HERO_PARTS = ['kicker', 'chips', 'headline', 'button', 'socials', 'email'] as const;
 export type HeroPart = (typeof HERO_PARTS)[number];
 export type HeroCfg = {
   bg: string;
@@ -47,7 +47,7 @@ export const EMPTY_HERO: HeroCfg = {
   els: []
 };
 
-export const BLOCKS = ['picks', 'marquee', 'work', 'create', 'services', 'process', 'about', 'contact'] as const;
+export const BLOCKS = ['marquee', 'work', 'create', 'services', 'process', 'about', 'picks', 'photos', 'contact'] as const;
 export type Block = (typeof BLOCKS)[number];
 export type SiteCfg = { paper: string; ink: string; accent: string; hide: Block[]; order: Block[]; texts: Record<string, Two> };
 export const EMPTY_SITE: SiteCfg = { paper: '#F9F7F2', ink: '#1B1B17', accent: '#33452F', hide: [], order: [...BLOCKS], texts: {} };
@@ -133,6 +133,9 @@ export function readHero(v: unknown): HeroCfg {
 export function readSite(v: unknown): SiteCfg {
   const o = obj(v);
   const order = (Array.isArray(o.order) ? o.order : []).filter((b, i, a): b is Block => BLOCKS.includes(b as Block) && a.indexOf(b) === i);
+  // Una sección nueva que el orden guardado no conoce entra antes de Contacto, no al final.
+  const missing = BLOCKS.filter((b) => !order.includes(b));
+  const at = order.includes('contact') ? order.indexOf('contact') : order.length;
   const texts: Record<string, Two> = {};
   for (const [k, t] of Object.entries(obj(o.texts))) {
     const x = two(t, { es: '', en: '' });
@@ -141,7 +144,7 @@ export function readSite(v: unknown): SiteCfg {
   return {
     paper: hex(o.paper, EMPTY_SITE.paper), ink: hex(o.ink, EMPTY_SITE.ink), accent: hex(o.accent, EMPTY_SITE.accent),
     hide: Array.isArray(o.hide) ? BLOCKS.filter((b) => (o.hide as unknown[]).includes(b)) : [],
-    order: [...order, ...BLOCKS.filter((b) => !order.includes(b))],
+    order: [...order.slice(0, at), ...missing, ...order.slice(at)],
     texts
   };
 }

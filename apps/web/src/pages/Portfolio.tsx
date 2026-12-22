@@ -91,7 +91,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const [ready, setReady] = useState(false);
   const [preview, setPreview] = useState(false);
   const [cat, setCat] = useState('Todo');
-  const [kind, setKind] = useState<'all' | 'video' | 'image'>('all');
+  const [more, setMore] = useState(false);
   const [box, setBox] = useState<string | null>(null);
   const [clip, setClip] = useState<Item | null>(null);
   const [copied, setCopied] = useState(false);
@@ -149,8 +149,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   useEffect(() => {
     if (settings?.display_name) document.title = `${settings.display_name}${c.headline ? ' · ' + c.headline : ''}`;
   }, [settings, c]);
-  const cats = useMemo(() => ['Todo', ...Array.from(new Set(items.map((i) => i.category).filter((x): x is string => !!x)))], [items]);
-  const hasVideo = items.some((i) => i.media_kind === 'video');
+  const cats = useMemo(() => ['Todo', ...Array.from(new Set(items.filter((i) => i.media_kind !== 'video').map((i) => i.category).filter((x): x is string => !!x)))], [items]);
   const hasImage = items.some((i) => i.media_kind === 'image');
   // «La edición creativa»: la primera foto de cada categoría, hasta 3. Tocarla filtra el trabajo.
   const picks = cats.slice(1).map((k) => items.find((i) => i.category === k && i.media_kind === 'image' && i.media_path)).filter((i): i is Item => !!i).slice(0, 3);
@@ -161,12 +160,16 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     const col = collectionOf(i);
     return col ? `${col} — ${i.title_en}` : i.title_en;
   };
-  const shown = items.filter((i) => (cat === 'Todo' || i.category === cat) && (kind === 'all' || i.media_kind === kind));
+  const shown = items.filter((i) => i.media_kind !== 'video' && (cat === 'Todo' || i.category === cat));
   // Una foto titulada «Colección — toma» se agrupa con las demás de su colección.
   const colName = (i: Item) => (i.media_path ? collectionOf(i) : '');
   const groups = Array.from(new Set(shown.map(colName).filter(Boolean))).map((n) => ({ name: n, items: shown.filter((i) => colName(i) === n) }));
-  const vids = shown.filter((i) => i.media_kind === 'video' && i.media_path);
-  const singles = shown.filter((i) => !colName(i) && !vids.includes(i));
+  // Sin filtro se ve una colección por categoría (hasta 4); el resto abre con «Ver más».
+  const lead = groups.filter((g, i) => groups.findIndex((x) => x.items[0].category === g.items[0].category) === i).slice(0, 4);
+  const canFold = cat === 'Todo' && groups.length > lead.length;
+  const shownGroups = canFold && !more ? lead : canFold ? [...lead, ...groups.filter((g) => !lead.includes(g))] : groups;
+  const vids = items.filter((i) => i.media_kind === 'video' && i.media_path);
+  const singles = shown.filter((i) => !colName(i));
   const ig = handle(settings?.socials?.instagram);
   const tt = handle(settings?.socials?.tiktok);
   const email = settings?.contact_email ?? '';
@@ -205,7 +208,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
           </Head>
           <Reveal className="pfx-pick-row">
             {picks.map((i) => (
-              <a key={i.id} className="pfx-pick" href="#trabajo" onClick={() => { setKind('all'); setCat(i.category as string); }}>
+              <a key={i.id} className="pfx-pick" href="#fotos" onClick={() => setCat(i.category as string)}>
                 <img src={mediaUrl(i.media_path as string)} alt="" loading="lazy" />
                 <strong>{catName(i.category as string)}</strong>
               </a>
@@ -230,24 +233,10 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       )
     ),
     work: (
-      <section id="trabajo" className="pfx-sec">
+      (vids.length > 0 || items.length === 0) && <section id="trabajo" className="pfx-sec">
         <Head kicker={t.libK} sub={t.libS}>
           {t.libH1} <i>{t.libH2}</i>
         </Head>
-        {hasVideo && hasImage && (
-          <div className="pfx-filter">
-            {([['all', t.all], ['video', t.videos], ['image', t.photos]] as const).map(([k, l]) => (
-              <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>
-            ))}
-          </div>
-        )}
-        {cats.length > 2 && (
-          <div className="pfx-filter">
-            {cats.map((x) => (
-              <button key={x} className={x === cat ? 'on' : ''} onClick={() => setCat(x)}>{x === 'Todo' ? t.all : catName(x)}</button>
-            ))}
-          </div>
-        )}
         {ready && items.length === 0 && (
           <div className="pfx-empty">{preview ? 'Aquí irán tus muestras. Súbelas en Portafolio, sección Muestras.' : t.emptyPub}</div>
         )}
@@ -271,6 +260,21 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
             </div>
           </Reveal>
         )}
+      </section>
+    ),
+    photos: (
+      hasImage && (
+        <section id="fotos" className="pfx-sec">
+          <Head kicker={t.photoK}>
+            {t.photoH1} <i>{t.photoH2}</i>
+          </Head>
+        {cats.length > 2 && (
+          <div className="pfx-filter">
+            {cats.map((x) => (
+              <button key={x} className={x === cat ? 'on' : ''} onClick={() => setCat(x)}>{x === 'Todo' ? t.all : catName(x)}</button>
+            ))}
+          </div>
+        )}
         {singles.length > 0 && (
         <div className="pfx-grid">
           {singles.map((it) => (
@@ -291,7 +295,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
           ))}
         </div>
         )}
-        {groups.map((g) => (
+        {shownGroups.map((g) => (
           <Reveal key={g.name} className="pfx-col">
             <div className="pfx-col-h">
               <h3>{g.name}</h3>
@@ -306,7 +310,13 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
             </div>
           </Reveal>
         ))}
-      </section>
+        {canFold && (
+          <div className="pfx-more">
+            <button type="button" className="pfx-pill ghost" aria-expanded={more} onClick={() => { if (more) document.getElementById('fotos')?.scrollIntoView(); setMore(!more); }}>{more ? t.seeLess : t.seeMore}</button>
+          </div>
+        )}
+        </section>
+      )
     ),
     create: (
       (c.formats.length > 0 || preview) && (
@@ -449,7 +459,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         </div>
       </header>
 
-      <PfHero cfg={c.hero} lang={lang} kicker={c.kicker || t.kickerDefault} first={first || 'Dailin'} second={rest.length > 0 ? rest.join(' ') : 'Creates'} portrait={portrait} alt={`${t.portrait} ${first || 'Dailin'}`} specs={t.specs} email={email} mail={mail(t.talk)} ig={ig} tt={tt} />
+      <PfHero cfg={c.hero} lang={lang} kicker={c.kicker || t.kickerDefault} first={first || 'Dailin'} second={rest.length > 0 ? rest.join(' ') : 'Creates'} headline={c.headline} aiNote={t.heroAi} portrait={portrait} alt={`${t.portrait} ${first || 'Dailin'}`} specs={t.specs} email={email} mail={mail(t.talk)} ig={ig} tt={tt} />
 
       {c.site.order.filter((b) => !c.site.hide.includes(b)).map((b) => <Fragment key={b}>{blocks[b]}</Fragment>)}
 

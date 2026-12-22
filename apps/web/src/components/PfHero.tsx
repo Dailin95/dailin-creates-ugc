@@ -27,10 +27,10 @@ function El({ e, lang }: { e: HeroEl; lang: Lang }) {
   );
 }
 
-type Props = { cfg: HeroCfg; lang: Lang; kicker: string; first: string; second: string; portrait: string; alt: string; specs: string; email: string; mail: string; ig: string; tt: string };
+type Props = { cfg: HeroCfg; lang: Lang; kicker: string; first: string; second: string; headline: string; aiNote: string; portrait: string; alt: string; specs: string; email: string; mail: string; ig: string; tt: string };
 
 /** Portada del portafolio. La usan la página pública y el editor, para que lo que ajustas sea lo que sale. */
-export function PfHero({ cfg, lang, kicker, first, second, portrait, alt, specs, email, mail, ig, tt }: Props) {
+export function PfHero({ cfg, lang, kicker, first, second, headline, aiNote, portrait, alt, specs, email, mail, ig, tt }: Props) {
   const show = (p: HeroPart) => !cfg.hide.includes(p);
   const say = (x: { es: string; en: string }) => (lang === 'en' ? x.en.trim() || x.es : x.es);
   const chips = cfg.chips.map(say).filter((x) => x.trim());
@@ -64,6 +64,7 @@ export function PfHero({ cfg, lang, kicker, first, second, portrait, alt, specs,
           ))}
         </div>
       )}
+      {show('headline') && headline.trim() && <p className="pfx-lead">{headline}</p>}
       {show('button') && say(cfg.button).trim() && <a className="pfx-explore" href="#trabajo">{say(cfg.button)} <span aria-hidden="true">↓</span></a>}
       {show('socials') && (ig || tt) && (
         <div className="pfx-socials">
@@ -80,6 +81,7 @@ export function PfHero({ cfg, lang, kicker, first, second, portrait, alt, specs,
         </div>
       )}
       {show('email') && email && <a className="pfx-hmail" href={mail}>{email}</a>}
+      {portrait && <p className="pfx-ainote">{aiNote}</p>}
       <svg className="pfx-torn" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 26 C 60 10, 110 34, 170 22 S 280 6, 340 24 S 440 40, 520 22 S 640 8, 700 26 S 820 42, 900 24 S 1020 6, 1080 24 S 1160 36, 1200 20 L1200 60 L0 60 Z" fill="var(--cream)" />
       </svg>

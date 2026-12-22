@@ -9,7 +9,7 @@ import './hero-editor.css';
 
 const SWATCHES = ['#F9F7F2', '#E3E6DA', '#EFE9DD', '#F4D9DF', '#E9C46A', '#C9A24B', '#C5667A', '#33452F', '#2F030D', '#1B1B17'];
 const LAYERS: [Layer, string][] = [['back', 'Detrás del nombre'], ['mid', 'Detrás de la foto'], ['front', 'Adelante']];
-const PARTS: [HeroPart, string][] = [['kicker', 'Línea pequeña sobre el nombre'], ['chips', 'Botones pequeños'], ['button', 'Botón grande'], ['socials', 'Íconos de redes'], ['email', 'Correo']];
+const PARTS: [HeroPart, string][] = [['kicker', 'Línea pequeña sobre el nombre'], ['chips', 'Botones pequeños'], ['headline', 'Frase principal (qué haces)'], ['button', 'Botón grande'], ['socials', 'Íconos de redes'], ['email', 'Correo']];
 const ADD: [string, () => HeroEl][] = [
   ['Texto', () => newEl('texto')],
   ['Nota de papel', () => newEl('nota')],
@@ -247,7 +247,7 @@ export function HeroEditor({ f, onChange, onUpload, uploading }: Props) {
 
       <div className={`he-stage${wide ? ' wide' : ''}${sel ? ' armed' : ''}`} ref={wrap} style={{ height: box.h * scale }} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onClickCapture={(e) => e.preventDefault()}>
         <div className="pfx" ref={canvas} style={look}>
-          <PfHero cfg={cur} lang={lang} kicker={(lang === 'en' && f.en_kicker) || f.kicker || L[lang].kickerDefault} first={first || 'Dailin'} second={rest.length ? rest.join(' ') : 'Creates'} portrait={portrait} alt="" specs="" email={f.contact_email} mail="#" ig={handle(f.instagram)} tt={handle(f.tiktok)} />
+          <PfHero cfg={cur} lang={lang} kicker={(lang === 'en' && f.en_kicker) || f.kicker || L[lang].kickerDefault} first={first || 'Dailin'} second={rest.length ? rest.join(' ') : 'Creates'} headline={(lang === 'en' && f.en_headline) || f.headline} aiNote={L[lang].heroAi} portrait={portrait} alt="" specs="" email={f.contact_email} mail="#" ig={handle(f.instagram)} tt={handle(f.tiktok)} />
         </div>
         <div className="he-ring" ref={ring} aria-hidden="true" />
       </div>
