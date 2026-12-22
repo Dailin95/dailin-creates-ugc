@@ -3,7 +3,7 @@
 .eq-agent b{font-family:Fraunces,serif;font-weight:500;font-size:22px;margin-top:8px}
 .eq-agent span{font-size:14px;font-weight:700}
 .eq-agent small{font-size:13px;line-height:1.35;color:var(--muted)}
-.ag-face{display:block;flex:none}
+.ag-face{display:block;flex:none;border-radius:50%;object-fit:cover;background:#E6EEFF;box-shadow:0 0 0 2px #fff}
 .eq>.ov-h{margin:26px 0 10px}
 .eq-pkg h3{font-family:Fraunces,serif;font-weight:500;font-size:26px;line-height:1.15;margin:12px 0 6px}
 .eq-pkg p{margin:0 0 14px;line-height:1.5}
