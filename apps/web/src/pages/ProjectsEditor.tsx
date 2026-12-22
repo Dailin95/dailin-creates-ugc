@@ -17,7 +17,7 @@ export function ProjectsEditor({ list, uploading, onUpload, onChange }: Props) {
   return (
     <section className="card form" style={{ marginTop: 22 }}>
       <h2>Proyectos web</h2>
-      <p className="muted">Salen en «Creative Direction & Digital Experiences», en este orden; el primero va más grande en computadora. Desmarca uno para ocultarlo sin borrarlo. El botón abre el sitio original en otra pestaña.</p>
+      <p className="muted">Salen en «Creative Direction & Digital Experiences», en este orden, como una lista compacta con foto pequeña. Desmarca uno para ocultarlo sin borrarlo. Tocar un proyecto abre el sitio original en otra pestaña.</p>
       {list.map((p, i) => (
         <div key={i} className="se-row">
           <div className="se-h">

@@ -99,22 +99,23 @@
 .pfx-eps:focus-visible{outline:3px solid var(--g);outline-offset:2px}
 @media (min-width:1000px){.pfx-eps li{flex:1;width:auto}}
 #trabajo{scroll-margin-top:40px}
-.pfx-webs{display:grid;gap:22px;margin-top:28px}
-.pfx-webs .pfx-web{height:100%}
-.pfx-web{display:grid;border-radius:28px;overflow:hidden;background:var(--sand);border:1px solid var(--pl)}
-.pfx-web-img{display:block;overflow:hidden;background:#071d5c}
-.pfx-web-img img{display:block;width:100%;height:100%;aspect-ratio:3/2;object-fit:cover;transition:transform .6s ease}
-.pfx-web>div{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;padding:26px 24px 28px}
-.pfx-web h3{font-size:clamp(32px,4.4vw,48px);font-weight:400;line-height:1.05}
-.pfx-web p{margin:0;font-size:17px;line-height:1.4}
-.pfx-web .pfx-web-cat{font-size:14px;font-weight:700;color:var(--g)}
-.pfx-web small{font-size:13.5px;color:#5B564B}
-.pfx-web .pfx-pill{margin-top:14px;min-height:52px;color:var(--on-g);background:var(--g)}
-.pfx-web a:focus-visible{outline:3px solid var(--g);outline-offset:3px}
-@media (hover:hover){.pfx-web:hover img{transform:scale(1.025)}.pfx-web .pfx-pill:hover{filter:brightness(.88)}}
-/* En pantallas anchas el primero va grande y los demás en dos columnas; si el último queda solo, también va a lo ancho. */
-@media (min-width:900px){.pfx-webs{grid-template-columns:repeat(2,minmax(0,1fr))}.pfx-webs>:first-child,.pfx-webs>:last-child:nth-child(even){grid-column:1/-1}.pfx-webs>:first-child .pfx-web,.pfx-webs>:last-child:nth-child(even) .pfx-web{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.pfx-web>div{padding:40px}.pfx-webs>:not(:first-child):not(:last-child:nth-child(even)) .pfx-web{grid-template-rows:auto 1fr}.pfx-webs>:not(:first-child):not(:last-child:nth-child(even)) .pfx-web>div{padding:30px 32px 34px;justify-content:flex-start}.pfx-webs>:not(:first-child):not(:last-child:nth-child(even)) .pfx-pill{margin-top:auto}.pfx-webs>:not(:first-child):not(:last-child:nth-child(even)) small{margin-bottom:14px}.pfx-webs>:not(:first-child):not(:last-child:nth-child(even)) h3{font-size:clamp(30px,3vw,38px)}}
-@media (prefers-reduced-motion:reduce){.pfx-web-img img{transition:none}}
+/* Demos: lista compacta. Teléfono, una fila por demo sin descripción; iPad, dos columnas; computadora, tres. */
+.pfx-webs{display:grid;gap:10px;margin-top:24px}
+.pfx-web{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:center;gap:16px;height:100%;padding:10px;border-radius:20px;background:var(--sand);border:1px solid var(--pl);color:inherit;text-decoration:none}
+.pfx-web img{display:block;width:96px;height:84px;object-fit:cover;border-radius:13px}
+.pfx-web>div:only-child{grid-column:1/-1;padding-left:8px}
+.pfx-web h3{margin:1px 0 0;font-size:24px;font-weight:400;line-height:1.15}
+.pfx-web p{margin:0}
+.pfx-web-cat{font-size:13px;font-weight:700;color:var(--g)}
+.pfx-web-text{display:none;margin-top:4px!important;font-size:15px;line-height:1.4}
+.pfx-web small,.pfx-web-note{font-size:13.5px;color:#5B564B}
+.pfx-web-note{margin:14px 0 0}
+.pfx-web-go{display:block;margin-top:4px;font-size:14px;font-weight:600;color:var(--g);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.pfx-web:focus-visible{outline:3px solid var(--g);outline-offset:3px}
+@media (hover:hover){.pfx-web{transition:border-color .2s}.pfx-web:hover{border-color:var(--g)}}
+@media (min-width:700px){.pfx-webs{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.pfx-web{grid-template-columns:132px minmax(0,1fr);gap:18px;padding:12px}.pfx-web img{width:132px;height:132px}.pfx-web-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
+@media (min-width:700px) and (max-width:999px){.pfx-webs>:last-child:nth-child(odd){grid-column:1/-1}}
+@media (min-width:1000px){.pfx-webs{grid-template-columns:repeat(6,minmax(0,1fr))}.pfx-webs>*{grid-column:span 2}.pfx-webs>:nth-child(3n+1):nth-last-child(2){grid-column:2/span 2}.pfx-web{grid-template-columns:92px minmax(0,1fr)}.pfx-web img{width:92px;height:116px}}
 .pfx-steps{list-style:none;margin:30px 0 0;padding:0;display:grid;gap:0 16px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .pfx-steps li{border-top:1px solid var(--ink);padding:16px 4px 22px;display:flex;flex-direction:column;gap:6px}
 .pfx-steps span{font-size:12px}
