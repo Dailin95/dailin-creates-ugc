@@ -461,11 +461,11 @@ export function Montage() {
         setLiveDone(false);
         setLive(ids.map((id) => ({ name: byId(id)?.filename ?? 'clip', thumb: byId(id)?.thumbnail ?? null, state: 'wait', note: '', len: 0 })));
       }
-      // Los clips que faltan se bajan de tres en tres; los que ya estaban en este dispositivo no se bajan.
+      // Los clips que faltan se bajan de dos en dos (los 4K pesan hasta 100 MB); los que ya estaban en este dispositivo no se bajan.
       let got = 0;
       const blobs = new Map<string, Promise<Blob>>();
       const drives = ids.map((id) => byId(id)?.drive_file_id).filter((x): x is string => Boolean(x));
-      void inPool(drives, 3, (d) => {
+      void inPool(drives, 2, (d) => {
         const job = getClip(d);
         blobs.set(d, job);
         return job.then(() => { got++; }, () => undefined);
@@ -655,7 +655,7 @@ export function Montage() {
     if (!list0.length) throw new Error('Las tomas de este video ya no están en tu Biblioteca.');
     let done = 0;
     setStatus(`Abriendo tu video… 0 de ${list0.length} tomas`);
-    const list = await inPool(list0, 3, async (x): Promise<Item> => {
+    const list = await inPool(list0, 2, async (x): Promise<Item> => {
       const a = by.get(x.asset_id)!;
       const blob = await getClip(a.drive_file_id!, 'video/mp4', ask);
       const url = URL.createObjectURL(blob);

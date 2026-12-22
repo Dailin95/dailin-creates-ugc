@@ -2,7 +2,7 @@
  * Clips que ya bajaste de Drive, guardados en este dispositivo: abrir un montaje otra vez no los vuelve a bajar.
  * Tiene tope de espacio y suelta primero lo que hace más tiempo no usas. Los originales siguen en Drive.
  */
-import { connectDrive, downloadDriveFile, driveConnected, restoreDrive } from './drive';
+import { connectDrive, downloadDriveBlob, driveConnected, restoreDrive } from './drive';
 
 const DB = 'dc_clips';
 type Meta = { id: string; size: number; at: number };
@@ -101,7 +101,8 @@ export function getClip(id: string, type = 'video/mp4', ask = true): Promise<Blo
     const had = await cached(id);
     if (had) return had;
     await ensureDrive(ask);
-    const blob = new Blob([await downloadDriveFile(id)], { type });
+    const got = await downloadDriveBlob(id);
+    const blob = got.slice(0, got.size, type);
     await putClip(id, blob);
     return blob;
   })().finally(() => busy.delete(id));
