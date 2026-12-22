@@ -1,6 +1,6 @@
 import type { Seg } from './segments';
 
-export type FontKey = 'moderna' | 'editorial' | 'impacto' | 'maquina' | 'anton' | 'bebas' | 'oswald' | 'montserrat' | 'poppins' | 'playfair' | 'abril' | 'archivo' | 'pacifico' | 'dancing' | 'caveat' | 'marker' | 'bangers' | 'lobster' | 'fraunces' | 'dmsans';
+export type FontKey = 'moderna' | 'editorial' | 'impacto' | 'maquina' | 'anton' | 'bebas' | 'oswald' | 'montserrat' | 'poppins' | 'playfair' | 'abril' | 'archivo' | 'pacifico' | 'dancing' | 'caveat' | 'marker' | 'bangers' | 'lobster' | 'fraunces' | 'dmsans' | 'spartan' | 'syne' | 'opensans' | 'roboto' | 'playfairt' | 'lato' | 'garamond' | 'inter';
 
 export type SubStyle = {
   font: string; // clave de FONTS o 'custom:<id>' para una letra que subiste
@@ -64,8 +64,28 @@ export const FONTS: Record<FontKey, { css: string; weight: number }> = {
   bangers: { css: 'Bangers, Impact, sans-serif', weight: 400 },
   lobster: { css: 'Lobster, cursive', weight: 400 },
   fraunces: { css: 'Fraunces, Georgia, serif', weight: 500 },
-  dmsans: { css: '"DM Sans", "Helvetica Neue", sans-serif', weight: 700 }
+  dmsans: { css: '"DM Sans", "Helvetica Neue", sans-serif', weight: 700 },
+  spartan: { css: '"League Spartan", "Helvetica Neue", sans-serif', weight: 700 },
+  syne: { css: 'Syne, "Arial Black", sans-serif', weight: 800 },
+  opensans: { css: '"Open Sans", "Helvetica Neue", sans-serif', weight: 400 },
+  roboto: { css: 'Roboto, "Helvetica Neue", sans-serif', weight: 400 },
+  playfairt: { css: '"Playfair Display", Georgia, serif', weight: 400 },
+  lato: { css: 'Lato, "Helvetica Neue", sans-serif', weight: 400 },
+  garamond: { css: '"EB Garamond", "Times New Roman", serif', weight: 400 },
+  inter: { css: 'Inter, "Helvetica Neue", sans-serif', weight: 400 }
 };
+/** Las letras ordenadas por para qué sirven. */
+export const FONT_GROUPS: { label: string; keys: FontKey[] }[] = [
+  { label: 'Para títulos', keys: ['montserrat', 'bebas', 'oswald', 'spartan', 'syne', 'poppins', 'fraunces', 'playfair', 'anton', 'archivo', 'abril', 'moderna', 'impacto', 'bangers', 'editorial'] },
+  { label: 'Para textos', keys: ['opensans', 'roboto', 'playfairt', 'lato', 'garamond', 'inter', 'dmsans', 'maquina'] },
+  { label: 'A mano', keys: ['caveat', 'dancing', 'pacifico', 'marker', 'lobster'] }
+];
+/** Título + texto que combinan bien. */
+export const FONT_PAIRS: { label: string; title: FontKey; body: FontKey }[] = [
+  { label: 'Educativo', title: 'montserrat', body: 'opensans' },
+  { label: 'Impactante', title: 'bebas', body: 'inter' },
+  { label: 'Elegante', title: 'oswald', body: 'playfairt' }
+];
 
 /** Pide al navegador las letras de Google para que el canvas no dibuje con una de respaldo. */
 export function preloadFonts(): Promise<unknown> {
@@ -76,7 +96,7 @@ export function preloadFonts(): Promise<unknown> {
 }
 if (typeof document !== 'undefined') void preloadFonts();
 export const FONT_LABELS: Record<FontKey, string> = {
-  moderna: 'Moderna', editorial: 'Editorial', impacto: 'Impacto', maquina: 'Máquina', anton: 'Anton (fuerte)', bebas: 'Bebas (alta y fina)', oswald: 'Oswald', montserrat: 'Montserrat', poppins: 'Poppins', playfair: 'Playfair (elegante)', abril: 'Abril (revista)', archivo: 'Archivo Black', pacifico: 'Pacifico (cursiva)', dancing: 'Dancing (manuscrita)', caveat: 'Caveat (a mano)', marker: 'Marcador', bangers: 'Bangers (cómic)', lobster: 'Lobster', fraunces: 'Fraunces (mi marca)', dmsans: 'DM Sans (mi marca)'
+  moderna: 'Moderna', editorial: 'Editorial', impacto: 'Impacto', maquina: 'Máquina', anton: 'Anton (fuerte)', bebas: 'Bebas (alta y fina)', oswald: 'Oswald', montserrat: 'Montserrat', poppins: 'Poppins', playfair: 'Playfair (elegante)', abril: 'Abril (revista)', archivo: 'Archivo Black', pacifico: 'Pacifico (cursiva)', dancing: 'Dancing (manuscrita)', caveat: 'Caveat (a mano)', marker: 'Marcador', bangers: 'Bangers (cómic)', lobster: 'Lobster', fraunces: 'Fraunces (mi marca)', dmsans: 'DM Sans (mi marca)', spartan: 'League Spartan', syne: 'Syne', opensans: 'Open Sans', roboto: 'Roboto', playfairt: 'Playfair (texto)', lato: 'Lato', garamond: 'Garamond', inter: 'Inter'
 };
 
 type PresetBase = Omit<SubStyle, 'x' | 'layer'>;

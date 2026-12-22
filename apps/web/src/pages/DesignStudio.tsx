@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useToast } from '../lib/toast';
-import { CUSTOM_FONTS, FONT_LABELS, fontOf, registerCustomFont } from '../lib/substyle';
+import { CUSTOM_FONTS, FONT_GROUPS, FONT_LABELS, FONT_PAIRS, fontOf, registerCustomFont } from '../lib/substyle';
+import { FX_STYLES, inLen, type Fx } from '../lib/fx';
+import { FxPicker } from '../components/FxPicker';
 import { cutoutFlat, cutoutPerson } from '../lib/segment';
 import { deleteFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
 import { addArt, artPath, dropCloud, fetchFile, fitImage, isFondo, knownStickers, listFondos, listStickers, type Added, type Sticker } from '../lib/cloudfiles';
 import {
-  LOOKS, SIZES, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, newSlide, peekOpen,
-  refitSlide, renderBlob, saveBrand, saveDoc, slideImgIds, stack, swatchesFor, waiting, clearOpen, queueOpen, withLook,
+  LOOKS, SIZES, animate, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, moves, newSlide, peekOpen,
+  refitSlide, renderBlob, roleOf, saveBrand, saveDoc, secsOf, slideImgIds, stack, swatchesFor, waiting, clearOpen, queueOpen, withLook,
   type Adj, type Bg, type Brand, type DesignMode, type Doc, type Frame, type ImgL, type Layer, type Look, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL
 } from '../lib/design';
 import { KITS, acrossWidth, flowBg, makeKit, photoLayer, shapeLayer, type Kit } from '../lib/kits';
@@ -20,7 +22,7 @@ import { ColorPick, paletteOf } from '../components/design/ColorPick';
 import { ExportSheet } from '../components/design/ExportSheet';
 import './design.css';
 
-type Tool = 'caption' | 'fotos' | 'texto' | 'stickers' | 'formas' | 'fondo' | 'plantillas' | 'guion' | 'capas' | 'estilo' | 'disenos' | 'ajustes';
+type Tool = 'caption' | 'fotos' | 'texto' | 'stickers' | 'formas' | 'fondo' | 'plantillas' | 'guion' | 'capas' | 'animar' | 'estilo' | 'disenos' | 'ajustes';
 type Patch = Partial<Omit<TextL, 'type'>> & Partial<Omit<ImgL, 'type' | 'shape'>> & { shape?: Frame } & Partial<Pick<ShapeL, 'kind' | 'r' | 'stroke'>>;
 const MAX = 20;
 const TOOLS: { id: Tool; label: string; icon: string; only?: DesignMode }[] = [
@@ -32,6 +34,7 @@ const TOOLS: { id: Tool; label: string; icon: string; only?: DesignMode }[] = [
   { id: 'plantillas', label: 'Plantillas', icon: '▦', only: 'carousel' },
   { id: 'guion', label: 'Guion', icon: '✎', only: 'carousel' },
   { id: 'estilo', label: 'Mi estilo', icon: '♥' },
+  { id: 'animar', label: 'Animar', icon: '✧' },
   { id: 'capas', label: 'Capas', icon: '≡' },
   { id: 'disenos', label: 'Mis diseños', icon: '▤' }
 ];
@@ -290,7 +293,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   const onSlide = (i: number, fn: (s: Slide) => Slide) => (d: Doc): Doc => ({ ...d, slides: d.slides.map((s, j) => (j === i ? fn(s) : s)) });
   const patch = (p: Patch) => {
     if (!sel) return;
-    const ids = 'adj' in p || 'opacity' in p || 'w' in p || 'x' in p || 'y' in p || 'rot' in p || 'flip' in p ? twinsOf(doc, home, sel) : [sel.id];
+    const ids = 'adj' in p || 'opacity' in p || 'w' in p || 'x' in p || 'y' in p || 'rot' in p || 'flip' in p || 'fx' in p ? twinsOf(doc, home, sel) : [sel.id];
     edit(onSlide(home, (s) => ({ ...s, layers: s.layers.map((l) => (ids.includes(l.id) ? ({ ...l, ...p } as Layer) : l)) })), false);
   };
   const patchBg = (p: Partial<Bg>, all = false) => edit((d) => ({ ...d, slides: d.slides.map((s, j) => (all || j === cur ? { ...s, bg: { ...s.bg, ...p } } : s)) }), false);
@@ -304,7 +307,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   const pick = (id: string | null, j: number) => {
     setSelId(id);
     if (j !== docRef.current.cur) setDoc((d) => ({ ...d, cur: j }));
-    if (id) setTool('ajustes');
+    if (id) setTool((t) => (t === 'animar' ? t : 'ajustes'));
     else setTool((t) => (t === 'ajustes' ? 'fotos' : t));
   };
   const goTo = (i: number) => setDoc((d) => ({ ...d, cur: i }));
@@ -674,7 +677,10 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   }
   const dropper = (fn: (hex: string) => void) => setDrop((o: ((hex: string) => void) | null) => (o ? null : fn));
 
-  const fonts = useMemo(() => [...Object.entries(FONT_LABELS), ...Object.entries(CUSTOM_FONTS).map(([k, v]) => [k, v.label] as [string, string])], [tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fonts = useMemo(() => {
+    const mine = Object.entries(CUSTOM_FONTS).map(([k, v]) => [k, v.label] as [string, string]);
+    return [...(mine.length ? [{ label: 'Mis letras', list: mine }] : []), ...FONT_GROUPS.map((x) => ({ label: x.label, list: x.keys.map((k) => [k, FONT_LABELS[k]] as [string, string]) }))];
+  }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const photoIm = (sel?.type === 'img' ? sel : slide.layers.find((l) => l.type === 'img' && l.fileId && !isSticker(l.fileId))) as ImgL | undefined;
   const photoKey = photoIm?.fileId || (slide.bg.kind === 'img' ? slide.bg.fileId : '');
   const photoColors = useMemo(() => {
@@ -682,14 +688,50 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     return im ? paletteOf(im) : [];
   }, [photoKey, tick, cache]);
   const color = (label: string, value: string, fn: (hex: string) => void) => <ColorPick label={label} value={value} onChange={fn} brand={swatches} photo={photoColors} dropping={Boolean(drop)} onDropper={() => dropper(fn)} />;
-  const fontRow = (value: string, fn: (k: string) => void) => (
+  const fontRow = (value: string, fn: (k: string) => void, first = 'Para títulos') => (
     <div className="ds-fonts">
-      {fonts.map(([k, v]) => {
-        const f = fontOf(k);
-        return <button key={k} type="button" className={k === value ? 'on' : ''} style={{ fontFamily: f.css, fontWeight: f.weight }} onClick={() => fn(k)}>{v.replace(/ \(.*\)/, '')}</button>;
-      })}
+      {[...fonts].sort((a, b) => Number(b.label === first) - Number(a.label === first)).map((x) => (
+        <div key={x.label} role="group" aria-label={x.label}>
+          <small>{x.label}</small>
+          {x.list.map(([k, v]) => {
+            const f = fontOf(k);
+            return <button key={k} type="button" className={k === value ? 'on' : ''} aria-pressed={k === value} style={{ fontFamily: f.css, fontWeight: f.weight }} onClick={() => fn(k)}>{v.replace(/ \(.*\)/, '')}</button>;
+          })}
+        </div>
+      ))}
     </div>
   );
+  /** Título y texto que combinan: cambia las letras de todo el diseño y las deja como tu estilo. */
+  function pairFonts(title: string, body: string) {
+    setBrand({ ...brand, titleFont: title, bodyFont: body });
+    edit((d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, layers: s.layers.map((l) => {
+      if (l.type !== 'text' || l.font === brand.script || roleOf(l) === 'deco') return l;
+      const r = roleOf(l);
+      return { ...l, font: r === 'title' || r === 'number' || r === 'label' ? title : body };
+    }) })) }));
+    toast('Cambié las letras de todo el diseño.');
+  }
+  // ── Movimiento ──
+  const [play, setPlay] = useState<{ i: number; from: number; to: number; n: number } | null>(null);
+  const run = (from: number, to: number) => setPlay((x) => ({ i: docRef.current.cur, from, to, n: (x?.n ?? 0) + 1 }));
+  function tryFx(p: Partial<Fx>, part: 'in' | 'out') {
+    if (!sel) return;
+    const fx: Fx = { in: 'none', ...sel.fx, ...p };
+    const still = fx.in === 'none' && (fx.loop ?? 'none') === 'none' && (fx.out ?? 'none') === 'none' && !fx.at;
+    patch({ fx: still ? undefined : fx });
+    if (still) return setPlay(null);
+    const s = doc.slides[home];
+    const end = secsOf({ ...s, layers: s.layers.map((l) => (l.id === sel.id ? { ...l, fx } : l)) });
+    const at = fx.at ?? 0;
+    if (home !== cur) goTo(home);
+    if (part === 'out' && fx.out && fx.out !== 'none') run(Math.max(0, end - 1), end);
+    else run(Math.max(0, at - 0.2), Math.min(end, at + inLen(fx, sel.type === 'text' ? sel.text.length : 0) + (fx.loop && fx.loop !== 'none' ? 2.4 : 0.6)));
+    return undefined;
+  }
+  function animateAll(style: (typeof FX_STYLES)[number][0]) {
+    edit((d) => ({ ...d, slides: d.slides.map((s) => animate(s, style, W, H, cache.get)) }));
+    setTimeout(() => run(0, secsOf(docRef.current.slides[docRef.current.cur])), 60);
+  }
   const uploadBtn = (label: string, into: 'foto' | 'arte' = 'foto', cls = 'btn pink') => (
     <label className={`${cls} ds-up`}>
       {label}
@@ -866,14 +908,52 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           <Chip onClick={() => { edit((d) => applyBrand(d, brand)); toast('Tu estilo quedó en todo el diseño.'); }}>Aplicar a todo el diseño</Chip>
           {sel?.type === 'text' && <Chip onClick={() => { setBrand(brandFromText(brand, sel, doc.slides[home])); toast('Guardé ese texto como tu estilo.'); }}>Usar el texto elegido</Chip>}
         </Chips>
+        <p className="ds-sub">Combinaciones de letras</p>
+        <div className="ds-pairs">
+          {FONT_PAIRS.map((x) => {
+            const a = fontOf(x.title);
+            const b = fontOf(x.body);
+            return (
+              <button key={x.label} type="button" className={brand.titleFont === x.title && brand.bodyFont === x.body ? 'on' : ''} onClick={() => pairFonts(x.title, x.body)}>
+                <small>{x.label}</small>
+                <b style={{ fontFamily: a.css, fontWeight: a.weight }}>Tu título aquí</b>
+                <span style={{ fontFamily: b.css, fontWeight: b.weight }}>Y tu texto debajo.</span>
+              </button>
+            );
+          })}
+        </div>
         <p className="ds-sub">Letra de títulos</p>
         {fontRow(brand.titleFont, (f) => setBrand({ ...brand, titleFont: f }))}
         <p className="ds-sub">Letra de textos</p>
-        {fontRow(brand.bodyFont, (f) => setBrand({ ...brand, bodyFont: f }))}
+        {fontRow(brand.bodyFont, (f) => setBrand({ ...brand, bodyFont: f }), 'Para textos')}
         <p className="ds-sub">Letra a mano</p>
-        {fontRow(brand.script, (f) => setBrand({ ...brand, script: f }))}
+        {fontRow(brand.script, (f) => setBrand({ ...brand, script: f }), 'A mano')}
         {([['Fondo', 'bg'], ['Segundo color', 'bg2'], ['Texto', 'ink'], ['Acento', 'accent']] as [string, 'bg' | 'bg2' | 'ink' | 'accent'][]).map(([t, k]) => <div key={k}>{color(t, brand[k], (c) => setBrand({ ...brand, [k]: c }))}</div>)}
         <label>Tu usuario<input value={brand.handle} onChange={(e) => setBrand({ ...brand, handle: e.target.value })} /></label>
+      </>
+    ),
+    animar: () => (
+      <>
+        {sel ? (
+          <>
+            <FxPicker fx={sel.fx ?? { in: 'none' }} typed={sel.type === 'text'} chars={sel.type === 'text' ? sel.text.length : 0} onChange={tryFx} />
+            <Range label="Aparece en el segundo" min={0} max={Math.max(1, secsOf(doc.slides[home]) - 0.5)} step={0.1} value={sel.fx?.at ?? 0} onChange={(v) => patch({ fx: { in: 'none', ...sel.fx, at: v } })} />
+          </>
+        ) : <p className="muted">Toca un texto, una foto o un sticker del lienzo para animarlo a tu gusto, o anima todo de una vez.</p>}
+        <div className="ds-tip">
+          <b>Animar todo de un toque</b>
+          <Chips>
+            {FX_STYLES.map(([k, t]) => <Chip key={k} onClick={() => animateAll(k)}>{t}</Chip>)}
+            {moves(doc) && <Chip onClick={() => { setPlay(null); edit((d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, secs: undefined, layers: s.layers.map((l) => ({ ...l, fx: undefined }) as Layer) })) })); }}>Quitar</Chip>}
+          </Chips>
+          {moves(doc) && (
+            <>
+              <button type="button" className="btn dark small" onClick={() => (play ? setPlay(null) : run(0, secsOf(slide)))}>{play ? '■ Parar' : '▶ Ver con movimiento'}</button>
+              <Range label={doc.slides.length > 1 ? 'Dura esta diapositiva' : 'Dura el video'} min={3} max={15} value={secsOf(slide)} onChange={(v) => edit(onSlide(cur, (s) => ({ ...s, secs: v })), false)} unit=" s" />
+              <p className="muted">Al tocar «Guardar» sale como video.</p>
+            </>
+          )}
+        </div>
       </>
     ),
     capas: () => (
@@ -1085,7 +1165,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             <button type="button" aria-label="Ajustar a la pantalla" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
             <button type="button" aria-label="Acercar" onClick={() => setZoom((z) => Math.min(4, z * 1.25))}>+</button>
           </span>
-        <button type="button" className="btn pink small" onClick={() => { setSelId(null); setSaving(doc); }}>Guardar</button>
+        <button type="button" className="btn pink small" onClick={() => { setPlay(null); setSelId(null); setSaving(doc); }}>Guardar</button>
       </div>
       {post && (
         <div className="ds-seg ds-parts" role="tablist" aria-label="Partes de tu post">
@@ -1095,7 +1175,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       <div className="ds-stage">
         {empty && !busy && <Link className="ds-empty" to="/centro/reutilizar"><b>Este lienzo es nuevo</b>Abrir un post ya hecho ›</Link>}
         <Stage
-          doc={doc.cur === cur ? doc : { ...doc, cur }} getImg={cache.get} tick={tick} selId={selId} zoom={zoom} picking={Boolean(drop)}
+          doc={doc.cur === cur ? doc : { ...doc, cur }} getImg={cache.get} tick={tick} selId={selId} zoom={zoom} picking={Boolean(drop)} play={play} onPlayed={() => setPlay(null)}
           onSelect={pick} onCur={goTo} onZoom={setZoom} onStart={snap} change={change}
           onEdit={(id) => { setSelId(id); setTool('ajustes'); setTimeout(() => { textBox.current?.focus(); textBox.current?.select(); }, 60); }}
           onPick={(hex) => { drop?.(hex); setDrop(null); }}

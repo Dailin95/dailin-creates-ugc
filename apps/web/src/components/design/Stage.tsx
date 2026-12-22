@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as RPE } from 'react';
-import { SIZES, boundsOf, fixOrder, measureCtx, renderSlideOf, stack, visibleOn, type Doc, type GetImg, type ImgL, type Layer, type Placed } from '../../lib/design';
+import { SIZES, boundsOf, fixOrder, measureCtx, renderSlideOf, secsOf, stack, visibleOn, type Doc, type GetImg, type ImgL, type Layer, type Placed } from '../../lib/design';
 
 type Props = {
   doc: Doc;
@@ -9,6 +9,9 @@ type Props = {
   selId: string | null;
   zoom: number;
   picking: boolean;
+  /** Reproduce una diapositiva desde el segundo `from` hasta `to`. `n` cambia en cada toque. */
+  play: { i: number; from: number; to: number; n: number } | null;
+  onPlayed: () => void;
   onSelect: (id: string | null, slide: number) => void;
   onCur: (i: number) => void;
   onZoom: (z: number) => void;
@@ -37,6 +40,7 @@ export function Stage(p: Props) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [guide, setGuide] = useState<Guide | null>(null);
   const [live, setLive] = useState(false);
+  const [, setStill] = useState(0);
   const ptrs = useRef(new Map<number, { x: number; y: number }>());
   const g = useRef<G | null>(null);
   const docRef = useRef(doc);
@@ -94,6 +98,38 @@ export function Stage(p: Props) {
     });
   });
 
+  // El movimiento se dibuja aquí mismo, sin pasar por React en cada cuadro.
+  const { play } = p;
+  const played = useRef(p.onPlayed);
+  played.current = p.onPlayed;
+  useEffect(() => {
+    if (!play) return undefined;
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = () => {
+      const d = docRef.current;
+      const c = cvs.current[play.i];
+      const g2 = c?.getContext('2d');
+      const t = play.from + (performance.now() - t0) / 1000;
+      if (!c || !g2 || !d.slides[play.i] || t >= play.to) {
+        played.current();
+        return;
+      }
+      const size = SIZES[d.size];
+      g2.setTransform(c.width / size.w, 0, 0, c.height / size.h, 0, 0);
+      renderSlideOf(g2, d, play.i, getImg, true, undefined, { t, dur: secsOf(d.slides[play.i]) });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    const drawn = seen.current;
+    return () => {
+      cancelAnimationFrame(raf);
+      // Al terminar se vuelve a ver todo en su lugar.
+      drawn[play.i] = [];
+      setStill((x) => x + 1);
+    };
+  }, [play, getImg]);
+
   const at = (e: { clientX: number; clientY: number }) => {
     const r = strip.current!.getBoundingClientRect();
     return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
@@ -122,6 +158,7 @@ export function Stage(p: Props) {
 
   function begin(e: RPE<HTMLDivElement>) {
     if (e.button === 2) return;
+    if (play) p.onPlayed();
     e.currentTarget.setPointerCapture(e.pointerId);
     ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const pt = at(e);
@@ -316,7 +353,7 @@ export function Stage(p: Props) {
         ))}
         {guide?.x !== undefined && <i className="st-gx" style={{ left: (guide.j + guide.x / 100) * cssW }} />}
         {guide?.y !== undefined && <i className="st-gy" style={{ top: (guide.y / 100) * cssH }} />}
-        {sel && sb && (
+        {sel && sb && !play && (
           <div
             className={`st-sel${sel.l.lock ? ' locked' : ''}${live ? ' live' : ''}`}
             style={{ left: (sel.j + sel.l.x / 100) * cssW, top: (sel.l.y / 100) * cssH, width: sb.w * k, height: sb.h * k, transform: `translate(-50%,-50%) rotate(${sel.l.rot}deg)` }}

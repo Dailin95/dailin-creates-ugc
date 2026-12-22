@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import type { El } from '../../lib/elements';
 import { EXAMPLES } from '../../lib/askedit';
+import { FX_STYLES, type FxStyle } from '../../lib/fx';
+import { FONT_GROUPS, FONT_LABELS } from '../../lib/substyle';
+import { FxPicker } from '../FxPicker';
 
 const secs = (n: number) => `${n.toFixed(1).replace('.', ',')} s`;
 const COLORS = ['#FFF1A8', '#FFC4DF', '#C3D6FF', '#C9F2B4', '#FFFFFF', '#17131C'];
@@ -21,6 +24,9 @@ type ElProps = {
   onPatch: (id: string, p: Partial<El>) => void;
   onDel: (id: string) => void;
   onCopy: (id: string) => void;
+  /** Reproduce solo la entrada o la salida de un elemento. */
+  onTry: (id: string, part: 'in' | 'out') => void;
+  onStyle: (s: FxStyle) => void;
 };
 /** Pantallas, tarjetas y stickers que salen encima del video. */
 export function ElementsPanel(p: ElProps) {
@@ -55,6 +61,12 @@ export function ElementsPanel(p: ElProps) {
         </details>
       )}
       {p.busy && <p className="muted" role="status">{p.busy}</p>}
+      {p.els.length > 0 && (
+        <div className="fx-font" role="group" aria-label="Animar todos">
+          <span>Animar todos:</span>
+          {FX_STYLES.map(([k, t]) => <button type="button" key={k} className="btn ghost small" disabled={p.disabled} onClick={() => p.onStyle(k)}>{t}</button>)}
+        </div>
+      )}
       {p.els.length > 0 && (
         <div className="el-list">
           {p.els.map((x) => (
@@ -92,15 +104,25 @@ export function ElementsPanel(p: ElProps) {
             Se queda {secs(e.to - e.from)}
             <input type="range" min={0.4} max={Math.max(0.5, p.total - e.from)} step={0.1} value={e.to - e.from} disabled={p.disabled} onChange={(ev) => set({ to: Math.min(p.total, e.from + Number(ev.target.value)) })} />
           </label>
-          <label>
-            Cómo aparece
-            <select value={e.anim} disabled={p.disabled} onChange={(ev) => set({ anim: ev.target.value as El['anim'] })}>
-              <option value="pop">Con rebote</option>
-              <option value="up">Sube</option>
-              <option value="fade">Suave</option>
-              <option value="none">De una vez</option>
-            </select>
-          </label>
+          {e.kind === 'card' && (
+            <label>
+              Letra
+              <select value={e.font ?? ''} disabled={p.disabled} onChange={(ev) => set({ font: ev.target.value || undefined })}>
+                <option value="">La de mis títulos</option>
+                {FONT_GROUPS.map((x) => <optgroup key={x.label} label={x.label}>{x.keys.map((k) => <option key={k} value={k}>{FONT_LABELS[k]}</option>)}</optgroup>)}
+              </select>
+            </label>
+          )}
+          <h3>Animación</h3>
+          <FxPicker
+            fx={{ in: e.anim, loop: e.loop, out: e.out ?? 'fade', len: e.len }} typed={e.kind === 'card'} chars={(e.text ?? '').trim().length} disabled={p.disabled}
+            onChange={(x, part) => {
+              const { in: anim, ...rest } = x;
+              set(anim ? { ...rest, anim } : rest);
+              p.onTry(e.id, part);
+            }}
+          />
+          <button type="button" className="btn dark small" disabled={p.disabled} onClick={() => p.onTry(e.id, 'in')}>▶ Ver la animación</button>
           <label className="shot-check">
             <input type="checkbox" checked={e.pop} disabled={p.disabled} onChange={(ev) => set({ pop: ev.target.checked })} />
             Sonido «pop» al aparecer

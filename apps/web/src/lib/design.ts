@@ -2,10 +2,11 @@
 import { CUSTOM_FONTS, fontOf, registerCustomFont } from './substyle';
 import { uid } from './mediastore';
 import { fetchFile } from './cloudfiles';
+import { firstChars, inLen, poseAt, seedOf, styleFx, type Fx, type FxStyle } from './fx';
 
 export type TextRole = 'title' | 'body' | 'small' | 'number' | 'handle' | 'label' | 'deco';
 /** `z`: orden en todo el carrusel (los elementos pueden cruzar de una diapositiva a otra). */
-type Common = { id: string; z?: number; lock?: boolean };
+type Common = { id: string; z?: number; lock?: boolean; fx?: Fx };
 export type TextL = Common & {
   type: 'text';
   text: string;
@@ -43,7 +44,7 @@ export const isSticker = (id: string) => id.startsWith('stk:');
 export const isPaper = (bg: Bg) => bg.kind === 'img' && bg.fileId.startsWith('fdo:');
 export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
-export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string };
+export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string; /** Cuánto dura como video. */ secs?: number };
 export type SizeKey = '916' | '45' | '11';
 /** `from`: paquete de video al que pertenece; lo que cambies en el editor vuelve ahí. */
 export type Doc = { size: SizeKey; slides: Slide[]; cur: number; script?: string; /** Lo cambiaste tú: no se vuelve a armar sin preguntar. */ touched?: boolean; from?: { pack: string; part: 'reel' | 'post' | 'carousel' | 'stories' } };
@@ -469,7 +470,7 @@ export const isLine = (k: ShapeKind) => OPEN_SHAPES.includes(k);
 function drawShape(g: CanvasRenderingContext2D, l: ShapeL, W: number) {
   const w = (l.w * W) / 100;
   const p = shapePath(l.kind, w, w * l.r);
-  g.globalAlpha = l.opacity;
+  g.globalAlpha *= l.opacity;
   g.lineCap = 'round';
   g.lineJoin = 'round';
   if (l.shadow) shade(g, 'rgba(0,0,0,.28)', W * 0.018, W * 0.008);
@@ -507,7 +508,7 @@ function drawImg(g: CanvasRenderingContext2D, l: ImgL, W: number, getImg: GetImg
   }
   const src = tuned(im, l.adj, edit ? 1300 : 4000);
   const sx = (src instanceof HTMLImageElement ? src.naturalWidth : (src as HTMLCanvasElement).width) / im.naturalWidth;
-  g.globalAlpha = l.opacity;
+  g.globalAlpha *= l.opacity;
   /** Recorta la foto a la proporción q (alto/ancho) con tu acercamiento y posición. */
   const crop = (q: number, y0: number) => {
     const h = w * q;
@@ -569,10 +570,11 @@ function drawImg(g: CanvasRenderingContext2D, l: ImgL, W: number, getImg: GetImg
   g.drawImage(src, -w / 2, -h / 2, w, h);
 }
 
-function drawText(g: CanvasRenderingContext2D, l: TextL, W: number) {
+function drawText(g: CanvasRenderingContext2D, l: TextL, W: number, chars = 1) {
   const t = layoutText(g, l, W);
   const al = l.align ?? 'center';
-  g.globalAlpha = l.opacity ?? 1;
+  const seen = chars < 1 ? firstChars(t.lines, chars) : t.lines;
+  g.globalAlpha *= l.opacity ?? 1;
   g.textAlign = al;
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
@@ -599,7 +601,7 @@ function drawText(g: CanvasRenderingContext2D, l: TextL, W: number) {
   // Primero todos los fondos y después las letras: así una línea no tapa a la otra.
   if (l.bg === 'pill' || l.bg === 'box')
     t.lines.forEach((ln, i) => {
-      if (!ln) return;
+      if (!ln || !seen[i]) return;
       const y = top + (i + 0.5) * t.lh;
       const mw = g.measureText(ln).width;
       const pad = t.fs * 0.3;
@@ -610,27 +612,50 @@ function drawText(g: CanvasRenderingContext2D, l: TextL, W: number) {
       g.roundRect(bx, y - bh / 2, mw + pad * 2, bh, l.bg === 'pill' ? t.fs * 0.4 : 0);
       g.fill();
     });
-  t.lines.forEach((ln, i) => {
+  seen.forEach((ln, i) => {
+    if (!ln) return;
     const y = top + (i + 0.5) * t.lh + (l.bg === 'card' ? t.fs * 0.4 : 0);
+    // Letra por letra: la línea empieza donde va a quedar, no se corre mientras se escribe.
+    const full = chars < 1 ? g.measureText(t.lines[i]).width : 0;
+    if (chars < 1) g.textAlign = 'left';
+    const x = chars < 1 ? (al === 'left' ? lx : al === 'right' ? lx - full : -full / 2) : lx;
     if (l.outline) {
       g.lineWidth = t.fs * 0.16;
       g.strokeStyle = l.outColor ?? '#000';
-      g.strokeText(ln, lx, y);
+      g.strokeText(ln, x, y);
     }
     if (l.shadow) shade(g, 'rgba(0,0,0,0.6)', t.fs * 0.2, t.fs * 0.05);
     g.fillStyle = l.color;
-    g.fillText(ln, lx, y);
+    g.fillText(ln, x, y);
     g.shadowColor = 'transparent';
   });
 }
 
-function drawLayer(g: CanvasRenderingContext2D, l: Layer, W: number, H: number, getImg: GetImg, edit = false) {
+/** Momento del video: `t` segundos de `dur`. */
+export type Clock = { t: number; dur: number };
+function drawLayer(g: CanvasRenderingContext2D, l: Layer, W: number, H: number, getImg: GetImg, edit = false, clock?: Clock) {
+  const pose = clock && l.fx ? poseAt(l.fx, clock.t - (l.fx.at ?? 0), clock.dur - clock.t, l.type === 'text' ? l.text.length : 0, seedOf(l.id)) : undefined;
+  if (pose === null) return;
   g.save();
   g.translate((l.x / 100) * W, (l.y / 100) * H);
+  if (pose) {
+    g.translate(pose.x * W, pose.y * W);
+    g.rotate(pose.r);
+  }
   g.rotate((l.rot * Math.PI) / 180);
+  if (pose) {
+    g.scale(pose.sx, pose.sy);
+    g.globalAlpha = pose.a;
+    if (pose.show < 1) {
+      const b = boundsOf(g, l, W, getImg);
+      g.beginPath();
+      g.rect(-b.w * 0.55, -H, b.w * 1.1 * pose.show, H * 2);
+      g.clip();
+    }
+  }
   if (l.type === 'img') drawImg(g, l, W, getImg, edit);
   else if (l.type === 'shape') drawShape(g, l, W);
-  else drawText(g, l, W);
+  else drawText(g, l, W, pose?.chars);
   g.restore();
 }
 
@@ -799,15 +824,49 @@ export function visibleOn(d: Doc, i: number, getImg: GetImg, list: Placed[] = st
   });
 }
 /** Dibuja la diapositiva `i`. La vista previa y la descarga usan esta misma función. */
-export function renderSlideOf(g: CanvasRenderingContext2D, d: Doc, i: number, getImg: GetImg, edit = false, list = visibleOn(d, i, getImg)) {
+export function renderSlideOf(g: CanvasRenderingContext2D, d: Doc, i: number, getImg: GetImg, edit = false, list = visibleOn(d, i, getImg), clock?: Clock) {
   const { w: W, h: H } = SIZES[d.size];
   drawBg(g, d.slides[i].bg, W, H, getImg);
   for (const { l, j } of list) {
     g.save();
     g.translate((j - i) * W, 0);
-    drawLayer(g, l, W, H, getImg, edit);
+    drawLayer(g, l, W, H, getImg, edit, clock);
     g.restore();
   }
+}
+
+// ---------- Movimiento ----------
+export const moves = (d: Doc) => d.slides.some((s) => s.layers.some((l) => l.fx));
+/** Cuánto dura una diapositiva como video: lo que elegiste, o lo que necesita para que todo entre y se lea. */
+export function secsOf(s: Slide): number {
+  if (s.secs) return s.secs;
+  const last = Math.max(0, ...s.layers.map((l) => (l.fx ? (l.fx.at ?? 0) + inLen(l.fx, l.type === 'text' ? l.text.length : 0) : 0)));
+  return Math.min(15, Math.max(5, Math.ceil(last + 3)));
+}
+/** Anima toda una diapositiva: primero la foto, después los textos de arriba a abajo y al final los stickers. */
+export function animate(s: Slide, style: FxStyle, W: number, H: number, getImg: GetImg): Slide {
+  const kind = (l: Layer): 'text' | 'sticker' | 'photo' => (l.type === 'text' ? 'text' : l.type === 'img' && !isSticker(l.fileId) ? 'photo' : 'sticker');
+  const big = (l: Layer) => {
+    if (l.type === 'text') return false;
+    const b = boundsOf(measureCtx(), l, W, getImg);
+    // La foto principal está desde el primer cuadro: es lo que se ve en la miniatura.
+    return b.w >= W * 0.7 && b.h >= H * 0.4;
+  };
+  const rank = { photo: 0, text: 1, sticker: 2 };
+  const seq = s.layers.filter((l) => !big(l)).sort((a, b) => rank[kind(a)] - rank[kind(b)] || a.y - b.y);
+  const at = new Map<string, Fx>();
+  const spot = new Map<string, Fx>();
+  let t = 0.15;
+  let n = 0;
+  for (const l of seq) {
+    // Foto y figura recortada son dos capas en el mismo lugar: entran juntas.
+    const key = l.type === 'img' ? `${l.origId}|${l.x}|${l.y}|${l.w}` : l.id;
+    const fx = spot.get(key) ?? { ...styleFx(style, kind(l), n++), at: Math.round(t * 100) / 100 };
+    if (!spot.has(key)) t += kind(l) === 'sticker' ? 0.18 : 0.35;
+    spot.set(key, fx);
+    at.set(l.id, fx);
+  }
+  return { ...s, layers: s.layers.map((l) => ({ ...l, fx: at.get(l.id) }) as Layer) };
 }
 
 // ---------- Imágenes y letras ----------

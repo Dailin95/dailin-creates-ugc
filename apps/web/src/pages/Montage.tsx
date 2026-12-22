@@ -14,7 +14,7 @@ import { sharpen } from '../lib/sharpen';
 import { loadPrefs, pushPrefs } from '../lib/prefs';
 import { useToast } from '../lib/toast';
 import { autoEdit, drawHeadline, montageTime, type Check } from '../lib/autoedit';
-import { CUSTOM_FONTS, DEFAULT_STYLE, FONT_LABELS, FORMATS, HOLD, PACES, PRESETS, drawCaption, loadStyle, registerCustomFont, saveStyle, type SubStyle } from '../lib/substyle';
+import { CUSTOM_FONTS, DEFAULT_STYLE, FONT_GROUPS, FONT_LABELS, FORMATS, HOLD, PACES, PRESETS, drawCaption, loadStyle, registerCustomFont, saveStyle, type SubStyle } from '../lib/substyle';
 import { DUCK, loadSound, renderMontage } from '../lib/render';
 import { fillThumbs, thumbOf } from '../lib/thumbs';
 import { VideoCutout } from '../lib/segment';
@@ -25,6 +25,7 @@ import { deleteFile, getFile, listFiles, putFile } from '../lib/mediastore';
 import { Icon } from '../components/Icon';
 import { drawWithFx, frameFx, shotAt, type FxMode, type Kind } from '../lib/motion';
 import { cutSilences, dropRetakes, loudness, snapToSound, trimBroll } from '../lib/cleancut';
+import { inLen, styleFx, type FxStyle } from '../lib/fx';
 import { activeAt, drawEl, fetchMedia, innerTime, loadMedia, popSound, stash, toDrive, type El, type Loaded, type MediaRef } from '../lib/elements';
 import { readPace } from '../lib/pacing';
 import { parseOrder } from '../lib/askedit';
@@ -306,6 +307,7 @@ export function Montage() {
   const idx = useRef(-1);
   const showAt = useRef<{ i: number; t: number } | null>(null);
   const playing = useRef(false);
+  const tryStop = useRef(0);
   const audio = useRef<{ el: HTMLVideoElement; ctx: AudioContext; gain: GainNode } | null>(null);
   // Voz encima del montaje.
   const [params] = useSearchParams();
@@ -1087,6 +1089,7 @@ export function Montage() {
   }
 
   function playAll() {
+    window.clearTimeout(tryStop.current);
     playFrom(0);
   }
   /** Reproduce desde cualquier segundo del video final. */
@@ -1117,6 +1120,7 @@ export function Montage() {
     cue(v, itemsRef.current[to.i], false, to.t);
   }
   function togglePlay() {
+    window.clearTimeout(tryStop.current);
     if (playing.current) return stopAll();
     const n = nowAt();
     playFrom(n > totalRef.current - 0.3 ? 0 : n);
@@ -1263,6 +1267,7 @@ export function Montage() {
   }
 
   function stopAll() {
+    window.clearTimeout(tryStop.current);
     cancelled.current = true;
     playing.current = false;
     solo.current = null;
@@ -1505,6 +1510,33 @@ export function Montage() {
     if (!e) return;
     const { id: _id, from, to, ...rest } = e;
     addEl({ ...rest, y: Math.min(92, e.y + 6) }, to - from);
+  }
+  /** Enseña la entrada o la salida de un elemento y se detiene sola. */
+  function tryEl(id: string, part: 'in' | 'out') {
+    window.clearTimeout(tryStop.current);
+    // Espera a que el cambio quede puesto antes de reproducir.
+    tryStop.current = window.setTimeout(() => {
+      const e = elsRef.current.find((x) => x.id === id);
+      if (!e) return;
+      const from = part === 'out' ? Math.max(e.from, e.to - 1) : Math.max(0, e.from - 0.3);
+      const to = part === 'out' ? e.to + 0.3 : Math.min(e.to, e.from + Math.max(2.4, inLen({ in: e.anim, len: e.len }, (e.text ?? '').length) + 0.8));
+      if (playing.current) stopAll();
+      playFrom(from);
+      tryStop.current = window.setTimeout(() => {
+        if (!playing.current) return;
+        stopAll();
+        const now = elsRef.current.find((x) => x.id === id);
+        if (now) seekTo(Math.min(now.to - 0.2, now.from + inLen({ in: now.anim, len: now.len }, (now.text ?? '').length) + 0.1));
+      }, (to - from) * 1000 + 250);
+    }, 80);
+  }
+  function styleEls(s: FxStyle) {
+    remember(`els-${s}`);
+    setEls((l) => l.map((e, n) => {
+      const x = styleFx(s, e.kind === 'card' ? 'text' : e.kind === 'screen' ? 'photo' : 'sticker', n);
+      return { ...e, anim: x.in, loop: x.loop, len: undefined };
+    }));
+    toast('Listo: todos tus elementos se animan igual.');
   }
   function dropEl(id: string) {
     remember(`del-${id}`);
@@ -2806,6 +2838,8 @@ export function Montage() {
                     onPatch={patchEl}
                     onDel={dropEl}
                     onCopy={copyEl}
+                    onTry={tryEl}
+                    onStyle={styleEls}
                   />
                 )}
                 {tool === 'texto' && (
@@ -2848,10 +2882,10 @@ export function Montage() {
             <label>
               Letra
               <select value={style.font} onChange={(e) => up({ font: e.target.value as SubStyle['font'] })}>
-                {Object.entries(FONT_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
+                {FONT_GROUPS.map((x) => (
+                  <optgroup key={x.label} label={x.label}>
+                    {x.keys.map((k) => <option key={k} value={k}>{FONT_LABELS[k]}</option>)}
+                  </optgroup>
                 ))}
                 {Object.entries(CUSTOM_FONTS).map(([k, v]) => (
                   <option key={k} value={k} data-t={fontTick}>
