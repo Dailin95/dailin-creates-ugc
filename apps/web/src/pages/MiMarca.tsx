@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { Link } from 'react-router-dom';
+import { WordsCard } from '../components/WordBox';
+import { isRuleNote, readRules, wordsIn } from '../lib/words';
+import { syncWords } from '../lib/wordsync';
 import { brainChanged, useBrain } from '../lib/brain';
 import './estratega.css';
 
@@ -41,6 +44,17 @@ export function MiMarca() {
     setDraft((d) => ({ ...d, [section]: '' }));
     toast('Guardado');
     await load();
+    await words(section, body);
+  }
+  /** Una nota como «nunca digo la palabra X» también cambia tus textos. */
+  async function words(section: string, body: string) {
+    if (!['limite', 'frase'].includes(section) || !wordsIn(body).length) return;
+    const r = readRules([body]);
+    if (r.missing.length) document.getElementById('cb-palabras')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (!r.rules.length) return toast(`Dime arriba qué dices en vez de «${r.missing[0]}».`);
+    const x = await syncWords().catch(() => null);
+    toast(!x ? 'Guardé la nota, pero no pude cambiar tus textos. Se intenta otra vez solo.' : x.total ? `Cambié «${r.rules[0].from}» por «${r.rules[0].to}» en ${x.where}.` : `Desde ahora «${r.rules[0].from}» se cambia por «${r.rules[0].to}».`);
+    return undefined;
   }
   async function saveEdit() {
     if (!edit?.body.trim()) return;
@@ -49,6 +63,7 @@ export function MiMarca() {
     setEdit(null);
     toast('Guardado');
     await load();
+    await words(edit.section, edit.body);
   }
   async function remove(n: Note) {
     if (!window.confirm('¿Borrar esta nota?')) return;
@@ -77,11 +92,12 @@ export function MiMarca() {
         </div>
       )}
       {notes === null && <div className="skeleton" />}
+      {notes && <WordsCard notes={notes} onChange={() => void load()} />}
       {notes && SECTIONS.map((s) => (
         <section key={s.id} id={`cb-${s.id}`} className="card form">
           <h2>{s.label}</h2>
           <p className="muted">{s.hint}</p>
-          {notes.filter((n) => n.section === s.id).map((n) =>
+          {notes.filter((n) => n.section === s.id && !isRuleNote(n.body)).map((n) =>
             edit?.id === n.id ? (
               <div key={n.id}>
                 <textarea rows={3} aria-label="Editar nota" value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />

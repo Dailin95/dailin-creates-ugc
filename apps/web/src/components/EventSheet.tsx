@@ -8,6 +8,7 @@ import { detectType, recipeOf } from '../lib/recipes';
 import { formulaOf } from '../lib/formulas';
 import { findSlots } from '../lib/slots';
 import { supabase } from '../lib/supabase';
+import { WordBox } from './WordBox';
 import { useToast } from '../lib/toast';
 import { ScriptBody } from '../pages/Scripts';
 import { PostSheet, type PostItem } from './PostSheet';
@@ -153,6 +154,12 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
                   {all.map((s) => <option key={s.id} value={s.title}>{s.title}</option>)}
                 </select>
               </label>
+            )}
+            {shown.length > 0 && (
+              <details className="wb-fold">
+                <summary>¿Hay una palabra que no dices?</summary>
+                <WordBox onDone={() => void load()} />
+              </details>
             )}
             <button type="button" className={ev.done ? 'btn ghost' : 'btn dark'} disabled={busy} onClick={() => void done()}>{ev.done ? 'Marcar como pendiente' : ev.kind === 'shoot' ? 'Ya lo grabé' : ev.kind === 'edit' ? 'Ya lo edité' : 'Ya lo hice'}</button>
           </>

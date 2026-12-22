@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { WordBox } from '../components/WordBox';
 import { FindAll } from '../components/Palette';
 import { matches } from '../lib/match';
 import { parseScript, SCRIPT_TEMPLATE } from '../lib/scriptSections';
@@ -73,6 +74,9 @@ export function Scripts() {
 
   useEffect(() => {
     void load();
+    const again = () => void load();
+    window.addEventListener('dc:textos', again);
+    return () => window.removeEventListener('dc:textos', again);
   }, [load]);
 
   const shown = useMemo(() => {
@@ -188,6 +192,10 @@ export function Scripts() {
                 <>
                   <ScriptBody body={r.body} cta={r.cta} />
                   <div className="sc-body">
+                    <details className="wb-fold">
+                      <summary>¿Hay una palabra que no dices?</summary>
+                      <WordBox />
+                    </details>
                     <div className="sc-actions">
                       <Link className="btn pink small" to={`/centro/teleprompter?s=${r.id}&rec=1`}>
                         Grabar con teleprompter
