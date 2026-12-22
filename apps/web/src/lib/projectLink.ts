@@ -44,4 +44,7 @@ export async function renameProject(from: string, to: string): Promise<void> {
   const { error } = await supabase.from('media_assets').update({ project_name: to }).eq('project_name', from);
   if (error) throw new Error(error.message);
   await supabase.from('studio_pieces').update({ project_name: to }).eq('project_name', from);
+  // Los montajes guardados siguen al proyecto con su nombre nuevo.
+  const { data } = await supabase.from('video_projects').select('id,timeline').eq('timeline->>project', from);
+  for (const r of (data ?? []) as { id: string; timeline: Record<string, unknown> }[]) await supabase.from('video_projects').update({ timeline: { ...r.timeline, project: to } }).eq('id', r.id);
 }

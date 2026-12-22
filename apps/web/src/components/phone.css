@@ -42,3 +42,4 @@
 @media (max-width:743px){
   .has-back .content::before{content:'';position:fixed;inset:0 0 auto;height:calc(env(safe-area-inset-top,0px) + 66px);z-index:40;pointer-events:none;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
 }
+.tabs .tab{flex:1 1 0;min-width:0}

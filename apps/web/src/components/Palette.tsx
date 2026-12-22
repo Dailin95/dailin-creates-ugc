@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { MODULES } from '../lib/modules';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { loadIndex, search, type Hit } from '../lib/search';
 import './palette.css';
 
-const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
-/** Buscador para saltar a cualquier módulo que ya funciona. Se abre con ⌘K / Ctrl+K o con el evento `dc:palette`. */
+/** Buscador general: todo lo tuyo y todas las pantallas. Se abre desde la barra de cada sección, con ⌘K / Ctrl+K o con el evento `dc:palette`. */
 export function Palette() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const [idx, setIdx] = useState(0);
+  const [data, setData] = useState<{ hits: Hit[]; missing: number } | null>(null);
   const nav = useNavigate();
+  const { pathname } = useLocation();
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -34,29 +34,34 @@ export function Palette() {
   }, []);
 
   useEffect(() => {
-    if (open) input.current?.focus();
+    if (!open) return undefined;
+    input.current?.focus();
+    let live = true;
+    void loadIndex().then((d) => live && setData(d));
+    return () => {
+      live = false;
+    };
   }, [open]);
 
-  const list = useMemo(() => {
-    const t = norm(q.trim());
-    return MODULES.filter((m) => m.to && norm(`${m.label} ${m.group}`).includes(t));
-  }, [q]);
+  const typed = q.trim() !== '';
+  const list = useMemo(() => search(data?.hits ?? [], q, pathname), [q, data, pathname]);
 
   if (!open) return null;
 
-  const go = (to: string) => {
+  const go = (h: Hit) => {
     setOpen(false);
-    nav(to);
+    nav(h.to, { state: h.find ? { find: h.find } : null });
   };
 
   return (
     <div className="pal-back" onClick={() => setOpen(false)}>
-      <div className="pal" role="dialog" aria-modal="true" aria-label="Buscar y saltar" onClick={(e) => e.stopPropagation()}>
+      <div className="pal" role="dialog" aria-modal="true" aria-label="Buscar en todo tu Centro" onClick={(e) => e.stopPropagation()}>
         <input
           ref={input}
+          type="search"
           value={q}
-          placeholder="¿A dónde quieres ir?"
-          aria-label="Buscar módulo"
+          placeholder="Busca un video, guion, marca, factura…"
+          aria-label="Buscar en todo tu Centro"
           onChange={(e) => {
             setQ(e.target.value);
             setIdx(0);
@@ -68,20 +73,22 @@ export function Palette() {
             } else if (e.key === 'ArrowUp') {
               e.preventDefault();
               setIdx((i) => Math.max(0, i - 1));
-            } else if (e.key === 'Enter') {
-              const m = list[idx];
-              if (m?.to) go(m.to);
-            }
+            } else if (e.key === 'Enter' && list[idx]) go(list[idx]);
           }}
         />
         <div className="pal-list">
-          {list.map((m, i) => (
-            <button key={m.label} type="button" className={`pal-item${i === idx ? ' on' : ''}`} onClick={() => go(m.to as string)}>
-              {m.label}
-              <small>{m.group}</small>
+          {list.map((h, i) => (
+            <button key={h.key} type="button" className={`pal-item${i === idx ? ' on' : ''}`} onClick={() => go(h)}>
+              <span>
+                <b>{h.title}</b>
+                {typed && h.sub && h.group !== 'Pantallas' && <i>{h.sub}</i>}
+              </span>
+              <small>{typed ? h.group : h.sub}</small>
             </button>
           ))}
-          {list.length === 0 && <p className="muted">Nada coincide.</p>}
+          {typed && !data && <p className="muted">Buscando…</p>}
+          {data && list.length === 0 && <p className="muted">Nada coincide con «{q.trim()}».</p>}
+          {typed && data && data.missing > 0 && <p className="muted">No pude revisar {data.missing} secciones. Cierra y prueba otra vez.</p>}
         </div>
         <button type="button" className="btn ghost small" onClick={() => setOpen(false)}>
           Cerrar

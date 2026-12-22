@@ -6,6 +6,7 @@ import { CountUp } from '../components/CountUp';
 import { Hero } from '../components/Hero';
 import { NowCard } from '../components/NowCard';
 import { AGENTS, AgentFace } from '../components/AgentFace';
+import { Icon } from '../components/Icon';
 import './overview.css';
 import './equipo.css';
 
@@ -138,8 +139,9 @@ export function Overview() {
 
       <Hero />
 
-      <button type="button" className="btn ghost small" onClick={() => window.dispatchEvent(new Event('dc:palette'))}>
-        Buscar y saltar
+      <button type="button" className="find-bar inline" onClick={() => window.dispatchEvent(new Event('dc:palette'))}>
+        <Icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5" />
+        Buscar en todo tu Centro
       </button>
 
       <div className="ov-layout">

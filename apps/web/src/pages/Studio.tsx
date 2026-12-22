@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { connectDrive, downloadDriveFile, driveConnected } from '../lib/drive';
+import { getClip } from '../lib/clipcache';
 import { planPublish } from '../lib/publishPlan';
 import { SceneProduction, type SceneRow } from './SceneProduction';
 import './studio.css';
@@ -74,9 +74,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
     if (!f.drive_file_id) return;
     setLoadingFinal(f.id);
     try {
-      if (!driveConnected()) await connectDrive();
-      const buf = await downloadDriveFile(f.drive_file_id);
-      const url = URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
+      const url = URL.createObjectURL(await getClip(f.drive_file_id));
       setPlaying((p) => {
         if (p) URL.revokeObjectURL(p.url);
         return { id: f.id, url };
@@ -353,7 +351,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
                   <div className="actions" style={{ flexWrap: 'wrap' }}>
                     {f && <span className="st-tag">★ Video terminado</span>}
                     {f?.drive_web_link && <a className="btn ghost small" href={f.drive_web_link} target="_blank" rel="noreferrer">Abrir en Drive</a>}
-                    {p.project_name && <Link className="btn pink small" to={`/centro/montaje?p=${encodeURIComponent(p.project_name)}`}>{f ? 'Editar a mi manera' : 'Editar en Montaje'}</Link>}
+                    {(f || p.project_name) && <Link className="btn pink small" to={f ? `/centro/montaje?v=${f.id}` : `/centro/montaje?p=${encodeURIComponent(p.project_name ?? '')}`}>{f ? 'Arreglar en Montaje' : 'Editar en Montaje'}</Link>}
                   </div>
                 </div>
               );
