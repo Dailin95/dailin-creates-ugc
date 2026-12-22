@@ -70,7 +70,7 @@ export async function putClip(id: string, blob: Blob): Promise<void> {
   }
 }
 
-async function cached(id: string): Promise<Blob | null> {
+export async function cached(id: string): Promise<Blob | null> {
   try {
     const b = await tx<Blob>('readonly', (_m, blobs) => blobs.get(id) as IDBRequest<Blob>);
     if (!b || !b.size) return null;

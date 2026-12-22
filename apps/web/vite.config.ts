@@ -3,12 +3,16 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const base = process.env.VITE_BASE_PATH || '/';
+// Cada publicación lleva su número: la app lo compara para saber si se quedó vieja (ver src/lib/version.ts).
+const build = process.env.GITHUB_SHA?.slice(0, 12) || String(Date.now());
 
 export default defineConfig({
   base,
   worker: { format: 'es' },
+  define: { __BUILD__: JSON.stringify(build) },
   plugins: [
     react(),
+    { name: 'version', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build }) }); } },
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png'],
@@ -28,7 +32,7 @@ export default defineConfig({
           { src: 'icons/studio-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
-      workbox: { importScripts: ['push-sw.js'], navigateFallback: base + 'index.html', globIgnores: ['**/whisper*', '**/ort-*', '**/mediabunny*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
+      workbox: { importScripts: ['push-sw.js'], navigateFallback: base + 'index.html', globIgnores: ['**/whisper*', '**/ort-*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
     })
   ]
 });

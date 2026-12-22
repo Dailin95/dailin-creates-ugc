@@ -1,3 +1,4 @@
+import { fillThumbs } from '../lib/thumbs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { FindAll } from '../components/Palette';
@@ -97,6 +98,18 @@ export function Library() {
     // Los terminados viven en su propia pantalla.
     setClips(((data as Clip[] | null) ?? []).filter((c) => !c.is_final));
   }, []);
+
+  // Clips traídos de Drive sin miniatura: se saca una al abrir su proyecto.
+  const bare = clips?.filter((c) => c.project_name === open && c.kind !== 'photo' && !c.thumbnail && c.drive_file_id && !c.archived_at) ?? [];
+  useEffect(() => {
+    if (!open || !bare.length) return undefined;
+    const stop = { now: false };
+    void fillThumbs(bare.map((c) => ({ id: c.id, drive: c.drive_file_id!, name: c.filename ?? '' })), (id, thumbnail) => setClips((l) => l && l.map((c) => (c.id === id ? { ...c, thumbnail } : c))), stop);
+    return () => {
+      stop.now = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, connected, clips === null]);
 
   useEffect(() => {
     void load();

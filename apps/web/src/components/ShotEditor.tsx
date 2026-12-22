@@ -53,6 +53,7 @@ type Props = {
   onAll: (r: ShotRef) => void;
   onCalm: () => void;
   onUndo: () => void;
+  onNormal: () => void;
   /** Otros clips del proyecto para cambiar la toma. */
   swaps: { id: string; name: string; thumb: string | null }[];
   busy: string;
@@ -148,6 +149,7 @@ export function ShotEditor(p: Props) {
       <div className="actions">
         <button type="button" className={sorting ? 'btn dark small' : 'btn ghost small'} disabled={p.disabled || p.rows.length < 2} onClick={() => setSorting((x) => !x)}>{sorting ? 'Listo, ya están en orden' : 'Ordenar tomas'}</button>
         <button type="button" className="btn ghost small" disabled={p.disabled} onClick={p.onCalm}>Calmar todo el video</button>
+        {p.rows.some((r) => speedOf(r.seg) !== 1) && <button type="button" className="btn ghost small" disabled={p.disabled} onClick={p.onNormal}>Todo a velocidad normal</button>}
       </div>
 
       {row && s && !sorting && (

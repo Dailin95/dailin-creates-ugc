@@ -8,9 +8,9 @@ const words = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\
 /** Volumen en ventanas de 10 ms del audio de un clip, o null si no tiene sonido legible. */
 export async function loudness(blob: Blob): Promise<{ step: number; rms: Float32Array } | null> {
   const buf = await blob.arrayBuffer();
-  const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-  const ctx = new Ctx();
-  try {
+  // Contexto sin parlantes: el iPhone solo deja abrir unos pocos de los otros a la vez.
+  const ctx = new OfflineAudioContext(1, 1, 48000);
+  {
     const adts = extractAdts(buf);
     let a: AudioBuffer | null = null;
     for (const b of adts ? [adts, buf] : [buf]) {
@@ -30,8 +30,6 @@ export async function loudness(blob: Blob): Promise<{ step: number; rms: Float32
       rms[w] = Math.sqrt(s / Math.max(1, (end - w * n) / 4));
     }
     return { step: 0.01, rms };
-  } finally {
-    void ctx.close();
   }
 }
 
