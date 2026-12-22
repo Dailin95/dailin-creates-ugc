@@ -3,7 +3,7 @@ import { isDue, loadContacts } from './followup';
 import { isReady, loadTakes, localDay, pickFor, type Take } from './record';
 
 /** «Haz esto ahora»: reglas simples sobre los datos reales. Sin IA y sin costo. */
-export type Done = { table: 'studio_pieces'; id: string; to: 'edit' | 'ready' | 'published'; from: string; title: string } | { table: 'plan_items'; id: string; title: string };
+export type Done = { table: 'studio_pieces'; id: string; to: 'edit' | 'ready' | 'published'; from: string; title: string } | { table: 'plan_items' | 'calendar_items'; id: string; title: string };
 export type Step = { key: string; score: number; minutes: number; verb: string; title: string; why: string; cta: string; to: string; done?: Done; doneLabel?: string };
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
@@ -12,7 +12,7 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
   const today = localDay();
   const soon = new Date();
   soon.setDate(soon.getDate() + 2);
-  const [takes, inq, opp, pk, pcs, ai, clips, plan, notes, res, brands, seen, posts] = await Promise.all([
+  const [takes, inq, opp, pk, pcs, ai, clips, plan, notes, res, brands, seen, posts, cal] = await Promise.all([
     loadTakes(),
     supabase.from('inquiries').select('id,name,brand').eq('status', 'nueva').order('created_at'),
     supabase.from('opportunities').select('id,title,status,deadline').in('status', ['found', 'applied', 'replied']),
@@ -25,12 +25,25 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
     supabase.from('video_results').select('id', { count: 'exact', head: true }),
     supabase.from('brands').select('id,name,stage').in('stage', ['contacted', 'negotiating']),
     loadContacts(),
-    supabase.from('calendar_items').select('piece_id,starts_at').eq('kind', 'post').eq('done', false).not('piece_id', 'is', null)
+    supabase.from('calendar_items').select('piece_id,starts_at').eq('kind', 'post').eq('done', false).not('piece_id', 'is', null),
+    supabase.from('calendar_items').select('id,title,kind,starts_at').is('piece_id', null).eq('done', false).gte('starts_at', new Date(`${today}T00:00:00`).toISOString()).lte('starts_at', new Date(`${today}T23:59:59`).toISOString()).order('starts_at')
   ]);
-  const bad = inq.error ?? opp.error ?? pk.error ?? pcs.error ?? ai.error ?? clips.error ?? plan.error ?? notes.error ?? res.error ?? brands.error ?? posts.error;
+  const bad = inq.error ?? opp.error ?? pk.error ?? pcs.error ?? ai.error ?? clips.error ?? plan.error ?? notes.error ?? res.error ?? brands.error ?? posts.error ?? cal.error;
   if (bad) throw new Error(bad.message);
   const out: Step[] = [];
   const aiIds = new Set((ai.data ?? []).map((x: { id: string }) => x.id));
+
+  // Lo que agendaste para hoy va primero: así Inicio no te pide una cosa y tu calendario otra.
+  const DO: Record<string, [string, number, string, string]> = {
+    shoot: ['Graba', 20, 'Abrir teleprompter', '/centro/teleprompter'],
+    edit: ['Edita', 40, 'Abrir Montaje', '/centro/montaje'],
+    post: ['Publica', 10, 'Ver mis videos', '/centro/terminados']
+  };
+  ((cal.data ?? []) as { id: string; title: string; kind: string; starts_at: string }[]).forEach((c, i) => {
+    const [verb, minutes, cta, to] = DO[c.kind] ?? ['Hoy', 10, 'Abrir calendario', '/centro/calendario'];
+    const at = new Date(c.starts_at).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit', hour12: true });
+    out.push({ key: `cal-${c.id}`, score: 98 - i / 100, minutes, verb, title: c.title.replace(/^(Grabar|Editar|Publicar|Grabación):\s*/i, ''), why: `En tu calendario de hoy · ${at}`, cta, to, done: { table: 'calendar_items', id: c.id, title: c.title }, doneLabel: c.kind === 'shoot' ? 'Ya lo grabé' : 'Ya lo hice' });
+  });
 
   for (const q of (inq.data ?? []) as { id: string; name: string; brand: string | null }[])
     out.push({ key: `inq-${q.id}`, score: 100, minutes: 10, verb: 'Responde', title: `La solicitud de ${q.brand || q.name}`, why: 'Te escribieron desde tu portafolio. Contestar pronto ayuda.', cta: 'Abrir solicitud', to: '/centro/solicitudes' });
