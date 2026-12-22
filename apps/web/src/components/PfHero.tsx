@@ -8,11 +8,14 @@ const Z: Record<HeroEl['layer'], number> = { back: 0, mid: 1, front: 3 };
 function El({ e, lang }: { e: HeroEl; lang: Lang }) {
   const wide = e.kind === 'forma' || e.kind === 'imagen';
   const box = `calc(var(--w) * ${e.size / 100})`;
-  const st: CSSProperties = {
-    left: `${e.x}%`, top: `${e.y}%`, transform: `translate(-50%,-50%) rotate(${e.rot}deg)`, opacity: e.op / 100, zIndex: Z[e.layer], color: e.color,
-    ...(wide ? { width: box } : { fontSize: box, fontFamily: FONTS[e.font].css, fontStyle: e.font === 'cursiva' ? 'italic' : undefined })
-  };
   const text = lang === 'en' ? e.en.trim() || e.es : e.es;
+  // Mitad del ancho aproximado del texto: en el teléfono frena la etiqueta antes de que se corte en el borde.
+  const half = `${(Math.max(...text.split('\n').map((x) => x.length)) * 0.26 + 1.1).toFixed(2)}em`;
+  const vars: Record<string, string> = { '--x': `${e.x}%`, '--half': half };
+  const st: CSSProperties = {
+    ...vars, left: `${e.x}%`, top: `${e.y}%`, transform: `translate(-50%,-50%) rotate(${e.rot}deg)`, opacity: e.op / 100, zIndex: Z[e.layer], color: e.color,
+    ...(wide ? { width: box } : { fontSize: `max(11px, ${box})`, fontFamily: FONTS[e.font].css, fontStyle: e.font === 'cursiva' ? 'italic' : undefined })
+  };
   if (e.kind === 'imagen' && !e.path) return null;
   if (!wide && !text.trim()) return null;
   const sh = SHAPES[e.shape];
