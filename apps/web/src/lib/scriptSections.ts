@@ -31,8 +31,19 @@ export function parseScript(body: string): { producto: string | null; sections: 
   return { producto, sections };
 }
 
+export type Scene = { time: string; label: string; text: string; say: boolean };
+/** Guiones escritos por segundos: «0–2 s · GANCHO: …». Los que empiezan con TOMA dicen qué grabar; los demás, qué decir. */
+export function scenesOf(body: string): Scene[] {
+  return body.split('\n').flatMap((l) => {
+    const m = /^(\d+\s*[–-]\s*\d+)\s*s\s*·\s*([^:]{2,80}):\s*(.+)$/.exec(l.trim());
+    return m ? [{ time: m[1].replace(/\s/g, ''), label: m[2].trim(), text: m[3].trim(), say: !/^TOMA/i.test(m[2]) }] : [];
+  });
+}
+
 // Solo lo que se dice en voz alta, para el teleprompter.
 export function spokenText(body: string): string {
+  const sc = scenesOf(body);
+  if (sc.length > 1) return sc.filter((x) => x.say).map((x) => x.text).join('\n\n');
   const g = parseScript(body).sections.find((s) => s.label === 'Guion');
   return g ? g.text : body;
 }

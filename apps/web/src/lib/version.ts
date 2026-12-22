@@ -1,13 +1,26 @@
 /** ¿Esta app se quedó vieja? Compara el número con el que se hizo contra el publicado. */
 declare const __BUILD__: string;
 
-export async function isOld(): Promise<boolean> {
-  if (import.meta.env.DEV) return false;
+/** Devuelve el número publicado si es otro; vacío si estás al día. */
+export async function isOld(): Promise<string> {
+  if (import.meta.env.DEV) return '';
   try {
     const r = await fetch(`${import.meta.env.BASE_URL}version.json?t=${Date.now()}`, { cache: 'no-store' });
-    if (!r.ok) return false;
+    if (!r.ok) return '';
     const { build } = (await r.json()) as { build?: string };
-    return Boolean(build && build !== __BUILD__);
+    return build && build !== __BUILD__ ? build : '';
+  } catch {
+    return '';
+  }
+}
+
+const AUTO = 'dc-auto-update';
+/** Una sola recarga automática por versión: si no se pudo poner al día, avisa en vez de recargar sin parar. */
+export function firstTry(build: string): boolean {
+  try {
+    if (localStorage.getItem(AUTO) === build) return false;
+    localStorage.setItem(AUTO, build);
+    return localStorage.getItem(AUTO) === build;
   } catch {
     return false;
   }

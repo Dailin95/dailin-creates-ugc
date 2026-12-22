@@ -1,6 +1,7 @@
 /** Buscador general: mira en todo lo tuyo a la vez y dice en qué pantalla está cada cosa. */
 import { supabase } from './supabase';
 import { MODULES } from './modules';
+import { inPool } from './clipcache';
 
 import { flat, hasTerm, nearTerm, norm, terms, type Term } from './match';
 
@@ -46,7 +47,7 @@ const SOURCES: Source[] = [
   { group: 'Contratos', kind: 'contrato', table: 'contracts', cols: 'id,title,usage_terms', title: (r) => s(r.title), hay: ['usage_terms'], path: '/centro/contratos/registro' },
   { group: 'Servicios y precios', kind: 'servicio precio tarifa', table: 'rate_cards', cols: 'id,name,inputs', title: (r) => s(r.name), hay: ['inputs'], path: '/centro/tarifas' },
   { group: 'Ingresos y gastos', kind: 'ingreso gasto pago', table: 'transactions', cols: 'id,description,category,amount', title: (r) => s(r.description) || s(r.category), hay: ['category', 'amount'], sub: (r) => s(r.category), path: '/centro/finanzas' },
-  { group: 'Calendario editorial', kind: 'calendario fecha', table: 'calendar_items', cols: 'id,title,starts_at,notes,caption', title: (r) => s(r.title), hay: ['notes', 'caption'], sub: (r) => new Date(s(r.starts_at)).toLocaleDateString('es', { day: 'numeric', month: 'long' }), path: '/centro/calendario', to: (r) => `/centro/calendario?d=${day(r.starts_at)}` },
+  { group: 'Calendario editorial', kind: 'calendario fecha', table: 'calendar_items', cols: 'id,title,starts_at,notes,caption', title: (r) => s(r.title), hay: ['notes', 'caption'], sub: (r) => new Date(s(r.starts_at)).toLocaleDateString('es', { day: 'numeric', month: 'long' }), path: '/centro/calendario', to: (r) => `/centro/calendario?d=${day(r.starts_at)}&e=${r.id}` },
   { group: 'Plan', kind: 'plan tarea aplicar', table: 'plan_items', cols: 'id,title,kind,day', title: (r) => s(r.title), path: '/centro/plan', keep: (r) => r.kind === 'aplicar' },
   { group: 'Carruseles', kind: 'carrusel post', table: 'carousel_drafts', cols: 'id,title,topic,script,caption,status', title: (r) => s(r.title), hay: ['topic', 'script', 'caption'], sub: (r) => s(r.topic), path: '/centro/reutilizar', keep: (r) => r.status === 'new' },
   { group: 'Email Studio', kind: 'correo email', table: 'email_drafts', cols: 'id,subject,brand_name,contact_name,to_email,body,archived_at', title: (r) => s(r.subject) || 'Sin asunto', hay: ['brand_name', 'contact_name', 'to_email', 'body'], sub: (r) => s(r.brand_name), path: '/centro/email', to: (r) => `/centro/email?d=${r.id}`, keep: (r) => !r.archived_at },
@@ -65,10 +66,15 @@ const SOURCES: Source[] = [
 const screens: Hit[] = MODULES.filter((m) => m.to).map((m) => ({ key: `m:${m.to}`, title: m.label, sub: m.group, group: 'Pantallas', to: m.to!, path: m.to!, t: flat(m.label), kind: flat('pantalla'), hay: flat(m.group), text: '', order: -1 }));
 
 /** Trae todo una vez al abrir el buscador; lo que falle se omite y se avisa qué secciones faltaron. */
+let last: { at: number; data: { hits: Hit[]; missing: string[] } } | null = null;
 export async function loadIndex(): Promise<{ hits: Hit[]; missing: string[] }> {
+  if (last && Date.now() - last.at < 20_000) return last.data;
   const missing = new Set<string>();
-  const lists = await Promise.all(
-    SOURCES.map(async (src, order) => {
+  // De seis en seis: pedir treinta listas a la vez ahoga al teléfono.
+  const lists: Hit[][] = [];
+  await inPool(
+    SOURCES.map((src, order) => ({ src, order })), 6, async ({ src, order }) => {
+    lists[order] = await (async () => {
       const { data, error } = await supabase.from(src.table).select(src.cols).limit(1000);
       if (error) {
         missing.add(src.group);
@@ -83,9 +89,11 @@ export async function loadIndex(): Promise<{ hits: Hit[]; missing: string[] }> {
           return { key: `${src.table}:${r.id}`, title, sub: src.sub?.(r) ?? '', group: src.group, to: src.to?.(r) ?? src.path, path: src.path, t: flat(title), kind: flat(`${src.group} ${src.kind ?? ''}`), hay: flat(text), text, order, find: src.find ? src.find(r) : title };
         })
         .filter((h) => h.title.trim());
-    })
-  );
-  return { hits: [...screens, ...lists.flat()], missing: [...missing] };
+    })();
+  });
+  const data = { hits: [...screens, ...lists.flat()], missing: [...missing] };
+  if (!missing.size) last = { at: Date.now(), data };
+  return data;
 }
 
 export const MAX = 60;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { isOld, updateApp } from '../lib/version';
+import { firstTry, isOld, updateApp } from '../lib/version';
 
 /** Pantallas donde una recarga sola te interrumpiría: ahí solo avisa. */
 const BUSY = /\/(montaje|teleprompter|sesion|grabacion|portadas|email|biblioteca|documentos|contratos|portafolio)/;
@@ -21,9 +21,10 @@ export function UpdateWatch() {
     const look = async (force = false) => {
       if (document.visibilityState !== 'visible' || (!force && Date.now() - last < 60_000)) return;
       last = Date.now();
-      if (!(await isOld())) return;
+      const build = await isOld();
+      if (!build) return;
       const writing = document.activeElement?.matches('input,textarea,select');
-      if (!force && !writing && !BUSY.test(path.current)) go();
+      if (!force && !writing && !BUSY.test(path.current) && firstTry(build)) go();
       else setOld(true);
     };
     const back = () => void look();

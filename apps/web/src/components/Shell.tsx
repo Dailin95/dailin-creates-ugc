@@ -7,6 +7,7 @@ import { usePlace } from '../lib/place';
 import { ToastProvider } from '../lib/toast';
 import { reveal } from '../lib/search';
 import { useBrain } from '../lib/brain';
+import { Guard } from './Guard';
 import { Palette } from './Palette';
 import { Icon } from './Icon';
 import { RefreshButton } from './RefreshButton';
@@ -121,7 +122,7 @@ export function Shell() {
   const here = MODULES.find((m) => m.to === pathname)?.label.replace(/\s*\(.*\)$/, '');
   // Un resultado del buscador en la misma pantalla la vuelve a abrir con ese texto o video.
   const sp = new URLSearchParams(search);
-  const asked = `${sp.get('q') ?? ''}|${pathname.endsWith('/terminados') || pathname.endsWith('/montaje') ? sp.get('v') ?? '' : ''}|${sp.get('g') ?? ''}|${pathname.endsWith('/studio') || pathname.endsWith('/series-ia') ? sp.get('p') ?? '' : ''}|${pathname.endsWith('/calendario') ? sp.get('d') ?? '' : ''}|${sp.get('abrir') ?? ''}`;
+  const asked = `${sp.get('q') ?? ''}|${pathname.endsWith('/terminados') || pathname.endsWith('/montaje') ? sp.get('v') ?? '' : ''}|${sp.get('g') ?? ''}|${pathname.endsWith('/studio') || pathname.endsWith('/series-ia') ? sp.get('p') ?? '' : ''}|${pathname.endsWith('/calendario') ? `${sp.get('d') ?? ''}${sp.get('e') ?? ''}` : ''}|${sp.get('abrir') ?? ''}`;
 
   // Ajustes de este usuario: movimiento reducido y preferencias guardadas en la nube.
   useEffect(() => {
@@ -235,7 +236,7 @@ export function Shell() {
             </button>
           )}
           <div className="content page" key={`${pathname}:${rev}:${asked}`} ref={content}>
-            <Outlet />
+            <Guard><Outlet /></Guard>
           </div>
         </main>
         <nav className={`tabs${gTabs.show ? ' has-glide' : ''}`} aria-label="Principal" ref={tabs}>

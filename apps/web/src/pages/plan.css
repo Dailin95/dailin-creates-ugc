@@ -26,9 +26,9 @@
 .pl-item{border-top:1px solid var(--line);padding:10px 0}
 .pl-item.done{opacity:.6}
 .pl-item.done b{text-decoration:line-through}
-.pl-check{display:flex;gap:12px;align-items:flex-start;min-height:44px;cursor:pointer;margin:0}
-.pl-check input{width:24px;height:24px;min-height:0;margin:0;flex:none}
-.pl-check span{min-width:0}
+.pl-check{display:flex;gap:12px;align-items:flex-start;min-height:44px;margin:0}
+.pl-check input{cursor:pointer;width:24px;height:24px;min-height:0;margin:0;flex:none}
+.pl-check span{min-width:0;flex:1}
 .pl-net{display:block;font-weight:400;font-size:13px;line-height:1.5}
 .pl-in,.pl-more{margin-left:36px}
 .pl-more summary{min-height:44px;display:flex;align-items:center;font-size:14px;text-decoration:underline;cursor:pointer;list-style:none}

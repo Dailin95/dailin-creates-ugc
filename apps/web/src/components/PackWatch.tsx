@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { isCalm } from '../lib/boot';
 import { makePacks } from '../lib/paquete';
 
 /** Mientras grabas o editas video no se trabaja de fondo: el teléfono necesita toda su fuerza. */
@@ -19,7 +20,7 @@ export function PackWatch() {
     const paused = () => BUSY.test(path.current) || document.visibilityState !== 'visible';
     const go = (force = false) => {
       if (force) owed = true;
-      if (paused() || (!owed && Date.now() - last < 60_000)) return;
+      if (isCalm() || paused() || (!owed && Date.now() - last < 60_000)) return;
       last = Date.now();
       owed = false;
       makePacks(paused).then((made) => made.length && setReady((r) => [...made.map((m) => ({ id: m.id, title: m.title })), ...r.filter((x) => !made.some((m) => m.id === x.id))])).catch(() => undefined);

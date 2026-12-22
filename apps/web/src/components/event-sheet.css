@@ -1,0 +1,25 @@
+.ev{max-width:720px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;overflow-wrap:anywhere}
+.ev>*{margin:0}
+.ev h3{margin:16px 0 8px;font-size:17px}
+.ev-tips{padding:12px 16px;border-radius:18px;background:#FFF1B8}
+.ev-tips p{margin:4px 0}
+.ev-script{border:1px solid var(--line);border-radius:20px;padding:4px 16px 14px;background:#fff}
+.ev-script summary{display:grid;gap:2px;min-height:52px;align-content:center;padding:8px 26px 8px 0;cursor:pointer;font-size:17px;list-style:none;position:relative}
+.ev-script summary::-webkit-details-marker{display:none}
+.ev-script summary::after{content:'';position:absolute;right:4px;top:50%;width:9px;height:9px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg)}
+.ev-script[open] summary::after{transform:translateY(-30%) rotate(225deg)}
+.ev-script summary small{font-size:13px;opacity:.75}
+.ev-scenes{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ev-scenes li{display:grid;gap:3px;padding:10px 14px;border-radius:14px;background:#E6EEFF}
+.ev-scenes li.say{background:#FFE6F0}
+.ev-scenes small{font-size:13px}
+.ev-script ul{margin:6px 0 14px;padding-left:20px}
+.ev-fill{display:grid;gap:10px;margin:6px 0 12px;padding:14px;border-radius:16px;background:#FFF7DA}
+.ev-fill p{margin:0}
+.ev-fill label,.ev-pick{display:grid;gap:6px;font-weight:600}
+.ev-fill input,.ev-pick select{width:100%;min-width:0;font-size:16px}
+/* Tocar el nombre abre la pieza; el círculo la marca. */
+.open-ev{display:block;width:100%;min-height:44px;padding:4px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.open-ev:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:8px}
+.open-ev em{display:block;font-style:normal;font-size:13px;font-weight:700;color:#B4245F}
+.ev .ps-top .btn{flex:none;white-space:nowrap}

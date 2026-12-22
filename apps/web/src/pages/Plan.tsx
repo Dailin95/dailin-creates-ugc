@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EventSheet } from '../components/EventSheet';
 import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { outfitFor } from '../lib/outfit';
@@ -30,6 +31,7 @@ export function Plan() {
   const [week, setWeek] = useState(0);
   const [showRhythm, setShowRhythm] = useState(false);
   const [sheet, setSheet] = useState<Ev | null>(null);
+  const [openEv, setOpenEv] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -137,14 +139,17 @@ export function Plan() {
   );
   const row = (e: Ev) => (
     <div key={e.id} className={`pl-item${e.done ? ' done' : ''}`}>
-      <label className="pl-check">
-        <input type="checkbox" checked={e.done} disabled={busy} onChange={() => void toggle(e)} />
+      <div className="pl-check">
+        <input type="checkbox" checked={e.done} disabled={busy} aria-label={`Marcar como hecho: ${clean(e.title)}`} onChange={() => void toggle(e)} />
         <span>
-          <b>{clean(e.title)}</b>
+          <button type="button" className="open-ev" onClick={() => (e.kind === 'post' ? setSheet(e) : setOpenEv(e.id))}>
+            <b>{clean(e.title)}</b>
+            {e.kind !== 'post' && <em>{e.kind === 'shoot' ? 'Ver guion y tomas' : e.kind === 'edit' ? 'Ver cómo se edita' : 'Abrir'} ›</em>}
+          </button>
           {e.kind === 'post' && <small className="pl-net">Instagram y TikTok · {hour(e.starts_at)}</small>}
           {e.kind === 'post' && <small className="pl-net">{e.caption ? 'Texto listo' : 'Falta el texto'} · {e.video_url ? 'video listo' : 'falta el video'}</small>}
         </span>
-      </label>
+      </div>
       {clash(e) && <p className="pl-warn">Se publica antes de grabarse o editarse. Mueve una de las dos fechas.</p>}
       {e.kind === 'post' && <button type="button" className="btn dark small pl-in" onClick={() => setSheet(e)}>Ver publicación</button>}
       <details className="pl-more">
@@ -262,6 +267,7 @@ export function Plan() {
           </section>
         );
       })}
+      {openEv && <EventSheet id={openEv} onClose={() => { setOpenEv(''); void load(); }} />}
       {sheet && <PostSheet item={sheet} onClose={() => { setSheet(null); void load(); }} onChange={(it) => setSheet({ ...sheet, ...it })} />}
     </>
   );
