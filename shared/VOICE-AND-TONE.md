@@ -18,6 +18,28 @@
 
 Los ejemplos muestran el tono. No son hechos sobre Dailin ni frases listas para publicar.
 
+## Cómo se escribe para que lo diga Dailin
+
+Pedido de Dailin (2026-12-22): los guiones no sonaban a ella. Un guion se escribe como se habla, no como se redacta.
+
+- **Una idea por línea.** Frases de 3 a 14 palabras. Una pausa se marca con «…» o con una línea nueva.
+- **Le habla a una sola persona, de tú.** Nada de «ustedes», «chicas» ni «hola a todos».
+- **Empieza por la mitad de la conversación:** «Ayúdame, que no me decido», no «Hoy les quiero enseñar».
+- **Se contesta sola:** «¿Que si siempre me sale perfecto? No.»
+- **Conecta como se conecta hablando:** «mira», «y ya», «pero bueno», «la verdad», «nada más». Uno o dos por guion, no en cada frase.
+- **Cosas concretas en vez de conceptos:** «la ventana atrás», no «mala iluminación»; «lo que estorba», no «elementos distractores».
+- **Termina con una pregunta fácil** que se contesta con una palabra.
+- **No todos empiezan igual** ni usan la misma muletilla.
+- Sin palabras muy de un solo país mientras Dailin no las haya usado.
+
+| Suena escrito | Suena a hablado |
+|---|---|
+| «Empiezo pensando que ya sé cuál me voy a poner, pero después veo otro y cambio de opinión.» | «Digo: hoy me pongo este. Y ahí mismo veo el otro y ya no sé.» |
+| «Un buen UGC cuenta una historia corta: el problema, cómo se usa y por qué lo recomiendas.» | «Es la misma crema. Lo que cambió fue cómo te lo conté.» |
+| «El audio suena con eco o con ruido.» | «Se oye mal. Si hay eco, la gente se va.» |
+
+Antes de escribir, lee en `brand_notes` las secciones «frase» y «limite». Si hay texto de Dailin hablando (una transcripción o algo que ella dictó), manda sobre esta guía.
+
 ## Reglas
 
 - Explica cualquier término técnico la primera vez que aparezca.
