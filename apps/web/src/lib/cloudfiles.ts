@@ -1,5 +1,6 @@
 /** Archivos pequeños de diseño en tu espacio privado (bucket `assets`): stickers, tu manera de editar y las fotos que usa. */
 import { supabase } from './supabase';
+import { sortArt } from './pack';
 import { getFile, listFiles, putFile, type StoredFile } from './mediastore';
 
 const BUCKET = 'assets';
@@ -55,22 +56,36 @@ export function knownStickers(): Sticker[] {
     return [];
   }
 }
+async function listArt(dir: 'stickers' | 'fondos'): Promise<string[]> {
+  const out: string[] = [];
+  const root = `${await me()}/${dir}`;
+  for (let at = 0; ; at += 1000) {
+    const { data, error } = await supabase.storage.from(BUCKET).list(root, { limit: 1000, offset: at, sortBy: { column: 'name', order: 'asc' } });
+    if (error) throw new Error(error.message);
+    out.push(...(data ?? []).map((x) => x.name).filter((n) => /\.(webp|png|jpg)$/.test(n)));
+    if ((data ?? []).length < 1000) return out;
+  }
+}
 export async function listStickers(): Promise<Sticker[]> {
-  const { data, error } = await supabase.storage.from(BUCKET).list(`${await me()}/stickers`, { limit: 500, sortBy: { column: 'name', order: 'asc' } });
-  if (error) throw new Error(error.message);
-  const files = (data ?? []).map((x) => x.name).filter((n) => /\.(webp|png)$/.test(n));
+  const files = await listArt('stickers');
   try {
     localStorage.setItem(LIST, JSON.stringify(files));
   } catch { /* sin almacenamiento */ }
   return files.map(stickerOf);
 }
+/** Tus fondos: `fdo:nombre.webp`, también iguales en todos tus dispositivos. */
+export const isFondo = (id: string) => id.startsWith('fdo:');
+const fondoOf = (file: string): Sticker => ({ ...stickerOf(`fondo__${file}`), id: `fdo:${file}` });
+export const listFondos = async (): Promise<Sticker[]> => (await listArt('fondos')).map(fondoOf);
+/** Dónde vive en la nube un sticker o un fondo. */
+export const artPath = (id: string) => `${isFondo(id) ? 'fondos' : 'stickers'}/${id.slice(4)}`;
 
 /** Un archivo por su id: primero el del dispositivo; si no está, el de tu espacio privado (y queda guardado aquí). */
 export async function fetchFile(id: string): Promise<StoredFile | null> {
   const here = await getFile(id);
   if (here) return here;
-  const stk = id.startsWith('stk:');
-  const blob = await downCloud(stk ? `stickers/${id.slice(4)}` : `diseno/${id}`);
+  const stk = id.startsWith('stk:') || isFondo(id);
+  const blob = await downCloud(stk ? artPath(id) : `diseno/${id}`);
   if (!blob) return null;
   return putFile(stk ? 'sticker' : 'img', id, blob, id).catch(() => ({ id, kind: 'img' as const, name: id, blob, at: Date.now() }));
 }
@@ -102,43 +117,91 @@ export async function fitImage(src: Blob, max: number, small = false): Promise<B
     const d = g.getImageData(0, 0, c.width, c.height).data;
     for (let i = 3; i < d.length && !clear; i += 4) clear = d[i] < 250;
   }
-  if (k === 1 && !small && /jpeg|png|webp/.test(src.type)) return src;
+  if (k === 1 && !small && /jpeg|png|webp/.test(src.type)) {
+    c.width = 0;
+    return src;
+  }
   const to = (t: string, q?: number) => new Promise<Blob | null>((r) => c.toBlob(r, t, q));
   const b = clear || small ? await to('image/webp', small ? 0.82 : 0.95) : null;
   const out = b?.type === 'image/webp' ? b : await to(clear ? 'image/png' : 'image/jpeg', small ? 0.82 : 0.93);
+  // Safari guarda la memoria de cada lienzo hasta que se achica: sin esto, muchas fotos seguidas fallan en el iPad.
+  c.width = 0;
   if (!out) throw new Error('No se pudo preparar esa imagen.');
   return out;
 }
-/** Abre un paquete .zip sin comprimir (como el de tu colección) y saca sus imágenes. */
-export async function openPack(file: Blob): Promise<File[]> {
-  const buf = await file.arrayBuffer();
-  const v = new DataView(buf);
-  const out: File[] = [];
-  let p = 0;
-  while (p + 30 < buf.byteLength && v.getUint32(p, true) === 0x04034b50) {
-    if (v.getUint16(p + 8, true) !== 0 || v.getUint16(p + 6, true) & 8) throw new Error('Ese .zip viene comprimido. Ábrelo primero y sube las imágenes.');
-    const size = v.getUint32(p + 18, true);
-    const n = v.getUint16(p + 26, true);
-    const from = p + 30 + n + v.getUint16(p + 28, true);
-    const name = new TextDecoder().decode(new Uint8Array(buf, p + 30, n)).split('/').pop() ?? '';
-    if (/\.(webp|png)$/.test(name) && from + size <= buf.byteLength) out.push(new File([buf.slice(from, from + size)], name, { type: name.endsWith('png') ? 'image/png' : 'image/webp' }));
-    p = from + size;
+const tidy = (name: string) => name.replace(/\.[^.]+$/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40).replace(/-$/, '');
+/** Con mala señal se intenta tres veces antes de rendirse. */
+async function upTry(path: string, blob: Blob): Promise<void> {
+  for (let n = 1; ; n++) {
+    try {
+      return await upCloud(path, blob);
+    } catch (e) {
+      if (n === 3) throw /fetch|network|load failed|timeout/i.test((e as Error).message) ? new Error('se cortó la señal. Sube lo mismo otra vez: solo entran las que faltan') : e;
+      await new Promise((r) => setTimeout(r, n * 1200));
+    }
   }
-  if (!out.length) throw new Error('No encontré stickers en ese archivo.');
-  return out;
 }
-export async function addSticker(file: File, name: string): Promise<Sticker> {
+export type Added = { kind: 'sticker' | 'fondo'; art: Sticker; had: boolean };
+/** Guarda una imagen en tu colección: decide si es sticker o fondo, la achica y no repite la que ya está. */
+export async function addArt(src: Blob, path: string, have: Set<string>): Promise<Added> {
+  const file = path.split('/').pop() ?? '';
+  const save = async (kind: Added['kind'], id: string, blob: Blob): Promise<Added> => {
+    const had = have.has(id);
+    if (!had) await upTry(artPath(id), blob);
+    have.add(id);
+    // Ya está en tu nube: si el iPad no tiene espacio para la copia, no pasa nada.
+    await putFile('sticker', id.slice(4), blob, id).catch(() => undefined);
+    return { kind, art: kind === 'fondo' ? fondoOf(id.slice(4)) : stickerOf(id.slice(4)), had };
+  };
   // Los del paquete ya vienen listos y con su grupo en el nombre.
-  if (/^[a-z]+__[a-z0-9-]+\.webp$/.test(file.name) && file.size < 300_000) {
-    await upCloud(`stickers/${file.name}`, file);
-    await putFile('sticker', file.name, file, `stk:${file.name}`);
-    return stickerOf(file.name);
+  if (/^[a-z]+__[a-z0-9-]+\.webp$/.test(file) && src.size < 300_000) return save('sticker', `stk:${file}`, src);
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await src.arrayBuffer())).slice(0, 4), (x) => (x % 36).toString(36)).join('');
+  const im = new Image();
+  const url = URL.createObjectURL(src);
+  const c = document.createElement('canvas');
+  try {
+    im.src = url;
+    await im.decode().catch(() => {
+      throw new Error('no se pudo abrir la imagen');
+    });
+    const draw = (max: number) => {
+      const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+      c.width = Math.max(1, Math.round(im.naturalWidth * k));
+      c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      const g = c.getContext('2d', { willReadFrequently: true });
+      if (!g) throw new Error('al dispositivo le falta memoria');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(im, 0, 0, c.width, c.height);
+      return g;
+    };
+    const to = (t: string, q?: number) => new Promise<Blob | null>((r) => c.toBlob(r, t, q));
+    const pass = (max: number) => {
+      const g = draw(max);
+      const px = g.getImageData(0, 0, c.width, c.height);
+      const kind = sortArt(px.data, c.width, c.height, path);
+      g.putImageData(px, 0, 0);
+      return kind;
+    };
+    const kind = pass(640);
+    let blob: Blob | null;
+    if (kind === 'fondo') {
+      draw(1350);
+      blob = await to('image/webp', 0.8);
+      if (blob?.type !== 'image/webp') blob = await to('image/jpeg', 0.82);
+    } else {
+      blob = await to('image/webp', 0.82);
+      // Safari no escribe WebP: sale en PNG, que pesa más, así que va un poco más pequeño.
+      if (blob?.type !== 'image/webp') {
+        pass(480);
+        blob = await to('image/png');
+      }
+    }
+    if (!blob) throw new Error('no se pudo preparar la imagen');
+    const name = `${tidy(file) || kind}-${hash}1.${blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg'}`;
+    return await save(kind, kind === 'fondo' ? `fdo:${name}` : `stk:mios__${name}`, blob);
+  } finally {
+    URL.revokeObjectURL(url);
+    c.width = 0;
   }
-  const blob = await fitImage(file, 640, true);
-  const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'sticker';
-  const f = `mios__${slug}-${Date.now().toString(36).slice(-4)}1.${blob.type === 'image/webp' ? 'webp' : 'png'}`;
-  await upCloud(`stickers/${f}`, blob);
-  await putFile('sticker', f, blob, `stk:${f}`);
-  return stickerOf(f);
 }
 export const localStickers = () => listFiles('sticker');

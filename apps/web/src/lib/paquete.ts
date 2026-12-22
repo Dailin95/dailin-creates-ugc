@@ -7,7 +7,7 @@ import { framesOf } from './thumbs';
 import { slug, isLowRes } from './clipmeta';
 import { findSlots } from './slots';
 import { spokenText } from './scriptSections';
-import { loadBrand, isSticker, type Brand, type Doc } from './design';
+import { loadBrand, isPaper, isSticker, type Brand, type Doc } from './design';
 import { buildAll, type Pieces, type Source } from './repurpose';
 import { autoCarousel, dressUp, fromManera, maneraOf, oneSticker, syncManera } from './manera';
 import { downCloud, dropCloud, fetchFile, fitImage, knownStickers, listCloud, listStickers, moveCloud, upCloud } from './cloudfiles';
@@ -92,7 +92,7 @@ export async function writePack(p: Pack): Promise<Pack> {
   const ids = new Set<string>(p.frames);
   for (const d of [p.pieces.reel, p.pieces.post, p.pieces.carousel, p.pieces.stories])
     for (const s of d.slides) {
-      if (s.bg.kind === 'img' && s.bg.fileId) ids.add(s.bg.fileId);
+      if (s.bg.kind === 'img' && s.bg.fileId && !isPaper(s.bg)) ids.add(s.bg.fileId);
       for (const l of s.layers) if (l.type === 'img' && l.fileId && !isSticker(l.fileId)) ids.add(l.fileId);
     }
   const files = new Set(p.files);

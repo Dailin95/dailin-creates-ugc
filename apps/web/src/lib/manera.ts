@@ -1,6 +1,6 @@
 // «Mi manera»: el último diseño que Dailin guardó sirve de molde para los próximos posts.
 // Copia lugares, letras, colores, formas y stickers; solo cambia el texto (que sale de su guion) y las fotos.
-import { DEFAULT_BRAND, SIZES, boundsOf, brandText, isSticker, layoutText, measureCtx, roleOf, stack, fixOrder, type Brand, type DesignMode, type Doc, type ImgL, type Layer, type Slide, type TextL } from './design';
+import { DEFAULT_BRAND, SIZES, boundsOf, brandText, isPaper, isSticker, layoutText, measureCtx, roleOf, stack, fixOrder, type Brand, type DesignMode, type Doc, type ImgL, type Layer, type Slide, type TextL } from './design';
 import { downCloud, fetchFile, fitImage, upCloud, knownStickers, type Sticker } from './cloudfiles';
 import { uid } from './mediastore';
 import { buildCarousel } from './repurpose';
@@ -48,7 +48,7 @@ export async function saveManera(mode: DesignMode, d: Doc): Promise<void> {
   write(KEY(mode), m);
   const ids = new Set<string>();
   for (const s of d.slides) {
-    if (s.bg.kind === 'img' && s.bg.fileId) ids.add(s.bg.fileId);
+    if (s.bg.kind === 'img' && s.bg.fileId && !isPaper(s.bg)) ids.add(s.bg.fileId);
     for (const l of s.layers) {
       if (l.type === 'img' && l.fileId && !isSticker(l.fileId)) ids.add(l.fileId);
       if (l.type === 'text' && l.font.startsWith('custom:')) ids.add(l.font.slice(7));
@@ -249,7 +249,7 @@ function fillSlide(tpl: Slide, block: string, i: number, n: number, from: number
     return [swap ? { ...l, id, fileId: frame, origId: frame, cx: 0, cy: 0, cz: 1 } : { ...l, id }];
   });
   if (main.length === 0) layers.push({ ...brandText(DEFAULT_BRAND, 'title', block, { y: 50, size: 7 }), z: 999 });
-  const bg = swap && tpl.bg.kind === 'img' ? { ...tpl.bg, fileId: frame } : tpl.bg;
+  const bg = swap && tpl.bg.kind === 'img' && !isPaper(tpl.bg) ? { ...tpl.bg, fileId: frame } : tpl.bg;
   return { ...tpl, id: uid(), bg, layers, script: block };
 }
 

@@ -4,13 +4,14 @@ import { useToast } from '../lib/toast';
 import { CUSTOM_FONTS, FONT_LABELS, fontOf, registerCustomFont } from '../lib/substyle';
 import { cutoutFlat, cutoutPerson } from '../lib/segment';
 import { deleteFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
-import { addSticker, dropCloud, fetchFile, fitImage, knownStickers, listStickers, openPack, type Sticker } from '../lib/cloudfiles';
+import { addArt, artPath, dropCloud, fetchFile, fitImage, isFondo, knownStickers, listFondos, listStickers, type Added, type Sticker } from '../lib/cloudfiles';
 import {
   LOOKS, SIZES, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, newSlide, peekOpen,
   refitSlide, renderBlob, saveBrand, saveDoc, slideImgIds, stack, swatchesFor, takeOpen, withLook,
   type Adj, type Bg, type Brand, type DesignMode, type Doc, type Frame, type ImgL, type Layer, type Look, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL
 } from '../lib/design';
 import { KITS, acrossWidth, flowBg, makeKit, photoLayer, shapeLayer, type Kit } from '../lib/kits';
+import { isZip, openZip, type Item } from '../lib/pack';
 import { autoCarousel, dressUp, learns, maneraBefore, maneraOf, saveManera, setLearns, stickerLayer, syncManera, undoManera, worthLearning } from '../lib/manera';
 import { savePart } from '../lib/paquete';
 import { Stage, twinsOf } from '../components/design/Stage';
@@ -77,9 +78,11 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   const [fileSel, setFileSel] = useState('');
   const [fresh, setFresh] = useState<string[]>([]);
   const [stks, setStks] = useState<Sticker[]>(knownStickers);
+  const [fondos, setFondos] = useState<Sticker[]>([]);
   const [stkUrl, setStkUrl] = useState<Record<string, string>>({});
   const [stkGroup, setStkGroup] = useState('');
   const [busy, setBusy] = useState('');
+  const [report, setReport] = useState<{ ok: string; bad: string[] } | null>(null);
   const [tol, setTol] = useState(40);
   const [saving, setSaving] = useState<Doc | null>(null);
   const [learn, setLearn] = useState(learns);
@@ -135,13 +138,15 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     void document.fonts?.ready.then(() => setTick((n) => n + 1));
     void syncManera(mode).then((m) => setMine(Boolean(m)));
     void listStickers().then(setStks).catch(() => undefined);
+    void listFondos().then(setFondos).catch(() => undefined);
   }, [mode, refreshFiles, refreshDesigns]);
   // Los stickers se bajan una vez y quedan en el dispositivo.
   useEffect(() => {
-    if (tool !== 'stickers') return undefined;
+    const need = tool === 'stickers' ? stks : tool === 'fondo' ? fondos : [];
+    if (!need.length) return undefined;
     let on = true;
     void (async () => {
-      for (const s of stks) {
+      for (const s of need) {
         if (!on) return;
         if (stkUrl[s.id]) continue;
         const f = await fetchFile(s.id).catch(() => null);
@@ -152,7 +157,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       on = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tool, stks]);
+  }, [tool, stks, fondos]);
   useEffect(() => {
     if (mode !== 'cover') return;
     try {
@@ -304,39 +309,79 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   });
 
   // ---------- Fotos ----------
-  async function upload(list: FileList | File[] | null, into: 'foto' | 'sticker' = 'foto') {
-    let fs = Array.from(list ?? []).filter((f) => !f.type || f.type.startsWith('image/') || /\.zip$/i.test(f.name));
-    if (fs.some((f) => /\.zip$/i.test(f.name))) {
-      into = 'sticker';
-      setBusy('Abriendo tu paquete…');
+  /** Stickers y fondos, sueltos o en .zip: cada imagen va sola a su lugar y se dice qué pasó con todas. */
+  async function collect(fs: File[]) {
+    if (busy) return;
+    setBusy('Abriendo tus imágenes…');
+    const items: Item[] = [];
+    const bad: string[] = [];
+    for (const f of fs) {
       try {
-        fs = (await Promise.all(fs.map((f) => (/\.zip$/i.test(f.name) ? openPack(f) : [f])))).flat();
+        if (isZip(f)) items.push(...(await openZip(f)));
+        else if (!f.type || f.type.startsWith('image/')) items.push({ name: f.name, path: f.name, get: async () => f });
+        else bad.push(`${f.name}: no es una imagen ni un .zip`);
       } catch (e) {
-        setBusy('');
-        return void toast((e as Error).message, 'error');
+        bad.push((e as Error).message);
       }
     }
+    const have = new Set<string>([...stks, ...fondos].map((x) => x.id));
+    const done: Added[] = [];
+    let at = 0;
+    const work = async () => {
+      while (at < items.length) {
+        const it = items[at++];
+        try {
+          const a = await addArt(await it.get(), it.path, have);
+          done.push(a);
+          (a.kind === 'fondo' ? setFondos : setStks)((o) => [a.art, ...o.filter((x) => x.id !== a.art.id)]);
+        } catch (e) {
+          bad.push(`${it.name}: ${(e as Error).message}`);
+        }
+        setBusy(`Guardando… ${done.length + bad.length} de ${items.length}. No cierres.`);
+      }
+    };
+    await Promise.all([work(), work()]);
+    void listStickers().catch(() => undefined);
+    setBusy('');
+    const n = (k: Added['kind']) => done.filter((x) => x.kind === k && !x.had).length;
+    const say = (k: number, one: string, many: string) => (k ? [`${k} ${k === 1 ? one : many}`] : []);
+    const had = done.filter((x) => x.had).length;
+    const ok = [...say(n('sticker'), 'sticker', 'stickers'), ...say(n('fondo'), 'fondo', 'fondos'), ...say(had, 'ya estaba', 'ya estaban')].join(', ');
+    setReport({ ok, bad });
+    if (n('fondo') && !n('sticker')) setTool('fondo');
+    else if (n('sticker') && !n('fondo')) setTool('stickers');
+    toast(ok ? `Listo: ${ok}.${bad.length ? ` ${bad.length} no entraron.` : ''}` : 'No entró ninguna. Abajo te digo por qué.', bad.length ? 'error' : undefined);
+  }
+  async function dropArt(id: string) {
+    if (!window.confirm(`¿Borrar este ${isFondo(id) ? 'fondo' : 'sticker'} de tu colección? Se borra en todos tus dispositivos.`)) return;
+    try {
+      await dropCloud(artPath(id));
+      await deleteFile(id);
+      (isFondo(id) ? setFondos : setStks)((o) => o.filter((x) => x.id !== id));
+      if (isFondo(id)) setDoc((d) => ({ ...d, slides: d.slides.map((s) => (s.bg.fileId === id ? { ...s, bg: { ...s.bg, kind: 'color', fileId: '' } } : s)) }));
+      toast('Borrado de tu colección.');
+    } catch {
+      toast('No se pudo borrar.', 'error');
+    }
+  }
+  async function upload(list: FileList | File[] | null, into: 'foto' | 'arte' = 'foto') {
+    const all = Array.from(list ?? []);
+    if (all.length && (into === 'arte' || all.some(isZip))) return collect(all);
+    const fs = all.filter((f) => !f.type || f.type.startsWith('image/'));
+    if (all.length && !fs.length) return void toast('Eso no es una imagen. Sirven PNG, JPG y WebP.', 'error');
     if (!fs.length) return;
-    setBusy(into === 'sticker' ? 'Guardando tus stickers…' : fs.length > 1 ? 'Preparando tus fotos…' : 'Preparando tu foto…');
+    setBusy(fs.length > 1 ? 'Preparando tus fotos…' : 'Preparando tu foto…');
     const ids: string[] = [];
     let bad = '';
     for (const f of fs) {
       try {
-        if (into === 'sticker') {
-          const s = await addSticker(f, f.name.replace(/\.[^.]+$/, ''));
-          setStks((o) => [s, ...o.filter((x) => x.id !== s.id)]);
-          if (fs.length > 4) setBusy(`Guardando tus stickers… ${fs.indexOf(f) + 1} de ${fs.length}`);
-        } else ids.push((await putFile('img', f.name.replace(/\.[^.]+$/, ''), await fitImage(f, 2600))).id);
+        ids.push((await putFile('img', f.name.replace(/\.[^.]+$/, ''), await fitImage(f, 2600))).id);
       } catch (e) {
         bad = (e as Error).name === 'QuotaExceededError' ? 'Este dispositivo no tiene espacio para más fotos. Borra algunas de «Fotos».' : (e as Error).message;
       }
     }
     setBusy('');
     if (bad) toast(bad, 'error');
-    if (into === 'sticker') {
-      void listStickers().catch(() => undefined);
-      return void (!bad && toast(fs.length > 1 ? `${fs.length} stickers en tu colección.` : 'Guardado en tu colección.'));
-    }
     await refreshFiles();
     if (!ids.length) return;
     // La primera foto va directo al lienzo: no hay que buscarla abajo.
@@ -578,10 +623,10 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       })}
     </div>
   );
-  const uploadBtn = (label: string, into: 'foto' | 'sticker' = 'foto', cls = 'btn pink') => (
+  const uploadBtn = (label: string, into: 'foto' | 'arte' = 'foto', cls = 'btn pink') => (
     <label className={`${cls} ds-up`}>
       {label}
-      <input type="file" accept={into === 'sticker' ? 'image/*,.zip,application/zip' : 'image/*'} multiple hidden onChange={(e) => { void upload(e.target.files ? Array.from(e.target.files) : null, into); e.target.value = ''; }} />
+      <input type="file" accept={into === 'arte' ? 'image/*,.zip,application/zip,application/x-zip-compressed' : 'image/*'} multiple hidden disabled={!!busy} onChange={(e) => { void upload(e.target.files ? Array.from(e.target.files) : null, into); e.target.value = ''; }} />
     </label>
   );
   const photoGrid = (act: (id: string) => void, now = '') => (
@@ -590,6 +635,13 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     </div>
   );
 
+  const reportBox = report && (report.ok || report.bad.length > 0) && (
+    <div className="ds-tip" role="status" style={{ flexWrap: 'wrap' }}>
+      <b>{report.ok ? `Guardado: ${report.ok}.` : 'No entró ninguna.'}</b>
+      {report.bad.length > 0 && <ul style={{ margin: 0, paddingLeft: 18, width: '100%', overflowWrap: 'anywhere' }}>{report.bad.slice(0, 8).map((x, i) => <li key={i}>{x}</li>)}{report.bad.length > 8 && <li>y {report.bad.length - 8} más</li>}</ul>}
+      <button type="button" className="btn ghost small" onClick={() => setReport(null)}>Entendido</button>
+    </div>
+  );
   // ---------- Paneles ----------
   const panels: Record<Tool, () => ReactNode> = {
     fotos: () => (
@@ -629,7 +681,9 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     ),
     stickers: () => (
       <>
-        {uploadBtn('Subir sticker', 'sticker', 'btn dark')}
+        {uploadBtn('Subir stickers o .zip', 'arte', 'btn dark')}
+        {reportBox}
+        <p className="muted">Puedes elegir muchos a la vez, hasta varios .zip. Los fondos se guardan solos en «Fondo».</p>
         <Chips>
           <Chip on={!stkGroup} onClick={() => setStkGroup('')}>Todos</Chip>
           {[...new Set(stks.map((s) => s.group))].map((x) => <Chip key={x} on={stkGroup === x} onClick={() => setStkGroup(x)}>{GROUPS[x] ?? x}</Chip>)}
@@ -649,6 +703,19 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     ),
     fondo: () => (
       <>
+        {uploadBtn('Subir fondos o .zip', 'arte', 'btn dark')}
+        {reportBox}
+        {fondos.length > 0 && (
+          <>
+            <p className="ds-sub">Mis fondos</p>
+            <div className="ds-grid">
+              {fondos.map((s) => (
+                <button key={s.id} type="button" className={slide.bg.kind === 'img' && slide.bg.fileId === s.id ? 'on' : ''} aria-label={s.name} onClick={() => void cache.load(s.id).then((im) => (im ? patchBg({ kind: 'img', fileId: s.id, fit: 'cover', zoom: 1, ox: 0, oy: 0 }) : toast('No pude bajar ese fondo. Revisa tu conexión.', 'error')))}>{stkUrl[s.id] ? <img src={stkUrl[s.id]} alt="" /> : <i />}</button>
+              ))}
+            </div>
+            {slide.bg.kind === 'img' && isFondo(slide.bg.fileId) && <Chips><Chip onClick={() => void dropArt(slide.bg.fileId)}>Borrar este fondo</Chip></Chips>}
+          </>
+        )}
         <Chips>
           <Chip on={slide.bg.kind === 'color'} onClick={() => patchBg({ kind: 'color' })}>Color</Chip>
           <Chip on={slide.bg.kind === 'grad'} onClick={() => patchBg({ kind: 'grad', dir: 'v' })}>Degradado</Chip>
@@ -881,7 +948,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             </Chips>
           </details>
         )}
-        {st && l.fileId.startsWith('stk:mios__') && <Chips><Chip onClick={() => window.confirm('¿Borrar este sticker de tu colección?') && void dropCloud(`stickers/${l.fileId.slice(4)}`).then(async () => { await deleteFile(l.fileId); setStks((o) => o.filter((x) => x.id !== l.fileId)); toast('Borrado de tu colección.'); }).catch(() => toast('No se pudo borrar.', 'error'))}>Borrar de mi colección</Chip></Chips>}
+        {st && l.fileId.startsWith('stk:mios__') && <Chips><Chip onClick={() => void dropArt(l.fileId)}>Borrar de mi colección</Chip></Chips>}
         {place(l)}
       </>
     );

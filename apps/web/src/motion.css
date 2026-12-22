@@ -135,3 +135,6 @@ html, body { overscroll-behavior-y: none; }
   .tabs { display: none; }
   .content { padding: 36px 28px 60px; }
 }
+/* Un error se tiene que poder leer: antes heredaba letra crema sobre rosa claro. */
+.toast.error { margin: 0; background: #FFE3E3; color: #5A1020; }
+.toast.error .toast-dot { background: #C2185B; }
