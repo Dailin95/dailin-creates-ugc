@@ -8,6 +8,7 @@ import type { Layout } from './layouts';
 import type { Texture, Transition } from './vmotion';
 import type { VideoType } from './recipes';
 import type { Transcript } from './transcribe';
+import type { ScriptLine } from './prompter';
 
 export type Edit = {
   project: string;
@@ -22,6 +23,8 @@ export type Edit = {
   tex?: Texture;
   withOutro?: boolean;
   clipVol?: number;
+  /** Ritmo de los subtítulos (segundos por grupo de palabras). */
+  pace?: number;
   brand?: Brand;
   headLook?: 'look' | 'classic';
   vtype?: VideoType | null;
@@ -29,6 +32,9 @@ export type Edit = {
   /** Tu voz encima, guardada en Drive para abrirla en cualquier dispositivo. */
   /** Hay una voz grabada en este dispositivo que aún no se exportó. */
   localVoice?: boolean;
+  /** Guion para grabar tu voz con el teleprompter. */
+  script?: ScriptLine[] | null;
+  talk?: number;
   voice?: { drive: string; type: string; transcript: Transcript | null } | null;
 };
 export type Final = { id: string; title: string | null; filename: string | null; project_name: string | null; duration_seconds: number | null; size_bytes: number | null; width: number | null; height: number | null; drive_file_id: string | null; drive_web_link: string | null; thumbnail: string | null; created_at: string; archived_at: string | null };

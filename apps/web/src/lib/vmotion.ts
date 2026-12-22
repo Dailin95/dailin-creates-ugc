@@ -26,7 +26,7 @@ export const TEXTURES: { id: Texture; label: string }[] = [
 ];
 
 /** Duración de cada transición, en segundos. */
-const TR = 0.42;
+const TR = 0.6;
 const ease = (x: number) => {
   const p = Math.min(1, Math.max(0, x));
   return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
@@ -49,7 +49,9 @@ function fit(c: HTMLCanvasElement | null, w: number, h: number) {
  * Llamar justo después de dibujar el cuadro (sin textos). Guarda el cuadro y, al empezar una toma nueva,
  * pone encima la toma anterior saliendo con la transición elegida.
  */
-export function transition(g: CanvasRenderingContext2D, mem: MotionMem, shot: Shot | null, kind: Transition, W: number, H: number) {
+export function transition(g: CanvasRenderingContext2D, mem: MotionMem, shot: Shot | null, all: Transition, W: number, H: number) {
+  // La transición de la toma manda sobre la del video.
+  const kind = shot?.trans ?? all;
   // Se guarda a media resolución: alcanza para 0,4 s de transición y no pesa en el teléfono.
   const sw = Math.round(W / 2);
   const sh = Math.round(H / 2);
@@ -212,7 +214,7 @@ export function texture(g: CanvasRenderingContext2D, kind: Texture, now: number,
 }
 
 /** Segundos del cierre con tu usuario al final del video. */
-export const OUTRO = 1.8;
+export const OUTRO = 2.6;
 
 /** Cierre: tu usuario aparece, se subraya solo y sale un check (Underline draw + Success check). */
 export function outro(g: CanvasRenderingContext2D, left: number, W: number, H: number, brand: Brand) {

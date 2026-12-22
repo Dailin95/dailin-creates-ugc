@@ -43,8 +43,8 @@ export async function removeVoice(project: string) {
   await deleteFile(vid(project));
 }
 
-/** Graba solo el micrófono. `stop` devuelve el audio y suelta el micrófono. */
-export async function startMic(): Promise<{ stop: () => Promise<Blob> }> {
+/** Prepara el micrófono (pide permiso); `begin` empieza a grabar y `stop` devuelve el audio y lo suelta. */
+export async function startMic(): Promise<{ begin: () => void; stop: () => Promise<Blob> }> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Este navegador no puede grabar audio. Sube una nota de voz.');
   let stream: MediaStream;
   try {
@@ -61,9 +61,17 @@ export async function startMic(): Promise<{ stop: () => Promise<Blob> }> {
       res(new Blob(chunks, { type: mr.mimeType || 'audio/mp4' }));
     };
   });
-  mr.start();
+  let began = false;
   return {
+    begin: () => {
+      began = true;
+      mr.start();
+    },
     stop: () => {
+      if (!began) {
+        stream.getTracks().forEach((t) => t.stop());
+        return Promise.resolve(new Blob([]));
+      }
       if (mr.state !== 'inactive') mr.stop();
       return done;
     }

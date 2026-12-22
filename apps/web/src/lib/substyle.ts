@@ -131,8 +131,8 @@ function countUp(word: string, since: number): string {
   return `${m[1]}${dec ? v.toFixed(dec) : Math.round(v)}${m[3]}`;
 }
 
-export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number) {
-  if (st.effect === 'destacar') return drawKeyCaption(g, st, seg, t, W, H);
+export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number, hold = HOLD) {
+  if (st.effect === 'destacar') return drawKeyCaption(g, st, seg, t, W, H, hold);
   const base = Math.min(W, H);
   const fs = Math.round((base * st.size) / 100);
   const f = fontOf(st.font);
@@ -301,7 +301,35 @@ export function wordGroups(words: string[]): number[][] {
   return out;
 }
 
-function drawKeyCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number) {
+/** Ritmo de los subtítulos: segundos mínimos que se queda en pantalla cada grupo de palabras. */
+export const HOLD = 1.6;
+export const PACES: { hold: number; label: string }[] = [
+  { hold: 2.3, label: 'Muy tranquilo' },
+  { hold: HOLD, label: 'Tranquilo' },
+  { hold: 1, label: 'Normal' },
+  { hold: 0.4, label: 'Rápido' }
+];
+
+/** Une los grupos que pasarían volando hasta que cada uno dure `hold` segundos (máximo 7 palabras juntas). */
+export function pacedGroups(words: string[], at: number[], end: number, hold: number): number[][] {
+  const gs = wordGroups(words);
+  const len = (i: number) => (i + 1 < gs.length ? at[gs[i + 1][0]] : end) - at[gs[i][0]];
+  const stuck = new Set<number>();
+  for (;;) {
+    let i = -1;
+    for (let k = 0; k < gs.length; k++) if (!stuck.has(gs[k][0]) && len(k) < hold && (i < 0 || len(k) < len(i))) i = k;
+    if (i < 0) return gs;
+    const fits = [i - 1, i + 1].filter((j) => j >= 0 && j < gs.length && gs[i].length + gs[j].length <= 7).sort((a, b) => len(a) - len(b));
+    if (!fits.length) {
+      stuck.add(gs[i][0]);
+      continue;
+    }
+    const a = Math.min(i, fits[0]);
+    gs.splice(a, 2, [...gs[a], ...gs[a + 1]]);
+  }
+}
+
+function drawKeyCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number, hold: number) {
   const words = seg.text.split(/\s+/).filter(Boolean);
   if (!words.length) return;
   // Tiempo de cada palabra según su largo (las largas duran más al decirlas).
@@ -316,13 +344,14 @@ function drawKeyCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: 
   }
   let active = 0;
   while (active < words.length - 1 && t >= at[active + 1]) active++;
-  const groups = wordGroups(words);
+  const groups = pacedGroups(words, at, seg.start + dur, hold);
   const grp = groups.find((gr) => gr.includes(active)) ?? groups[0];
   // Una palabra clave por grupo (la de más peso), si tiene peso.
   const best = grp.reduce((b, i) => (keyScore(words[i]) > keyScore(words[b]) ? i : b), grp[0]);
   const key = keyScore(words[best]) >= 2 ? best : -1;
 
-  const base = (Math.min(W, H) * Math.max(st.size, 7.2)) / 100;
+  // Con más palabras juntas, la letra baja un poco para que no tape la imagen.
+  const base = (Math.min(W, H) * Math.max(st.size, 7.2) * (grp.length > 5 ? 0.84 : grp.length > 3 ? 0.92 : 1)) / 100;
   const f = fontOf(st.font);
   const font = (n: number) => `${f.weight} ${Math.round(n)}px ${f.css}`;
   const items = grp.map((i) => {

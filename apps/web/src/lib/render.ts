@@ -2,7 +2,8 @@
  * Crea el MP4 cuadro por cuadro en el dispositivo (WebCodecs), sin reproducir el video.
  * No depende de que el iPhone cargue a tiempo cada clip: no quedan pantallazos negros ni se traba.
  */
-import type { Seg } from './segments';
+import { segLen, speedOf, type Seg } from './segments';
+import { stretch } from './stretch';
 import { extractAdts } from './audiotrack';
 
 export type RenderItem = { blob: Blob; url: string; name: string; segs: Seg[] };
@@ -112,8 +113,8 @@ async function clipAudio(ctx: OfflineAudioContext, blob: Blob): Promise<AudioBuf
 export async function renderMontage(o: RenderInput): Promise<Blob | null> {
   if (typeof VideoEncoder === 'undefined') throw new Error('Este navegador no puede crear el video. Actualiza tu iPhone o iPad e inténtalo otra vez.');
   const mb = await import('mediabunny');
-  const cuts = o.items.flatMap((it, i) => it.segs.filter((s) => s.keep && s.end > s.start).map((s) => ({ i, start: s.start, end: s.end })));
-  const clipsDur = cuts.reduce((a, c) => a + (c.end - c.start), 0);
+  const cuts = o.items.flatMap((it, i) => it.segs.filter((s) => s.keep && s.end > s.start).map((s) => ({ i, start: s.start, speed: speedOf(s), len: segLen(s) })));
+  const clipsDur = cuts.reduce((a, c) => a + c.len, 0);
   if (!cuts.length) throw new Error('No quedó ningún clip para exportar.');
   const total = Math.max(clipsDur, o.voice?.duration ?? 0);
   const frames = Math.max(1, Math.round(total * FPS));
@@ -136,18 +137,29 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
     gain.gain.value = o.clipVol;
     gain.connect(mix.destination);
     let off = 0;
+    // Un clip puede salir en varios lugares del video: su sonido se lee una vez y se suelta al terminar de usarlo.
+    const read = new Map<Blob, AudioBuffer | null>();
     for (let i = 0; i < o.items.length; i++) {
       const mine = cuts.filter((c) => c.i === i);
-      const audio = mine.length ? await clipAudio(mix, o.items[i].blob) : null;
+      const blob = o.items[i].blob;
+      if (mine.length && !read.has(blob)) read.set(blob, await clipAudio(mix, blob));
+      const audio = read.get(blob) ?? null;
+      if (!o.items.some((x, j) => j > i && x.blob === blob)) read.delete(blob);
       if (o.isCancelled()) return null;
       for (const c of mine) {
         if (audio && c.start < audio.duration) {
           const n = mix.createBufferSource();
-          n.buffer = audio;
           n.connect(gain);
-          n.start(off, c.start, c.end - c.start);
+          if (c.speed === 1) {
+            n.buffer = audio;
+            n.start(off, c.start, c.len);
+          } else {
+            // Más lento o más rápido sin que la voz cambie de tono.
+            n.buffer = stretch(mix, audio, c.start, c.len, c.speed);
+            n.start(off, 0, c.len);
+          }
         }
-        off += c.end - c.start;
+        off += c.len;
       }
     }
   }
@@ -202,8 +214,8 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
     for (let i = 0; i < o.items.length; i++) {
       const plan: number[] = [];
       for (const c of cuts.filter((x) => x.i === i)) {
-        for (; k / FPS < off + (c.end - c.start) - 1e-6 && k < frames; k++) plan.push(c.start + Math.max(0, k / FPS - off));
-        off += c.end - c.start;
+        for (; k / FPS < off + c.len - 1e-6 && k < frames; k++) plan.push(c.start + Math.max(0, k / FPS - off) * c.speed);
+        off += c.len;
       }
       if (!plan.length) continue;
       open = await openClip(o.items[i], Math.round(o.W * OVER), Math.round(o.H * OVER), o.fit);
@@ -224,7 +236,7 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
         await output.cancel();
         return null;
       }
-      await put(null, last.i, last.end);
+      await put(null, last.i, last.start + last.len * last.speed);
     }
     video.close();
     await addSound;

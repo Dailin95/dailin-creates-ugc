@@ -31,7 +31,7 @@ i{font-family:Fraunces,serif;font-style:italic}
 .item.active{background:var(--pink);color:var(--ink)}
 .item.soon{opacity:.45}
 .item small,.row small{margin-left:auto;font-size:11px}
-.main{flex:1;min-width:0;position:relative;overflow:hidden}
+.main{flex:1;min-width:0;position:relative;overflow:hidden;overflow:clip}
 .content{position:relative;padding:calc(env(safe-area-inset-top) + 28px) 20px 120px;max-width:1000px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:8px}
 .tile{border-radius:28px;padding:20px;min-height:150px;display:flex;flex-direction:column;justify-content:space-between}

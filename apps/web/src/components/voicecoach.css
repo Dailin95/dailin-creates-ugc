@@ -1,0 +1,35 @@
+/* Teleprompter tipo karaoke */
+.vc { position: fixed; inset: 0; z-index: 400; display: flex; flex-direction: column; gap: 12px; padding: calc(env(safe-area-inset-top) + 12px) 18px calc(env(safe-area-inset-bottom) + 14px); background: #17131c; color: #fff; }
+.vc p { margin: 0; }
+.vc-top { display: flex; justify-content: space-between; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vc-rec.on { color: #ff8fc4; }
+.vc-rec.on::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; background: #ff3e6c; }
+.vc-video { flex: 0 1 auto; align-self: center; max-width: 100%; height: 38vh; height: 38dvh; min-height: 0; object-fit: contain; border-radius: 16px; background: #000; }
+.vc-track { position: relative; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .14); }
+.vc-track i { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: rgba(255, 143, 196, .6); }
+.vc-track b { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: #fff; }
+.vc-say { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 12px; }
+.vc-cue { position: relative; font-size: 17px; font-weight: 700; color: #ffd3e6; padding-bottom: 12px; min-height: 38px; }
+.vc-cue.pause { color: #ffe08a; }
+.vc-cue i { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; border-radius: 3px; background: #ffe08a; transform-origin: left; }
+.vc-line { display: flex; flex-wrap: wrap; column-gap: .28em; font-size: clamp(26px, 7.6vw, 44px); font-weight: 800; line-height: 1.24; }
+.vc-line.wait { opacity: .75; }
+.vc-line span { background-image: linear-gradient(#ff8fc4, #ff8fc4), linear-gradient(#fff, #fff); background-repeat: no-repeat; -webkit-background-clip: text; background-clip: text; color: transparent; }
+.vc-next { font-size: 19px; line-height: 1.35; color: rgba(255, 255, 255, .66); }
+.vc-count { margin: 0; font-size: 84px; font-weight: 800; line-height: 1; text-align: center; color: #ff8fc4; }
+.vc-end { display: flex; gap: 10px; }
+.vc-end .btn { flex: 1 1 0; min-height: 52px; justify-content: center; text-align: center; }
+.vc-end .btn.ghost { color: #fff; background: transparent; border-color: rgba(255, 255, 255, .5); }
+@media (orientation: landscape) and (max-height: 520px) { .vc-video { height: 30dvh; } .vc-line { font-size: 26px; } }
+/* Guion de la voz */
+.vs { display: grid; gap: 12px; }
+.vs p { margin: 0; }
+.vs summary { font-weight: 700; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.vs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.vs-list li { display: grid; gap: 6px; }
+.vs-list small { font-weight: 700; font-variant-numeric: tabular-nums; }
+.vs-pause { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.vs-pause span { min-width: 92px; }
+.vs-pause .btn { flex: none; width: 44px; min-width: 44px; height: 44px; padding: 0; justify-content: center; text-align: center; }
+.vs-warn { padding: 12px; border-radius: 12px; background: #fff1c9; color: #3d2c00; }
+.vs[open] > * + * { margin-top: 10px; }

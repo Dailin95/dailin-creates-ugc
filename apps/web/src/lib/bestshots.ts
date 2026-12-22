@@ -130,15 +130,4 @@ export async function bestMoment(it: { blob: Blob; url: string; name: string }, 
 /** Segundos que toma decir un texto con calma (unas 2,6 palabras por segundo). */
 export const speakSecs = (text: string) => Math.max(1.2, text.split(/\s+/).filter(Boolean).length / 2.6);
 
-export type VoLine = { from: number; to: number; text: string };
-/** Guion de voz con tiempos: cada frase empieza donde termina la anterior, en orden. */
-export function voiceTimeline(lines: string[], start = 0.4): VoLine[] {
-  let at = start;
-  return lines.map((text) => {
-    const d = speakSecs(text);
-    const l = { from: at, to: at + d, text };
-    at += d + 0.25;
-    return l;
-  });
-}
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

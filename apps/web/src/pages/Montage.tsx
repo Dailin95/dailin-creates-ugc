@@ -8,11 +8,13 @@ import { NEEDS_DRIVE, ensureDrive, getClip, inPool, putClip } from '../lib/clipc
 import { FINAL_COLS, draftOf, editOfFinal, saveEdit, type Edit, type Final } from '../lib/edits';
 import { transcribeAudio, type Transcript } from '../lib/transcribe';
 import { fmtDur, isLowRes } from '../lib/clipmeta';
-import { autoSegments, stamp, wholeClip, type Seg } from '../lib/segments';
+import { autoSegments, giveTime, readSecs, segLen, speedOf, splitWords, stamp, wholeClip, type Seg } from '../lib/segments';
+import { ShotEditor, type ShotRef } from '../components/ShotEditor';
+import { sharpen } from '../lib/sharpen';
 import { loadPrefs, pushPrefs } from '../lib/prefs';
 import { useToast } from '../lib/toast';
 import { autoEdit, drawHeadline, montageTime, type Check } from '../lib/autoedit';
-import { CUSTOM_FONTS, DEFAULT_STYLE, FONT_LABELS, FORMATS, PRESETS, drawCaption, loadStyle, registerCustomFont, saveStyle, type SubStyle } from '../lib/substyle';
+import { CUSTOM_FONTS, DEFAULT_STYLE, FONT_LABELS, FORMATS, HOLD, PACES, PRESETS, drawCaption, loadStyle, registerCustomFont, saveStyle, type SubStyle } from '../lib/substyle';
 import { renderMontage } from '../lib/render';
 import { VideoCutout } from '../lib/segment';
 import { LOOKS, loadBrand, saveBrand, withLook, type Brand, type Look } from '../lib/design';
@@ -25,7 +27,10 @@ import { openClip } from '../lib/render';
 import { LAYOUTS, journalGeom, decorate, isStep, keepsPerson, listTotal, newMem, placeFrame, stepLabel, type Layout, type Mem } from '../lib/layouts';
 import { OUTRO, TEXTURES, TRANSITIONS, newMotionMem, outro, texture, transition, type MotionMem, type Texture, type Transition } from '../lib/vmotion';
 import { LH, LW, drawScan, drawVoice } from '../lib/livehud';
-import { bestMoment, clock, speakSecs, voiceTimeline, type Moment, type VoLine } from '../lib/bestshots';
+import { bestMoment, speakSecs, type Moment } from '../lib/bestshots';
+import { TALK, timeline, type ScriptLine } from '../lib/prompter';
+import { VoiceCoach } from '../components/VoiceCoach';
+import { VoiceScript } from '../components/VoiceScript';
 import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../lib/recipes';
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
 
@@ -56,27 +61,6 @@ async function stillOf(it: Item): Promise<HTMLCanvasElement | undefined> {
   return still;
 }
 
-/** Recorte de un clip sin voz: desde y hasta. Se aplica al soltar el dedo. */
-function Trim({ seg, max, disabled, onDone }: { seg: Seg; max: number; disabled: boolean; onDone: (start: number, end: number, shown: number) => void }) {
-  const [a, setA] = useState(seg.start);
-  const [b, setB] = useState(seg.end);
-  const GAP = 0.3;
-  const doneA = () => a !== seg.start && onDone(a, b, a);
-  const doneB = () => b !== seg.end && onDone(a, b, Math.max(a, b - 0.05));
-  return (
-    <div className="form">
-      <label>
-        Empieza en {a.toFixed(1)} s
-        <input type="range" min={0} max={max} step={0.1} value={a} disabled={disabled} onChange={(e) => setA(Math.max(0, Math.min(Number(e.target.value), b - GAP)))} onPointerUp={doneA} onTouchEnd={doneA} onKeyUp={doneA} onBlur={doneA} />
-      </label>
-      <label>
-        Termina en {b.toFixed(1)} s
-        <input type="range" min={0} max={max} step={0.1} value={b} disabled={disabled} onChange={(e) => setB(Math.min(max, Math.max(Number(e.target.value), a + GAP)))} onPointerUp={doneB} onTouchEnd={doneB} onKeyUp={doneB} onBlur={doneB} />
-      </label>
-    </div>
-  );
-}
-
 /** Duración real de un video ya bajado (para clips que se guardaron sin ese dato). */
 function probeDuration(url: string): Promise<number> {
   return new Promise((res) => {
@@ -93,6 +77,17 @@ function probeDuration(url: string): Promise<number> {
   });
 }
 
+const PACE_KEY = 'dc_sub_pace_v1';
+function loadPace(): number {
+  try {
+    const n = Number(localStorage.getItem(PACE_KEY));
+    if (n >= 0.2 && n <= 5) return n;
+  } catch { /* sin almacenamiento */ }
+  return HOLD;
+}
+/** Nitidez de una toma: la que elegiste, o un toque leve (más si el clip llegó en baja calidad). */
+const sharpOf = (it: Item, s: Seg | undefined) => s?.sharp ?? (isLowRes(it.asset) ? 0.6 : 0.25);
+
 const pickLookStyle = (b: SubStyle): Partial<SubStyle> => ({ font: b.font, color: b.color, hl: b.hl, bgMode: b.bgMode, bgColor: b.bgColor, bgOp: b.bgOp, outline: b.outline, shadow: b.shadow });
 
 export function Montage() {
@@ -107,6 +102,21 @@ export function Montage() {
     if (t) toast(t);
   };
   const [style, setStyle] = useState<SubStyle>(loadStyle);
+  // Ritmo de los subtítulos: cuánto se queda cada grupo de palabras.
+  const [pace, setPace] = useState(loadPace);
+  const paceRef = useRef(pace);
+  paceRef.current = pace;
+  useEffect(() => {
+    try {
+      localStorage.setItem(PACE_KEY, String(pace));
+    } catch { /* sin almacenamiento */ }
+  }, [pace]);
+  // Editor toma por toma.
+  const [sel, setSel] = useState<ShotRef | null>(null);
+  const soft = useRef(false);
+  const solo = useRef<ShotRef | null>(null);
+  const past = useRef<{ items: Item[]; what: string; at: number }[]>([]);
+  const [canUndo, setCanUndo] = useState(false);
   const [fmtId, setFmtId] = useState(() => loadPrefs().fmtId);
   const [fit, setFit] = useState<'cover' | 'contain'>(() => loadPrefs().fit);
   const [exporting, setExporting] = useState(false);
@@ -148,8 +158,13 @@ export function Montage() {
   const [opening, setOpening] = useState(false);
   const [retry, setRetry] = useState<(() => void) | null>(null);
   const [autoMsg, setAutoMsg] = useState('');
-  // Guion para la voz en off cuando el video es casi todo tomas sin voz (null = no hace falta).
-  const [vo, setVo] = useState<VoLine[] | null>(null);
+  // Guion para grabar tu voz (null = las frases de tus tomas) y qué tan rápido hablas (palabras por segundo).
+  const [script, setScript] = useState<ScriptLine[] | null>(null);
+  const [talk, setTalk] = useState(TALK);
+  // Teleprompter abierto: la hora en que empezó manda sobre el video, así la voz cae en su lugar.
+  const [coach, setCoach] = useState<'practice' | 'record' | null>(null);
+  const coachAt = useRef<number | null>(null);
+  const ready = useRef(-1);
   // Sala de edición en vivo: lo que «Editar por mí» va mirando y decidiendo, clip por clip.
   type LiveClip = { name: string; thumb: string | null; state: 'wait' | 'work' | 'ok' | 'voice' | 'out'; note: string; len: number };
   const [live, setLive] = useState<LiveClip[] | null>(null);
@@ -216,7 +231,7 @@ export function Montage() {
   const voiceRef = useRef<Voice | null>(null);
   const voiceSegs = useRef<Seg[]>([]);
   const voicePlay = useRef<{ node: AudioBufferSourceNode; at: number } | null>(null);
-  const mic = useRef<{ stop: () => Promise<Blob> } | null>(null);
+  const mic = useRef<{ begin: () => void; stop: () => Promise<Blob> } | null>(null);
   const recVoiceRef = useRef(false);
   const projectRef = useRef('');
   voiceRef.current = voice;
@@ -440,6 +455,7 @@ export function Montage() {
     setMsg('');
     dropOut();
     setItems([]);
+    clearShots();
     // Empezar de nuevo con «Editar por mí» es otro video, no un arreglo del que tenías abierto.
     if (auto) closeOpened();
     try {
@@ -453,11 +469,11 @@ export function Montage() {
       const lines0 = auto ? scriptLines(pieceFor(project, pieces)) : [];
       const nBroll = ids.filter((id) => !byId(id)?.transcript).length;
       const voTotal = lines0.reduce((a, l) => a + speakSecs(l) + 0.25, 0.4);
-      const shotLen = nBroll && lines0.length ? Math.min(3.5, Math.max(1.8, voTotal / nBroll)) : 2.8;
+      const shotLen = nBroll && lines0.length ? Math.min(4.5, Math.max(2.6, voTotal / nBroll)) : 3.2;
       const moments: { i: number; n: number; m: Moment; name: string }[] = [];
       const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
       if (auto) {
-        setVo(null);
+        setScript(null);
         setLiveDone(false);
         setLive(ids.map((id) => ({ name: byId(id)?.filename ?? 'clip', thumb: byId(id)?.thumbnail ?? null, state: 'wait', note: '', len: 0 })));
       }
@@ -480,7 +496,7 @@ export function Montage() {
         }
         setStatus(`Preparando clip ${n + 1} de ${ids.length} (${got} listos)…`);
         const { data: prev } = await supabase.from('video_projects').select('timeline').eq('timeline->>asset_id', a.id).maybeSingle();
-        const stored = saved?.items?.find((x) => x.asset_id === a.id)?.segments ?? (prev?.timeline as { segments?: Seg[] } | undefined)?.segments;
+        const stored = (saved?.items?.some((x) => x.asset_id === a.id) ? saved.items.filter((x) => x.asset_id === a.id).flatMap((x) => x.segments).sort((x, y) => x.start - y.start) : undefined) ?? (prev?.timeline as { segments?: Seg[] } | undefined)?.segments;
         const blob = await (blobs.get(a.drive_file_id) ?? getClip(a.drive_file_id));
         const url = URL.createObjectURL(blob);
         let segs = stored && stored.length && !auto ? stored : a.transcript ? autoSegments(a.transcript, a.duration_seconds) : [];
@@ -547,7 +563,16 @@ export function Montage() {
           }
           for (const x of low) moments.splice(moments.indexOf(x), 1);
         }
+        // Clips de menos de un segundo pasan volando: fuera si hay otras tomas.
+        for (const x of [...moments]) {
+          if (moments.length <= 3 || (list[x.i].asset.duration_seconds ?? 9) >= 1.1) continue;
+          list[x.i].segs = list[x.i].segs.map((sg) => ({ ...sg, keep: false }));
+          dropped.push(`${x.name} (muy corta)`);
+          liveUp(x.n, { state: 'out', note: 'muy corta', len: 0 });
+          moments.splice(moments.indexOf(x), 1);
+        }
       }
+      const spare: { i: number; n: number; note: string; msg: string }[] = [];
       if (auto && moments.length > 3) {
         const byQ = [...moments].sort((x, y) => x.m.quality - y.m.quality);
         let left = moments.length;
@@ -557,7 +582,9 @@ export function Montage() {
           const tooMuch = lines0.length > 0 && len - (x.m.end - x.m.start) >= voTotal + 1;
           if (x.m.quality >= 0.3 && !tooMuch) continue;
           list[x.i].segs = list[x.i].segs.map((sg) => ({ ...sg, keep: false }));
-          dropped.push(`${x.name} (${x.m.why})`);
+          const msg = `${x.name} (${x.m.why})`;
+          dropped.push(msg);
+          if (x.m.quality >= 0.3) spare.push({ i: x.i, n: x.n, note: x.m.why, msg });
           liveUp(x.n, { state: 'out', note: x.m.quality < 0.3 ? x.m.why : 'sobraba para el guion', len: 0 });
           left--;
           len -= x.m.end - x.m.start;
@@ -567,20 +594,51 @@ export function Montage() {
         // Tomas sin voz: llevan las frases del guion de su pieza como texto en pantalla.
         const piece = pieceFor(project, pieces);
         const lines = scriptLines(piece);
-        let li = 0;
-        if (lines.length) for (const it of list) if (!it.asset.transcript) it.segs = it.segs.map((s) => (s.keep && !s.text && li < lines.length ? { ...s, text: lines[li++] } : s));
-        if (moments.length) setVo(nBroll / Math.max(1, list.length) >= 0.5 ? voiceTimeline(lines0) : null);
+        // Cada toma recibe solo el texto que se alcanza a leer mientras dura; lo que no cabe pasa a la siguiente.
+        const fill = () => {
+          const queue = [...lines];
+          const out = list.map((it) => {
+            if (it.asset.transcript) return it.segs;
+            const d = it.asset.duration_seconds ?? it.segs[0]?.end ?? 0;
+            return it.segs.map((sg) => {
+              if (!sg.keep || sg.text) return sg;
+              let text = '';
+              if (queue.length) {
+                const [head, rest] = splitWords(queue[0], Math.max(3, Math.floor((d / 0.85 - 0.5) * 2.6)));
+                text = head;
+                if (rest) queue[0] = rest;
+                else queue.shift();
+              }
+              return giveTime({ ...sg, text }, Math.max(2.2, readSecs(text)), 0, d);
+            });
+          });
+          return { out, left: queue.length };
+        };
+        let filled = fill();
+        // Si faltó espacio para el guion, vuelven las tomas buenas que había dejado fuera por sobrar.
+        while (filled.left && spare.length) {
+          const x = spare.pop()!;
+          list[x.i].segs = list[x.i].segs.map((sg) => ({ ...sg, keep: true }));
+          dropped.splice(dropped.indexOf(x.msg), 1);
+          filled = fill();
+        }
+        list.forEach((it, i) => {
+          it.segs = filled.out[i];
+          const n = ids.indexOf(it.asset.id);
+          const kept = it.segs.filter((sg) => sg.keep);
+          if (!it.asset.transcript && kept.length) liveUp(n, { state: 'ok', note: 'elegida', len: kept.reduce((x, sg) => x + segLen(sg), 0) });
+        });
         const res = autoEdit({ segs: list.map((it) => it.segs), durations: list.map((it) => it.asset.duration_seconds), fmt: FORMATS[0], skipped, base: captionForLook(brandRef.current) });
         const retakes = dropRetakes(res.segs);
         const kept = res.segs.flat().filter((s) => s.keep);
         const shots = kept.filter((s, k) => k === 0 || Math.abs(kept[k - 1].end - s.start) > 0.02).length;
-        const len = kept.reduce((x, s) => x + s.end - s.start, 0);
+        const len = kept.reduce((x, s) => x + segLen(s), 0);
         if (moments.length) res.checks.push({ ok: true, text: `Elegí el mejor momento de ${moments.length} tomas sin voz: la parte más nítida, con mejor luz y sin temblor` });
-        if (dropped.length) res.checks.push({ ok: true, text: `Dejé fuera ${dropped.length} tomas: ${dropped.slice(0, 4).join('; ')}${dropped.length > 4 ? '…' : ''}. Puedes volver a marcarlas abajo` });
+        if (dropped.length) res.checks.push({ ok: true, text: `Dejé fuera ${dropped.length} tomas: ${dropped.slice(0, 4).join('; ')}${dropped.length > 4 ? '…' : ''}. Puedes volver a ponerlas en «Toma por toma»` });
         res.checks.push({ ok: true, text: retakes ? `Quité ${retakes} tomas repetidas (dejé la última)` : 'Cortes ajustados al sonido, sin aire al inicio ni al final' });
-        res.checks.push({ ok: len / Math.max(1, shots) <= 4, text: `Una toma nueva cada ${(len / Math.max(1, shots)).toFixed(1)} s${len / Math.max(1, shots) > 4 ? ': agrega más tomas para que no se caiga la atención' : ''}` });
+        res.checks.push({ ok: len / Math.max(1, shots) <= 6, text: `Una toma nueva cada ${(len / Math.max(1, shots)).toFixed(1)} s${len / Math.max(1, shots) > 6 ? ': agrega más tomas para que no se caiga la atención' : ''}` });
         res.checks.push({ ok: true, text: 'Efectos de pantalla según cada toma y subtítulos que destacan la palabra clave' });
-        if (lines.length) res.checks.push({ ok: true, text: `Puse ${li} frases del guion de «${piece?.title}» sobre las tomas sin voz` });
+        if (lines.length) res.checks.push(filled.left ? { ok: false, text: `Al guion de «${piece?.title}» le faltan ${filled.left} frases en pantalla: no hay tomas para leerlas con calma. Agrega más tomas o acorta el guion` } : { ok: true, text: `El guion de «${piece?.title}» va sobre las tomas sin voz, con tiempo para leerlo` });
         if (piece?.cover_text || piece?.hook) res.headline = (piece.cover_text || piece.hook || '').trim();
         const r = recipeOf(vtype ?? detectType(list.map(kindOf), list.map((it) => it.asset.clip_type), `${piece?.title ?? ''} ${lines.join(' ')} ${project}`));
         res.checks.push({ ok: true, text: `Tipo de video: ${r.label}. Seguí ${r.skills.join(', ')}` });
@@ -628,7 +686,7 @@ export function Montage() {
       project,
       items: itemsRef.current.map((it) => ({ asset_id: it.asset.id, segments: it.segs, bestT: it.bestT })),
       headline: verHook.current ?? headline,
-      style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, brand, headLook, vtype, hooks,
+      style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, pace, script, talk, brand, headLook, vtype, hooks,
       voice: voice && o?.voice && voiceSaved.current === voice.blob ? { ...o.voice, transcript: voice.transcript } : null,
       localVoice: Boolean(voice && voiceSaved.current !== voice.blob)
     };
@@ -644,9 +702,9 @@ export function Montage() {
     setError('');
     setReport([]);
     setLive(null);
-    setVo(null);
     dropOut();
     setItems([]);
+    clearShots();
     const used = edit.items.filter((x) => x.segments.some((sg) => sg.keep));
     const { data, error: e } = await supabase.from('media_assets').select(ASSET_COLS).in('id', used.map((x) => x.asset_id));
     if (e) throw new Error(e.message);
@@ -674,9 +732,12 @@ export function Montage() {
     fromFinal.current = final?.id ?? null;
     baseline.current = 'abrir';
     setProject(edit.project);
-    setOrder(list0.map((x) => x.asset_id).filter((x) => x !== final?.id));
+    setOrder([...new Set(list0.map((x) => x.asset_id))].filter((x) => x !== final?.id));
     setHeadline(edit.headline ?? '');
     if (edit.style) setStyle(edit.style);
+    if (edit.pace) setPace(edit.pace);
+    setScript(edit.script ?? null);
+    setTalk(edit.talk ?? TALK);
     if (edit.fmtId) setFmtId(edit.fmtId);
     if (edit.fit) setFit(edit.fit);
     if (edit.fx) setFx(edit.fx);
@@ -772,9 +833,9 @@ export function Montage() {
     }, 2500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, project, exporting, headline, style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, brand, headLook, vtype, hooks, voice]);
+  }, [items, project, exporting, headline, style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, pace, script, talk, brand, headLook, vtype, hooks, voice]);
 
-  const total = items.reduce((a, it) => a + keptOf(it).reduce((x, s) => x + (s.end - s.start), 0), 0);
+  const total = items.reduce((a, it) => a + keptOf(it).reduce((x, s) => x + segLen(s), 0), 0);
   totalRef.current = total;
 
   // --- reproducción en secuencia (usa solo refs) ---
@@ -787,8 +848,7 @@ export function Montage() {
     });
   }
   /** Pone un clip en su primer cuadro útil; con `play`, además arranca. */
-  function cue(v: HTMLVideoElement, it: Item, play: boolean) {
-    const start = keptOf(it)[0]?.start ?? 0;
+  function cue(v: HTMLVideoElement, it: Item, play: boolean, start = keptOf(it)[0]?.start ?? 0) {
     const go = () => {
       v.onloadedmetadata = null;
       // El salto mínimo obliga al iPhone a preparar la imagen desde ya.
@@ -808,13 +868,14 @@ export function Montage() {
     const old = cur();
     const other = vids.current[1 - act.current];
     if (!it || !old || !other) return;
-    if (other.src === it.url && old.src !== it.url) {
+    if (other.src === it.url && (old.src !== it.url || ready.current === i)) {
       old.pause();
       act.current = 1 - act.current;
     }
     idx.current = i;
     cue(cur()!, it, true);
     const n = nextKept(i + 1);
+    ready.current = n;
     if (n > 0) cue(vids.current[1 - act.current]!, itemsRef.current[n], false);
   }
 
@@ -862,6 +923,7 @@ export function Montage() {
 
   function playAll() {
     stopVoice();
+    solo.current = null;
     if (voiceRef.current || clipVol < 1 || audio.current) void ensureAudio()?.ctx.resume();
     const first = nextKept(0);
     if (first < 0) return;
@@ -876,28 +938,54 @@ export function Montage() {
     setClipVol(0);
     await storeVoice(p, blob).catch(() => setVoiceMsg('La voz quedó puesta, pero no se pudo guardar en este dispositivo. Exporta antes de salir.'));
   }
-  async function recordVoice() {
+  /** Abre el teleprompter. Para grabar pide el micrófono primero: la cuenta 3, 2, 1 empieza con el permiso dado. */
+  async function openCoach(mode: 'practice' | 'record') {
     setError('');
     setVoiceMsg('');
     stopAll();
     try {
-      mic.current = await startMic();
+      mic.current = mode === 'record' ? await startMic() : null;
       recVoiceRef.current = true;
       setRecVoice(true);
-      playAll();
+      const first = nextKept(0);
+      const v = cur();
+      if (first >= 0 && v) {
+        idx.current = first;
+        ready.current = -1;
+        cue(v, itemsRef.current[first], false);
+      }
+      setCoach(mode);
     } catch (e) {
       setError((e as Error).message);
     }
   }
-  async function finishVoice() {
+  function coachGo() {
+    const first = nextKept(0);
+    if (first < 0) return;
+    playing.current = true;
+    mic.current?.begin();
+    coachAt.current = performance.now();
+    startClip(first);
+  }
+  async function coachEnd(keep: boolean) {
     const m = mic.current;
-    if (!m) return;
     mic.current = null;
+    coachAt.current = null;
     stopAll();
     recVoiceRef.current = false;
     setRecVoice(false);
+    setCoach(null);
     try {
-      await takeVoice(await m.stop());
+      const blob = await m?.stop();
+      if (!keep || !blob?.size) return;
+      await takeVoice(blob);
+      // Seguiste el teleprompter: sus tiempos sirven de subtítulos desde ya.
+      const t: Transcript = { language: voiceLang, text: voLines.map((l) => l.text).join(' '), chunks: voLines.map((l) => ({ start: l.from, end: l.to, text: l.text })) };
+      if (voLines.length) {
+        storeVoiceText(projectRef.current, t);
+        setVoice((x) => (x && x.blob === blob ? { ...x, transcript: t } : x));
+      }
+      setVoiceMsg(voLines.length ? 'Tu voz quedó puesta, con los subtítulos del guion. Si te adelantaste o te atrasaste, toca «Ajustar subtítulos a mi voz».' : 'Tu voz quedó puesta.');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -938,17 +1026,206 @@ export function Montage() {
   function stopAll() {
     cancelled.current = true;
     playing.current = false;
+    solo.current = null;
     stopVoice();
     vids.current.forEach((v) => v?.pause());
   }
 
+  // ── Toma por toma ───────────────────────────────────────────────────────
+  /** Punto de la toma que se enseña al tocarla: ya sin transición y con su texto puesto. */
+  const shownAt = (s: Seg) => Math.min((s.start + s.end) / 2, s.start + 0.9 * speedOf(s));
+  function clearShots() {
+    setSel(null);
+    past.current = [];
+    setCanUndo(false);
+  }
+  /** Recuerda cómo estaba para «Deshacer». Mover el mismo control seguido cuenta como un solo cambio. */
+  function remember(what: string) {
+    const last = past.current[past.current.length - 1];
+    const now = Date.now();
+    if (last && last.what === what && now - last.at < 1500) {
+      last.at = now;
+      return;
+    }
+    past.current = [...past.current.slice(-29), { items: itemsRef.current, what, at: now }];
+    setCanUndo(true);
+  }
+  function selectShot({ i, k }: ShotRef) {
+    const it = itemsRef.current[i];
+    const v = cur();
+    if (!it?.segs[k]) return;
+    stopAll();
+    setSel({ i, k });
+    if (!v) return;
+    idx.current = i;
+    cue(v, it, false, shownAt(it.segs[k]));
+  }
+  function playShot({ i, k }: ShotRef) {
+    const it = itemsRef.current[i];
+    const v = cur();
+    if (!it?.segs[k] || !v) return;
+    stopAll();
+    if (clipVol < 1 || audio.current) void ensureAudio()?.ctx.resume();
+    solo.current = { i, k };
+    playing.current = true;
+    idx.current = i;
+    cue(v, it, true, it.segs[k].start);
+  }
+  const editSegs = (i: number, f: (segs: Seg[]) => Seg[]) => setItems((its) => its.map((it, a) => (a === i ? { ...it, segs: f(it.segs) } : it)));
+  /** Cambio que no mueve el corte: se ve sin volver a cargar el video. */
+  function patchShot({ i, k }: ShotRef, p: Partial<Seg>, what: string) {
+    remember(`${what}-${i}-${k}`);
+    soft.current = true;
+    editSegs(i, (l) => l.map((sg, b) => (b === k ? { ...sg, ...p } : sg)));
+  }
+  function trimShot({ i, k }: ShotRef, start: number, end: number, shown: number) {
+    stopAll();
+    remember(`cut-${i}-${k}`);
+    showAt.current = { i, t: shown };
+    editSegs(i, (l) => l.map((sg, b) => (b === k ? { ...sg, start, end } : sg)));
+  }
+  function splitShot({ i, k }: ShotRef) {
+    const sg = itemsRef.current[i]?.segs[k];
+    if (!sg) return;
+    // Donde está el video si cae dentro de la toma; si no, por la mitad.
+    const t = cur()?.currentTime ?? 0;
+    const at = idx.current === i && t > sg.start + 0.35 && t < sg.end - 0.35 ? t : (sg.start + sg.end) / 2;
+    const words = sg.text.split(/\s+/).filter(Boolean).length;
+    const [one, two] = words > 1 ? splitWords(sg.text, Math.max(1, Math.round((words * (at - sg.start)) / (sg.end - sg.start)))) : [sg.text, ''];
+    stopAll();
+    remember(`split-${i}-${k}-${Date.now()}`);
+    showAt.current = { i, t: Math.min(at + 0.1, sg.end) };
+    editSegs(i, (l) => [...l.slice(0, k), { ...sg, end: at, text: one }, { ...sg, start: at, text: two, trans: undefined }, ...l.slice(k + 1)]);
+    setSel({ i, k: k + 1 });
+    toast('Dividida. Ahora puedes cambiar cada parte por separado.');
+  }
+  /** Lleva una toma a cualquier lugar del video (`to` = posición en la fila de tomas). */
+  function moveShot({ i, k }: ShotRef, to: number) {
+    const flat = itemsRef.current.flatMap((it, a) => it.segs.map((seg, b) => ({ it, seg, me: a === i && b === k })));
+    const from = flat.findIndex((x) => x.me);
+    const dest = Math.max(0, Math.min(flat.length - 1, to));
+    if (from < 0 || dest === from) return;
+    flat.splice(dest, 0, ...flat.splice(from, 1));
+    // Las tomas seguidas del mismo clip y en su orden viajan juntas; las demás van por separado.
+    const next: Item[] = [];
+    let at: ShotRef = { i: 0, k: 0 };
+    for (const x of flat) {
+      const last = next[next.length - 1];
+      if (last && last.asset.id === x.it.asset.id && last.segs[last.segs.length - 1].end <= x.seg.start + 0.001) last.segs = [...last.segs, x.seg];
+      else next.push({ ...x.it, segs: [x.seg] });
+      if (x.me) at = { i: next.length - 1, k: next[next.length - 1].segs.length - 1 };
+    }
+    stopAll();
+    remember(`move-${Date.now()}`);
+    showAt.current = { i: at.i, t: shownAt(next[at.i].segs[at.k]) };
+    setItems(next);
+    setOrder([...new Set(next.map((it) => it.asset.id))]);
+    setSel(at);
+  }
+  /** Hasta dónde se puede alargar una toma sin pisar las otras partes del mismo clip. */
+  const room = (it: Item, k: number) => ({ min: it.segs[k - 1]?.end ?? 0, max: it.segs[k + 1]?.start ?? Math.max(it.asset.duration_seconds ?? 0, it.segs[k].end) });
+  function fitText({ i, k }: ShotRef) {
+    const it = itemsRef.current[i];
+    const sg = it?.segs[k];
+    if (!sg) return;
+    const { min, max } = room(it, k);
+    const next = giveTime(sg, readSecs(sg.text), min, max);
+    stopAll();
+    remember(`fit-${i}-${k}`);
+    showAt.current = { i, t: shownAt(next) };
+    editSegs(i, (l) => l.map((x, b) => (b === k ? next : x)));
+    toast(segLen(next) + 0.15 < readSecs(sg.text) ? 'La alargué todo lo que da el clip. Acorta un poco el texto para que se lea con calma.' : 'Listo: ahora da tiempo de leerlo.');
+  }
+  function shotToAll({ i, k }: ShotRef) {
+    const sg = itemsRef.current[i]?.segs[k];
+    if (!sg) return;
+    remember(`all-${Date.now()}`);
+    soft.current = true;
+    const { speed, fx: move, trans: enter, capFx, hold, sharp } = sg;
+    setItems((its) => its.map((it) => ({ ...it, segs: it.segs.map((x) => ({ ...x, speed, fx: move, trans: enter, capFx, hold, sharp })) })));
+    toast('Aplicado a todas las tomas. El texto y el corte de cada una no cambian.');
+  }
+  /** Todo más despacio: subtítulos tranquilos y tomas sin voz con tiempo para verse y leerse. */
+  function calmAll() {
+    stopAll();
+    remember(`calm-${Date.now()}`);
+    const next = itemsRef.current.map((it) => {
+      if (kindOf(it) === 'talk') return { ...it, segs: it.segs.map((x) => (speedOf(x) > 1 ? { ...x, speed: undefined } : x)) };
+      const segs = [...it.segs];
+      segs.forEach((x, k) => {
+        if (!x.keep) return;
+        const { min, max } = room({ ...it, segs }, k);
+        segs[k] = giveTime({ ...x, speed: speedOf(x) > 1 ? undefined : x.speed }, Math.max(2.6, readSecs(x.text)), min, max);
+      });
+      return { ...it, segs };
+    });
+    setItems(next);
+    setPace(2.3);
+    toast('Listo: tomas más largas y subtítulos más tranquilos. Toca «Ver el montaje».');
+  }
+  function undoShot() {
+    const last = past.current.pop();
+    if (!last) return;
+    stopAll();
+    setCanUndo(past.current.length > 0);
+    setSel((x) => (x && last.items[x.i]?.segs[x.k] ? x : null));
+    setItems(last.items);
+    setOrder((o) => (o.length ? [...new Set(last.items.map((it) => it.asset.id))] : o));
+  }
+
+  /** Qué clip y qué segundo tocan en el instante `el` del video final. */
+  function locate(el: number): { i: number; t: number } | null {
+    let sum = 0;
+    for (let i = 0; i < itemsRef.current.length; i++)
+      for (const s of itemsRef.current[i].segs) {
+        if (!s.keep) continue;
+        const d = segLen(s);
+        if (el < sum + d) return { i, t: s.start + (el - sum) * speedOf(s) };
+        sum += d;
+      }
+    return null;
+  }
+  /** Mientras grabas, el reloj manda: si un clip tarda en cargar, el video se adelanta solo y tu voz no se corre. */
+  function followClock(v: HTMLVideoElement, at: number) {
+    const to = locate((performance.now() - at) / 1000);
+    if (!to) {
+      if (!v.paused) v.pause();
+      return;
+    }
+    if (to.i !== idx.current) {
+      startClip(to.i);
+      return;
+    }
+    if (v.seeking || v.readyState < 2) return;
+    const s = itemsRef.current[to.i].segs.find((x) => x.keep && to.t >= x.start && to.t < x.end);
+    if (s && v.playbackRate !== speedOf(s)) v.playbackRate = speedOf(s);
+    if (Math.abs(v.currentTime - to.t) > 0.3) v.currentTime = to.t + 0.05;
+    else if (v.paused && !v.ended) run(v);
+  }
+
   function tick() {
     const v = cur();
+    if (v && playing.current && coachAt.current != null) {
+      followClock(v, coachAt.current);
+      return;
+    }
     const it = itemsRef.current[idx.current];
     if (!v || !it || !playing.current || v.seeking || v.readyState < 2) return;
-    if (voiceRef.current && !recVoiceRef.current && !voicePlay.current && !v.paused) startVoice();
     const t = v.currentTime;
     const inside = it.segs.find((s) => t >= s.start && t < s.end);
+    if (inside && v.playbackRate !== speedOf(inside)) v.playbackRate = speedOf(inside);
+    const one = solo.current;
+    if (one) {
+      const sg = it.segs[one.k];
+      if (sg && t < sg.end - 0.02 && !v.ended) return;
+      // Terminó la toma: se queda lista para verla otra vez.
+      v.pause();
+      playing.current = false;
+      solo.current = null;
+      if (sg) v.currentTime = shownAt(sg);
+      return;
+    }
+    if (voiceRef.current && !recVoiceRef.current && !voicePlay.current && !v.paused) startVoice();
     if (inside && inside.keep && !v.ended) return;
     const next = it.segs.find((s) => s.keep && s.start > t);
     if (next) v.currentTime = next.start;
@@ -972,6 +1249,9 @@ export function Montage() {
   /** Cuadro completo: diseño, transición desde la toma anterior y textura. */
   function placeAll(g: CanvasRenderingContext2D, src: CanvasImageSource, rect: { x: number; y: number; w: number; h: number }, i: number, t: number, W: number, H: number, render: boolean) {
     const c = ctxAt(i, t, W, H, render ? renderMem.current : viewMem.current);
+    const it = itemsRef.current[i];
+    const a = it?.asset;
+    if (it) src = sharpen(src, sharpOf(it, it.segs.find((s) => s.keep && t >= s.start - 0.001 && t < s.end)), a?.width && a.height ? Math.min(a.width, a.height) : 1080, Math.min(W, H) * (render ? 1.25 : 1));
     placeFrame(g, src, rect, fxAt(i, t, W, H), c);
     transition(g, render ? renderMotion.current : viewMotion.current, c.shot, transRef.current, W, H);
     texture(g, texRef.current, c.now, W, H, brandRef.current);
@@ -1015,15 +1295,20 @@ export function Montage() {
   function overlay(g: CanvasRenderingContext2D, src: HTMLVideoElement | HTMLCanvasElement, vr: { x: number; y: number; w: number; h: number }, i: number, t: number, vt: number | null, W: number, H: number) {
     const it = itemsRef.current[i];
     if (!it) return;
-    const seg = it.segs.find((s) => s.keep && t >= s.start && t < s.end);
+    const shot = it.segs.find((s) => s.keep && t >= s.start && t < s.end);
+    const seg = shot?.capOff ? undefined : shot;
     const said = vt == null ? undefined : voiceSegs.current.find((s) => vt >= s.start && vt < s.end);
     if (layoutRef.current !== 'full') {
       const text = (said && vt != null ? said.text : seg && !voiceRef.current ? seg.text : '') ?? '';
       decorate(g, ctxAt(i, t, W, H, exportingRef.current ? renderMem.current : viewMem.current), { text, style: styleRef.current, step: layoutRef.current === 'data' ? stepAt(i, t) : null });
     }
     // Con voz encima, los subtítulos son los de la voz.
-    if (said && vt != null) drawCaption(g, capStyle(W, H), said, vt, W, H);
-    else if (seg && !voiceRef.current) drawCaption(g, capStyle(W, H), seg, t, W, H);
+    if (said && vt != null) drawCaption(g, capStyle(W, H), said, vt, W, H, paceRef.current);
+    else if (seg && !voiceRef.current) {
+      // El texto corre en segundos del video final: si la toma va lenta, el subtítulo también.
+      const st = capStyle(W, H);
+      drawCaption(g, seg.capFx ? { ...st, effect: seg.capFx } : st, { ...seg, start: 0, end: segLen(seg) }, (t - seg.start) / speedOf(seg), W, H, seg.hold ?? paceRef.current);
+    }
     if ((said || seg) && styleRef.current.layer === 'behind' && cutout.current && keepsPerson(layoutRef.current)) {
       const person = cutout.current.frame(src, W, H, vr.x, vr.y, vr.w, vr.h);
       if (person) g.drawImage(person, 0, 0);
@@ -1082,18 +1367,28 @@ export function Montage() {
     // Tras un recorte se muestra ese punto del clip; si no, el inicio del montaje.
     const at = showAt.current;
     showAt.current = null;
-    const i0 = at && items[at.i] ? at.i : Math.max(0, nextKept(0));
-    drawn.current = false;
-    idx.current = i0;
-    const v = cur();
-    if (v) {
-      v.src = items[i0].url;
-      v.onloadedmetadata = () => {
-        v.onloadedmetadata = null;
-        const first = items[i0].segs.find((s) => s.keep);
-        v.currentTime = at ? at.t : (first?.start ?? 0) + 0.01;
-      };
-      v.load();
+    if (!soft.current) ready.current = -1;
+    const v0 = cur();
+    if (soft.current && v0?.src) soft.current = false;
+    else {
+      soft.current = false;
+      const i0 = at && items[at.i] ? at.i : Math.max(0, nextKept(0));
+      const it0 = items[i0];
+      idx.current = i0;
+      if (v0) {
+        const go = () => {
+          v0.onloadedmetadata = null;
+          v0.currentTime = at ? at.t : (it0.segs.find((s) => s.keep)?.start ?? 0) + 0.01;
+        };
+        // El mismo clip ya cargado solo cambia de punto: sin parpadeo.
+        if (v0.src === it0.url && v0.readyState >= 1) go();
+        else {
+          drawn.current = false;
+          v0.onloadedmetadata = go;
+          v0.src = it0.url;
+          v0.load();
+        }
+      }
     }
     let id = 0;
     const loop = () => {
@@ -1314,8 +1609,8 @@ export function Montage() {
     for (const it of items)
       for (const s of keptOf(it)) {
         const a = off;
-        off += s.end - s.start;
-        if (s.text.trim()) lines.push(`${++n}\n${stamp(a)} --> ${stamp(off)}\n${s.text}\n`);
+        off += segLen(s);
+        if (s.text.trim() && !s.capOff) lines.push(`${++n}\n${stamp(a)} --> ${stamp(off)}\n${s.text}\n`);
       }
     return lines.join('\n');
   }
@@ -1342,24 +1637,30 @@ export function Montage() {
     }
   }
 
-  const patch = (i: number, k: number, keep: boolean) =>
-    setItems((its) => its.map((it, a) => (a === i ? { ...it, segs: it.segs.map((s, b) => (b === k ? { ...s, keep } : s)) } : it)));
-  function trim(i: number, start: number, end: number, shown: number) {
-    stopAll();
-    showAt.current = { i, t: shown };
-    setItems((its) => its.map((it, a) => (a === i ? { ...it, segs: [{ ...it.segs[0], start, end }] } : it)));
-  }
+  const shotRows = items.flatMap((it, i) => it.segs.map((seg, k) => ({ i, k, seg, name: it.asset.filename ?? `Clip ${i + 1}`, thumb: it.asset.thumbnail, voice: kindOf(it) === 'talk', low: isLowRes(it.asset), sharp: sharpOf(it, seg), ...room(it, k) })));
   const up = (p: Partial<SubStyle>) => setStyle((s) => ({ ...s, ...p }));
   function autoEditAll() {
     const ids = inProject.map((a) => a.id);
     setOrder(ids);
     void prepare(ids, true);
   }
+  // Frases del teleprompter con sus tiempos: por defecto, cada una cae sobre su toma.
+  const shotLines: ScriptLine[] = [];
+  let shotFrom = 0;
+  for (const it of items)
+    for (const sg of keptOf(it)) {
+      if (sg.text.trim()) shotLines.push({ text: sg.text.trim(), at: Math.round(shotFrom * 100) / 100 });
+      shotFrom += segLen(sg);
+    }
+  const pieceLines: ScriptLine[] = scriptLines(linked).map((text) => ({ text }));
+  const baseLines = shotLines.length ? shotLines : pieceLines;
+  const voLines = timeline(script ?? baseLines, total, talk);
   const lowUsed = items.filter((it) => isLowRes(it.asset) && keptOf(it).length > 0);
   const chip = (on: boolean) => (on ? 'btn dark small' : 'btn ghost small');
 
   return (
     <>
+      {coach && <VoiceCoach mode={coach} lines={voLines} total={total} source={canvas} startedAt={coachAt} onGo={coachGo} onEnd={(keep) => void coachEnd(keep)} />}
       <h1 className="h1">Montaje</h1>
       {!editing && !opening && <p className="lead">Toca “Editar por mí” y se encarga: junta los clips, ajusta cada corte al sonido, quita silencios, muletillas y tomas repetidas, pone efectos de pantalla, subtítulos que destacan las palabras clave y titular, y revisa todo. Los clips sin voz entran completos y les puedes poner tu voz encima. Luego lo ajustas a tu gusto.</p>}
       {error && <div className="error">{error}</div>}
@@ -1541,7 +1842,7 @@ export function Montage() {
           </div>
 
           <div className="card sticky-preview" style={{ padding: 12 }}>
-            <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <div className="sp-frame">
               <canvas
                 ref={canvas}
                 onPointerDown={(e) => {
@@ -1549,13 +1850,13 @@ export function Montage() {
                   dragText(e);
                 }}
                 onPointerMove={dragText}
-                style={{ maxWidth: '100%', maxHeight: 'min(40vh, 460px)', borderRadius: 14, background: '#000', touchAction: moveText ? 'none' : 'auto', outline: moveText ? '3px solid #e6247c' : 'none' }}
+                style={{ borderRadius: 14, background: '#000', touchAction: moveText ? 'none' : 'auto', outline: moveText ? '3px solid #e6247c' : 'none' }}
               />
             </div>
             {[0, 1].map((k) => (
               <video key={k} ref={(el) => { vids.current[k] = el; }} playsInline preload="auto" style={{ position: 'absolute', width: 2, height: 2, opacity: 0, pointerEvents: 'none' }} />
             ))}
-            <p className="muted">Montaje total: {fmtDur(total)} · {items.length} clips{autoMsg && <><br />{autoMsg}</>}</p>
+            <p className="muted">Dura {fmtDur(total)} · {shotRows.filter((x) => x.seg.keep).length} tomas{autoMsg && <><br />{autoMsg}</>}</p>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={exporting || recVoice} onClick={playAll}>
                 Ver el montaje
@@ -1572,59 +1873,52 @@ export function Montage() {
             </div>
           </div>
 
-          {vo && (
-            <div className="card form">
-              <h2>Guion para tu voz</h2>
-              {vo.length ? (
-                <>
-                  <p className="muted">Este video es casi todo tomas sin voz. Lee esto con «Grabar mi voz»: cada frase cae sobre su toma y salen los subtítulos solos.</p>
-                  <ol style={{ margin: 0, paddingLeft: 20, display: 'grid', gap: 6 }}>
-                    {vo.map((l, k) => (
-                      <li key={k}>
-                        <small className="muted">{clock(l.from)}–{clock(l.to)}</small> {l.text}
-                      </li>
-                    ))}
-                  </ol>
-                  <div className="actions" style={{ flexWrap: 'wrap' }}>
-                    <button className="btn pink small" disabled={exporting || recVoice} onClick={() => void recordVoice()}>Grabar mi voz con este guion</button>
-                    <button className="btn ghost small" onClick={() => void copy(vo.map((l) => l.text).join('\n'))}>Copiar guion</button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p className="muted">Este video es casi todo tomas sin voz y su pieza no tiene guion. Pídeselo a Maya: lo escribe con las tomas que elegí y lo ves en Tu equipo.</p>
-                  <button className="btn dark small" onClick={() => void askVo()}>Pedir guion de voz al equipo</button>
-                </>
-              )}
-            </div>
-          )}
+          <ShotEditor
+            rows={shotRows}
+            sel={sel}
+            disabled={exporting || recVoice}
+            hasVoice={Boolean(voice)}
+            canUndo={canUndo}
+            onSelect={selectShot}
+            onScrub={(t) => {
+              const v = cur();
+              playing.current = false;
+              v?.pause();
+              if (v) v.currentTime = t;
+            }}
+            onPatch={patchShot}
+            onTrim={trimShot}
+            onPlay={playShot}
+            onStop={stopAll}
+            onSplit={splitShot}
+            onMove={moveShot}
+            onFitText={fitText}
+            onAll={shotToAll}
+            onCalm={calmAll}
+            onUndo={undoShot}
+          />
 
           <div className="card form">
             <h2>Tu voz encima</h2>
-            <p className="muted">Toca Grabar y habla mientras ves el montaje, o sube una nota de voz. El sonido de los clips se apaga solo.</p>
+            <p className="muted">Graba con el teleprompter: ves tu video, las palabras se pintan cuando toca decirlas y te marca las pausas. O sube un audio que ya tengas.</p>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
-              {recVoice ? (
-                <button className="btn dark small" onClick={() => void finishVoice()}>
-                  Terminar grabación
+              <button type="button" className="btn pink small" disabled={exporting || recVoice} onClick={() => void openCoach('record')}>
+                {voice ? 'Grabar otra vez' : 'Grabar mi voz'}
+              </button>
+              <button type="button" className="btn dark small" disabled={exporting || recVoice || !voLines.length} onClick={() => void openCoach('practice')}>
+                Practicar sin grabar
+              </button>
+              <label className="btn ghost small" style={{ cursor: 'pointer' }}>
+                Subir audio
+                <input type="file" accept="audio/*,.m4a,.mp3,.wav" style={{ display: 'none' }} disabled={exporting || recVoice} onChange={(e) => { const f = e.target.files?.[0]; if (f) void voiceFile(f); e.target.value = ''; }} />
+              </label>
+              {voice && (
+                <button type="button" className="btn ghost small" disabled={exporting || recVoice} onClick={() => void dropVoice()}>
+                  Quitar voz
                 </button>
-              ) : (
-                <>
-                  <button className="btn pink small" disabled={exporting} onClick={() => void recordVoice()}>
-                    {voice ? 'Grabar otra vez' : 'Grabar mi voz'}
-                  </button>
-                  <label className="btn ghost small" style={{ cursor: 'pointer' }}>
-                    Subir audio
-                    <input type="file" accept="audio/*,.m4a,.mp3,.wav" style={{ display: 'none' }} disabled={exporting} onChange={(e) => { const f = e.target.files?.[0]; if (f) void voiceFile(f); e.target.value = ''; }} />
-                  </label>
-                  {voice && (
-                    <button className="btn ghost small" disabled={exporting} onClick={() => void dropVoice()}>
-                      Quitar voz
-                    </button>
-                  )}
-                </>
               )}
             </div>
-            {recVoice && <p className="muted">Grabando. El video va sin sonido para que solo entre tu voz.</p>}
+            <VoiceScript lines={script ?? baseLines} timed={voLines} total={total} talk={talk} custom={script != null} canFollow={shotLines.length > 0} disabled={exporting || recVoice} onLines={setScript} onTalk={setTalk} onAsk={() => void askVo()} />
             {voice && !recVoice && (
               <>
                 <p className="muted">
@@ -1639,7 +1933,7 @@ export function Montage() {
                   </select>
                 </label>
                 <button className="btn dark small" disabled={exporting} onClick={() => void captionVoice()}>
-                  {voice.transcript ? 'Volver a hacer los subtítulos' : 'Poner subtítulos de mi voz'}
+                  {voice.transcript ? 'Ajustar subtítulos a mi voz' : 'Poner subtítulos de mi voz'}
                 </button>
               </>
             )}
@@ -1658,7 +1952,7 @@ export function Montage() {
                   {c.ok ? '✓' : '!'} {c.text}
                 </p>
               ))}
-              <p className="muted">Todo se puede cambiar abajo antes de exportar.</p>
+              <p className="muted">Todo se puede cambiar en «Toma por toma» antes de exportar.</p>
             </div>
           )}
 
@@ -1817,6 +2111,12 @@ export function Montage() {
               </div>
             )}
             <label>
+              Ritmo de los subtítulos
+              <select value={pace} onChange={(e) => setPace(Number(e.target.value))}>
+                {PACES.map((x) => <option key={x.hold} value={x.hold}>{x.label}</option>)}
+              </select>
+            </label>
+            <label>
               Efecto de los subtítulos
               <select value={style.effect} onChange={(e) => up({ effect: e.target.value as SubStyle['effect'] })}>
                 <option value="destacar">Destacar palabras clave</option>
@@ -1950,25 +2250,6 @@ export function Montage() {
             ))}
           </div>
 
-          {items.map((it, i) => (
-            <details className="card" key={it.asset.id}>
-              <summary style={{ fontWeight: 700 }}>
-                {i + 1}. {it.asset.filename}
-              </summary>
-              <div className="list" style={{ marginTop: 8 }}>
-                {it.segs.map((s, k) => (
-                  <div className="row" key={k} style={{ opacity: s.keep ? 1 : 0.45 }}>
-                    <input type="checkbox" checked={s.keep} onChange={(e) => patch(i, k, e.target.checked)} aria-label="Conservar" style={{ width: 24, height: 24 }} />
-                    <small style={{ margin: 0 }}>{fmtDur(s.start)}</small>
-                    <span>{s.text || 'Clip sin voz'}</span>
-                  </div>
-                ))}
-              </div>
-              {it.segs.length === 1 && !it.segs[0].text && (
-                <Trim key={`${it.url}-${it.segs[0].start}-${it.segs[0].end}`} seg={it.segs[0]} max={it.asset.duration_seconds ?? it.segs[0].end} disabled={exporting || recVoice} onDone={(a, b, shown) => trim(i, a, b, shown)} />
-              )}
-            </details>
-          ))}
         </>
       )}
     </>

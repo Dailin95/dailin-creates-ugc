@@ -24,3 +24,14 @@
 .sticker img { max-width: 56px; max-height: 56px; object-fit: contain; }
 .sticker button { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: #14110e; color: #fff; font-size: 16px; line-height: 1; }
 .sticker.add { font-size: 28px; font-weight: 700; color: #e6247c; cursor: pointer; border: 2px dashed #e6247c; }
+/* El video se queda a la vista mientras cambias las tomas */
+.sp-frame { display: flex; justify-content: center; }
+.sp-frame canvas { max-width: 100%; max-height: min(40vh, 460px); }
+@media (max-width: 743px) {
+  .sticky-preview { top: calc(env(safe-area-inset-top, 0px) + 62px); z-index: 30; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-content: center; }
+  .sticky-preview .sp-frame { grid-row: 1 / span 2; align-items: center; max-width: 46vw; }
+  .sticky-preview .sp-frame canvas { max-height: 34vh; }
+  .sticky-preview > p { margin: 0; font-size: 13px; align-self: end; }
+  .sticky-preview .actions { display: grid !important; grid-template-columns: minmax(0, 1fr); gap: 6px; align-self: start; margin-top: 8px; }
+  .sticky-preview .actions .btn { width: 100%; padding-inline: 6px; justify-content: center; }
+}
