@@ -1,6 +1,6 @@
-import { contractClauses, fmtDate, money, subtotal, logoUrl, taxAmount, totalOf, TXT, USAGE, type Business, type Doc } from '../lib/docs';
+import { fmtDate, money, subtotal, logoUrl, taxAmount, totalOf, TXT, USAGE, type Business, type Doc } from '../lib/docs';
 
-/** La hoja del documento: lo que se ve en pantalla y lo que sale en el PDF. */
+/** La hoja de cotizaciones y facturas (los contratos usan ContractPaper): lo que se ve en pantalla y lo que sale en el PDF. */
 export function DocPaper({ doc, biz, brandName }: { doc: Doc; biz: Business; brandName: string }) {
   const d = doc.data;
   const L = doc.lang;
@@ -31,29 +31,6 @@ export function DocPaper({ doc, biz, brandName }: { doc: Doc; biz: Business; bra
       {d.client.address && <span className="pre">{d.client.address}</span>}
     </div>
   );
-
-  if (doc.kind === 'contract') {
-    const clauses = contractClauses(d, L, { creator, brand: client || '—', total: money(totalOf(d), cur, L), deliverables: items.map((i) => (i.qty > 1 ? `${i.qty} × ${i.desc}` : i.desc)) });
-    return (
-      <article className="doc-paper" lang={L}>
-        <header className="dp-head">
-          {logo}
-          <div className="dp-meta"><b>{t.number} {doc.number}</b><span>{t.date}: {fmtDate(doc.issued_on, L)}</span></div>
-        </header>
-        <h1 className="dp-title">{t.contract}</h1>
-        <div className="dp-parties">{fromBlock}{toBlock}</div>
-        <div className="dp-clauses">
-          {clauses.map((c) => (<section key={c.h}><h3>{c.h}</h3><p>{c.p}</p></section>))}
-          {d.notes.trim() && <section><h3>{t.notes}</h3><p className="pre">{d.notes}</p></section>}
-        </div>
-        <div className="dp-sign">
-          {[creator, client || (L === 'es' ? 'La Marca' : 'Brand')].map((n) => (
-            <div key={n}><span className="line" /><b>{n}</b><small>{L === 'es' ? 'Firma y fecha' : 'Signature & date'}</small></div>
-          ))}
-        </div>
-      </article>
-    );
-  }
 
   const isQuote = doc.kind === 'quote';
   return (

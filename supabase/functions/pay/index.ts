@@ -5,13 +5,16 @@
 //  send    → lo mismo y manda la factura por correo (Resend)
 //  thanks  → manda (o reenvía) el correo de gracias de una factura pagada
 //  sample  → manda a la dueña una prueba de la plantilla guardada (kind, lang)
+//  contract-send / contract-link → copia exacta del contrato + link para firmar (con o sin correo)
+//  contract-view / contract-sign → públicas: solo con el link secreto de un contrato enviado
 //  cancel  → apaga el link (factura anulada, borrada, en borrador o pagada por otro lado)
 //  sync    → pregunta a Stripe cuáles ya se pagaron
 //  webhook → aviso de Stripe (cabecera stripe-signature) al recibir un pago
 // verify_jwt=false porque Stripe no manda sesión: el webhook se valida con firma y lo demás exige sesión.
 // STRIPE_SECRET_KEY vive solo en los secretos de Supabase.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import { centsOf, EMAIL, fingerprint, linkParams, money, payMail, problem, sampleDoc, validSignature, type Biz, type DocRow, type Lang, type MailKind, type PayMails } from './core.ts';
+import { centsOf, EMAIL, fingerprint, linkParams, money, payMail, problem, sampleDoc, sha, validSignature, type Biz, type DocRow, type Lang, type MailKind, type PayMails } from './core.ts';
+import { buildSnapshot, clausesOf, contractProblem, stable, type ContractDoc, type ContractTemplates, type Snapshot } from './contracts.ts';
 import { KEY, LIVE, secretNames } from './key.ts';
 import { sendPush, type VapidKeys } from './webpush.ts';
 
@@ -64,12 +67,12 @@ async function ensureHook(account: string) {
 const nyToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const txOf = (d: DocRow) => ({ kind: 'income', amount: centsOf(d) / 100, currency: d.currency, description: `Factura ${d.number}${d.title ? ' · ' + d.title : ''}`, brand_id: d.brand_id, campaign_id: d.campaign_id, status: 'pending', occurred_on: d.issued_on, category: 'UGC' });
 
-async function push(owner: string, title: string, body: string, link: string) {
+async function push(owner: string, title: string, body: string, link: string, tag = 'paid') {
   const { data: k } = await admin.from('push_keys').select('public_key,private_jwk').eq('id', 1).maybeSingle();
   if (!k) return;
   const keys: VapidKeys = { publicKey: k.public_key, privateJwk: k.private_jwk };
   const { data: subs } = await admin.from('push_subscriptions').select('endpoint,p256dh,auth').eq('owner_id', owner);
-  await Promise.allSettled((subs ?? []).map((s) => sendPush(s, { title, body, url: link, tag: 'paid' }, keys, 'mailto:creates@thelaunchera.com')));
+  await Promise.allSettled((subs ?? []).map((s) => sendPush(s, { title, body, url: link, tag }, keys, 'mailto:creates@thelaunchera.com')));
 }
 
 /** Manda un correo por Resend y devuelve el mensaje de error, o null si salió. */
@@ -87,16 +90,16 @@ async function mailOut(to: string, reply: string | undefined, mail: { subject: s
   return j.message ?? 'Resend no respondió';
 }
 
-type Set = { biz: Biz; mails: PayMails };
+type Set = { biz: Biz; mails: PayMails; contracts: ContractTemplates };
 /** Logo, datos y plantillas de la dueña. Solo se aceptan archivos de su propia carpeta. */
 async function setup(owner: string): Promise<Set> {
-  const r = must(await admin.from('settings').select('business,pay_mails').eq('owner_id', owner).maybeSingle()) as { business?: Biz; pay_mails?: PayMails } | null;
+  const r = must(await admin.from('settings').select('business,pay_mails,contract_templates').eq('owner_id', owner).maybeSingle()) as { business?: Biz; pay_mails?: PayMails; contract_templates?: ContractTemplates } | null;
   const own = (p?: string) => (p?.startsWith(`${owner}/`) ? p : '');
   const biz = { ...(r?.business ?? {}) };
   const mails = { ...(r?.pay_mails ?? {}) };
   biz.logo = own(biz.logo);
   mails.look = { ...(mails.look ?? {}), photo: own(mails.look?.photo) };
-  return { biz, mails };
+  return { biz, mails, contracts: r?.contract_templates ?? {} };
 }
 const file = (p: string) => `${url}/storage/v1/object/public/portfolio/${p}`;
 async function ownerEmail(owner: string): Promise<string> {
@@ -206,6 +209,70 @@ async function webhook(req: Request): Promise<Response> {
   return json({ received: true });
 }
 
+type Signed = { name: string; at: string; ip: string; agent: string };
+type ContractRow = DocRow & ContractDoc & { share_token: string | null; snapshot: Snapshot | null; snapshot_hash: string | null; signature: Signed | null };
+const contractUrl = (token: string) => `${SITE}/contrato/${token}`;
+const newToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, '0')).join('');
+
+/** Congela lo que el cliente va a leer y firmar. Editar el contrato después no cambia esta copia. */
+async function sendContract(d: ContractRow, mine: string, byMail: boolean) {
+  if (d.status === 'signed') throw new Fail('Este contrato ya está firmado');
+  if (d.status === 'void') throw new Fail('Este contrato está anulado');
+  const { biz, mails, contracts } = await setup(d.owner_id);
+  const raw = clausesOf(d, contracts);
+  const p = contractProblem(d, biz, raw);
+  if (p) throw new Fail(p);
+  const to = (d.data.client?.email ?? '').trim();
+  if (byMail && !EMAIL.test(to)) throw new Fail('Escribe un correo válido para tu cliente');
+  // Reenviar sin cambios conserva la misma copia: quien ya la tenga abierta puede firmar.
+  const fresh = buildSnapshot(d, biz, raw);
+  const same = d.snapshot && stable({ ...d.snapshot, sent: undefined }) === stable(fresh);
+  const snapshot: Snapshot = same ? d.snapshot! : { ...fresh, sent: new Date().toISOString() };
+  const hash = await sha(stable(snapshot));
+  const token = d.share_token ?? newToken();
+  must(await admin.from('documents').update({ snapshot, snapshot_hash: hash, share_token: token, status: 'sent', updated_at: new Date().toISOString() }).eq('id', d.id).eq('owner_id', d.owner_id).neq('status', 'signed'));
+  const link = contractUrl(token);
+  if (byMail) {
+    const error = await mailOut(to, [biz.email, mine].find((x) => x && EMAIL.test(x)), payMail('contract', d, biz, mails, { url: link, file }), `contrato-${hash.slice(0, 24)}-${d.emailed_at ?? '0'}`);
+    if (error) throw new Fail(`El correo no salió: ${error}. El link sí quedó listo.`, 502);
+    must(await admin.from('documents').update({ emailed_at: new Date().toISOString() }).eq('id', d.id));
+  }
+  return { ok: true, url: link, to };
+}
+
+const TOKEN = /^[0-9a-f]{48}$/;
+async function openContract(token: unknown): Promise<ContractRow> {
+  const none = () => new Fail('Este contrato no está disponible. Pide un link nuevo.', 404);
+  if (typeof token !== 'string' || !TOKEN.test(token)) throw none();
+  const d = must(await admin.from('documents').select('*').eq('share_token', token).eq('kind', 'contract').maybeSingle()) as ContractRow | null;
+  if (!d?.snapshot || !['sent', 'signed'].includes(d.status)) throw none();
+  return d;
+}
+/** Solo la copia enviada: nada de notas internas, precios de otros clientes ni datos de la cuenta. */
+const publicView = (d: ContractRow) => ({ ok: true, contract: d.snapshot, hash: d.snapshot_hash, signed: d.signature ? { name: d.signature.name, at: d.signature.at } : null, marked: d.status === 'signed' });
+
+async function signContract(req: Request, b: { token?: string; name?: string; hash?: string; agree?: boolean }) {
+  const d = await openContract(b.token);
+  if (d.status === 'signed') throw new Fail('Este contrato ya está firmado', 409);
+  const name = typeof b.name === 'string' ? b.name.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+  if (name.length < 3 || b.agree !== true) throw new Fail('Escribe tu nombre completo y acepta el contrato');
+  if (b.hash !== d.snapshot_hash) throw new Fail('El contrato cambió. Recarga la página y léelo otra vez antes de firmar.', 409);
+  const signature: Signed = { name, at: new Date().toISOString(), ip: (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim().slice(0, 60), agent: (req.headers.get('user-agent') ?? '').slice(0, 300) };
+  const done = must(await admin.from('documents').update({ status: 'signed', signature, updated_at: signature.at }).eq('id', d.id).eq('status', 'sent').eq('snapshot_hash', b.hash).select('id')) as { id: string }[];
+  if (!done.length) throw new Fail('No se pudo firmar. Recarga la página.', 409);
+  // La firma ya quedó guardada: un correo o aviso que falle no la deshace.
+  const to = (d.data.client?.email ?? '').trim();
+  let error: string | null = null;
+  if (EMAIL.test(to)) {
+    const { biz, mails } = await setup(d.owner_id);
+    const mine = await ownerEmail(d.owner_id);
+    error = await mailOut(to, [biz.email, mine].find((x) => x && EMAIL.test(x)), payMail('signed', d, biz, mails, { url: contractUrl(d.share_token!), file }), `firmado-${d.id}`).catch((e) => (e as Error).message);
+    if (error) console.error('firmado', error);
+  }
+  await push(d.owner_id, `Contrato firmado: ${d.data.client?.company || name}`, `${name} firmó ${d.number}.${error ? ' Su copia no salió por correo: mándale el link.' : ''}`, `${SITE}/centro/contratos`, 'contract').catch(() => undefined);
+  return publicView({ ...d, status: 'signed', signature });
+}
+
 async function status() {
   if (!KEY) return { connected: false };
   const a = await stripe<Account>('GET', 'account');
@@ -220,24 +287,33 @@ async function handle(req: Request): Promise<Response> {
   if (req.headers.has('stripe-signature')) return await webhook(req);
 
   const sb = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
-  const b = (await req.json().catch(() => ({}))) as { action?: string; id?: string; token?: string; kind?: string; lang?: string };
+  const b = (await req.json().catch(() => ({}))) as { action?: string; id?: string; token?: string; kind?: string; lang?: string; name?: string; hash?: string; agree?: boolean };
   // Comprobación interna (token de app_tokens, solo service role): conecta el aviso de pagos sin abrir la app.
   if (b.action === 'check') {
     const t = must(await admin.from('app_tokens').select('token').eq('name', 'cron').maybeSingle()) as { token: string } | null;
     if (!t?.token || b.token !== t.token) throw new Fail('No autorizado', 401);
     return json({ ...(await status()), names: secretNames() });
   }
+  if (b.action === 'contract-view') return json(publicView(await openContract(b.token)));
+  if (b.action === 'contract-sign') return json(await signContract(req, b));
+
   const { data: u } = await sb.auth.getUser();
   if (!u.user) throw new Fail('Sesión vencida', 401);
 
   if (b.action === 'sample') {
-    const kind: MailKind = b.kind === 'paid' ? 'paid' : 'invoice';
+    const kind = (['contract', 'signed', 'paid'].find((k) => k === b.kind) ?? 'invoice') as MailKind;
     const lang: Lang = b.lang === 'en' ? 'en' : 'es';
     const { biz, mails } = await setup(u.user.id);
     const mail = payMail(kind, sampleDoc(lang, nyToday()), biz, mails, { url: SITE, file });
     const error = await mailOut(u.user.email ?? '', biz.email && EMAIL.test(biz.email) ? biz.email : undefined, { ...mail, subject: `[PRUEBA] ${mail.subject}` }, `muestra-${crypto.randomUUID()}`);
     if (error) throw new Fail(`La prueba no salió: ${error}`, 502);
     return json({ ok: true, to: u.user.email });
+  }
+
+  if (b.action === 'contract-send' || b.action === 'contract-link') {
+    const c = b.id ? (must(await sb.from('documents').select('*').eq('id', b.id).eq('kind', 'contract').maybeSingle()) as ContractRow | null) : null;
+    if (!c) throw new Fail('No se encontró el contrato', 404);
+    return json(await sendContract(c, u.user.email ?? '', b.action === 'contract-send'));
   }
 
   if (!KEY) {

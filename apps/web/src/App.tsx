@@ -27,6 +27,9 @@ import { MiMarca } from './pages/MiMarca';
 import { Resultados } from './pages/Resultados';
 import { Solicitudes } from './pages/Solicitudes';
 import { Cobros } from './pages/Cobros';
+import { ContratoPublico } from './pages/ContratoPublico';
+import { Contratos } from './pages/Contratos';
+import { PlantillaContrato } from './pages/PlantillaContrato';
 import { Tarifas } from './pages/Tarifas';
 import { CorreosCobro } from './pages/CorreosCobro';
 import { Documents } from './pages/Documents';
@@ -67,6 +70,7 @@ export function App() {
       <AuthProvider>
         <Routes>
           <Route path="/" element={<Portfolio />} />
+          <Route path="/contrato/:token" element={<ContratoPublico />} />
           <Route path="/centro/login" element={<Login />} />
           <Route
             path="/centro"
@@ -85,7 +89,9 @@ export function App() {
             <Route path="desarrollar" element={<Develop />} />
             <Route path="grabacion" element={<Board />} />
             <Route path="guiones" element={<Scripts />} />
-            <Route path="contratos" element={<Contracts />} />
+            <Route path="contratos" element={<Contratos />} />
+            <Route path="contratos/plantilla/:type" element={<PlantillaContrato />} />
+            <Route path="contratos/registro" element={<Contracts />} />
             <Route path="tarifas" element={<Tarifas />} />
             <Route path="finanzas" element={<Money />} />
             <Route path="teleprompter" element={<Teleprompter />} />

@@ -13,8 +13,15 @@ Los datos de la dueña (nombre legal, correo, dirección, formas de pago) viven 
 - **PDF:** «Guardar PDF» abre la hoja de impresión del sistema (en iPhone/iPad: Compartir → Guardar en Archivos o pellizcar
   la vista previa). Solo se imprime la hoja (`body.printing-doc` en `pages/docs.css`).
 - **Idioma:** cada documento en inglés o español (`lib/docs.ts`, textos y cláusulas).
-- **Contrato:** plantilla base para UGC (entregables, pago con anticipo, plazos, revisiones, derechos de uso, material en
-  bruto, exclusividad, cancelación, divulgación FTC). No es asesoría legal.
+- **Contratos** (`/centro/contratos`, migración `0029`): cuatro plantillas ES/EN editables (proyecto, mensual, para anuncios, por
+  producto) en `supabase/functions/pay/contracts.ts`; los cambios de Dailin van en `settings.contract_templates` y los de un contrato en
+  `documents.data.clauses`. No es asesoría legal.
+  - **Enviar:** correo «Contrato» (Resend) o link `/contrato/<token>`. Al enviar se congela la copia (`snapshot`, `snapshot_hash`);
+    editar después no la cambia hasta reenviar. El envío cuenta como firma de Dailin (se avisa antes de enviar).
+  - **Firmar:** página pública sin acceso a las tablas: la función `pay` (`contract-view`, `contract-sign`) entrega solo la copia a quien
+    tenga el link secreto. Guarda nombre, fecha, hora, IP y navegador en `signature`, avisa por push y manda la copia al cliente.
+    Un contrato firmado ya no se edita. Volver a borrador, anular o borrar apaga el link.
+  - El registro viejo (tabla `contracts`) sigue en `/centro/contratos/registro`.
 - **Cobros:** el resumen diario de las 8 a. m. avisa de facturas enviadas que vencen en 3 días o ya vencieron.
 
 # Cobros con Stripe

@@ -182,7 +182,7 @@ export function Cobros() {
         </div>
       </form>
 
-      <Link className="card doc-mails" to="/centro/cobros/correos" style={{ marginTop: 18 }}><b>Editar mis correos</b><span className="muted">La factura y el gracias por el pago: textos, colores, logo y foto</span></Link>
+      <Link className="card doc-mails" to="/centro/cobros/correos" style={{ marginTop: 18 }}><b>Editar mis correos</b><span className="muted">Contrato, factura y gracias por el pago: textos, colores, logo y foto</span></Link>
 
       <h2 className="pay-h">Tus facturas</h2>
       <p className="muted">Por cobrar: <b>{sums('sent')}</b> · Cobrado: <b>{sums('paid')}</b></p>

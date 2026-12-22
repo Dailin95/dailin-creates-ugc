@@ -1,4 +1,5 @@
 // Cotizaciones, facturas y contratos: tipos, numeración, totales y textos ES/EN.
+import type { Clause, ContractType, Snapshot, Usage } from '../../../../supabase/functions/pay/contracts';
 import { supabase } from './supabase';
 
 export type Kind = 'quote' | 'invoice' | 'contract';
@@ -6,7 +7,8 @@ export type Lang = 'es' | 'en';
 export type Status = 'draft' | 'approved' | 'sent' | 'accepted' | 'declined' | 'signed' | 'paid' | 'void';
 export type Item = { desc: string; qty: number; price: number };
 export type Client = { name: string; company: string; email: string; address: string };
-export type Usage = 'organic' | 'paid30' | 'paid90' | 'paid180' | 'paid365' | 'perpetual';
+export { USAGE } from '../../../../supabase/functions/pay/contracts';
+export type { Usage } from '../../../../supabase/functions/pay/contracts';
 export type DocData = {
   client: Client;
   items: Item[];
@@ -22,6 +24,11 @@ export type DocData = {
   killFee: number;
   law: string;
   notes: string;
+  /** Solo contratos: plantilla, cláusulas propias, producto recibido y meses. */
+  ctype?: ContractType;
+  clauses?: Clause[];
+  product?: string;
+  months?: number;
 };
 export type Doc = {
   id: string;
@@ -45,6 +52,9 @@ export type Doc = {
   stripe_link_url: string | null;
   emailed_at: string | null;
   thanks_at: string | null;
+  share_token: string | null;
+  snapshot: Snapshot | null;
+  signature: { name: string; at: string } | null;
   created_at: string;
   updated_at: string;
 };
@@ -79,15 +89,6 @@ export const FLOW: Record<Kind, Status[]> = {
   quote: ['draft', 'approved', 'sent', 'accepted', 'declined'],
   invoice: ['draft', 'approved', 'sent', 'paid', 'void'],
   contract: ['draft', 'approved', 'sent', 'signed']
-};
-
-export const USAGE: Record<Usage, { es: string; en: string }> = {
-  organic: { es: 'Uso orgánico en las redes y web de la marca (sin anuncios pagados)', en: "Organic use on the brand's own social channels and website (no paid ads)" },
-  paid30: { es: 'Uso orgánico + anuncios pagados por 30 días', en: 'Organic use + paid ads for 30 days' },
-  paid90: { es: 'Uso orgánico + anuncios pagados por 90 días', en: 'Organic use + paid ads for 90 days' },
-  paid180: { es: 'Uso orgánico + anuncios pagados por 6 meses', en: 'Organic use + paid ads for 6 months' },
-  paid365: { es: 'Uso orgánico + anuncios pagados por 12 meses', en: 'Organic use + paid ads for 12 months' },
-  perpetual: { es: 'Uso orgánico y pagado sin límite de tiempo', en: 'Organic and paid use, in perpetuity' }
 };
 
 export const subtotal = (d: DocData) => d.items.reduce((s, i) => s + (Number(i.qty) || 0) * (Number(i.price) || 0), 0);
@@ -175,36 +176,3 @@ export const TXT = {
     pay: 'Payment', payTerms: (n: number) => `Payment due within ${n} days of the invoice date.`, notes: 'Notes', thanks: 'Thank you for creating with me!', paid: 'PAID'
   }
 } as const;
-
-/** Cláusulas del contrato base (no es asesoría legal; se revisa antes de firmar). */
-export function contractClauses(d: DocData, lang: Lang, ctx: { creator: string; brand: string; total: string; deliverables: string[] }): { h: string; p: string }[] {
-  const u = USAGE[d.usage][lang];
-  const list = ctx.deliverables.length ? ctx.deliverables.join('; ') : lang === 'es' ? 'según la cotización aprobada' : 'as described in the approved quote';
-  if (lang === 'en')
-    return [
-      { h: '1. Parties', p: `This agreement is between ${ctx.creator} ("Creator") and ${ctx.brand} ("Brand").` },
-      { h: '2. Deliverables', p: `Creator will produce the following content: ${list}.` },
-      { h: '3. Fee and payment', p: `Total fee: ${ctx.total}. A ${d.deposit}% deposit is due upon signing to secure the production date; the balance is due within ${d.netDays} days of delivery. Content may not be published until payment is complete.` },
-      { h: '4. Timeline', p: `Creator will deliver within ${d.deliveryDays} business days after receiving the product (if applicable) and the approved brief. Delays in product shipping or brief approval extend the timeline accordingly.` },
-      { h: '5. Revisions', p: `The fee includes ${d.revisions} round${d.revisions === 1 ? '' : 's'} of revisions per deliverable, requested within 7 days of delivery. Additional revisions or new concepts are quoted separately.` },
-      { h: '6. Usage rights', p: `Upon full payment, Brand receives a non-exclusive license for: ${u}. Any use beyond this scope (including whitelisting, extended paid usage or broadcast) requires written approval and an additional fee. Creator retains ownership and may display the content in their portfolio.` },
-      { h: '7. Raw footage', p: d.rawFootage ? 'Raw footage is included and will be delivered with the final files.' : 'Raw footage is not included unless purchased separately.' },
-      { h: '8. Exclusivity', p: d.exclusivity.trim() || 'No exclusivity applies. Creator may work with other brands, including in the same category.' },
-      { h: '9. Cancellation', p: `If Brand cancels after signing, the deposit is non-refundable. If cancelled after production has started, a ${d.killFee}% kill fee of the total applies.` },
-      { h: '10. Disclosure', p: 'If Creator posts content on their own channels, it will be clearly disclosed as sponsored, in line with FTC guidelines.' },
-      { h: '11. General', p: `This agreement is the entire understanding between the parties and may only be changed in writing.${d.law.trim() ? ` It is governed by the laws of ${d.law.trim()}.` : ''}` }
-    ];
-  return [
-    { h: '1. Partes', p: `Este acuerdo es entre ${ctx.creator} ("la Creadora") y ${ctx.brand} ("la Marca").` },
-    { h: '2. Entregables', p: `La Creadora producirá el siguiente contenido: ${list}.` },
-    { h: '3. Pago', p: `Total: ${ctx.total}. Al firmar se paga un anticipo del ${d.deposit}% para reservar la fecha de producción; el resto se paga dentro de ${d.netDays} días después de la entrega. El contenido no se publica hasta completar el pago.` },
-    { h: '4. Plazos', p: `La Creadora entregará dentro de ${d.deliveryDays} días hábiles después de recibir el producto (si aplica) y el brief aprobado. Los retrasos en el envío del producto o en la aprobación del brief extienden el plazo.` },
-    { h: '5. Revisiones', p: `Incluye ${d.revisions} ronda${d.revisions === 1 ? '' : 's'} de revisión por entregable, pedidas dentro de 7 días después de la entrega. Revisiones extra o conceptos nuevos se cotizan aparte.` },
-    { h: '6. Derechos de uso', p: `Con el pago completo, la Marca recibe una licencia no exclusiva para: ${u}. Cualquier uso fuera de esto (whitelisting, más tiempo de anuncios o televisión) requiere aprobación por escrito y un pago adicional. La Creadora conserva la propiedad y puede mostrar el contenido en su portafolio.` },
-    { h: '7. Material en bruto', p: d.rawFootage ? 'El material en bruto está incluido y se entrega con los archivos finales.' : 'El material en bruto no está incluido, salvo que se compre aparte.' },
-    { h: '8. Exclusividad', p: d.exclusivity.trim() || 'No hay exclusividad. La Creadora puede trabajar con otras marcas, incluso de la misma categoría.' },
-    { h: '9. Cancelación', p: `Si la Marca cancela después de firmar, el anticipo no se devuelve. Si cancela con la producción empezada, se cobra el ${d.killFee}% del total.` },
-    { h: '10. Divulgación', p: 'Si la Creadora publica el contenido en sus propias redes, lo identificará claramente como patrocinado, según las normas de la FTC.' },
-    { h: '11. General', p: `Este acuerdo es el entendimiento completo entre las partes y solo se cambia por escrito.${d.law.trim() ? ` Se rige por las leyes de ${d.law.trim()}.` : ''}` }
-  ];
-}
