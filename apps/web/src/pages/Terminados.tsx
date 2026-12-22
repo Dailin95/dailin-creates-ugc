@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { getClip } from '../lib/clipcache';
-import { fmtDur } from '../lib/clipmeta';
+import { fmtDur, fmtSize } from '../lib/clipmeta';
 import { FINAL_COLS, finalsWithEdit, type Final } from '../lib/edits';
 import { norm } from '../lib/search';
 import { useToast } from '../lib/toast';
@@ -127,7 +127,7 @@ export function Terminados() {
             )}
             <div className="tv-info">
               <h2>{nameOf(f)}</h2>
-              <p className="muted">{day(f.created_at)}{f.project_name && f.project_name !== nameOf(f) ? ` · ${f.project_name}` : ''}</p>
+              <p className="muted">{day(f.created_at)}{f.project_name && f.project_name !== nameOf(f) ? ` · ${f.project_name}` : ''}{f.width && f.height ? ` · ${f.width}×${f.height}` : ''}{f.size_bytes ? ` · ${fmtSize(f.size_bytes)}` : ''}</p>
               <Link className="btn pink small" to={`/centro/montaje?v=${f.id}`}>Arreglar en Montaje</Link>
               {!edits.has(f.id) && <p className="muted tv-note">Se hizo antes de que se guardaran las ediciones: se abre ya unido.</p>}
               {play?.id === f.id && <button type="button" className="btn dark small" onClick={() => void toPhone(f)}>Guardar en el teléfono</button>}
@@ -138,6 +138,7 @@ export function Terminados() {
                   {f.drive_web_link && <a className="btn ghost small" href={f.drive_web_link} target="_blank" rel="noreferrer">Abrir en Drive</a>}
                   <button type="button" className="btn ghost small" onClick={() => void change(f, { archived_at: f.archived_at ? null : new Date().toISOString() }, f.archived_at ? 'Volvió a tus videos actuales' : 'Guardado en Versiones anteriores')}>{f.archived_at ? 'Devolver a actuales' : 'Mover a anteriores'}</button>
                 </div>
+                {f.drive_web_link && <p className="muted tv-note">El reproductor de Drive muestra una copia más borrosa. Para el video en su calidad completa: ▶ y «Guardar en el teléfono».</p>}
               </details>
             </div>
           </article>

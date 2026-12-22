@@ -7,7 +7,7 @@ import { ensureFinalsFolder, ensureProjectFolder, uploadFile } from '../lib/driv
 import { NEEDS_DRIVE, ensureDrive, getClip, inPool, putClip } from '../lib/clipcache';
 import { FINAL_COLS, draftOf, editOfFinal, saveEdit, type Edit, type Final } from '../lib/edits';
 import { transcribeAudio, type Transcript } from '../lib/transcribe';
-import { fmtDur } from '../lib/clipmeta';
+import { fmtDur, isLowRes } from '../lib/clipmeta';
 import { autoSegments, stamp, wholeClip, type Seg } from '../lib/segments';
 import { loadPrefs, pushPrefs } from '../lib/prefs';
 import { useToast } from '../lib/toast';
@@ -29,10 +29,10 @@ import { bestMoment, clock, speakSecs, voiceTimeline, type Moment, type VoLine }
 import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../lib/recipes';
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
 
-type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null; clip_type?: string | null };
+type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null; clip_type?: string | null; width?: number | null; height?: number | null };
 type Item = { asset: Asset; blob: Blob; url: string; segs: Seg[]; bestT?: number; still?: HTMLCanvasElement };
 type Out = { file: File; url: string };
-const ASSET_COLS = 'id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript,clip_type';
+const ASSET_COLS = 'id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript,clip_type,width,height';
 
 /** Foto de la mejor toma de una escena (para el diario y la portada del video terminado). */
 async function stillOf(it: Item): Promise<HTMLCanvasElement | undefined> {
@@ -461,11 +461,11 @@ export function Montage() {
         setLiveDone(false);
         setLive(ids.map((id) => ({ name: byId(id)?.filename ?? 'clip', thumb: byId(id)?.thumbnail ?? null, state: 'wait', note: '', len: 0 })));
       }
-      // Los clips que faltan se bajan de tres en tres; los que ya estaban en este dispositivo no se bajan.
+      // Los clips que faltan se bajan de dos en dos (los 4K pesan hasta 100 MB); los que ya estaban en este dispositivo no se bajan.
       let got = 0;
       const blobs = new Map<string, Promise<Blob>>();
       const drives = ids.map((id) => byId(id)?.drive_file_id).filter((x): x is string => Boolean(x));
-      void inPool(drives, 3, (d) => {
+      void inPool(drives, 2, (d) => {
         const job = getClip(d);
         blobs.set(d, job);
         return job.then(() => { got++; }, () => undefined);
@@ -536,6 +536,18 @@ export function Montage() {
       }
       // Se quitan las tomas borrosas, oscuras o movidas, y las que sobran para el guion (siempre quedan 3).
       const dropped: string[] = [];
+      // Clips en baja calidad: si hay suficientes tomas nítidas sin voz, se dejan fuera (se estiran y se ven borrosos).
+      if (auto) {
+        const low = moments.filter((x) => isLowRes(list[x.i].asset));
+        if (low.length && moments.length - low.length >= 3) {
+          for (const x of low) {
+            list[x.i].segs = list[x.i].segs.map((sg) => ({ ...sg, keep: false }));
+            dropped.push(`${x.name} (baja calidad)`);
+            liveUp(x.n, { state: 'out', note: 'baja calidad', len: 0 });
+          }
+          for (const x of low) moments.splice(moments.indexOf(x), 1);
+        }
+      }
       if (auto && moments.length > 3) {
         const byQ = [...moments].sort((x, y) => x.m.quality - y.m.quality);
         let left = moments.length;
@@ -643,7 +655,7 @@ export function Montage() {
     if (!list0.length) throw new Error('Las tomas de este video ya no están en tu Biblioteca.');
     let done = 0;
     setStatus(`Abriendo tu video… 0 de ${list0.length} tomas`);
-    const list = await inPool(list0, 3, async (x): Promise<Item> => {
+    const list = await inPool(list0, 2, async (x): Promise<Item> => {
       const a = by.get(x.asset_id)!;
       const blob = await getClip(a.drive_file_id!, 'video/mp4', ask);
       const url = URL.createObjectURL(blob);
@@ -1343,6 +1355,7 @@ export function Montage() {
     setOrder(ids);
     void prepare(ids, true);
   }
+  const lowUsed = items.filter((it) => isLowRes(it.asset) && keptOf(it).length > 0);
   const chip = (on: boolean) => (on ? 'btn dark small' : 'btn ghost small');
 
   return (
@@ -1421,6 +1434,7 @@ export function Montage() {
                     <span>
                       {pos >= 0 && <b>{pos + 1}. </b>}
                       {a.filename}
+                      {isLowRes(a) && <em className="low-tag">Baja calidad</em>}
                     </span>
                     <small>{fmtDur(a.duration_seconds)}</small>
                     {pos >= 0 && (
@@ -1886,6 +1900,12 @@ export function Montage() {
                 </button>
               )}
             </div>
+            {lowUsed.length > 0 && !exporting && (
+              <div className="low-note" role="note">
+                <p style={{ margin: 0 }}><b>{lowUsed.length === 1 ? '1 toma se va a ver borrosa' : `${lowUsed.length} tomas se van a ver borrosas`}.</b> El archivo que subiste ya viene en baja calidad: {lowUsed.slice(0, 3).map((it) => it.asset.filename).join(', ')}{lowUsed.length > 3 ? '…' : ''}. Sube el original desde Fotos, no el que llegó por mensaje.</p>
+                {lowUsed.length < items.filter((it) => keptOf(it).length > 0).length && <button type="button" className="btn dark small" onClick={() => { stopAll(); setItems((its) => its.map((it) => (isLowRes(it.asset) ? { ...it, segs: it.segs.map((s) => ({ ...s, keep: false })) } : it))); }}>Quitarlas del video</button>}
+              </div>
+            )}
             {exporting && <p className="muted">Deja la pantalla abierta y no cambies de app hasta que llegue a 100%.</p>}
             {out && !exporting && (
               <>

@@ -87,3 +87,6 @@ export function fmtSize(b: number | null) {
   if (!b) return '';
   return b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`;
 }
+
+/** Un clip de menos de 720 px de ancho se estira y se ve borroso en un video de 1080. Suele venir de WhatsApp o Messenger. */
+export const isLowRes = (c: { width?: number | null; height?: number | null }): boolean => Boolean(c.width && c.height && Math.min(c.width, c.height) < 700);

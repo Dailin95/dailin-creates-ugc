@@ -298,14 +298,16 @@ export async function trashDriveFile(id: string) {
   });
 }
 
-export async function downloadDriveFile(id: string): Promise<ArrayBuffer> {
+/** Baja el archivo como Blob: el navegador puede dejarlo en disco en vez de cargar 100 MB en memoria. */
+export async function downloadDriveBlob(id: string): Promise<Blob> {
   if (!driveConnected()) throw new Error('Drive no está conectado. Toca "Conectar Drive".');
   const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, {
     headers: { Authorization: `Bearer ${token!.value}` }
   });
   if (!res.ok) throw new Error(`No pude bajar el clip de Drive (${res.status})`);
-  return res.arrayBuffer();
+  return res.blob();
 }
+export const downloadDriveFile = async (id: string): Promise<ArrayBuffer> => (await downloadDriveBlob(id)).arrayBuffer();
 
 // ── «Traer de Drive» ────────────────────────────────────────────────────────
 // Selector de Google por redirección (el que recomiendan para teléfonos): eliges archivos y la app

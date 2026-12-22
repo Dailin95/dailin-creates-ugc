@@ -22,6 +22,8 @@ export type RenderInput = {
 };
 
 const FPS = 30;
+// Cada toma se lee más grande que el video final: así los zooms no la ablandan.
+const OVER = 1.25;
 const RATE = 48000;
 type Source = { at: (times: number[]) => AsyncGenerator<CanvasImageSource | null, void, unknown>; close: () => void };
 
@@ -50,6 +52,7 @@ async function videoSource(it: RenderItem, W: number, H: number, fit: 'cover' | 
   c.width = W;
   c.height = H;
   const g = c.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
   const sc = (fit === 'cover' ? Math.max : Math.min)(W / v.videoWidth, H / v.videoHeight);
   const w = v.videoWidth * sc;
   const h = v.videoHeight * sc;
@@ -115,8 +118,12 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
   const total = Math.max(clipsDur, o.voice?.duration ?? 0);
   const frames = Math.max(1, Math.round(total * FPS));
 
-  const bitrate = 12_000_000;
-  if (!(await mb.canEncodeVideo('avc', { width: o.W, height: o.H, bitrate }))) throw new Error('Este dispositivo no puede crear el video en este tamaño. Elige otro tamaño arriba.');
+  // Alta calidad para que TikTok e Instagram partan de una buena copia. En videos largos baja un poco
+  // para que el archivo quepa en la memoria del teléfono (unos 160 MB), nunca a menos de 12 Mbps.
+  const want = Math.round(Math.min(24e6, Math.max(12e6, (160e6 * 8) / total)));
+  let bitrate = 0;
+  for (const b of [want, 16e6, 12e6]) if (!bitrate && b <= want && (await mb.canEncodeVideo('avc', { width: o.W, height: o.H, bitrate: b, latencyMode: 'quality' }))) bitrate = b;
+  if (!bitrate) throw new Error('Este dispositivo no puede crear el video en este tamaño. Elige otro tamaño arriba.');
   if (!(await mb.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE, bitrate: 192_000 }))) {
     const { registerAacEncoder } = await import('@mediabunny/aac-encoder');
     registerAacEncoder();
@@ -161,12 +168,13 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
   hold.width = o.W;
   hold.height = o.H;
   const hg = hold.getContext('2d')!;
+  hg.imageSmoothingQuality = 'high';
   hg.fillStyle = '#0b0b0b';
   hg.fillRect(0, 0, o.W, o.H);
 
   const target = new mb.BufferTarget();
   const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target });
-  const video = new mb.CanvasSource(canvas, { codec: 'avc', bitrate });
+  const video = new mb.CanvasSource(canvas, { codec: 'avc', bitrate, latencyMode: 'quality', keyFrameInterval: 1 });
   const audio = new mb.AudioBufferSource({ codec: 'aac', bitrate: 192_000 });
   output.addVideoTrack(video, { frameRate: FPS });
   output.addAudioTrack(audio);
@@ -198,7 +206,7 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
         off += c.end - c.start;
       }
       if (!plan.length) continue;
-      open = await openClip(o.items[i], o.W, o.H, o.fit);
+      open = await openClip(o.items[i], Math.round(o.W * OVER), Math.round(o.H * OVER), o.fit);
       let j = 0;
       for await (const f of open.at(plan)) {
         if (o.isCancelled()) {
