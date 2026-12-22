@@ -1,6 +1,6 @@
 // «Mi manera»: el último diseño que Dailin guardó sirve de molde para los próximos posts.
 // Copia lugares, letras, colores, formas y stickers; solo cambia el texto (que sale de su guion) y las fotos.
-import { DEFAULT_BRAND, SIZES, brandText, isSticker, layoutText, measureCtx, roleOf, stack, fixOrder, type Brand, type DesignMode, type Doc, type ImgL, type Layer, type Slide, type TextL } from './design';
+import { DEFAULT_BRAND, SIZES, boundsOf, brandText, isSticker, layoutText, measureCtx, roleOf, stack, fixOrder, type Brand, type DesignMode, type Doc, type ImgL, type Layer, type Slide, type TextL } from './design';
 import { downCloud, fetchFile, fitImage, upCloud, knownStickers, type Sticker } from './cloudfiles';
 import { uid } from './mediastore';
 import { buildCarousel } from './repurpose';
@@ -43,7 +43,7 @@ export const worthLearning = (d: Doc) => d.slides.some((s) => s.layers.some((l) 
 /** Guarda el diseño como tu manera, en este dispositivo y en tu espacio privado (las fotos van achicadas). */
 export async function saveManera(mode: DesignMode, d: Doc): Promise<void> {
   const old = maneraOf(mode);
-  const m: Manera = { doc: { ...d, cur: 0, script: undefined, slides: d.slides.map((s) => ({ ...s, script: undefined })) }, at: Date.now() };
+  const m: Manera = { doc: { ...d, cur: 0, script: undefined, from: undefined, slides: d.slides.map((s) => ({ ...s, script: undefined })) }, at: Date.now() };
   if (old) write(KEY(mode, true), old);
   write(KEY(mode), m);
   const ids = new Set<string>();
@@ -91,7 +91,7 @@ const TOPIC: [RegExp, string[]][] = [
   [/idea|tip|truco|consejo|c[oó]mo/i, ['icono__idea']],
   [/meta|objetivo|goal|marca|cliente|brand/i, ['icono__objetivo', 'icono__megafono']],
   [/voz|micr[oó]fono|audio|podcast|hablar/i, ['luz__podcast-pastel', 'icono__microfono']],
-  [/empez|comenz|start|cero|primer|again/i, ['icono__cohete', 'creadora__lapiz-rosa']],
+  [/(empez|comenz)\S* (en|desde|de) |desde cero|\bstart(ing)? (out|from|with)/i, ['icono__cohete', 'creadora__lapiz-rosa']],
   [/lista|paso|check|step/i, ['icono__lista']],
   [/publicidad|anuncio|\bads?\b|pagad/i, ['icono__megafono']],
   [/app|tel[eé]fono|celular|phone|reel|tiktok|instagram|redes|social/i, ['luz__telefono-redes', 'icono__telefono-reels']],
@@ -107,6 +107,30 @@ export function stickerFor(text: string, list: Sticker[], used: Set<string>, shi
 }
 export const stickerLayer = (fileId: string, at: Partial<ImgL> = {}): ImgL => ({ id: uid(), type: 'img', fileId, origId: fileId, x: 50, y: 50, w: 26, rot: 0, opacity: 1, flip: false, cut: false, z: 900, ...at });
 
+/** Pone un sticker solo donde no tape texto ni fotos con marco. */
+export function oneSticker(s: Slide, size: Doc['size'], list: Sticker[], used: Set<string>, text: string): Slide {
+  if (s.layers.some((l) => l.type === 'img' && isSticker(l.fileId))) return s;
+  const id = stickerFor(text, list, used) || stickerFor('', list, used, true);
+  if (!id) return s;
+  const { w: W, h: H } = SIZES[size];
+  const g = measureCtx();
+  const boxes = s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco')).map((l) => {
+    const b = boundsOf(g, l, W, () => undefined);
+    return { x: (l.x / 100) * W, y: (l.y / 100) * H, w: b.w, h: b.h };
+  });
+  for (const [x, y] of [[80, 80], [20, 80], [80, 14], [20, 14], [50, 80], [50, 16], [80, 30], [20, 30]] as const) {
+    for (const w of [30, 24, 18]) {
+      const px = (w / 100) * W;
+      const cx = (x / 100) * W;
+      const cy = (y / 100) * H;
+      if (boxes.every((b) => Math.abs(b.x - cx) > (b.w + px) / 2 + 12 || Math.abs(b.y - cy) > (b.h + px) / 2 + 12)) {
+        used.add(id);
+        return { ...s, layers: [...s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco')), stickerLayer(id, { x, y, w, rot: x > 50 ? 6 : -6 })] };
+      }
+    }
+  }
+  return s;
+}
 /** Suma pocos stickers y con motivo: portada, uno que cruza a la segunda, y donde el tema lo pide. */
 export function dressUp(d: Doc, list: Sticker[] = knownStickers()): Doc {
   if (!list.length) return d;
@@ -115,15 +139,15 @@ export function dressUp(d: Doc, list: Sticker[] = knownStickers()): Doc {
   const n = d.slides.length;
   return {
     ...d,
-    slides: d.slides.map((s, i) => {
+    slides: d.slides.map((s0, i) => {
+      let s = s0;
       const put = (id: string, at: Partial<ImgL>) => {
         used.add(id);
         add.push(stickerLayer(id, at));
       };
       const add: Layer[] = [];
       if (i === 0) {
-        const id = stickerFor(d.slides.map(say).join(' '), list, used);
-        if (id) put(id, { x: 76, y: 82, w: 34, rot: 6 });
+        s = oneSticker(s, d.size, list, used, say(s));
         const sh = n > 1 ? stickerFor('', list, used, true) : '';
         if (sh) put(sh, { x: 100, y: 22, w: 20, rot: -10 });
       } else if (i === n - 1) {

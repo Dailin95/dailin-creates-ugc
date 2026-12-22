@@ -1,6 +1,7 @@
 import { shrinkImage } from '../lib/shrink';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { getClip } from '../lib/clipcache';
 import { planPublish } from '../lib/publishPlan';
@@ -145,7 +146,9 @@ export function Studio({ ai = false }: { ai?: boolean }) {
     if (e) {
       setError('No se pudo cambiar la etapa.');
       await load();
-    } else if (status === 'ready') {
+    } else if (status === 'edit') recorded();
+    else if (status === 'ready') {
+      recorded();
       setMsg(await planPublish(p.id, p.title));
     }
   }
@@ -367,6 +370,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
               );
             })()}
 
+            {!ai && ['edit', 'ready'].includes(p.status) && <Link className="btn ghost small" to={`/centro/reutilizar?p=${p.id}`}>Ver su paquete</Link>}
             {p.drive_url && (
               <a className="btn ghost small" href={p.drive_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center' }}>
                 Abrir carpeta en Drive

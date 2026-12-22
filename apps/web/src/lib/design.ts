@@ -43,7 +43,8 @@ export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string };
 export type SizeKey = '916' | '45' | '11';
-export type Doc = { size: SizeKey; slides: Slide[]; cur: number; script?: string };
+/** `from`: paquete de video al que pertenece; lo que cambies en el editor vuelve ahí. */
+export type Doc = { size: SizeKey; slides: Slide[]; cur: number; script?: string; from?: { pack: string; part: 'reel' | 'post' | 'carousel' | 'stories' } };
 export type DesignMode = 'cover' | 'carousel';
 
 export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {

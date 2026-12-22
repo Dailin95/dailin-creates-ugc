@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { localDay } from '../lib/record';
 import { addDays } from '../lib/schedule';
@@ -53,6 +54,7 @@ export function WeekCard({ rev, onChange }: { rev: number; onChange: () => void 
     if (busy) return;
     setBusy(it.id);
     const { error: e } = await supabase.from('calendar_items').update({ done: !it.done }).eq('id', it.id);
+    if (!e) recorded();
     setBusy('');
     if (e) return toast('No se pudo guardar. Prueba otra vez.', 'error');
     setItems((p) => (p ?? []).map((x) => (x.id === it.id ? { ...x, done: !it.done } : x)));

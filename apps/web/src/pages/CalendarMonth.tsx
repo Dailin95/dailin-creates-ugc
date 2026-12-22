@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { PostSheet, coverUrl, type PostItem } from '../components/PostSheet';
@@ -131,6 +132,7 @@ export function CalendarMonth() {
   async function toggle(it: Item) {
     setItems((xs) => xs?.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)) ?? xs);
     const { error: e } = await supabase.from('calendar_items').update({ done: !it.done }).eq('id', it.id);
+    if (!e) recorded();
     if (e) toast('No se pudo actualizar', 'error');
     await load();
   }

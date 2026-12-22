@@ -7,6 +7,7 @@
 .ds .ds-strip select{flex:0 0 auto;width:118px;min-height:44px;height:44px;margin:0;padding:0 8px;font-size:16px}
 .ds-top .btn{margin-left:auto!important}
 .ds-top .btn{flex:none;margin:0}
+.ds-back{display:inline-flex;align-items:center;text-decoration:none;min-height:44px;margin:0}
 .ds-seg{display:flex;padding:4px;border-radius:99px;background:rgba(255,255,255,.7)}
 .ds-seg button{min-height:44px;padding:0 16px;border:0;border-radius:99px;background:none;color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
 .ds-seg [aria-selected=true]{background:var(--ink);color:#fff}
@@ -113,6 +114,7 @@
 .ex-list span{position:absolute;left:8px;top:8px;padding:2px 9px;border-radius:99px;background:#121A3E;color:#fff;font-weight:700;font-size:13px}
 .ex-learn{display:flex!important;align-items:center;gap:10px;font-weight:600;min-height:44px}
 @media (max-width:999px){
+  .ds-back{display:none}
   html.ds-open,html.ds-open body{overflow:hidden}
   html.ds-open :is(.tabs,.ds-title,.back-btn,.rf-btn){display:none}
   .ds{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100dvh);z-index:120;display:flex;flex-direction:column;gap:0;background:linear-gradient(#A9C8FA,#F6D3E4)}

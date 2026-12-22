@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { recorded as announce } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { outfitFor } from '../lib/outfit';
 import { connectDrive, driveConnected, silentDrive } from '../lib/drive';
@@ -157,6 +158,7 @@ export function Sesion() {
       const { error: e } = await supabase.from('studio_pieces').update({ status: 'edit' }).eq('id', cur.id).in('status', ['script', 'shoot']);
       setBusy(false);
       if (e) return toast('No se pudo guardar.', 'error');
+      announce();
       return move({ marked: [...run.marked, cur.id], at: run.at + 1 });
     };
     return (

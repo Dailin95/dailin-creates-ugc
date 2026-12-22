@@ -13,6 +13,19 @@ export function thumbOf(src: CanvasImageSource, w: number, h: number): string {
 }
 
 async function frameOf(drive: string): Promise<string | null> {
+  const [c] = await canvasesOf(drive, null, 200);
+  return c ? thumbOf(c, c.width, c.height) : null;
+}
+/** Fotos de un clip en los momentos pedidos (0 a 1), sin bajar el video entero. */
+export async function framesOf(drive: string, at: number[], width: number): Promise<Blob[]> {
+  const out: Blob[] = [];
+  for (const c of await canvasesOf(drive, at, width)) {
+    const b = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.9));
+    if (b) out.push(b);
+  }
+  return out;
+}
+async function canvasesOf(drive: string, moments: number[] | null, width: number): Promise<HTMLCanvasElement[]> {
   const mb = await loadEngine();
   const local = await cached(drive);
   let source;
@@ -20,17 +33,22 @@ async function frameOf(drive: string): Promise<string | null> {
   else {
     await ensureDrive(false);
     const size = await driveSize(drive);
-    if (!size) return null;
+    if (!size) return [];
     source = new mb.CustomSource({ getSize: () => size, read: (a, b) => driveRange(drive, a, b), maxCacheSize: 8 * 1024 * 1024, prefetchProfile: 'network' });
   }
   const input = new mb.Input({ source, formats: mb.ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
-    if (!track || !(await track.canDecode())) return null;
-    const sink = new mb.CanvasSink(track, { width: 200 });
-    const at = Math.max(await track.getFirstTimestamp(), Math.min(0.5, (await track.computeDuration()) / 2));
-    const f = await sink.getCanvas(at);
-    return f ? thumbOf(f.canvas, f.canvas.width, f.canvas.height) : null;
+    if (!track || !(await track.canDecode())) return [];
+    const sink = new mb.CanvasSink(track, { width });
+    const first = await track.getFirstTimestamp();
+    const total = await track.computeDuration();
+    const out: HTMLCanvasElement[] = [];
+    for (const t of moments ? moments.map((m) => m * total) : [Math.min(0.5, total / 2)]) {
+      const f = await sink.getCanvas(Math.max(first, t));
+      if (f) out.push(f.canvas as HTMLCanvasElement);
+    }
+    return out;
   } finally {
     input.dispose();
   }

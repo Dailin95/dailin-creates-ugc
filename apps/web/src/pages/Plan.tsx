@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { outfitFor } from '../lib/outfit';
 import { localDay } from '../lib/record';
@@ -106,6 +107,7 @@ export function Plan() {
   const write = (q: PromiseLike<{ error: unknown }>, ok = 'Guardado') => run(async () => {
     const { error: e } = await q;
     if (e) throw e;
+    recorded();
     return ok;
   });
   const toggle = (e: Ev) => write(supabase.from('calendar_items').update({ done: !e.done }).eq('id', e.id), e.done ? 'Desmarcado' : e.piece_id ? 'Hecho. La pieza pasó de etapa.' : 'Hecho');

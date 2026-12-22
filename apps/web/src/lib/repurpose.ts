@@ -4,7 +4,7 @@ import { brandText, newSlide, photoBg, type Brand, type Doc, type ImgL, type Siz
 import { spokenText } from './scriptSections';
 import { putFile, uid } from './mediastore';
 
-export type Source = { title: string; hook: string; body: string; cta: string };
+export type Source = { title: string; hook: string; body: string; cta: string; caption?: string };
 export type Parts = { hook: string; points: string[]; quote: string; cta: string };
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -171,7 +171,9 @@ export function buildStories(p: Parts, b: Brand, frames: string[]): Doc {
   t.bg = { ...t.bg, kind: 'grad' };
   t.layers = [brandText(b, 'label', lab(b, 'Tip rápido'), { y: 26 }), brandText(b, 'body', tip, { y: 50, size: b.look === 'scrapbook' || b.look === 'pop' ? 5.4 : 6.5 }), brandText(b, 'handle', b.handle, { y: 90 }), ...stars(b, [[84, 20], [16, 70]])];
   t.script = tip;
-  const q = coverSlide(b, '¿Tú qué harías?', 'Responde en la caja ↓', f3, true);
+  // Si tu cierre ya es una pregunta, esa es la que preguntas en la historia.
+  const ask = /^¿?[^.!]*\?\s*$/.test(p.cta) ? p.cta : '¿Tú qué harías?';
+  const q = coverSlide(b, ask, 'Responde en la caja ↓', f3, true);
   q.script = 'Pregunta: añade el sticker de pregunta o encuesta de Instagram debajo del texto.';
   return doc('916', [a, t, q]);
 }
@@ -187,7 +189,8 @@ export function buildAll(src: Source, b: Brand, frames: string[]): Pieces {
     carousel: buildCarousel(p.hook, pts, p.cta, b, '45', frames[1] ?? '', frames),
     stories: buildStories(p, b, frames),
     captions: {
-      reel: [p.hook, pts.slice(0, 2).join('\n\n'), p.cta].filter(Boolean).join('\n\n'),
+      // Si el guion ya trae su caption, ese es el del reel.
+      reel: (src.caption ? [src.caption, src.caption.includes(p.cta) ? '' : p.cta] : [p.hook, pts.slice(0, 2).join('\n\n'), p.cta]).filter(Boolean).join('\n\n'),
       post: [p.quote, p.hook, p.cta].filter(Boolean).join('\n\n'),
       carousel: [p.hook, `Desliza para ver los ${pts.length} puntos →`, p.cta].join('\n\n')
     }

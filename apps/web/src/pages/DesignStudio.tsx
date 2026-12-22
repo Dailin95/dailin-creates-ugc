@@ -12,6 +12,7 @@ import {
 } from '../lib/design';
 import { KITS, acrossWidth, flowBg, makeKit, photoLayer, shapeLayer, type Kit } from '../lib/kits';
 import { autoCarousel, dressUp, learns, maneraBefore, maneraOf, saveManera, setLearns, stickerLayer, syncManera, undoManera, worthLearning } from '../lib/manera';
+import { savePart } from '../lib/paquete';
 import { Stage, twinsOf } from '../components/design/Stage';
 import { ColorPick, paletteOf } from '../components/design/ColorPick';
 import { ExportSheet } from '../components/design/ExportSheet';
@@ -173,6 +174,21 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.slides.flatMap(slideImgIds).join(), doc.slides.flatMap((s) => s.layers.map((l) => (l.type === 'text' ? l.font : ''))).join()]);
   useEffect(() => saveDoc(mode, doc), [mode, doc]);
+  // Si vino del paquete de un video, lo que cambies vuelve ahí (sin esperar a que lo descargues).
+  const opened = useRef(doc);
+  const owed = useRef<Doc | null>(null);
+  const sendBack = useCallback(() => {
+    const d = owed.current;
+    owed.current = null;
+    if (d?.from) void savePart(d.from.pack, d.from.part, d).catch(() => toast('No pude guardar los cambios en tu paquete. Revisa tu conexión.', 'error'));
+  }, [toast]);
+  useEffect(() => {
+    if (!doc.from || doc.slides === opened.current.slides) return undefined;
+    owed.current = doc;
+    const t = setTimeout(sendBack, 1500);
+    return () => clearTimeout(t);
+  }, [doc, sendBack]);
+  useEffect(() => sendBack, [sendBack]);
 
   // ---------- Cambios ----------
   const snap = useCallback((force = true) => {
@@ -522,13 +538,13 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       const first = d.slides[0].layers[0];
       const im = first.type === 'img' && first.w > 110 ? cache.get(first.fileId) : undefined;
       if (im && first.type === 'img') first.w = acrossWidth(im, d.size, d.slides.length);
-      void start({ ...d, script: doc.script }, 'Plantilla lista. Lo que tenías quedó en «Mis diseños».');
+      void start({ ...d, script: doc.script, from: doc.from }, 'Plantilla lista. Lo que tenías quedó en «Mis diseños».');
     });
   }
   function fromScript() {
     const d = autoCarousel(doc.script ?? '', brand, fresh, stks);
     if (!d) return toast('Escribe el guion primero: un bloque por diapositiva, separados por una línea en blanco.');
-    void start({ ...d, script: doc.script }, `${d.slides.length} diapositivas ${mine ? 'a tu manera' : 'con tu estilo y tus stickers'}.`);
+    void start({ ...d, script: doc.script, from: doc.from }, `${d.slides.length} diapositivas ${mine ? 'a tu manera' : 'con tu estilo y tus stickers'}.`);
     return undefined;
   }
   async function learnThis(quiet = false) {
@@ -909,11 +925,12 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   return (
     <div ref={shell} className="ds" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(Array.from(e.dataTransfer.files)); }}>
       <div className="ds-top">
-        <Link className="ds-i ds-exit" to="/centro" aria-label="Salir del editor">‹</Link>
+        <Link className="ds-i ds-exit" to={doc.from ? `/centro/reutilizar?p=${doc.from.pack}` : '/centro'} aria-label="Salir del editor">‹</Link>
         <div className="ds-seg" role="tablist">
           <button type="button" role="tab" aria-selected={mode === 'cover'} onClick={() => setMode('cover')}>Portada</button>
           <button type="button" role="tab" aria-selected={mode === 'carousel'} onClick={() => setMode('carousel')}>Carrusel</button>
         </div>
+        {doc.from && <Link className="chip-btn ds-back" to={`/centro/reutilizar?p=${doc.from.pack}`}>‹ Paquete</Link>}
         <button type="button" className="ds-i" aria-label="Deshacer" onClick={undo}>↶</button>
         <button type="button" className="ds-i" aria-label="Rehacer" onClick={redo}>↷</button>
         <span className="ds-zoom">
@@ -984,7 +1001,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
 async function keepDesign(d: Doc, mode: DesignMode, thumb = '', name?: string) {
   const first = d.slides[0].layers.filter((l): l is TextL => l.type === 'text').sort((a, b) => b.size - a.size)[0]?.text;
   const all = await listFiles('design');
-  const body = JSON.stringify({ mode, doc: { ...d, cur: 0 }, thumb });
+  const body = JSON.stringify({ mode, doc: { ...d, cur: 0, from: undefined }, thumb });
   const id = `des:${d.slides[0].id}`;
   await putFile('design', name ?? (first?.slice(0, 40) || 'Sin título'), new Blob([body], { type: 'application/json' }), id);
   for (const old of all.filter((x) => x.id !== id).slice(39)) await deleteFile(old.id);

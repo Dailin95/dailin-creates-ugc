@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { connectDrive, driveConnected } from '../lib/drive';
 import { saveClipToDrive } from '../lib/ingest';
@@ -246,6 +247,7 @@ export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: (
       if (current) {
         // El clip queda ligado a su pieza por el guion; la pieza pasa a Edición.
         await supabase.from('studio_pieces').update({ status: 'edit' }).eq('title', current.title).in('status', ['script', 'shoot']);
+        recorded();
       }
       if (current?.idea_id) {
         await supabase.from('content_ideas').update({ status: 'filmed' }).eq('id', current.idea_id).eq('status', 'scripted');
