@@ -1,26 +1,34 @@
 // Plantillas de carrusel sin cortes: elementos que cruzan de una diapositiva a la otra, con tu estilo y huecos para tus fotos.
-import { SIZES, brandText, newBg, type Bg, type Brand, type Doc, type Frame, type ImgL, type Layer, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL } from './design';
+import { truckCover, truckEnd, truckPoint } from './truck';
+import { SIZES, brandText, newBg, withLook, type Bg, type Brand, type Doc, type Frame, type ImgL, type Layer, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL } from './design';
 import type { Sticker } from './cloudfiles';
 import { fitText, stickerFor, stickerLayer } from './manera';
 import { uid } from './mediastore';
 
 export const shapeLayer = (kind: ShapeKind, color: string, at: Partial<ShapeL> = {}): ShapeL => {
-  const r: Partial<Record<ShapeKind, number>> = { line: 0.02, arrow: 0.35, underline: 0.12, scribble: 0.42, wave: 0.1, tape: 0.26, bubble: 0.62, rect: 0.6 };
+  const r: Partial<Record<ShapeKind, number>> = { check: 0.05, awning: 0.23, line: 0.02, arrow: 0.35, underline: 0.12, scribble: 0.42, wave: 0.1, tape: 0.26, bubble: 0.62, rect: 0.6 };
   const line = ['line', 'arrow', 'underline', 'scribble', 'wave'].includes(kind);
   return { id: uid(), type: 'shape', kind, color, x: 50, y: 50, w: 40, r: r[kind] ?? 1, rot: 0, opacity: 1, stroke: line ? 1 : 0, ...at };
 };
 export const photoLayer = (fileId: string, at: Partial<ImgL> = {}): ImgL => ({ id: uid(), type: 'img', fileId, origId: fileId, x: 50, y: 50, w: 60, rot: 0, opacity: 1, flip: false, cut: false, ...at });
 
-export type Kit = 'continua' | 'collage' | 'revista' | 'notas' | 'cinta';
+export type Kit = 'continua' | 'collage' | 'revista' | 'notas' | 'cinta' | 'truck';
 export const KITS: { id: Kit; label: string; note: string }[] = [
   { id: 'continua', label: 'Foto continua', note: 'Una foto ancha que se corta entre diapositivas' },
   { id: 'collage', label: 'Álbum', note: 'Polaroids y stickers que cruzan los cortes' },
   { id: 'revista', label: 'Revista', note: 'Fotos en arco y títulos grandes' },
   { id: 'notas', label: 'Libreta', note: 'Cuadrícula, notas y letra a mano' },
-  { id: 'cinta', label: 'Cinta', note: 'Una banda de color une todo' }
+  { id: 'cinta', label: 'Cinta', note: 'Una banda de color une todo' },
+  { id: 'truck', label: 'Food truck', note: 'Como tus posts de Red Mile: papel roto y cuadritos' }
 ];
 
 export function makeKit(kit: Kit, b: Brand, photos: string[], list: Sticker[], size: SizeKey = '45', words: string[] = [], n = 5): Doc {
+  if (kit === 'truck') {
+    const t = withLook(b, 'truck');
+    const m = Math.max(1, n - 2);
+    const pts = Array.from({ length: m }, (_, i) => truckPoint(t, i, m, words[i + 1] ?? `Punto ${i + 1}: escribe aquí tu idea`, photos.length ? photos[(i + 1) % photos.length] : '', size));
+    return { size, cur: 0, slides: [truckCover(t, words[0] ?? 'Tu título aquí', 'desliza', photos[0] ?? '', size), ...pts, truckEnd(t, words[n - 1] ?? 'Guárdalo para después', size)] };
+  }
   const used = new Set<string>();
   const stk = (t: string, at: Partial<ImgL>, shiny = false): Layer[] => {
     const id = stickerFor(t, list, used, shiny) || stickerFor('', list, used, true);

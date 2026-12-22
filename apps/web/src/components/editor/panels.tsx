@@ -3,6 +3,9 @@ import type { El } from '../../lib/elements';
 import { EXAMPLES } from '../../lib/askedit';
 import { FX_STYLES, type FxStyle } from '../../lib/fx';
 import { FONT_GROUPS, FONT_LABELS } from '../../lib/substyle';
+import { gfxOf, type Gfx } from '../../lib/gfx';
+import type { Brand } from '../../lib/design';
+import { GfxPicker } from './GfxPicker';
 import { FxPicker } from '../FxPicker';
 
 const secs = (n: number) => `${n.toFixed(1).replace('.', ',')} s`;
@@ -17,6 +20,10 @@ type ElProps = {
   stickers: { id: string; url: string }[];
   clips: { id: string; name: string; thumb: string | null }[];
   onAdd: (files: File[], kind: 'screen' | 'sticker') => void;
+  brand: Brand;
+  onGfx: (k: Gfx) => void;
+  /** Foto dentro del teléfono animado. */
+  onPhoto: (id: string, f: File) => void;
   onCard: () => void;
   onSticker: (id: string) => void;
   onClip: (id: string) => void;
@@ -47,6 +54,10 @@ export function ElementsPanel(p: ElProps) {
           <input type="file" accept="image/*" multiple hidden disabled={p.disabled} onChange={(ev) => { const f = Array.from(ev.target.files ?? []); ev.target.value = ''; if (f.length) p.onAdd(f, 'sticker'); }} />
         </label>
       </div>
+      <details className="gfx" open={p.els.length === 0}>
+        <summary>Gráficos animados con tu texto</summary>
+        <GfxPicker brand={p.brand} disabled={p.disabled} onPick={p.onGfx} />
+      </details>
       {p.stickers.length > 0 && (
         <div className="el-row" aria-label="Tus stickers">
           {p.stickers.map((s) => <button type="button" key={s.id} disabled={p.disabled} aria-label="Poner este sticker" onClick={() => p.onSticker(s.id)}><img src={s.url} alt="" /></button>)}
@@ -79,18 +90,25 @@ export function ElementsPanel(p: ElProps) {
       )}
       {e && (
         <div className="shot-panel">
-          <h3>{e.kind === 'card' ? 'Tarjeta' : e.kind === 'screen' ? 'Pantalla' : 'Sticker'}</h3>
+          <h3>{e.kind === 'card' ? 'Tarjeta' : e.kind === 'screen' ? 'Pantalla' : e.kind === 'gfx' ? gfxOf(e.gfx).label : 'Sticker'}</h3>
           <p className="muted">Arrástralo con el dedo sobre el video para ponerlo donde quieras.</p>
-          {e.kind === 'card' && (
+          {e.kind === 'gfx' && <p className="muted">{gfxOf(e.gfx).help} Usa los colores de tu estilo; puedes cambiar el principal.</p>}
+          {(e.kind === 'card' || e.kind === 'gfx') && (
             <>
               <label>
                 Texto
-                <textarea rows={2} value={e.text ?? ''} disabled={p.disabled} onChange={(ev) => set({ text: ev.target.value })} />
+                <textarea rows={e.kind === 'gfx' ? 5 : 2} value={e.text ?? ''} disabled={p.disabled} onChange={(ev) => set({ text: ev.target.value })} />
               </label>
               <div className="el-colors" role="group" aria-label="Color de la tarjeta">
-                {COLORS.map((c) => <button type="button" key={c} style={{ background: c }} className={e.color === c ? 'on' : ''} aria-label={`Color ${c}`} aria-pressed={e.color === c} onClick={() => set({ color: c })} />)}
+                {[...(e.kind === 'gfx' ? [p.brand.accent] : []), ...COLORS].map((c) => <button type="button" key={c} style={{ background: c }} className={e.color === c ? 'on' : ''} aria-label={`Color ${c}`} aria-pressed={e.color === c} onClick={() => set({ color: c })} />)}
               </div>
             </>
+          )}
+          {e.gfx === 'feed' && (
+            <label className="btn dark small">
+              {e.media ? 'Cambiar foto' : '+ Tu foto en el teléfono'}
+              <input type="file" accept="image/*" hidden disabled={p.disabled} onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) p.onPhoto(e.id, f); }} />
+            </label>
           )}
           <label>
             Tamaño
@@ -104,7 +122,7 @@ export function ElementsPanel(p: ElProps) {
             Se queda {secs(e.to - e.from)}
             <input type="range" min={0.4} max={Math.max(0.5, p.total - e.from)} step={0.1} value={e.to - e.from} disabled={p.disabled} onChange={(ev) => set({ to: Math.min(p.total, e.from + Number(ev.target.value)) })} />
           </label>
-          {e.kind === 'card' && (
+          {(e.kind === 'card' || e.kind === 'gfx') && (
             <label>
               Letra
               <select value={e.font ?? ''} disabled={p.disabled} onChange={(ev) => set({ font: ev.target.value || undefined })}>
