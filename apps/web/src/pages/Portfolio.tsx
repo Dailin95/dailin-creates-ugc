@@ -179,7 +179,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const name = (settings?.display_name ?? '').replace(/\s+UGC$/i, '').trim();
   const [first, ...rest] = name.split(' ');
   const portrait = c.portrait ? mediaUrl(c.portrait) : '';
-  const projects = c.projects.filter((p) => p.name.trim() && webUrl(p.url));
+  const projects = c.projects.filter((p) => !p.hidden && p.name.trim() && webUrl(p.url));
   const mail = (subject: string) => `mailto:${email}?subject=${encodeURIComponent(subject)}`;
 
   async function copy() {
@@ -354,8 +354,10 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     web: (
       projects.length > 0 && (
         <section id="web" className="pfx-sec">
-          <Head kicker={t.webK}>{t.webH1} <i>{t.webH2}</i></Head>
+          <Head kicker={t.webK} sub={t.webS}>{t.webH1} <i>{t.webH2}</i></Head>
+          <div className="pfx-webs">
           {projects.map((p) => {
+            const text = (lang === 'en' && p.text_en.trim()) || p.text.trim() || p.text_en.trim();
             const label = p.button || 'Explore Live Demo';
             const to = { href: webUrl(p.url), target: '_blank', rel: 'noopener noreferrer' };
             return (
@@ -363,8 +365,9 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
                 <article className="pfx-web">
                   {p.cover && <a {...to} className="pfx-web-img" tabIndex={-1} aria-hidden="true"><img src={mediaUrl(p.cover)} alt="" width={1536} height={1024} loading="lazy" /></a>}
                   <div>
+                    <p className="pfx-web-cat">{(lang === 'en' && p.type_en) || p.type || p.type_en}</p>
                     <h3>{p.name}</h3>
-                    <p>{(lang === 'en' && p.type_en) || p.type || p.type_en}</p>
+                    {text && <p>{text}</p>}
                     {p.ai && <small>{t.webAi}</small>}
                     <a {...to} className="pfx-pill solid" aria-label={`${label}: ${p.name} (${t.newTab})`}>{label} <span aria-hidden="true">↗</span></a>
                   </div>
@@ -372,6 +375,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
               </Reveal>
             );
           })}
+          </div>
         </section>
       )
     ),

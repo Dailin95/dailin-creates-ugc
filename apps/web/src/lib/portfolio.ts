@@ -2,8 +2,8 @@ import { supabase } from './supabase';
 import { EMPTY_HERO, EMPTY_SITE, readHero, readSite, type HeroCfg, type SiteCfg } from './site';
 
 export type Faq = { q: string; a: string };
-/** Proyecto web: se abre en su propia dirección, en otra pestaña. `ai` = las imágenes son de IA (muestra el aviso). */
-export type Project = { name: string; type: string; type_en: string; url: string; cover: string; button: string; ai: boolean };
+/** Proyecto web: se abre en su propia dirección, en otra pestaña. `type` = categoría. `ai` = las imágenes son de IA (muestra el aviso). `hidden` = guardado, pero no sale al público. */
+export type Project = { name: string; type: string; type_en: string; text: string; text_en: string; url: string; cover: string; button: string; ai: boolean; hidden: boolean };
 export type Pack = { name: string; text: string };
 export type Content = {
   kicker: string;
@@ -51,7 +51,7 @@ const faqs = (v: unknown): Faq[] =>
 export const readProjects = (v: unknown): Project[] =>
   (Array.isArray(v) ? v : [])
     .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
-    .map((x) => ({ name: str(x.name), type: str(x.type), type_en: str(x.type_en), url: str(x.url), cover: str(x.cover), button: str(x.button), ai: x.ai === true }));
+    .map((x) => ({ name: str(x.name), type: str(x.type), type_en: str(x.type_en), text: str(x.text), text_en: str(x.text_en), url: str(x.url), cover: str(x.cover), button: str(x.button), ai: x.ai === true, hidden: x.hidden === true }));
 export const webUrl = (u: string): string => {
   try {
     const x = new URL(u.trim());
