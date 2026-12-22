@@ -9,7 +9,7 @@ export function ProjectsEditor({ list, uploading, onUpload, onChange }: Props) {
   return (
     <section className="card form" style={{ marginTop: 22 }}>
       <h2>Proyectos web</h2>
-      <p className="muted">Salen en «Tech y diseño web». El botón abre el sitio original en otra pestaña.</p>
+      <p className="muted">Salen en «Web & Digital Experiences». El botón abre el sitio original en otra pestaña.</p>
       {list.map((p, i) => (
         <details key={i} open={!p.name}>
           <summary style={{ fontWeight: 700, minHeight: 44 }}>{p.name || 'Proyecto nuevo'}</summary>
