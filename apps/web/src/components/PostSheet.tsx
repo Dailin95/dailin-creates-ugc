@@ -1,7 +1,7 @@
 import { shrinkImage } from '../lib/shrink';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { mediaUrl } from '../lib/portfolio';
+import { mediaUrl, webUrl } from '../lib/portfolio';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import '../pages/calendar.css';
@@ -108,6 +108,8 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
   }
 
   const vUrl = video.trim();
+  // Solo se abre un enlace web de verdad (https), nunca otro texto escrito en la casilla.
+  const go = webUrl(vUrl);
 
   return createPortal(
     <div className="ps-back" role="dialog" aria-modal="true" aria-label="Publicación" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -145,8 +147,8 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
               <input type="url" inputMode="url" value={video} placeholder="https://drive.google.com/…" onChange={(e) => setVideo(e.target.value)} onBlur={() => vUrl !== (item.video_url ?? '') && void patch({ video_url: vUrl || null })} />
             </label>
             <div className="ps-row">
-              <a className={`btn pink small${vUrl ? '' : ' off'}`} href={vUrl || undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!vUrl}>Abrir archivo</a>
-              <a className={`btn dark small${vUrl ? '' : ' off'}`} href={vUrl ? downloadLink(vUrl) : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!vUrl}>Descargar archivo</a>
+              <a className={`btn pink small${go ? '' : ' off'}`} href={go || undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!go}>Abrir archivo</a>
+              <a className={`btn dark small${go ? '' : ' off'}`} href={go ? downloadLink(go) : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!go}>Descargar archivo</a>
               <button type="button" className="btn ghost small" disabled={!vUrl} onClick={() => void copy(vUrl, 'Link copiado')}>Copiar link</button>
             </div>
 
