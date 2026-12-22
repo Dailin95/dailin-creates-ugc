@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { parseScript, SCRIPT_TEMPLATE } from '../lib/scriptSections';
 import './studio.css';
@@ -54,7 +54,8 @@ export function ScriptBody({ body, cta }: { body: string; cta?: string | null })
 export function Scripts() {
   const [rows, setRows] = useState<Row[]>([]);
   const [lang, setLang] = useState<'all' | 'es' | 'en'>('all');
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(() => params.get('q') ?? '');
   const [openId, setOpenId] = useState<string | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);

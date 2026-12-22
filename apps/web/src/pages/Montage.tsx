@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import './montage.css';
-import { useSearchParams } from 'react-router-dom';
+import './terminados.css';
+import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { connectDrive, downloadDriveFile, driveConnected, ensureFinalsFolder, uploadFile } from '../lib/drive';
+import { ensureFinalsFolder, ensureProjectFolder, uploadFile } from '../lib/drive';
+import { NEEDS_DRIVE, ensureDrive, getClip, inPool, putClip } from '../lib/clipcache';
+import { FINAL_COLS, draftOf, editOfFinal, saveEdit, type Edit, type Final } from '../lib/edits';
 import { transcribeAudio, type Transcript } from '../lib/transcribe';
 import { fmtDur } from '../lib/clipmeta';
 import { autoSegments, stamp, wholeClip, type Seg } from '../lib/segments';
@@ -29,6 +32,29 @@ import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, 
 type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null; clip_type?: string | null };
 type Item = { asset: Asset; blob: Blob; url: string; segs: Seg[]; bestT?: number; still?: HTMLCanvasElement };
 type Out = { file: File; url: string };
+const ASSET_COLS = 'id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript,clip_type';
+
+/** Foto de la mejor toma de una escena (para el diario y la portada del video terminado). */
+async function stillOf(it: Item): Promise<HTMLCanvasElement | undefined> {
+  const k = it.segs.find((sg) => sg.keep);
+  const t = it.bestT ?? (k ? (k.start + k.end) / 2 : 0.5);
+  let still: HTMLCanvasElement | undefined;
+  try {
+    const src = await openClip({ blob: it.blob, url: it.url, name: it.asset.filename ?? '', segs: [] }, 360, 450, 'cover');
+    try {
+      for await (const fr of src.at([t])) {
+        if (!fr) continue;
+        still = document.createElement('canvas');
+        still.width = 360;
+        still.height = 450;
+        still.getContext('2d')!.drawImage(fr, 0, 0);
+      }
+    } finally {
+      src.close();
+    }
+  } catch { /* sin foto para esa escena */ }
+  return still;
+}
 
 /** Recorte de un clip sin voz: desde y hasta. Se aplica al soltar el dedo. */
 function Trim({ seg, max, disabled, onDone }: { seg: Seg; max: number; disabled: boolean; onDone: (start: number, end: number, shown: number) => void }) {
@@ -112,6 +138,16 @@ export function Montage() {
     setHeadLook('look');
   }
   const [report, setReport] = useState<Check[]>([]);
+  // Edición abierta desde «Videos terminados» (o lo que dejaste a medias) y guardado automático.
+  const openedRef = useRef<Edit | null>(null);
+  const fromFinal = useRef<string | null>(null);
+  const voiceSaved = useRef<Blob | null>(null);
+  const baseline = useRef('');
+  const [editing, setEditing] = useState<{ title: string; final: boolean; flat: boolean } | null>(null);
+  const [draft, setDraft] = useState<{ edit: Edit; at: string } | null>(null);
+  const [opening, setOpening] = useState(false);
+  const [retry, setRetry] = useState<(() => void) | null>(null);
+  const [autoMsg, setAutoMsg] = useState('');
   // Guion para la voz en off cuando el video es casi todo tomas sin voz (null = no hace falta).
   const [vo, setVo] = useState<VoLine[] | null>(null);
   // Sala de edición en vivo: lo que «Editar por mí» va mirando y decidiendo, clip por clip.
@@ -286,7 +322,7 @@ export function Montage() {
   useEffect(() => {
     void supabase
       .from('media_assets')
-      .select('id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript,clip_type')
+      .select(ASSET_COLS)
       .eq('is_final', false)
       .eq('kind', 'video')
       .not('drive_file_id', 'is', null)
@@ -297,7 +333,7 @@ export function Montage() {
         const list = (data as Asset[] | null) ?? [];
         setAssets(list);
         // Viene de la Biblioteca con un proyecto elegido: deja todos sus clips marcados.
-        const want = params.get('p');
+        const want = params.get('v') ? null : params.get('p');
         const ids = want ? list.filter((a) => a.project_name === want).map((a) => a.id) : [];
         if (want && ids.length) {
           setProject(want);
@@ -319,7 +355,7 @@ export function Montage() {
   // Al elegir un proyecto con pieza conectada, sus ganchos llegan solos.
   useEffect(() => {
     const h = hooksOf(linked);
-    if (h.length) setHooks([0, 1, 2].map((i) => h[i] ?? ''));
+    if (h.length && !openedRef.current) setHooks([0, 1, 2].map((i) => h[i] ?? ''));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linked?.id]);
   async function connectPiece(id: string) {
@@ -348,6 +384,8 @@ export function Montage() {
     voiceSegs.current = voice?.transcript ? autoSegments(voice.transcript, voice.buffer.duration) : [];
   }, [voice]);
   useEffect(() => {
+    // Al abrir una edición guardada, su voz viene con ella.
+    if (project && openedRef.current?.project === project) return undefined;
     setVoice(null);
     setVoiceMsg('');
     setClipVol(1);
@@ -402,13 +440,13 @@ export function Montage() {
     setMsg('');
     dropOut();
     setItems([]);
+    // Empezar de nuevo con «Editar por mí» es otro video, no un arreglo del que tenías abierto.
+    if (auto) closeOpened();
     try {
-      if (!driveConnected()) await connectDrive();
+      await ensureDrive();
       const list: Item[] = [];
       // Lo que guardaste con «Guardar» en este proyecto: recortes, frases quitadas y titular.
-      type Saved = { headline?: string; items?: { asset_id: string; segments: Seg[] }[] };
-      const { data: old } = await supabase.from('video_projects').select('timeline').eq('timeline->>montage', 'true').eq('timeline->>project', project).maybeSingle();
-      const saved = auto ? null : (old?.timeline as Saved | undefined);
+      const saved = auto ? null : (openedRef.current ?? (await draftOf(project))?.edit);
       if (saved?.headline) setHeadline(saved.headline);
       let skipped = 0;
       // Para «Editar por mí»: cuánto debe durar cada toma sin voz para que quepa el guion de la voz.
@@ -423,6 +461,15 @@ export function Montage() {
         setLiveDone(false);
         setLive(ids.map((id) => ({ name: byId(id)?.filename ?? 'clip', thumb: byId(id)?.thumbnail ?? null, state: 'wait', note: '', len: 0 })));
       }
+      // Los clips que faltan se bajan de tres en tres; los que ya estaban en este dispositivo no se bajan.
+      let got = 0;
+      const blobs = new Map<string, Promise<Blob>>();
+      const drives = ids.map((id) => byId(id)?.drive_file_id).filter((x): x is string => Boolean(x));
+      void inPool(drives, 3, (d) => {
+        const job = getClip(d);
+        blobs.set(d, job);
+        return job.then(() => { got++; }, () => undefined);
+      });
       for (let n = 0; n < ids.length; n++) {
         const a = byId(ids[n]);
         let bestT: number | undefined;
@@ -431,11 +478,10 @@ export function Montage() {
           skipped++;
           continue;
         }
-        setStatus(`Bajando clip ${n + 1} de ${ids.length}…`);
+        setStatus(`Preparando clip ${n + 1} de ${ids.length} (${got} listos)…`);
         const { data: prev } = await supabase.from('video_projects').select('timeline').eq('timeline->>asset_id', a.id).maybeSingle();
         const stored = saved?.items?.find((x) => x.asset_id === a.id)?.segments ?? (prev?.timeline as { segments?: Seg[] } | undefined)?.segments;
-        const buf = await downloadDriveFile(a.drive_file_id);
-        const blob = new Blob([buf], { type: 'video/mp4' });
+        const blob = await (blobs.get(a.drive_file_id) ?? getClip(a.drive_file_id));
         const url = URL.createObjectURL(blob);
         let segs = stored && stored.length && !auto ? stored : a.transcript ? autoSegments(a.transcript, a.duration_seconds) : [];
         if (auto) liveUp(n, { state: 'work' });
@@ -551,25 +597,8 @@ export function Montage() {
       }
       // Foto de la mejor toma de cada escena (para el diario): un solo cuadro por clip.
       setStatus('Eligiendo la foto de cada escena…');
-      for (const it of list) {
-        const k = it.segs.find((sg) => sg.keep);
-        const t = it.bestT ?? (k ? (k.start + k.end) / 2 : 0.5);
-        try {
-          const src = await openClip({ blob: it.blob, url: it.url, name: it.asset.filename ?? '', segs: [] }, 360, 450, 'cover');
-          try {
-            for await (const fr of src.at([t])) {
-              if (!fr) continue;
-              const c = document.createElement('canvas');
-              c.width = 360;
-              c.height = 450;
-              c.getContext('2d')!.drawImage(fr, 0, 0);
-              it.still = c;
-            }
-          } finally {
-            src.close();
-          }
-        } catch { /* sin foto para esa escena */ }
-      }
+      for (const it of list) it.still = await stillOf(it);
+      baseline.current = '';
       setItems(list);
       if (auto) setLiveDone(true);
       setStatus('');
@@ -578,6 +607,160 @@ export function Montage() {
       setError((e as Error).message);
     }
   }
+
+  // ── Abrir y guardar la edición completa ──────────────────────────────────
+  /** Todo lo que hace falta para volver a este punto. */
+  function snapshot(): Edit {
+    const o = openedRef.current;
+    return {
+      project,
+      items: itemsRef.current.map((it) => ({ asset_id: it.asset.id, segments: it.segs, bestT: it.bestT })),
+      headline: verHook.current ?? headline,
+      style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, brand, headLook, vtype, hooks,
+      voice: voice && o?.voice && voiceSaved.current === voice.blob ? { ...o.voice, transcript: voice.transcript } : null,
+      localVoice: Boolean(voice && voiceSaved.current !== voice.blob)
+    };
+  }
+  function closeOpened() {
+    openedRef.current = null;
+    fromFinal.current = null;
+    setEditing(null);
+  }
+
+  /** Pone en pantalla una edición guardada: baja solo las tomas que usa y deja todo como estaba. */
+  async function openEdit(edit: Edit, final: Final | null, ask: boolean) {
+    setError('');
+    setReport([]);
+    setLive(null);
+    setVo(null);
+    dropOut();
+    setItems([]);
+    const used = edit.items.filter((x) => x.segments.some((sg) => sg.keep));
+    const { data, error: e } = await supabase.from('media_assets').select(ASSET_COLS).in('id', used.map((x) => x.asset_id));
+    if (e) throw new Error(e.message);
+    const by = new Map(((data ?? []) as Asset[]).map((a) => [a.id, a]));
+    const list0 = used.filter((x) => by.get(x.asset_id)?.drive_file_id);
+    if (!list0.length) throw new Error('Las tomas de este video ya no están en tu Biblioteca.');
+    let done = 0;
+    setStatus(`Abriendo tu video… 0 de ${list0.length} tomas`);
+    const list = await inPool(list0, 3, async (x): Promise<Item> => {
+      const a = by.get(x.asset_id)!;
+      const blob = await getClip(a.drive_file_id!, 'video/mp4', ask);
+      const url = URL.createObjectURL(blob);
+      const it: Item = { asset: a.duration_seconds ? a : { ...a, duration_seconds: await probeDuration(url) }, blob, url, segs: x.segments, bestT: x.bestT };
+      setStatus(`Abriendo tu video… ${++done} de ${list0.length} tomas`);
+      return it;
+    });
+    for (const it of list) it.still = await stillOf(it);
+    let v: Voice | null = null;
+    if (edit.voice) {
+      const vb = await getClip(edit.voice.drive, edit.voice.type, ask);
+      v = { blob: vb, buffer: await decodeVoice(vb), transcript: edit.voice.transcript };
+      voiceSaved.current = vb;
+    } else if ((!final || edit.localVoice) && edit.project) v = await loadVoice(edit.project).catch(() => null);
+    openedRef.current = edit;
+    fromFinal.current = final?.id ?? null;
+    baseline.current = 'abrir';
+    setProject(edit.project);
+    setOrder(list0.map((x) => x.asset_id).filter((x) => x !== final?.id));
+    setHeadline(edit.headline ?? '');
+    if (edit.style) setStyle(edit.style);
+    if (edit.fmtId) setFmtId(edit.fmtId);
+    if (edit.fit) setFit(edit.fit);
+    if (edit.fx) setFx(edit.fx);
+    if (edit.brand) setBrandState(edit.brand);
+    if (edit.headLook) setHeadLook(edit.headLook);
+    if (edit.hooks) setHooks(edit.hooks);
+    setVtype(edit.vtype ?? null);
+    setLayout(edit.layout ?? 'full');
+    setTrans(edit.trans ?? 'none');
+    setTex(edit.tex ?? 'none');
+    setWithOutro(edit.withOutro ?? false);
+    setVoice(v);
+    setClipVol(edit.clipVol ?? (v ? 0 : 1));
+    viewMem.current = newMem();
+    viewMotion.current = newMotionMem();
+    setEditing({ title: final?.title || final?.filename || edit.project, final: Boolean(final), flat: false });
+    setItems(list);
+    setStatus('');
+    if (list.length < used.length) toast(`Faltan ${used.length - list.length} tomas que ya no están en la Biblioteca.`, 'error');
+  }
+
+  /** Desde «Videos terminados»: abre su edición. Si se hizo antes de que se guardaran, abre el video ya hecho. */
+  async function openFinal(id: string, ask: boolean) {
+    setRetry(null);
+    setError('');
+    setOpening(true);
+    try {
+      setStatus('Abriendo tu video…');
+      const { data, error: e } = await supabase.from('media_assets').select(FINAL_COLS).eq('id', id).maybeSingle();
+      if (e) throw new Error(e.message);
+      const f = data as Final | null;
+      if (!f?.drive_file_id) throw new Error('No encontré ese video.');
+      const edit = await editOfFinal(id);
+      if (ask) await ensureDrive();
+      if (edit) await openEdit({ ...edit, project: f.project_name ?? edit.project }, f, ask);
+      else {
+        await openEdit({ project: f.project_name ?? '', items: [{ asset_id: f.id, segments: wholeClip(f.duration_seconds ?? 0) }], fx: 'none', fmtId: FORMATS.find((x) => x.w === f.width && x.h === f.height)?.id }, f, ask);
+        setEditing({ title: f.title || f.filename || 'tu video', final: true, flat: true });
+      }
+    } catch (err) {
+      setStatus('');
+      if ((err as Error).message === NEEDS_DRIVE) setRetry(() => () => void openFinal(id, true));
+      else setError((err as Error).message);
+    }
+    setOpening(false);
+  }
+  async function resume(ask = false) {
+    if (!draft) return;
+    setRetry(null);
+    setOpening(true);
+    try {
+      if (ask) await ensureDrive();
+      await openEdit(draft.edit, null, ask);
+    } catch (e) {
+      setStatus('');
+      if ((e as Error).message === NEEDS_DRIVE) setRetry(() => () => void resume(true));
+      else setError((e as Error).message);
+    }
+    setOpening(false);
+  }
+  useEffect(() => {
+    const v = params.get('v');
+    if (v) void openFinal(v, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // ¿Hay algo a medias en este proyecto? Se ofrece seguir donde lo dejaste.
+  useEffect(() => {
+    setDraft(null);
+    if (!project) return undefined;
+    let live = true;
+    void draftOf(project).then((d) => live && setDraft(d));
+    return () => {
+      live = false;
+    };
+  }, [project]);
+  // Guardado automático: cada cambio se guarda solo, unos segundos después.
+  useEffect(() => {
+    if (!items.length || !project || exporting) return undefined;
+    const now = JSON.stringify(snapshot());
+    if (baseline.current === 'abrir' || baseline.current === now) {
+      baseline.current = now;
+      return undefined;
+    }
+    setAutoMsg('Guardando…');
+    const timer = setTimeout(() => {
+      const edit = JSON.parse(now) as Edit;
+      saveEdit(edit, fromFinal.current)
+        .then(() => {
+          baseline.current = now;
+          setAutoMsg('✓ Tus cambios se guardan solos');
+        })
+        .catch(() => setAutoMsg('No se pudo guardar. Revisa tu internet y toca «Guardar».'));
+    }, 2500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, project, exporting, headline, style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, brand, headLook, vtype, hooks, voice]);
 
   const total = items.reduce((a, it) => a + keptOf(it).reduce((x, s) => x + (s.end - s.start), 0), 0);
   totalRef.current = total;
@@ -980,7 +1163,7 @@ export function Montage() {
       const made = await render('');
       if (!made) return;
       setOut(made);
-      setMsg(`Listo: ${(made.file.size / 1048576).toFixed(1)} MB. Ya se está guardando en tu Drive.`);
+      setMsg('Listo. Se está guardando en Videos terminados.');
       void keepInDrive(made);
     });
 
@@ -1015,16 +1198,24 @@ export function Montage() {
 
   // Cada video exportado se guarda solo en tu Drive (04 Videos listos) y queda conectado a su pieza.
   const [kept, setKept] = useState<Record<string, { pct: number; link?: string; error?: string }>>({});
+  // Lo que se guardó con cada video (para «Reintentar» sin perder su edición).
+  const packs = useRef(new Map<string, { edit: Edit; hook?: string; secs: number; w: number; h: number; thumb: string | null; voice: Voice | null; replaces: string | null; piece?: string }>());
   async function keepInDrive(made: Out, hook?: string) {
+    if (!packs.current.has(made.url)) {
+      packs.current.set(made.url, { edit: snapshot(), hook, secs: Math.round(totalRef.current * 10) / 10, w: fmt.w, h: fmt.h, thumb: itemsRef.current.find((it) => it.still)?.still?.toDataURL('image/jpeg', 0.7) ?? null, voice: voiceRef.current, replaces: hook ? null : fromFinal.current, piece: linkedRef.current?.id });
+    }
+    const pack = packs.current.get(made.url)!;
+    const project = pack.edit.project;
+    hook = pack.hook;
     const mark = (v: { pct: number; link?: string; error?: string }) => setKept((k) => ({ ...k, [made.url]: v }));
     mark({ pct: 0 });
     try {
-      if (!driveConnected()) await connectDrive();
+      await ensureDrive();
       const folder = await ensureFinalsFolder();
       const day = new Date().toISOString().slice(0, 10);
       const name = `${day}_${(project || 'video').replace(/[^\p{L}\p{N} _-]/gu, '').trim()}${hook ? `_${hook.slice(0, 30).replace(/[^\p{L}\p{N} _-]/gu, '').trim()}` : ''}.mp4`;
       const up = await uploadFile(made.file, name, folder, (p) => mark({ pct: Math.round(p * 100) }));
-      const thumb = itemsRef.current.find((it) => it.still)?.still?.toDataURL('image/jpeg', 0.7) ?? null;
+      void putClip(up.id, made.file);
       const { data: row, error: e } = await supabase
         .from('media_assets')
         .insert({
@@ -1034,12 +1225,12 @@ export function Montage() {
           filename: name,
           mime_type: 'video/mp4',
           size_bytes: made.file.size,
-          duration_seconds: Math.round(totalRef.current * 10) / 10,
-          width: fmt.w,
-          height: fmt.h,
+          duration_seconds: pack.secs,
+          width: pack.w,
+          height: pack.h,
           drive_file_id: up.id,
           drive_web_link: up.webViewLink,
-          thumbnail: thumb,
+          thumbnail: pack.thumb,
           project_name: project || null,
           title: hook ? `${project} · ${hook}` : project || name,
           notes: 'Video terminado en Montaje',
@@ -1048,8 +1239,32 @@ export function Montage() {
         .select('id')
         .single();
       if (e) throw new Error(e.message);
-      if (linkedRef.current && row) await supabase.from('studio_pieces').update({ final_asset_id: (row as { id: string }).id }).eq('id', linkedRef.current.id);
+      const id = (row as { id: string }).id;
+      if (pack.piece) await supabase.from('studio_pieces').update({ final_asset_id: id }).eq('id', pack.piece);
+      // Arreglo de un video que ya tenías: el nuevo queda en su lugar y el de antes pasa a «Versiones anteriores».
+      if (pack.replaces) await supabase.from('media_assets').update({ archived_at: new Date().toISOString() }).eq('id', pack.replaces);
+      if (pack.replaces) await supabase.from('studio_pieces').update({ final_asset_id: id }).eq('final_asset_id', pack.replaces);
+      let warn = '';
+      try {
+        if (pack.voice && !pack.edit.voice) {
+          const type = pack.voice.blob.type || 'audio/mp4';
+          const va = await uploadFile(new File([pack.voice.blob], 'voz', { type }), `voz_${name.replace(/\.mp4$/, '')}`, await ensureProjectFolder(project || 'video'), () => undefined);
+          void putClip(va.id, pack.voice.blob);
+          pack.edit.voice = { drive: va.id, type, transcript: pack.voice.transcript };
+        }
+        await saveEdit(pack.edit, id);
+      } catch {
+        warn = 'El video se guardó, pero su edición no. Toca «Guardar» antes de salir.';
+      }
+      // Si sigues cambiando cosas, los cambios van a este mismo video.
+      if (!hook && projectRef.current === project && fromFinal.current === pack.replaces) {
+        fromFinal.current = id;
+        if (!warn) openedRef.current = pack.edit;
+        if (pack.voice && !warn) voiceSaved.current = pack.voice.blob;
+        setEditing({ title: project || name, final: true, flat: false });
+      }
       mark({ pct: 100, link: up.webViewLink });
+      if (warn) setError(warn);
     } catch (err) {
       mark({ pct: 0, error: (err as Error).message });
     }
@@ -1058,8 +1273,8 @@ export function Montage() {
     const k = kept[o.url];
     if (!k) return null;
     if (k.error) return <p className="error" style={{ margin: '6px 0 0' }}>No se guardó en Drive: {k.error} <button type="button" className="btn ghost small" onClick={() => void keepInDrive(o)}>Reintentar</button></p>;
-    if (k.pct < 100) return <p className="muted" style={{ margin: '6px 0 0' }}>Guardando en tu Drive… {k.pct}%</p>;
-    return <p className="muted" style={{ margin: '6px 0 0' }}>✓ Guardado en tu Drive (Dailin Creates UGC › 04 Videos listos){k.link && <> · <a href={k.link} target="_blank" rel="noreferrer">Abrir</a></>}. También lo ves en Studio, en su pieza.</p>;
+    if (k.pct < 100) return <p className="muted" style={{ margin: '6px 0 0' }}>Guardando en Videos terminados… {k.pct}%</p>;
+    return <p className="muted" style={{ margin: '6px 0 0' }}>✓ Guardado en <Link to="/centro/terminados"><b>Videos terminados</b></Link>. También está en tu Drive{k.link && <> (<a href={k.link} target="_blank" rel="noreferrer">abrir</a>)</>}.</p>;
   };
 
   async function saveOut({ file, url }: Out) {
@@ -1104,17 +1319,15 @@ export function Montage() {
 
   async function save() {
     setError('');
-    const row = {
-      title: `Montaje ${project}`,
-      kind: 'edit',
-      status: 'editing',
-      timeline: { montage: true, project, items: items.map((it) => ({ asset_id: it.asset.id, segments: it.segs })), style, headline },
-      subtitles: (voice ? voiceSegs.current : items.flatMap(keptOf)).filter((s) => s.text.trim()).map((s) => ({ text: s.text }))
-    };
-    const { data: prev } = await supabase.from('video_projects').select('id').eq('timeline->>montage', 'true').eq('timeline->>project', project).maybeSingle();
-    const { error: e } = prev?.id ? await supabase.from('video_projects').update(row).eq('id', prev.id) : await supabase.from('video_projects').insert(row);
-    if (e) setError(e.message);
-    else setMsg('Montaje guardado.');
+    try {
+      const edit = snapshot();
+      await saveEdit(edit, fromFinal.current);
+      baseline.current = JSON.stringify(edit);
+      setAutoMsg('✓ Tus cambios se guardan solos');
+      setMsg('Montaje guardado.');
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   const patch = (i: number, k: number, keep: boolean) =>
@@ -1135,7 +1348,7 @@ export function Montage() {
   return (
     <>
       <h1 className="h1">Montaje</h1>
-      <p className="lead">Toca “Editar por mí” y se encarga: junta los clips, ajusta cada corte al sonido, quita silencios, muletillas y tomas repetidas, pone efectos de pantalla, subtítulos que destacan las palabras clave y titular, y revisa todo. Los clips sin voz entran completos y les puedes poner tu voz encima. Luego lo ajustas a tu gusto.</p>
+      {!editing && !opening && <p className="lead">Toca “Editar por mí” y se encarga: junta los clips, ajusta cada corte al sonido, quita silencios, muletillas y tomas repetidas, pone efectos de pantalla, subtítulos que destacan las palabras clave y titular, y revisa todo. Los clips sin voz entran completos y les puedes poner tu voz encima. Luego lo ajustas a tu gusto.</p>}
       {error && <div className="error">{error}</div>}
       {assets === null && !error && (
         <>
@@ -1145,8 +1358,36 @@ export function Montage() {
       )}
       {assets?.length === 0 && <div className="empty">Primero sube tus clips en la Biblioteca.</div>}
 
-      {assets && assets.length > 0 && (
-        <div className="card form">
+      <Link className="btn ghost small mt-finals" to="/centro/terminados">★ Mis videos terminados</Link>
+      {(opening || retry) && (
+        <div className="card mt-open" role="status">
+          {retry ? (
+            <>
+              <p style={{ margin: 0 }}><b>Conecta tu Drive para abrir el video.</b></p>
+              <button type="button" className="btn pink" onClick={retry}>Conectar y abrir</button>
+            </>
+          ) : (
+            <p style={{ margin: 0 }}><b>{status || 'Abriendo tu video…'}</b></p>
+          )}
+        </div>
+      )}
+      {editing && !opening && (
+        <div className="card mt-open">
+          <p style={{ margin: 0 }}><b>{editing.final ? 'Estás arreglando' : 'Sigues con'}: {editing.title}</b></p>
+          <p className="muted" style={{ margin: 0 }}>
+            {editing.flat
+              ? 'Este video se hizo antes de que se guardaran las ediciones, así que se abre ya unido: puedes recortarlo y ponerle voz, titular o efectos, pero no mover sus tomas ni cambiar el texto que ya trae.'
+              : editing.final
+                ? 'Cambia lo que quieras y toca «Exportar video». El nuevo queda en su lugar y el anterior se guarda en Versiones anteriores.'
+                : 'Está todo como lo dejaste.'}
+          </p>
+          {editing.flat && project && <button type="button" className="btn ghost small" onClick={() => { closeOpened(); stopAll(); setItems([]); setOrder((assets ?? []).filter((a) => a.project_name === project).map((a) => a.id)); }}>Mejor volver a sus tomas</button>}
+        </div>
+      )}
+
+      {assets && assets.length > 0 && !opening && (
+        <details className="card form" open={!editing}>
+          <summary style={{ fontWeight: 700 }}>{editing ? 'Cambiar de proyecto o de tomas' : 'Elige qué editar'}</summary>
           <label>
             Proyecto
             <select
@@ -1154,6 +1395,7 @@ export function Montage() {
               disabled={recVoice || exporting}
               onChange={(e) => {
                 stopAll();
+                closeOpened();
                 setProject(e.target.value);
                 setOrder([]);
                 setItems([]);
@@ -1208,6 +1450,11 @@ export function Montage() {
           )}
           {project && linked && <p className="muted">Conectado a «{linked.title}»: sus ganchos van en «3 versiones» y su guion sale en pantalla sobre las tomas sin voz.</p>}
           {project && inProject.length === 0 && <p className="muted">Este proyecto no tiene videos.</p>}
+          {project && draft && !items.length && !editing && (
+            <button type="button" className="btn dark" disabled={exporting || recVoice} onClick={() => void resume()}>
+              Seguir donde lo dejé ({new Date(draft.at).toLocaleDateString('es', { day: 'numeric', month: 'long' })})
+            </button>
+          )}
           {project && inProject.length > 0 && (
             <button className="btn pink" disabled={exporting || recVoice} onClick={autoEditAll}>
               Editar por mí ({inProject.length} clips)
@@ -1219,7 +1466,7 @@ export function Montage() {
             </button>
           )}
           {status && <p className="muted">{status}</p>}
-        </div>
+        </details>
       )}
 
       {live && (
@@ -1294,7 +1541,7 @@ export function Montage() {
             {[0, 1].map((k) => (
               <video key={k} ref={(el) => { vids.current[k] = el; }} playsInline preload="auto" style={{ position: 'absolute', width: 2, height: 2, opacity: 0, pointerEvents: 'none' }} />
             ))}
-            <p className="muted">Montaje total: {fmtDur(total)} · {items.length} clips</p>
+            <p className="muted">Montaje total: {fmtDur(total)} · {items.length} clips{autoMsg && <><br />{autoMsg}</>}</p>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={exporting || recVoice} onClick={playAll}>
                 Ver el montaje

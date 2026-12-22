@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { downloadDriveFile, folderName, confirmPick, connectDrive, driveConnected, driveInfo, driveThumb, ensureProjectFolder, pickFromDrive, restoreDrive, takePicked, trashDriveFile, uploadFile, type Picked } from '../lib/drive';
+import { getClip } from '../lib/clipcache';
+import { folderName, confirmPick, connectDrive, driveConnected, driveInfo, driveThumb, ensureProjectFolder, pickFromDrive, restoreDrive, takePicked, trashDriveFile, uploadFile, type Picked } from '../lib/drive';
 import { autoName, fmtDur, fmtSize, readMeta } from '../lib/clipmeta';
 import { CLIP_TYPES, clipType } from '../lib/cliptype';
 import { useToast } from '../lib/toast';
@@ -58,8 +59,7 @@ export function Library() {
     setLoadingPlay(c.id);
     try {
       if (!driveConnected()) await connectDrive();
-      const buf = await downloadDriveFile(c.drive_file_id);
-      const url = URL.createObjectURL(new Blob([buf], { type: c.kind === 'photo' ? 'image/jpeg' : 'video/mp4' }));
+      const url = URL.createObjectURL(await getClip(c.drive_file_id, c.kind === 'photo' ? 'image/jpeg' : 'video/mp4'));
       setPlay((p) => {
         if (p) URL.revokeObjectURL(p.url);
         return { id: c.id, url };
@@ -80,7 +80,8 @@ export function Library() {
   const [busy, setBusy] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [view, setView] = useState<'tipo' | 'proyecto'>('proyecto');
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(() => params.get('q') ?? '');
   const [lang, setLang] = useState<'spanish' | 'english'>('spanish');
 
   const load = useCallback(async () => {
@@ -90,7 +91,8 @@ export function Library() {
       .not('drive_file_id', 'is', null)
       .order('shot_at', { ascending: false, nullsFirst: false });
     if (e) setError(e.message);
-    setClips((data as Clip[] | null) ?? []);
+    // Los terminados viven en su propia pantalla.
+    setClips(((data as Clip[] | null) ?? []).filter((c) => !c.is_final));
   }, []);
 
   useEffect(() => {
@@ -391,6 +393,8 @@ export function Library() {
 
       {error && <div className="error">{error}</div>}
 
+      <Link className="btn ghost small" style={{ marginBottom: 14 }} to="/centro/terminados">★ Videos terminados</Link>
+
       <div className="card form" ref={upCard}>
         <h2>Subir clips</h2>
         {!connected && (
@@ -505,7 +509,6 @@ export function Library() {
                     <button key={x.id} type="button" className={`lib-clip${x.id === sel ? ' on' : ''}`} aria-pressed={x.id === sel} aria-label={x.filename ?? 'clip'} onClick={() => setSel(x.id === sel ? null : x.id)}>
                       {x.thumbnail ? <img src={x.thumbnail} alt="" loading="lazy" /> : <span>{x.filename}</span>}
                       {x.kind === 'video' && x.duration_seconds != null && <small>{fmtDur(x.duration_seconds)}</small>}
-                      {x.is_final && <em className="lib-final">★ Terminado</em>}
                     </button>
                   ))}
                 </div>

@@ -24,6 +24,7 @@ export const MODULES: Module[] = [
   { group: 'Producir', label: 'Grabar', to: '/centro/grabar', icon: 'M12 3a4 4 0 0 0-4 4v5a4 4 0 0 0 8 0V7a4 4 0 0 0-4-4zM5 11a7 7 0 0 0 14 0M12 18v3' },
   { group: 'Producir', label: 'Días de grabación', to: '/centro/grabacion', icon: 'M3 5h18v14H3zM3 10h18M8 5v14' },
   { group: 'Producir', label: 'Biblioteca de material', to: '/centro/biblioteca', icon: 'M2 4h20v16H2zM7 4v16M17 4v16M2 12h20' },
+  { group: 'Producir', label: 'Videos terminados', to: '/centro/terminados', icon: 'M3 5h18v14H3zM10 9l5 3-5 3z' },
   { group: 'Producir', label: 'Edit room', to: '/centro/edicion', icon: 'M6 3v18M18 3v18M3 8h6M15 16h6M3 16h6M15 8h6' },
   { group: 'Producir', label: 'Montaje', to: '/centro/montaje', icon: 'M2 6h6v12H2zM9 6h6v12H9zM16 6h6v12h-6z' },
   { group: 'Producir', label: 'Skills de edición', to: '/centro/skills', icon: 'M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.8 5.5 21l2-7.5L2 9h7z' },

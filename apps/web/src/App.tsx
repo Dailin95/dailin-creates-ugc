@@ -35,6 +35,7 @@ import { CorreosCobro } from './pages/CorreosCobro';
 import { Documents } from './pages/Documents';
 import { DocEditor } from './pages/DocEditor';
 import { Studio } from './pages/Studio';
+import { Terminados } from './pages/Terminados';
 import { Skills } from './pages/Skills';
 import { Settings } from './pages/Settings';
 import { Resources } from './pages/Resources';
@@ -98,6 +99,7 @@ export function App() {
             <Route path="portafolio" element={<PortfolioAdmin />} />
             <Route path="portafolio/vista" element={<Portfolio forcePreview />} />
             <Route path="biblioteca" element={<Library />} />
+            <Route path="terminados" element={<Terminados />} />
             <Route path="edicion" element={<EditRoom />} />
             <Route path="montaje" element={<Montage />} />
             <Route path="portadas" element={<DesignStudio />} />

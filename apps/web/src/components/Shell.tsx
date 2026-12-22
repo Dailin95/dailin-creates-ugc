@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { MODULES } from '../lib/modules';
 import { applyLook, applyMotion, loadPrefs, pullPrefs } from '../lib/prefs';
 import { setIcon } from '../lib/favicon';
 import { usePlace } from '../lib/place';
 import { ToastProvider } from '../lib/toast';
+import { reveal } from '../lib/search';
 import { Palette } from './Palette';
 import { Icon } from './Icon';
 import { RefreshButton } from './RefreshButton';
@@ -77,7 +78,8 @@ function useReveal(rootRef: RefObject<HTMLElement | null>, key: string) {
 
 export function Shell() {
   const groups = Array.from(new Set(MODULES.map((m) => m.group)));
-  const { pathname } = useLocation();
+  const { pathname, search, state, key } = useLocation();
+  const navType = useNavigationType();
   const goBack = usePlace();
   // La vista previa del portafolio ya trae su enlace para volver.
   const showBack = pathname !== '/centro' && !pathname.endsWith('/portafolio/vista');
@@ -105,6 +107,17 @@ export function Shell() {
       return !c;
     });
   useReveal(content, pathname + rev);
+  // Lo elegido en el buscador: baja hasta eso y lo resalta.
+  const find = (state as { find?: string } | null)?.find;
+  useEffect(() => {
+    if (!find || navType === 'POP' || !content.current) return undefined;
+    return reveal(content.current, find);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const here = MODULES.find((m) => m.to === pathname)?.label.replace(/\s*\(.*\)$/, '');
+  // Un resultado del buscador en la misma pantalla la vuelve a abrir con ese texto o video.
+  const sp = new URLSearchParams(search);
+  const asked = `${sp.get('q') ?? ''}|${pathname.endsWith('/terminados') || pathname.endsWith('/montaje') ? sp.get('v') ?? '' : ''}`;
 
   // Ajustes de este usuario: movimiento reducido y preferencias guardadas en la nube.
   useEffect(() => {
@@ -207,7 +220,13 @@ export function Shell() {
               Atrás
             </button>
           )}
-          <div className="content page" key={`${pathname}:${rev}`} ref={content}>
+          {showBack && (
+            <button type="button" className="find-bar" onClick={() => window.dispatchEvent(new Event('dc:palette'))} aria-label="Buscar en todo tu Centro">
+              <Icon d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5" />
+              <span>Buscar<em>{here ? ` en ${here} y todo` : ''}</em></span>
+            </button>
+          )}
+          <div className="content page" key={`${pathname}:${rev}:${asked}`} ref={content}>
             <Outlet />
           </div>
         </main>
@@ -224,6 +243,10 @@ export function Shell() {
           <NavLink to="/centro/marcas" className="tab">
             <Icon d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />
             Marcas
+          </NavLink>
+          <NavLink to="/centro/terminados" className="tab">
+            <Icon d="M3 5h18v14H3zM10 9l5 3-5 3z" />
+            Videos
           </NavLink>
           <NavLink to="/centro/mas" className="tab">
             <Icon d="M4 7h16M4 12h16M4 17h16" />
