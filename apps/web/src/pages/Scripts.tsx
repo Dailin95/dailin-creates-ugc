@@ -158,6 +158,7 @@ export function Scripts() {
         </form>
       )}
 
+      <input className="crud-search sc-find" type="search" placeholder="Buscar un guion" aria-label="Buscar guiones" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="st-chips" style={{ marginTop: 14 }}>
         <button className={`st-chip ${lang === 'all' ? 'on' : ''}`} onClick={() => setLang('all')}>
           Todo<small>{rows.length}</small>
@@ -168,7 +169,6 @@ export function Scripts() {
         <button className={`st-chip ${lang === 'en' ? 'on' : ''}`} onClick={() => setLang('en')}>
           English<small>{count('en')}</small>
         </button>
-        <input type="search" placeholder="Buscar…" aria-label="Buscar guiones" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
       <FindAll q={q} />

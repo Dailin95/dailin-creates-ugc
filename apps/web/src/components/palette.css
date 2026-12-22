@@ -30,3 +30,4 @@
 @media (min-width:744px){.find-bar.alone:not(.inline){left:18px}.shell.collapsed .find-bar.alone:not(.inline){left:68px}.find-bar.alone+.content{padding-top:84px}}
 .pal-note{margin:6px 16px;font-size:13.5px;line-height:1.35}
 .find-all{max-width:100%;height:auto;white-space:normal;margin:10px 0}
+.pal-item i{font-family:inherit}
