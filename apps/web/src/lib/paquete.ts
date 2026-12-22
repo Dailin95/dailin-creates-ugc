@@ -180,9 +180,7 @@ export async function writeSaid(title: string, scriptId: string | null, said: st
 
 // ---------- Fotos del propio video ----------
 type ClipRow = { drive_file_id: string | null; project_name: string | null; notes: string | null; width: number | null; height: number | null; duration_seconds: number | null };
-const noPhotos = new Set<string>();
 async function photosFor(p: Piece): Promise<string[]> {
-  if (noPhotos.has(p.id)) return [];
   const { data } = await supabase.from('media_assets').select('drive_file_id,project_name,notes,width,height,duration_seconds').eq('kind', 'video').eq('is_final', false).is('archived_at', null).not('drive_file_id', 'is', null).limit(1000);
   const all = ((data ?? []) as ClipRow[]).filter((c) => c.notes === `Guion: ${p.title}` || (p.project_name ? c.project_name === p.project_name : slug(c.project_name ?? '') === slug(p.title)));
   const good = all.filter((c) => !isLowRes(c));
@@ -203,24 +201,22 @@ async function photosFor(p: Piece): Promise<string[]> {
     const shots = await Promise.race([framesOf(c.drive_file_id!, [...at], 1080).catch(() => []), new Promise<Blob[]>((r) => setTimeout(() => r([]), 60_000))]);
     for (const s of shots) ids.push((await putFile('img', `${p.title} · foto ${ids.length + 1}`, s)).id);
   }
-  if (!ids.length) noPhotos.add(p.id);
   return ids;
 }
 
 // ---------- El trabajo de fondo ----------
 let running: Promise<Pack[]> | null = null;
-/** Crea los paquetes que falten y pone fotos a los que se quedaron sin ellas. Devuelve los nuevos. */
+/** Crea los paquetes que falten, sin fotos: abrir videos 4K de fondo puede cerrar la app en un iPhone. Devuelve los nuevos. */
 export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> {
   running ??= (async () => {
     const work = await loadWork();
-    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.pack.frames.length && !w.pack.touched && !noPhotos.has(w.piece.id)));
+    const todo = work.filter((w) => needs(w) === 'creando');
     const made: Pack[] = [];
     if (!todo.length) return made;
     await Promise.allSettled([listStickers(), syncManera('carousel'), syncManera('cover')]);
     for (const w of todo) {
       if (paused()) break;
-      const frames = await photosFor(w.piece);
-      if (w.pack && !frames.length) continue;
+      const frames: string[] = [];
       const src = w.pack?.src ?? w.src;
       const pack: Pack = { id: w.piece.id, title: w.piece.title, at: Date.now(), src, frames, pieces: buildMine(src, loadBrand(), frames, w.lang), opened: w.pack?.opened ?? false, touched: false, files: w.pack?.files ?? [] };
       if (w.pack) {
@@ -236,4 +232,15 @@ export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> 
     running = null;
   });
   return running;
+}
+
+/** Pone fotos de tu video en un paquete. Solo cuando tú lo pides, con la pantalla abierta. */
+export async function addPhotos(id: string): Promise<number> {
+  const { data } = await supabase.from('studio_pieces').select('id,title,hook,script,status,project_name,series_id').eq('id', id).maybeSingle();
+  if (!data) return 0;
+  const frames = await photosFor(data as Piece);
+  if (!frames.length) return 0;
+  await changePack(id, (x) => ({ ...x, frames, pieces: x.touched ? x.pieces : buildMine(x.src, loadBrand(), frames) }));
+  changed();
+  return frames.length;
 }

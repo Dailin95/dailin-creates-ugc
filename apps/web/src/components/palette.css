@@ -1,4 +1,4 @@
-.pal-back{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top) + 56px) 16px 16px;background:rgba(20,17,14,.45);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.pal-back{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top) + 56px) 16px 16px;background:rgba(20,17,14,.6)}
 .pal{width:100%;max-width:520px;max-height:calc(100vh - 120px);display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:28px;background:var(--card);box-shadow:0 24px 60px rgba(20,17,14,.35)}
 .pal input{margin:0}
 .pal-list{overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0}

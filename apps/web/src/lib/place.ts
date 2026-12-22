@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { isCalm } from './boot';
 
 // Recuerda en qué pantalla del Centro estabas y a qué altura. Si vuelves antes de 5 minutos, te deja ahí.
 const KEY = 'dc-place';
@@ -65,7 +66,7 @@ export function usePlace(): () => void {
     let y = type === 'POP' ? (heights.get(loc.key) ?? 0) : 0;
     if (boot) {
       boot = false;
-      const p = read();
+      const p = isCalm() ? null : read();
       if (p && loc.pathname === '/centro' && p.path !== '/centro') {
         pending.current = p.y;
         nav(p.path, { replace: true });

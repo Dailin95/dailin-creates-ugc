@@ -7,7 +7,7 @@ import { grabFrames, type Pieces, type Source } from '../lib/repurpose';
 import { getFile } from '../lib/mediastore';
 import { listStickers } from '../lib/cloudfiles';
 import { autoCarousel, maneraOf, syncManera } from '../lib/manera';
-import { buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
+import { addPhotos, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
 
 type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
 type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
@@ -264,6 +264,22 @@ export function Repurpose() {
     }
     setBusy('');
   }
+  /** Abrir un video 4K pesa: solo se hace cuando tú lo pides. */
+  async function photos() {
+    setBusy('Sacando fotos… no cierres');
+    try {
+      const n = await addPhotos(packId);
+      if (n) {
+        setMine('');
+        setFrames([]);
+        await loadRows();
+        toast(`Listo: ${n} fotos de tu video.`);
+      } else toast('No pude sacar fotos. Revisa que Drive esté conectado, o súbelas en «Cambiar textos, fotos o estilo».', 'error');
+    } catch {
+      toast('No pude sacar las fotos. Prueba otra vez.', 'error');
+    }
+    setBusy('');
+  }
   /** Lo que falta para poder crear el paquete, ahí mismo. */
   const need = (x: PackRow) =>
     x.state === 'espacios' ? (
@@ -363,8 +379,9 @@ export function Repurpose() {
           {row && need(row)}
           {inPack && (
             <>
-              <p className="muted">{row?.photos ? 'Con fotos de tu propio video.' : 'Sin fotos todavía: se ponen solas cuando tu video esté en Drive y Drive esté conectado, si no has cambiado nada.'} Lo que edites se guarda aquí.</p>
+              <p className="muted">{row?.photos ? 'Con fotos de tu propio video.' : 'Todavía sin fotos de tu video.'} Lo que edites se guarda aquí.</p>
               <div className="actions">
+                {!row?.photos && <button type="button" className="btn pink small" disabled={!!busy} onClick={() => void photos()}>{busy || 'Poner fotos de mi video'}</button>}
                 <button type="button" className="btn dark small" disabled={!!busy} onClick={() => void finish()}>Ya lo usé</button>
               </div>
             </>

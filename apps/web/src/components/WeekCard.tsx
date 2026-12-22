@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EventSheet } from './EventSheet';
 import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { localDay } from '../lib/record';
@@ -37,6 +38,7 @@ export function WeekCard({ rev, onChange }: { rev: number; onChange: () => void 
   const [day, setDay] = useState(today);
   const [busy, setBusy] = useState('');
   const [burst, setBurst] = useState(0);
+  const [sheet, setSheet] = useState('');
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase
@@ -111,14 +113,18 @@ export function WeekCard({ rev, onChange }: { rev: number; onChange: () => void 
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7" /></svg>
                 </button>
                 <div>
-                  <b>{clean(it.title)}</b>
-                  <small>{KIND[it.kind] ?? 'Pendiente'} · {hour(it.starts_at)}</small>
+                  <button type="button" className="open-ev" onClick={() => setSheet(it.id)}>
+                    <b>{clean(it.title)}</b>
+                    <small>{KIND[it.kind] ?? 'Pendiente'} · {hour(it.starts_at)}</small>
+                    <em>{it.kind === 'shoot' ? 'Ver guion y tomas' : it.kind === 'edit' ? 'Ver cómo se edita' : 'Abrir'} ›</em>
+                  </button>
                 </div>
               </li>
             ))}
           </ul>
         </>
       )}
+      {sheet && <EventSheet id={sheet} onClose={() => { setSheet(''); void load(); onChange(); }} />}
     </section>
   );
 }

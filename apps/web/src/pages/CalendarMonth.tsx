@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { EventSheet } from '../components/EventSheet';
 import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -43,6 +44,8 @@ export function CalendarMonth() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [nextPost, setNextPost] = useState<Item | null | undefined>(undefined);
   const [sheet, setSheet] = useState<Item | null>(null);
+  // Desde el buscador (?e=…) la pieza se abre sola.
+  const [openEv, setOpenEv] = useState(() => new URLSearchParams(window.location.search).get('e') ?? '');
   const [form, setForm] = useState<Form | null>(null);
   const [moving, setMoving] = useState<Item | null>(null);
   const [error, setError] = useState('');
@@ -280,8 +283,10 @@ export function CalendarMonth() {
               <div className="cal-item" key={it.id}>
                 <input type="checkbox" checked={it.done} onChange={() => void toggle(it)} aria-label="Hecho" style={{ width: 24, minHeight: 24, margin: 0 }} />
                 <div style={{ flex: 1, minWidth: 0, opacity: it.done ? 0.5 : 1 }}>
-                  <b style={{ textDecoration: it.done ? 'line-through' : 'none' }}>{it.title}</b>
-                  <br />
+                  <button type="button" className="open-ev" onClick={() => setOpenEv(it.id)}>
+                    <b style={{ textDecoration: it.done ? 'line-through' : 'none' }}>{it.title}</b>
+                    <em>{it.kind === 'shoot' ? 'Ver guion y tomas' : it.kind === 'edit' ? 'Ver cómo se edita' : 'Abrir'} ›</em>
+                  </button>
                   <small className="muted">
                     {timeOf(it.starts_at)} · <i className={`k-${it.kind} dot`} /> {KIND_LABEL.get(it.kind) ?? it.kind}
                   </small>
@@ -326,6 +331,7 @@ export function CalendarMonth() {
         </div>
       </div>
 
+      {openEv && <EventSheet id={openEv} onClose={() => { setOpenEv(''); void load(); }} />}
       {sheet && <PostSheet item={sheet} onClose={() => setSheet(null)} onChange={sheetChanged} />}
     </>
   );
