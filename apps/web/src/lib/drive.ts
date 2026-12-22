@@ -412,3 +412,18 @@ export async function driveThumb(link?: string): Promise<string | null> {
     return null;
   }
 }
+
+/** Lee solo un pedazo del archivo (para sacar una miniatura sin bajar el video entero). */
+export async function driveRange(id: string, start: number, end: number): Promise<Uint8Array> {
+  if (!driveConnected()) throw new Error('Drive no está conectado.');
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, {
+    headers: { Authorization: `Bearer ${token!.value}`, Range: `bytes=${start}-${end - 1}` }
+  });
+  // Si Drive ignora el pedazo mandaría el video completo: mejor no.
+  if (res.status !== 206) {
+    void res.body?.cancel();
+    throw new Error('Drive no mandó el pedazo.');
+  }
+  return new Uint8Array(await res.arrayBuffer());
+}
+export const driveSize = async (id: string): Promise<number> => Number((await api<{ size?: string }>(`https://www.googleapis.com/drive/v3/files/${id}?fields=size`)).size ?? 0);

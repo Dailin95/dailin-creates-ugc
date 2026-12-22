@@ -10,6 +10,7 @@ import { useBrain } from '../lib/brain';
 import { Palette } from './Palette';
 import { Icon } from './Icon';
 import { RefreshButton } from './RefreshButton';
+import { UpdateWatch } from './UpdateWatch';
 import '../motion.css';
 import '../wide.css';
 import '../sky.css';
@@ -164,6 +165,7 @@ export function Shell() {
     <ToastProvider>
       <div className="scroll-bar" ref={bar} aria-hidden="true" />
       <Palette />
+      <UpdateWatch />
       <RefreshButton onRefresh={() => setRev((r) => r + 1)} />
       <div className="glow" aria-hidden="true">
         <i />

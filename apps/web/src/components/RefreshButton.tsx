@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useToast } from '../lib/toast';
+import { isOld, updateApp } from '../lib/version';
 import './refresh.css';
 
 // Vuelve a cargar los datos de la pantalla y busca una versión nueva de la app.
@@ -11,29 +12,12 @@ export function RefreshButton({ onRefresh }: { onRefresh: () => void }) {
   async function go() {
     if (busy) return;
     setBusy(true);
-    let reloading = false;
-    try {
-      const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
-      if (reg) {
-        const had = navigator.serviceWorker.controller;
-        const onChange = () => {
-          if (had && !reloading) {
-            reloading = true;
-            window.location.reload();
-          }
-        };
-        navigator.serviceWorker.addEventListener('controllerchange', onChange);
-        await reg.update();
-        await new Promise((r) => setTimeout(r, 1200));
-        navigator.serviceWorker.removeEventListener('controllerchange', onChange);
-      }
-    } catch {
-      /* sin conexión o sin service worker: se actualizan solo los datos */
+    if (await isOld()) {
+      toast('Bajando la versión nueva…');
+      return void updateApp();
     }
-    if (!reloading) {
-      onRefresh();
-      toast('Datos actualizados');
-    }
+    onRefresh();
+    toast('Datos actualizados. Ya tienes la última versión.');
     setBusy(false);
   }
 

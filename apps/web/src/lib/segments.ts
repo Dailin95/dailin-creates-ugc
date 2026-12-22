@@ -35,17 +35,16 @@ export const readSecs = (text: string) => {
   return n ? Math.max(2.2, n / 2.6 + 0.5) : 0;
 };
 
-/** Alarga la toma (y si no alcanza, la pone más lenta, nunca menos de 0,7×) para que dure `want` segundos. */
+/** Alarga la toma con más clip para que dure `want` segundos. Nunca la pone en cámara lenta: eso lo decide Dailin. */
 export function giveTime(s: Seg, want: number, min: number, max: number): Seg {
   if (segLen(s) >= want - 0.05) return s;
-  const sp = Math.min(1, speedOf(s));
+  const sp = speedOf(s);
   let { start, end } = s;
   const more = want * sp - (end - start);
   const after = Math.min(Math.max(0, more), Math.max(0, max - end));
   end += after;
   start = Math.max(min, start - Math.max(0, more - after));
-  const speed = Math.max(0.7, Math.min(sp, (end - start) / want));
-  return { ...s, start, end, speed: speed > 0.99 ? undefined : Math.round(speed * 100) / 100 };
+  return { ...s, start, end };
 }
 
 /** Parte un texto donde quepan `n` palabras, de preferencia después de una coma o un punto. */

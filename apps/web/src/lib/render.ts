@@ -27,12 +27,29 @@ export type RenderInput = {
   place?: (g: CanvasRenderingContext2D, src: CanvasImageSource, idx: number, t: number) => void;
   onProgress: (p: number) => void;
   isCancelled: () => boolean;
+  /** Segundo intento con menos carga para el teléfono. */
+  light?: boolean;
 };
 
 const FPS = 30;
 // Cada toma se lee más grande que el video final: así los zooms no la ablandan.
 const OVER = 1.25;
 const RATE = 48000;
+
+/** Junta el video en pedazos que el navegador puede guardar fuera de la memoria. */
+function blobWriter() {
+  let file = new Blob([]);
+  const stream = new WritableStream<{ type: 'write'; data: Uint8Array<ArrayBuffer>; position: number }>({
+    write({ data, position }) {
+      const piece = new Blob([data]);
+      if (position === file.size) file = new Blob([file, piece]);
+      else if (position < file.size) file = new Blob([file.slice(0, position), piece, file.slice(position + data.byteLength)]);
+      else file = new Blob([file, new Uint8Array(position - file.size), piece]);
+    }
+  });
+  return { stream, blob: () => new Blob([file], { type: 'video/mp4' }) };
+}
+
 /** Cuánto baja la música cuando hablas. */
 export const DUCK = 0.28;
 type Source = { at: (times: number[]) => AsyncGenerator<CanvasImageSource | null, void, unknown>; close: () => void };
@@ -87,8 +104,36 @@ async function videoSource(it: RenderItem, W: number, H: number, fit: 'cover' | 
   };
 }
 
+/** Las piezas que leen y crean videos. Se piden al abrir Montaje y quedan en memoria, aunque se publique otra versión mientras editas. */
+let engine: Promise<typeof import('mediabunny')> | null = null;
+let aac: Promise<typeof import('@mediabunny/aac-encoder')> | null = null;
+function old(e: unknown): never {
+  window.dispatchEvent(new Event('dc:old-version'));
+  throw Object.assign(new Error('No se pudo cargar una pieza de tu Centro: hay una versión nueva o se cortó la señal. Tu edición está guardada: toca «Actualizar» y sigue donde la dejaste.'), { cause: e });
+}
+export function loadEngine() {
+  engine ??= import('mediabunny').catch((e) => {
+    engine = null;
+    return old(e);
+  });
+  return engine;
+}
+/** El sonido: algunos iPhone no lo saben crear solos y necesitan esta pieza aparte. */
+export async function loadSound(): Promise<void> {
+  const mb = await loadEngine();
+  if (await mb.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE, bitrate: 192_000 })) return;
+  aac ??= import('@mediabunny/aac-encoder').then((m) => {
+    m.registerAacEncoder();
+    return m;
+  }).catch((e) => {
+    aac = null;
+    return old(e);
+  });
+  await aac;
+}
+
 export async function openClip(it: RenderItem, W: number, H: number, fit: 'cover' | 'contain'): Promise<Source> {
-  const mb = await import('mediabunny');
+  const mb = await loadEngine();
   const input = new mb.Input({ source: new mb.BlobSource(it.blob), formats: mb.ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
@@ -121,23 +166,21 @@ async function clipAudio(ctx: OfflineAudioContext, blob: Blob): Promise<AudioBuf
 /** Devuelve null si se canceló. */
 export async function renderMontage(o: RenderInput): Promise<Blob | null> {
   if (typeof VideoEncoder === 'undefined') throw new Error('Este navegador no puede crear el video. Actualiza tu iPhone o iPad e inténtalo otra vez.');
-  const mb = await import('mediabunny');
+  const mb = await loadEngine();
   const cuts = o.items.flatMap((it, i) => it.segs.filter((s) => s.keep && s.end > s.start).map((s) => ({ i, start: s.start, speed: speedOf(s), len: segLen(s), vol: s.vol ?? 1 })));
   const clipsDur = cuts.reduce((a, c) => a + c.len, 0);
   if (!cuts.length) throw new Error('No quedó ningún clip para exportar.');
   const total = Math.max(clipsDur, o.voice?.duration ?? 0);
   const frames = Math.max(1, Math.round(total * FPS));
+  const over = o.light ? 1 : OVER;
 
   // Alta calidad para que TikTok e Instagram partan de una buena copia. En videos largos baja un poco
   // para que el archivo quepa en la memoria del teléfono (unos 160 MB), nunca a menos de 12 Mbps.
-  const want = Math.round(Math.min(24e6, Math.max(12e6, (160e6 * 8) / total)));
+  const want = o.light ? 10e6 : Math.round(Math.min(24e6, Math.max(12e6, (160e6 * 8) / total)));
   let bitrate = 0;
-  for (const b of [want, 16e6, 12e6]) if (!bitrate && b <= want && (await mb.canEncodeVideo('avc', { width: o.W, height: o.H, bitrate: b, latencyMode: 'quality' }))) bitrate = b;
+  for (const b of [want, 16e6, 12e6, 8e6]) if (!bitrate && b <= want && (await mb.canEncodeVideo('avc', { width: o.W, height: o.H, bitrate: b, latencyMode: 'quality' }))) bitrate = b;
   if (!bitrate) throw new Error('Este dispositivo no puede crear el video en este tamaño. Elige otro tamaño arriba.');
-  if (!(await mb.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE, bitrate: 192_000 }))) {
-    const { registerAacEncoder } = await import('@mediabunny/aac-encoder');
-    registerAacEncoder();
-  }
+  await loadSound();
 
   // Sonido completo: clips (al volumen elegido) y voz.
   const mix = new OfflineAudioContext(2, Math.ceil(total * RATE), RATE);
@@ -218,8 +261,11 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
   hg.fillStyle = '#0b0b0b';
   hg.fillRect(0, 0, o.W, o.H);
 
-  const target = new mb.BufferTarget();
-  const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target });
+  // Los videos largos se escriben por pedazos: tenerlos enteros en memoria tumba el navegador del teléfono.
+  const big = (bitrate * total) / 8 > 45e6;
+  const mem = new mb.BufferTarget();
+  const disk = blobWriter();
+  const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: big ? false : 'in-memory' }), target: big ? new mb.StreamTarget(disk.stream, { chunked: true, chunkSize: 4 * 1024 * 1024 }) : mem });
   const video = new mb.CanvasSource(canvas, { codec: 'avc', bitrate, latencyMode: 'quality', keyFrameInterval: 1 });
   const audio = new mb.AudioBufferSource({ codec: 'aac', bitrate: 192_000 });
   output.addVideoTrack(video, { frameRate: FPS });
@@ -253,14 +299,25 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
         off += c.len;
       }
       if (!plan.length) continue;
-      open = await openClip(o.items[i], Math.round(o.W * OVER), Math.round(o.H * OVER), o.fit);
+      open = await openClip(o.items[i], Math.round(o.W * over), Math.round(o.H * over), o.fit);
       let j = 0;
-      for await (const f of open.at(plan)) {
-        if (o.isCancelled()) {
-          await output.cancel();
-          return null;
+      for (let tries = 0; j < plan.length; tries++) {
+        try {
+          for await (const f of open.at(plan.slice(j))) {
+            if (o.isCancelled()) {
+              await output.cancel();
+              return null;
+            }
+            await put(f, i, plan[j++]);
+          }
+          break;
+        } catch (e) {
+          // Si el teléfono suelta el lector a la mitad, se sigue desde ese cuadro; la segunda vez, con el reproductor normal.
+          if (tries > 1 || o.isCancelled()) throw new Error(`Se cortó en el clip ${o.items[i].name}: ${(e as Error).message}`);
+          open.close();
+          await new Promise((r) => setTimeout(r, 400));
+          open = await (tries ? videoSource : openClip)(o.items[i], Math.round(o.W * over), Math.round(o.H * over), o.fit);
         }
-        await put(f, i, plan[j++]);
       }
       open.close();
       open = null;
@@ -282,7 +339,8 @@ export async function renderMontage(o: RenderInput): Promise<Blob | null> {
   } finally {
     open?.close();
   }
-  if (!target.buffer) throw new Error('El video quedó vacío. Inténtalo otra vez.');
   o.onProgress(1);
-  return new Blob([target.buffer], { type: 'video/mp4' });
+  if (big) return disk.blob();
+  if (!mem.buffer) throw new Error('El video quedó vacío. Inténtalo otra vez.');
+  return new Blob([mem.buffer], { type: 'video/mp4' });
 }

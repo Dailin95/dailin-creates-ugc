@@ -15,7 +15,8 @@ import { loadPrefs, pushPrefs } from '../lib/prefs';
 import { useToast } from '../lib/toast';
 import { autoEdit, drawHeadline, montageTime, type Check } from '../lib/autoedit';
 import { CUSTOM_FONTS, DEFAULT_STYLE, FONT_LABELS, FORMATS, HOLD, PACES, PRESETS, drawCaption, loadStyle, registerCustomFont, saveStyle, type SubStyle } from '../lib/substyle';
-import { DUCK, renderMontage } from '../lib/render';
+import { DUCK, loadSound, renderMontage } from '../lib/render';
+import { fillThumbs, thumbOf } from '../lib/thumbs';
 import { VideoCutout } from '../lib/segment';
 import { LOOKS, brandText, loadBrand, newSlide, photoBg, queueOpen, saveBrand, withLook, type Brand, type Look } from '../lib/design';
 import { captionForLook, drawLookHeadline } from '../lib/videolook';
@@ -111,6 +112,8 @@ const TOOLS: { id: Tool; label: string; icon: string }[] = [
   { id: 'pedir', label: 'Pedir', icon: 'M4 5h16v11H9l-5 4z' },
   { id: 'guion', label: 'Guion', icon: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h5' }
 ];
+/** Tamaño de la vista previa respecto al video final. */
+const VIEW = typeof window !== 'undefined' && window.innerWidth < 1180 ? 0.5 : 0.75;
 const PACE_KEY = 'dc_sub_pace_v1';
 function loadPace(): number {
   try {
@@ -152,6 +155,8 @@ export function Montage() {
   const solo = useRef<ShotRef | null>(null);
   const past = useRef<{ items: Item[]; els: El[]; what: string; at: number; more?: Extra }[]>([]);
   const nav = useNavigate();
+  const [expErr, setExpErr] = useState('');
+  useEffect(() => void loadSound().catch(() => undefined), []);
   // Mesa de edición: pestaña de arriba y herramienta abierta.
   const [tab, setTab] = useState<'editar' | 'portada' | 'exportar'>('editar');
   const [tool, setTool] = useState<Tool>('toma');
@@ -182,6 +187,10 @@ export function Montage() {
   const coverUsed = useRef(false);
   /** Hay un análisis largo en marcha: la vista previa espera. */
   const heavy = useRef(false);
+  const lastDrawn = useRef({ t: -1, i: -1 });
+  const cuedAt = useRef(0);
+  const stillShown = useRef(-1);
+  const primed = useRef(false);
   const variant = useRef<Variant | null>(null);
   const [vars, setVars] = useState<string[]>(['igual']);
   const [canUndo, setCanUndo] = useState(false);
@@ -687,7 +696,7 @@ export function Montage() {
               if (!sg.keep || sg.text) return sg;
               let text = '';
               if (queue.length) {
-                const [head, rest] = splitWords(queue[0], Math.max(3, Math.floor((d / 0.85 - 0.5) * 2.6)));
+                const [head, rest] = splitWords(queue[0], Math.max(3, Math.floor((d - 0.5) * 2.6)));
                 text = head;
                 if (rest) queue[0] = rest;
                 else queue.shift();
@@ -908,6 +917,37 @@ export function Montage() {
       live = false;
     };
   }, [project]);
+  // Al abrir el editor ya hay una toma elegida: sus ajustes se ven sin tener que buscarlos.
+  useEffect(() => {
+    if (!items.length || sel) return;
+    const i = items.findIndex((it) => it.segs.some((x) => x.keep));
+    if (i >= 0) setSel({ i, k: items[i].segs.findIndex((x) => x.keep) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
+  // Miniaturas que faltan: primero lo que ya está en el teléfono; si no, solo un pedacito desde Drive.
+  useEffect(() => {
+    const need = (assets ?? []).filter((a) => a.project_name === project && !a.thumbnail && a.drive_file_id);
+    if (!project || !need.length || status || exporting) return undefined;
+    const stop = { now: false };
+    void fillThumbs(need.map((a) => ({ id: a.id, drive: a.drive_file_id!, name: a.filename ?? '' })), (id, thumbnail) => setAssets((l) => l && l.map((a) => (a.id === id ? { ...a, thumbnail } : a))), stop);
+    return () => {
+      stop.now = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project, assets === null, Boolean(status), exporting]);
+  /** Miniatura de una toma: la del clip o, si no tiene, su foto recién sacada. */
+  const thumbUrls = useRef(new Map<string, string>());
+  function thumbFor(it: Item): string | null {
+    const t = assets?.find((a) => a.id === it.asset.id)?.thumbnail ?? it.asset.thumbnail;
+    if (t) return t;
+    if (!it.still) return null;
+    let url = thumbUrls.current.get(it.asset.id);
+    if (!url) {
+      url = thumbOf(it.still, it.still.width, it.still.height);
+      thumbUrls.current.set(it.asset.id, url);
+    }
+    return url;
+  }
   // Guardado automático: cada cambio se guarda solo, unos segundos después.
   useEffect(() => {
     if (!items.length || !project || exporting) return undefined;
@@ -934,16 +974,35 @@ export function Montage() {
   totalRef.current = total;
 
   // --- reproducción en secuencia (usa solo refs) ---
+  /** Primer toque: despierta los dos reproductores, que en el iPhone no enseñan nada hasta que corren una vez. */
+  function prime() {
+    if (primed.current) return;
+    primed.current = true;
+    vids.current.forEach((v) => {
+      if (!v || !v.src || !v.paused) return;
+      v.muted = true;
+      void v.play().then(() => {
+        if (!playing.current) v.pause();
+      }).catch(() => undefined);
+    });
+  }
   function run(v: HTMLVideoElement) {
     v.muted = recVoiceRef.current;
     v.play().catch((e: Error) => {
       if (!playing.current || e.name === 'AbortError') return;
+      // Una toma que se repasa sola después de un ajuste no debe asustar con un error.
+      if (solo.current) {
+        playing.current = false;
+        solo.current = null;
+        return;
+      }
       stopAll();
       setError('Se detuvo la reproducción. Toca «Ver el montaje» otra vez.');
     });
   }
   /** Pone un clip en su primer cuadro útil; con `play`, además arranca. */
   function cue(v: HTMLVideoElement, it: Item, play: boolean, start = keptOf(it)[0]?.start ?? 0) {
+    cuedAt.current = performance.now();
     const go = () => {
       v.onloadedmetadata = null;
       // El salto mínimo obliga al iPhone a preparar la imagen desde ya.
@@ -1229,6 +1288,7 @@ export function Montage() {
     stopAll();
     setSel({ i, k });
     if (!v) return;
+    prime();
     idx.current = i;
     cue(v, it, false, shownAt(it.segs[k]));
   }
@@ -1249,6 +1309,16 @@ export function Montage() {
     remember(`${what}-${i}-${k}`);
     soft.current = true;
     editSegs(i, (l) => l.map((sg, b) => (b === k ? { ...sg, ...p } : sg)));
+  }
+  /** Los ajustes que solo se notan en movimiento se enseñan corriendo la toma. */
+  const again = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  function patchAndShow(x: ShotRef, p: Partial<Seg>, what: string) {
+    patchShot(x, p, what);
+    clearTimeout(again.current);
+    if (!['speed', 'fx', 'trans', 'capFx', 'hold', 'vol'].includes(what)) return;
+    again.current = setTimeout(() => {
+      if (!exportingRef.current && !recVoiceRef.current) playShot(x);
+    }, what === 'speed' || what === 'vol' ? 350 : 60);
   }
   function trimShot({ i, k }: ShotRef, start: number, end: number, shown: number) {
     stopAll();
@@ -1796,7 +1866,8 @@ export function Montage() {
     const c = ctxAt(i, t, W, H, render ? renderMem.current : viewMem.current);
     const it = itemsRef.current[i];
     const a = it?.asset;
-    if (it) src = sharpen(src, sharpOf(it, it.segs.find((s) => s.keep && t >= s.start - 0.001 && t < s.end)), a?.width && a.height ? Math.min(a.width, a.height) : 1080, Math.min(W, H) * (render ? 1.25 : 1));
+    // La nitidez se ve en pausa y en el video final; mientras corre se salta para no frenarlo.
+    if (it && (render || !playing.current)) src = sharpen(src, sharpOf(it, it.segs.find((s) => s.keep && t >= s.start - 0.001 && t < s.end)), a?.width && a.height ? Math.min(a.width, a.height) : 1080, Math.min(W, H) * (render ? 1.25 : 1));
     placeFrame(g, src, rect, fxAt(i, t, W, H), c);
     transition(g, render ? renderMotion.current : viewMotion.current, c.shot, transRef.current, W, H);
     if (render) applyVariant(g, variant.current, W, H);
@@ -1939,7 +2010,9 @@ export function Montage() {
     const v = cur();
     const g = c?.getContext('2d');
     if (!c || !v || !g) return;
-    const { w: W, h: H } = fmtRef.current;
+    // La vista previa va a la mitad del tamaño (en el teléfono se ve igual) para que corra a su velocidad real.
+    const W = Math.round(fmtRef.current.w * VIEW);
+    const H = Math.round(fmtRef.current.h * VIEW);
     if (c.width !== W || c.height !== H) {
       c.width = W;
       c.height = H;
@@ -1947,7 +2020,19 @@ export function Montage() {
     }
     const ready = v.videoWidth > 0 && v.readyState >= 2 && !v.seeking;
     // Mientras llega el siguiente clip se queda la última imagen, nunca negro.
-    if (!ready && drawn.current) return;
+    if (!ready && drawn.current) {
+      // El iPhone a veces no prepara un clip en pausa: mientras tanto se enseña la foto de esa toma.
+      const still = !playing.current && performance.now() - cuedAt.current > 500 ? itemsRef.current[idx.current]?.still : null;
+      if (still && stillShown.current !== cuedAt.current) {
+        stillShown.current = cuedAt.current;
+        const k = Math.max(W / still.width, H / still.height);
+        g.drawImage(still, (W - still.width * k) / 2, (H - still.height * k) / 2, still.width * k, still.height * k);
+      }
+      return;
+    }
+    // El clip trae 30 cuadros por segundo: dibujar dos veces el mismo solo frena el teléfono.
+    if (ready && playing.current && drawn.current && lastDrawn.current.t === v.currentTime && lastDrawn.current.i === idx.current && !elsRef.current.length) return;
+    lastDrawn.current = { t: v.currentTime, i: idx.current };
     g.fillStyle = '#0b0b0b';
     g.fillRect(0, 0, W, H);
     if (!ready) return;
@@ -2078,7 +2163,7 @@ export function Montage() {
     if (musicRef.current && !musicBuf.current) musicBuf.current = await decodeVoice(await fetchMedia(musicRef.current.media));
     for (const e of elsRef.current) if (e.media && !loaded.current.has(e.id)) loaded.current.set(e.id, await loadMedia(e.media));
     const top = elReader();
-    const blob = await renderMontage({
+    const input: Parameters<typeof renderMontage>[0] = {
       items: itemsRef.current.map((it) => ({ blob: it.blob, url: it.url, name: it.asset.filename ?? '', segs: it.segs })),
       W,
       H,
@@ -2092,7 +2177,22 @@ export function Montage() {
       place: (g, src, i, t) => placeAll(g, src, { x: 0, y: 0, w: W, h: H }, i, t, W, H, true),
       onProgress: (p) => setProg(Math.round(p * 100)),
       isCancelled: () => cancelled.current
-    }).finally(top.close);
+    };
+    let blob: Blob | null;
+    try {
+      blob = await renderMontage(input);
+    } catch (e) {
+      top.close();
+      // Segundo intento, más liviano, antes de darse por vencido.
+      if (cancelled.current || /una pieza de tu Centro/.test((e as Error).message)) throw e;
+      setMsg('Se trabó. Lo intento otra vez con menos carga…');
+      renderMem.current = newMem();
+      renderMotion.current = newMotionMem();
+      await new Promise((x) => setTimeout(x, 1200));
+      blob = await renderMontage({ ...input, light: true });
+    } finally {
+      top.close();
+    }
     if (!blob) return null;
     const file = new File([blob], `${project || 'montaje'}_${fmt.id}${suffix}.mp4`, { type: 'video/mp4' });
     return { file, url: URL.createObjectURL(file) };
@@ -2106,17 +2206,32 @@ export function Montage() {
     cancelled.current = false;
     exportingRef.current = true;
     setExporting(true);
+    setExpErr('');
+    // Suelta los videos de la vista previa: el teléfono solo puede leer unos pocos a la vez.
+    const here = { i: Math.max(0, idx.current), t: cur()?.currentTime ?? 0 };
+    vids.current.forEach((v) => {
+      v?.pause();
+      v?.removeAttribute('src');
+      v?.load();
+    });
+    ready.current = -1;
     // Pide que la pantalla no se apague mientras trabaja.
     const lock = await navigator.wakeLock?.request('screen').catch(() => null);
     try {
       await work();
     } catch (e) {
-      setError(`No se pudo crear el video. ${(e as Error).message}`);
-      setMsg('No se pudo crear el video. El motivo está arriba.');
+      setExpErr((e as Error).message || 'El teléfono no dio el motivo.');
+      toast('No se pudo crear el video. El motivo está junto al botón.', 'error');
     }
     void lock?.release().catch(() => undefined);
     exportingRef.current = false;
     setExporting(false);
+    const back = itemsRef.current[here.i];
+    const v = cur();
+    if (back && v) {
+      idx.current = here.i;
+      cue(v, back, false, here.t);
+    }
   }
 
   const exportMp4 = () =>
@@ -2302,12 +2417,16 @@ export function Montage() {
     }
   }
 
-  const shotRows = items.flatMap((it, i) => it.segs.map((seg, k) => ({ i, k, seg, name: it.asset.filename ?? `Clip ${i + 1}`, thumb: it.asset.thumbnail, voice: kindOf(it) === 'talk', low: isLowRes(it.asset), sharp: sharpOf(it, seg), ...room(it, k) })));
+  const shotRows = items.flatMap((it, i) => it.segs.map((seg, k) => ({ i, k, seg, name: it.asset.filename ?? `Clip ${i + 1}`, thumb: thumbFor(it), voice: kindOf(it) === 'talk', low: isLowRes(it.asset), sharp: sharpOf(it, seg), ...room(it, k) })));
   const up = (p: Partial<SubStyle>) => setStyle((s) => ({ ...s, ...p }));
+  // «Editar por mí» usa solo las tomas marcadas, y deja fuera las de baja calidad si hay por lo menos 3 buenas.
+  const marked = order.length ? order.filter((id) => inProject.some((a) => a.id === id)) : inProject.map((a) => a.id);
+  const goodOnes = marked.filter((id) => !isLowRes(byId(id) ?? {}));
+  const autoIds = goodOnes.length >= 3 ? goodOnes : marked;
+  const lowLeft = marked.length - autoIds.length;
   function autoEditAll() {
-    const ids = inProject.map((a) => a.id);
-    setOrder(ids);
-    void prepare(ids, true);
+    setOrder(autoIds);
+    void prepare(autoIds, true);
   }
   // Frases del teleprompter con sus tiempos: por defecto, cada una cae sobre su toma.
   const shotLines: ScriptLine[] = [];
@@ -2330,7 +2449,7 @@ export function Montage() {
         if (!sg.keep) return;
         const to = at + segLen(sg);
         const on = sel?.i === i && sel.k === k;
-        shots.push({ key: `${i}-${k}`, from: at, to, label: '', thumb: it.asset.thumbnail, on, i, k });
+        shots.push({ key: `${i}-${k}`, from: at, to, label: '', thumb: thumbFor(it), on, i, k });
         if (sg.text.trim() && !sg.capOff) caps.push({ key: `${i}-${k}`, from: at, to, label: sg.text.trim(), on, i, k });
         at = to;
       })
@@ -2496,9 +2615,10 @@ export function Montage() {
           )}
           {project && inProject.length > 0 && (
             <button className="btn pink" disabled={exporting || recVoice} onClick={autoEditAll}>
-              Editar por mí ({inProject.length} clips)
+              Editar por mí ({autoIds.length} clips)
             </button>
           )}
+          {project && lowLeft > 0 && <p className="muted">Dejo fuera {lowLeft} {lowLeft === 1 ? 'clip' : 'clips'} de baja calidad para que el video salga nítido.</p>}
           {order.length > 0 && (
             <button className="btn dark" disabled={exporting || recVoice} onClick={() => void prepare()}>
               Preparar montaje ({order.length} clips)
@@ -2624,7 +2744,7 @@ export function Montage() {
               v?.pause();
               if (v) v.currentTime = t;
             }}
-            onPatch={patchShot}
+            onPatch={patchAndShow}
             onTrim={trimShot}
             onPlay={playShot}
             onStop={stopAll}
@@ -2633,6 +2753,12 @@ export function Montage() {
             onFitText={fitText}
             onAll={shotToAll}
             onCalm={calmAll}
+            onNormal={() => {
+              remember(`normal-${Date.now()}`);
+              soft.current = true;
+              setItems((its) => its.map((it) => ({ ...it, segs: it.segs.map((x) => (x.speed ? { ...x, speed: undefined } : x)) })));
+              toast('Todas las tomas a velocidad normal.');
+            }}
             onUndo={undoShot}
             swaps={inProject.map((a) => ({ id: a.id, name: a.filename ?? 'Clip', thumb: a.thumbnail }))}
             busy={elBusy}
@@ -3006,6 +3132,7 @@ export function Montage() {
                 {lowUsed.length < items.filter((it) => keptOf(it).length > 0).length && <button type="button" className="btn dark small" onClick={() => { stopAll(); setItems((its) => its.map((it) => (isLowRes(it.asset) ? { ...it, segs: it.segs.map((s) => ({ ...s, keep: false })) } : it))); }}>Quitarlas del video</button>}
               </div>
             )}
+            {expErr && !exporting && <div className="low-note" role="alert"><p style={{ margin: 0 }}><b>No se pudo crear el video.</b> {expErr}</p></div>}
             {exporting && <p className="muted">Deja la pantalla abierta y no cambies de app hasta que llegue a 100%.</p>}
             {out && !exporting && (
               <>
@@ -3052,6 +3179,7 @@ export function Montage() {
               </button>
               {verStep && <button type="button" className="btn ghost small" onClick={stopAll}>Parar</button>}
             </div>
+            {expErr && !exporting && <div className="low-note" role="alert"><p style={{ margin: 0 }}><b>No se pudo crear el video.</b> {expErr}</p></div>}
             {verStep && <p className="muted">Deja la pantalla abierta y no cambies de app.</p>}
             {versions.map((x, i) => (
               <div className="row" key={x.url}>
