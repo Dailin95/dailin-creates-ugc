@@ -149,9 +149,9 @@
 .pfx-hero h1{position:relative;z-index:1;font-size:calc(clamp(84px,calc(24*var(--u)),190px)*var(--ns,1));line-height:.84;font-weight:500;letter-spacing:-.06em;color:var(--nc,#33452F);display:flex;flex-direction:column;align-items:center;margin:0}
 .pfx-hero h1 span{display:block;color:inherit}
 /* La caja de la foto es la referencia: los elementos van en % de ella y no cambian de lugar entre pantallas. */
-.pfx-portrait{--w:min(calc(80*var(--u)),470px);position:relative;margin:-.62em auto 0;font-size:clamp(84px,calc(24*var(--u)),190px);width:var(--w);aspect-ratio:3/4}
+.pfx-portrait{--w:min(calc(80*var(--u)),470px);position:relative;margin:-.4em auto 0;font-size:clamp(84px,calc(24*var(--u)),190px);width:var(--w);aspect-ratio:3/4}
 .pfx-portrait.bare{margin-top:0;aspect-ratio:3/2}
-.pfx-portrait>img{position:relative;z-index:2;width:100%;height:100%;object-fit:contain;object-position:50% 100%;transform-origin:50% 100%;display:block;-webkit-mask-image:linear-gradient(#000 84%,transparent);mask-image:linear-gradient(#000 84%,transparent)}
+.pfx-portrait>img{position:relative;z-index:2;width:100%;height:100%;object-fit:contain;object-position:50% 100%;transform-origin:50% 100%;display:block;-webkit-mask-image:linear-gradient(#000 84%,transparent),linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(#000 84%,transparent),linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-composite:intersect}
 .pfx-el{position:absolute;z-index:3;line-height:1.05;text-align:center;white-space:pre;width:max-content}
 .pfx-el.k-forma,.pfx-el.k-imagen{line-height:0}
 .pfx-el svg,.pfx-el img{display:block;width:100%;height:auto}
@@ -164,6 +164,10 @@
 .pfx-explore{display:flex;align-items:center;justify-content:center;gap:10px;width:min(78%,420px);min-height:60px;margin:20px auto 0;border-radius:999px;background:var(--hbt,#34432F);color:var(--hbc,#F9F7F2)!important;font-weight:700;font-size:17px;letter-spacing:.01em;transition:transform .2s ease,background .2s ease}
 .pfx-explore:active{transform:scale(.97)}
 .pfx-explore:hover{filter:brightness(.88)}
+.pfx-lead{max-width:620px;margin:24px auto 0;padding:0 24px;font-family:Fraunces,Georgia,serif;font-size:clamp(23px,calc(5.4*var(--u)),34px);line-height:1.18;letter-spacing:-.02em;color:#1B1B17}
+.pfx-ainote{margin:14px 0 -12px;font-size:12.5px;color:#4A5444}
+.pfx-more{display:flex;justify-content:center;margin-top:30px}
+.pfx-pick,.pfx-sec{scroll-margin-top:84px}
 .pfx-socials{display:flex;justify-content:center;gap:52px;margin:22px 0 0;color:#33452F}
 .pfx-socials a{display:grid;place-items:center;width:48px;height:48px}
 .pfx-hmail{display:inline-block;margin:6px 0 0;padding:8px 6px;font-size:15px;font-weight:600;color:#33452F;border-bottom:1.5px solid rgba(51,69,47,.35)}
@@ -197,3 +201,5 @@
 .ms-check input{width:22px!important;height:22px;min-height:0!important;margin:0}
 .ms input[type='file'],.pa-bar input[type='file']{display:none!important}
 .ms .btn.wait{opacity:.5}
+/* Teléfonos angostos: el botón de contacto no se corta */
+@media (max-width:374px){.pfx-nav{gap:6px}.pfx-navr{gap:6px}.pfx-brand b{font-size:21px;padding-left:14px}.pfx-brand small{font-size:16px;white-space:nowrap}.pfx-lang{gap:2px}.pfx-lang button{min-width:30px;letter-spacing:.04em}.pfx-talk{padding:0 11px;font-size:14px}}
