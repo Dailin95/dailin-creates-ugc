@@ -46,7 +46,7 @@ export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string };
 export type SizeKey = '916' | '45' | '11';
 /** `from`: paquete de video al que pertenece; lo que cambies en el editor vuelve ahí. */
-export type Doc = { size: SizeKey; slides: Slide[]; cur: number; script?: string; from?: { pack: string; part: 'reel' | 'post' | 'carousel' | 'stories' } };
+export type Doc = { size: SizeKey; slides: Slide[]; cur: number; script?: string; /** Lo cambiaste tú: no se vuelve a armar sin preguntar. */ touched?: boolean; from?: { pack: string; part: 'reel' | 'post' | 'carousel' | 'stories' } };
 export type DesignMode = 'cover' | 'carousel';
 
 export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {
@@ -233,15 +233,19 @@ export function peekOpen(): { mode: DesignMode; doc: Doc } | null {
     return null;
   }
 }
-export function takeOpen(mode: DesignMode): Doc | null {
+/** El diseño que espera para este modo. No lo borra: si el iPad interrumpe la apertura, sigue ahí. */
+export function waiting(mode: DesignMode): Doc | null {
   const p = peekOpen();
-  if (!p || p.mode !== mode) return null;
+  return p && p.mode === mode && Array.isArray(p.doc?.slides) && p.doc.slides.length ? p.doc : null;
+}
+/** Ya está abierto en pantalla: se quita de la espera. */
+export function clearOpen(mode: DesignMode) {
+  if (peekOpen()?.mode !== mode) return;
   try {
     sessionStorage.removeItem(OPEN_KEY);
   } catch {
     /* ignorar */
   }
-  return p.doc;
 }
 
 // ---------- Dibujo ----------

@@ -6,8 +6,9 @@ import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, ma
 import { grabFrames, type Pieces, type Source } from '../lib/repurpose';
 import { getFile } from '../lib/mediastore';
 import { listStickers } from '../lib/cloudfiles';
+import { MANO, dropWeek, weekEdits } from '../lib/bundle';
 import { autoCarousel, maneraOf, syncManera } from '../lib/manera';
-import { addPhotos, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
+import { addPhotos, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
 
 type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
 type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
@@ -84,7 +85,7 @@ export function Repurpose() {
     }
     // Si las fotos del video llegan mientras lo miras, se vuelve a leer.
     if ((mine === packId && !(row?.photos && !frames.length)) || row?.state !== 'listo') return undefined;
-    void readPack(packId).then((p) => {
+    void settle().then(() => readPack(packId)).then((p) => {
       if (!on || !p) return;
       calm.current = p.pieces;
       setSrc(p.src);
@@ -107,18 +108,22 @@ export function Repurpose() {
   const [busy, setBusy] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [brand, setBrandState] = useState(loadBrand);
+  /** Lo que editaste a mano no se pierde sin preguntar. */
+  const okToRebuild = () => !pieces || ![pieces.reel, pieces.post, pieces.carousel, pieces.stories].some((d) => d.touched) || window.confirm('Ya editaste estos posts a mano. Si los creas otra vez, se pierden esos cambios. ¿Crear de nuevo?');
   function pickLook(k: Look) {
     const b = withLook(brand, k);
     setBrandState(b);
     saveBrand(b);
-    if (pieces) setPieces(buildMine(src, b, frames));
+    if (pieces && okToRebuild()) setPieces(buildMine(src, b, frames));
   }
   // Stickers y manera guardados en otro dispositivo: al llegar, los carruseles se vuelven a armar.
   const [kit, setKit] = useState(0);
+  // Los que ya cambiaste en el editor se muestran como los dejaste.
+  const [week, setWeek] = useState<Record<string, Doc>>({});
   useEffect(() => {
     void Promise.allSettled([listStickers(), syncManera('carousel'), syncManera('cover')]).then(() => setKit((n) => n + 1));
   }, []);
-  const draftDocs = useMemo(() => drafts.map((d) => autoCarousel(d.script, brand)), [drafts, brand, kit]); // eslint-disable-line react-hooks/exhaustive-deps
+  const draftDocs = useMemo(() => drafts.map((d) => week[d.id] ?? autoCarousel(d.script, brand)), [drafts, brand, kit, week]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void supabase
@@ -129,7 +134,11 @@ export function Repurpose() {
       .order('created_at')
       .then(({ data, error }) => {
         if (error) toast(`No pude cargar los carruseles de la semana: ${error.message}`);
-        else setDrafts((data ?? []) as Draft[]);
+        else {
+          const ds = (data ?? []) as Draft[];
+          setDrafts(ds);
+          if (ds.length) void weekEdits(ds.map((x) => x.id)).then(setWeek).catch(() => undefined);
+        }
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -137,10 +146,11 @@ export function Repurpose() {
     const { error } = await supabase.from('carousel_drafts').update({ status, updated_at: new Date().toISOString() }).eq('id', d.id);
     if (error) return toast(error.message);
     setDrafts((x) => x.filter((y) => y.id !== d.id));
+    void dropWeek(d.id).catch(() => undefined);
     toast(status === 'done' ? 'Marcado como hecho.' : 'Descartado.');
   }
   function openDraft(d: Draft, doc: Doc) {
-    queueOpen('carousel', { ...doc, script: d.script });
+    queueOpen('carousel', { ...doc, script: doc.script ?? d.script, from: { pack: `semana:${d.id}`, part: 'carousel' } });
     nav('/centro/portadas');
   }
 
@@ -211,6 +221,7 @@ export function Repurpose() {
 
   function create() {
     if (!src.body.trim() && !src.hook.trim()) return toast('Elige un guion o pega lo que dices en el video.');
+    if (!okToRebuild()) return undefined;
     const c = readCta(src.cta);
     const clean = c.caption ? { ...src, cta: c.cta, caption: c.caption } : src;
     setSrc(clean);
@@ -229,7 +240,7 @@ export function Repurpose() {
     setBusy('');
   }
   function edit(mode: DesignMode, d: Doc, part: Part) {
-    queueOpen(mode, inPack ? { ...d, from: { pack: packId, part } } : d);
+    queueOpen(mode, { ...d, from: { pack: inPack ? packId : MANO, part } });
     nav('/centro/portadas');
   }
   async function copy(t: string) {
@@ -438,6 +449,11 @@ export function Repurpose() {
 
       {pieces && (!packId || inPack) && (
         <>
+          <div className="card" style={{ padding: 14 }}>
+            <h2>Tu post está listo</h2>
+            <p className="muted" style={{ marginTop: 0 }}>Edita la portada, el post, el carrusel, las historias y el caption en un solo lugar. Todo se guarda solo.</p>
+            <button className="btn pink" onClick={() => edit('cover', pieces.reel, 'reel')}>Editar el post entero</button>
+          </div>
           <div className="card" style={{ padding: 14 }}>
             <h2>1 · Reel: portada</h2>
             {strip(pieces.reel, 140)}

@@ -87,15 +87,15 @@ export async function readPack(id: string): Promise<Pack | null> {
     return null;
   }
 }
-/** Sube las imágenes del paquete que falten (achicadas) y después el paquete. */
-export async function writePack(p: Pack): Promise<Pack> {
-  const ids = new Set<string>(p.frames);
-  for (const d of [p.pieces.reel, p.pieces.post, p.pieces.carousel, p.pieces.stories])
+/** Sube las imágenes que usan esos diseños y aún no están en tu nube (achicadas). Devuelve la lista al día. */
+export async function pushImages(docs: Doc[], extra: string[], had: string[]): Promise<string[]> {
+  const ids = new Set<string>(extra);
+  for (const d of docs)
     for (const s of d.slides) {
       if (s.bg.kind === 'img' && s.bg.fileId && !isPaper(s.bg)) ids.add(s.bg.fileId);
       for (const l of s.layers) if (l.type === 'img' && l.fileId && !isSticker(l.fileId)) ids.add(l.fileId);
     }
-  const files = new Set(p.files);
+  const files = new Set(had);
   for (const id of ids) {
     if (files.has(id)) continue;
     const f = await fetchFile(id);
@@ -103,7 +103,10 @@ export async function writePack(p: Pack): Promise<Pack> {
     await upCloud(`diseno/${id}`, await fitImage(f.blob, 1350, true));
     files.add(id);
   }
-  const next = { ...p, files: [...files] };
+  return [...files];
+}
+export async function writePack(p: Pack): Promise<Pack> {
+  const next = { ...p, files: await pushImages([p.pieces.reel, p.pieces.post, p.pieces.carousel, p.pieces.stories], p.frames, p.files) };
   await upCloud(`${DIR}/${p.id}.json`, new Blob([JSON.stringify(next)], { type: 'application/json' }));
   mem.delete(p.id);
   return next;
@@ -118,7 +121,8 @@ export function changePack(id: string, fn: (p: Pack) => Pack): Promise<void> {
   line = job.catch(() => undefined);
   return job.then(() => changed());
 }
-export const savePart = (id: string, part: Part, d: Doc) => changePack(id, (p) => ({ ...p, touched: true, pieces: { ...p.pieces, [part]: { ...d, from: undefined, cur: 0 } } }));
+/** Espera a que terminen de guardarse los cambios en camino, para no leer algo viejo. */
+export const settle = () => line;
 
 /** Ya lo usaste: se quita de la lista y se borran sus fotos de la nube (las de tu manera se quedan). */
 export async function finishPack(id: string): Promise<void> {
@@ -136,7 +140,7 @@ type Work = { piece: Piece; sc: ScriptRow | undefined; src: Source; slots: strin
 
 async function loadWork(): Promise<Work[]> {
   const [pcs, ai, scs, now, done] = await Promise.all([
-    supabase.from('studio_pieces').select('id,title,hook,script,status,project_name,series_id').in('status', ['edit', 'ready', 'published']).order('updated_at', { ascending: false }),
+    supabase.from('studio_pieces').select('id,title,hook,script,status,project_name,series_id').order('updated_at', { ascending: false }),
     supabase.from('studio_series').select('id').eq('kind', 'ai_series'),
     supabase.from('scripts').select('id,title,hook,body,cta,language').order('created_at', { ascending: false }),
     listCloud(DIR), listCloud(DONE)
@@ -152,6 +156,8 @@ async function loadWork(): Promise<Work[]> {
     const f = `${p.id}.json`;
     const stamp = stamps.get(f);
     // La serie IA no se graba, y lo ya publicado no estrena paquete.
+    // Sin grabar solo salen los posts que ya abriste desde Publicaciones.
+    if (!stamp && !['edit', 'ready', 'published'].includes(p.status)) continue;
     if ((p.series_id && aiIds.has(p.series_id)) || gone.has(f) || (!stamp && p.status === 'published')) continue;
     let pack: Pack | null = null;
     if (stamp) {
