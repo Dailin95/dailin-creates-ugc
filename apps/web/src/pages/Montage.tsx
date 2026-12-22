@@ -1534,7 +1534,7 @@ export function Montage() {
   // ── Ritmo de una inspiración ────────────────────────────────────────────
   async function readRef(picked: File) {
     // Se abre siempre como video, diga lo que diga el archivo: así nunca se interpreta como otra cosa.
-    const file = picked.slice(0, picked.size, 'video/mp4');
+    const file = await new Response(picked, { headers: { 'content-type': 'video/mp4' } }).blob();
     stopAll();
     heavy.current = true;
     setPaceBusy('Leyendo los cortes… 0%');
