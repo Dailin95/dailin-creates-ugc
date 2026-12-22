@@ -1,10 +1,12 @@
 // Motor de diseño compartido por Portadas/Carruseles y «1 video → 6 piezas».
-import { fontOf } from './substyle';
-import { getFile, uid } from './mediastore';
+import { CUSTOM_FONTS, fontOf, registerCustomFont } from './substyle';
+import { uid } from './mediastore';
+import { fetchFile } from './cloudfiles';
 
 export type TextRole = 'title' | 'body' | 'small' | 'number' | 'handle' | 'label' | 'deco';
-export type TextL = {
-  id: string;
+/** `z`: orden en todo el carrusel (los elementos pueden cruzar de una diapositiva a otra). */
+type Common = { id: string; z?: number; lock?: boolean };
+export type TextL = Common & {
   type: 'text';
   text: string;
   font: string;
@@ -20,13 +22,24 @@ export type TextL = {
   bgColor: string;
   behind: boolean;
   role?: TextRole;
-  align?: 'center' | 'left';
+  align?: 'center' | 'left' | 'right';
+  wrap?: number; // ancho máximo del texto, % del ancho
+  lh?: number; // espacio entre líneas
+  opacity?: number;
+  outColor?: string;
 };
 /** `cover`: llena el cuadro y recorta. `whole`: foto completa. `auto`: elige según cuánto se perdería. */
 export type Fit = 'cover' | 'whole' | 'auto';
-export type ImgL = { id: string; type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid'; fit?: Fit };
-export type Layer = TextL | ImgL;
-export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur' };
+export type Frame = 'round' | 'circle' | 'square' | 'tall' | 'arch' | 'wide';
+/** Ajustes de la foto, de -100 a 100. */
+export type Adj = { light: number; contrast: number; color: number; warm: number };
+export type ShapeKind = 'rect' | 'circle' | 'line' | 'arrow' | 'underline' | 'scribble' | 'star' | 'sparkle' | 'heart' | 'tape' | 'bubble' | 'burst' | 'wave';
+/** `r`: alto dividido por ancho. `stroke`: grosor del borde en % del ancho; 0 es relleno. */
+export type ShapeL = Common & { type: 'shape'; kind: ShapeKind; color: string; x: number; y: number; w: number; r: number; rot: number; opacity: number; stroke: number; shadow?: boolean };
+export type ImgL = Common & { type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid'; fit?: Fit; shape?: Frame; cx?: number; cy?: number; cz?: number; shadow?: boolean; border?: number; borderColor?: string; adj?: Adj };
+export type Layer = TextL | ImgL | ShapeL;
+export const isSticker = (id: string) => id.startsWith('stk:');
+export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string };
 export type SizeKey = '916' | '45' | '11';
@@ -135,7 +148,7 @@ function styleFor(b: Brand, role: TextRole, onPhoto: boolean): Partial<TextL> {
   if (lk === 'pop' && onPhoto) return { font: b.bodyFont, size: 4.6, color: '#1A1A1A', bg: 'card', bgColor: '#FFFFFF', shadow: false };
   return onPhoto ? { font: b.bodyFont, size: 5, color: b.ink, bg: 'box', bgColor: '#FFFFFF' } : { font: b.bodyFont, size: 5, color: b.ink, bg: 'none' };
 }
-function roleOf(l: TextL): TextRole {
+export function roleOf(l: TextL): TextRole {
   if (l.role) return l.role;
   if (/^@\S+$/.test(l.text.trim())) return 'handle';
   if (/^\d{1,2}$/.test(l.text.trim())) return 'number';
@@ -245,7 +258,7 @@ export function layoutText(g: CanvasRenderingContext2D, l: TextL, W: number): La
   const f = fontOf(l.font);
   g.font = `${f.weight} ${fs}px ${f.css}`;
   const raw = (l.upper ? l.text.toUpperCase() : l.text).split('\n');
-  const maxW = W * (l.bg === 'card' ? 0.7 : 0.84);
+  const maxW = W * ((l.wrap ?? (l.bg === 'card' ? 70 : 84)) / 100);
   const lines: string[] = [];
   for (const para of raw) {
     const words = para.split(/\s+/).filter(Boolean);
@@ -263,7 +276,7 @@ export function layoutText(g: CanvasRenderingContext2D, l: TextL, W: number): La
     }
     lines.push(cur);
   }
-  const lh = fs * 1.18;
+  const lh = fs * (l.lh ?? 1.18);
   let w = 0;
   for (const ln of lines) w = Math.max(w, g.measureText(ln).width);
   return { lines, fs, lh, w, h: lines.length * lh };
@@ -277,121 +290,371 @@ export function boundsOf(g: CanvasRenderingContext2D, l: Layer, W: number, getIm
     if (l.bg === 'card') return { w: Math.max(t.w, W * 0.62) + t.fs * 2.4, h: t.h + t.fs * 3 };
     return { w: t.w + t.fs * 0.6, h: t.h + t.fs * 0.3 };
   }
-  const im = getImg(l.fileId);
   const w = (l.w * W) / 100;
+  if (l.type === 'shape') return { w, h: Math.max(w * l.r, W * 0.012) };
+  const im = getImg(l.fileId);
+  if (l.shape) {
+    const q = FRAME_R[l.shape] ?? (im ? im.naturalHeight / im.naturalWidth : 1);
+    return { w, h: w * q };
+  }
   if (l.frame === 'polaroid') return { w: w * 1.1, h: w * 1.1 + w * 0.26 };
   return { w, h: im ? (w * im.naturalHeight) / im.naturalWidth : w };
 }
 
-/** Dibuja solo las capas (sin fondo): sirve para poner títulos con tu estilo encima de un video. */
-export function renderLayers(g: CanvasRenderingContext2D, layers: Layer[], W: number, H: number, getImg: GetImg) {
-  for (const l of order(layers)) {
-    g.save();
-    g.translate((l.x / 100) * W, (l.y / 100) * H);
-    g.rotate((l.rot * Math.PI) / 180);
-    if (l.type === 'img') {
-      const im = getImg(l.fileId);
-      if (im && l.frame === 'polaroid') {
-        // foto recortada a 10:11 dentro de un marco blanco, con sombra y cinta arriba
-        const w = (l.w * W) / 100;
-        const h = w * 1.1;
-        const p = w * 0.05;
-        g.globalAlpha = l.opacity;
-        g.save();
-        g.shadowColor = 'rgba(0,0,0,0.25)';
-        g.shadowBlur = w * 0.04;
-        g.shadowOffsetY = w * 0.012;
-        g.fillStyle = '#FFFFFF';
-        g.fillRect(-w / 2 - p, -h / 2 - p - w * 0.08, w + p * 2, h + p * 2 + w * 0.16);
-        g.restore();
-        const ir = im.naturalWidth / im.naturalHeight;
-        const sw = ir > 1 / 1.1 ? im.naturalHeight / 1.1 : im.naturalWidth;
-        const sh = ir > 1 / 1.1 ? im.naturalHeight : im.naturalWidth * 1.1;
-        g.save();
-        if (l.flip) g.scale(-1, 1);
-        g.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, -w / 2, -h / 2 - w * 0.08, w, h);
-        g.restore();
-        g.save();
-        g.fillStyle = 'rgba(250,243,227,0.85)';
-        g.rotate(-0.06);
-        g.fillRect(-w * 0.16, -h / 2 - p - w * 0.08 - w * 0.05, w * 0.32, w * 0.09);
-        g.restore();
-      } else if (im) {
-        const w = (l.w * W) / 100;
-        const h = (w * im.naturalHeight) / im.naturalWidth;
-        g.globalAlpha = l.opacity;
-        if (l.flip) g.scale(-1, 1);
-        g.drawImage(im, -w / 2, -h / 2, w, h);
-      }
-    } else {
-      const t = layoutText(g, l, W);
-      const left = l.align === 'left';
-      g.textAlign = left ? 'left' : 'center';
-      g.textBaseline = 'middle';
-      g.lineJoin = 'round';
-      const top = -t.h / 2;
-      const lx = left ? -t.w / 2 : 0;
-      if (l.bg === 'card') {
-        // tarjeta tipo nota/app: blanca, redondeada, con sombra y tres puntitos
-        const cw = Math.max(t.w, W * 0.62) + t.fs * 2.4;
-        const ch = t.h + t.fs * 3;
-        g.save();
-        g.shadowColor = 'rgba(0,0,0,0.18)';
-        g.shadowBlur = t.fs * 0.9;
-        g.shadowOffsetY = t.fs * 0.25;
-        g.fillStyle = l.bgColor;
-        g.beginPath();
-        g.roundRect(-cw / 2, -ch / 2, cw, ch, t.fs * 0.9);
-        g.fill();
-        g.restore();
-        ['#FF5F57', '#FEBC2E', '#28C840'].forEach((c, k) => {
-          g.fillStyle = c;
-          g.beginPath();
-          g.arc(-cw / 2 + t.fs * (0.9 + k * 0.55), -ch / 2 + t.fs * 0.8, t.fs * 0.17, 0, Math.PI * 2);
-          g.fill();
-        });
-      }
-      t.lines.forEach((ln, i) => {
-        const y = top + (i + 0.5) * t.lh + (l.bg === 'card' ? t.fs * 0.4 : 0);
-        if (l.bg !== 'none' && l.bg !== 'card' && ln) {
-          const mw = g.measureText(ln).width;
-          const pad = t.fs * 0.3;
-          g.fillStyle = l.bgColor;
-          const bx = left ? lx - pad : -mw / 2 - pad;
-          if (l.bg === 'pill') {
-            g.beginPath();
-            g.roundRect(bx, y - t.lh / 2 + t.fs * 0.05, mw + pad * 2, t.lh - t.fs * 0.1, t.fs * 0.4);
-            g.fill();
-          } else g.fillRect(bx, y - t.lh / 2 + t.fs * 0.05, mw + pad * 2, t.lh - t.fs * 0.1);
-        }
-        if (l.outline) {
-          g.lineWidth = t.fs * 0.16;
-          g.strokeStyle = '#000';
-          g.strokeText(ln, lx, y);
-        }
-        if (l.shadow) {
-          g.shadowColor = 'rgba(0,0,0,0.6)';
-          g.shadowBlur = t.fs * 0.2;
-          g.shadowOffsetY = t.fs * 0.05;
-        }
-        g.fillStyle = l.color;
-        g.fillText(ln, lx, y);
-        g.shadowColor = 'transparent';
-        g.shadowBlur = 0;
-        g.shadowOffsetY = 0;
-      });
+const FRAME_R: Record<Frame, number | null> = { round: null, circle: 1, square: 1, tall: 1.25, arch: 1.35, wide: 0.66 };
+/** Las sombras del lienzo no siguen la escala: sin esto la descarga salía distinta a la vista previa. */
+function scaleOf(g: CanvasRenderingContext2D): number {
+  const m = g.getTransform();
+  return Math.hypot(m.a, m.b) || 1;
+}
+function shade(g: CanvasRenderingContext2D, color: string, blur: number, dy: number) {
+  const k = scaleOf(g);
+  g.shadowColor = color;
+  g.shadowBlur = blur * k;
+  g.shadowOffsetY = dy * k;
+}
+
+// ---------- Ajustes de foto ----------
+const tunedMap = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>();
+const plain = (a?: Adj) => !a || (!a.light && !a.contrast && !a.color && !a.warm);
+/** Luz, contraste, color y calidez, punto por punto: Safari no admite `filter` en canvas. */
+function tuned(im: HTMLImageElement, a: Adj | undefined, max: number): CanvasImageSource {
+  if (plain(a) || !a) return im;
+  const key = `${max}|${a.light}|${a.contrast}|${a.color}|${a.warm}`;
+  const mine = tunedMap.get(im) ?? new Map<string, HTMLCanvasElement>();
+  tunedMap.set(im, mine);
+  const old = mine.get(key);
+  if (old) return old;
+  const k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(im.naturalWidth * k));
+  c.height = Math.max(1, Math.round(im.naturalHeight * k));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (!g) return im;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(im, 0, 0, c.width, c.height);
+  const px = g.getImageData(0, 0, c.width, c.height);
+  const d = px.data;
+  const lit = a.light * 0.9;
+  const con = a.contrast >= 0 ? 1 + a.contrast / 110 : 1 + a.contrast / 160;
+  const sat = 1 + a.color / 100;
+  const hot = a.warm * 0.35;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const R = (d[i] - 128) * con + 128 + lit + hot;
+    const G = (d[i + 1] - 128) * con + 128 + lit;
+    const B = (d[i + 2] - 128) * con + 128 + lit - hot;
+    const y = 0.3 * R + 0.59 * G + 0.11 * B;
+    d[i] = y + (R - y) * sat;
+    d[i + 1] = y + (G - y) * sat;
+    d[i + 2] = y + (B - y) * sat;
+  }
+  g.putImageData(px, 0, 0);
+  if (mine.size > 3) mine.delete([...mine.keys()][0]);
+  mine.set(key, c);
+  return c;
+}
+
+/** Borde alrededor de la silueta, como un sticker recortado. */
+const edges = new WeakMap<HTMLImageElement, Map<string, { c: HTMLCanvasElement; pad: number }>>();
+function edgeOf(im: HTMLImageElement, pct: number, color: string): { c: HTMLCanvasElement; pad: number } | null {
+  const mine = edges.get(im) ?? new Map<string, { c: HTMLCanvasElement; pad: number }>();
+  edges.set(im, mine);
+  const key = `${pct}|${color}`;
+  const old = mine.get(key);
+  if (old) return old;
+  const k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight));
+  const w = Math.round(im.naturalWidth * k);
+  const h = Math.round(im.naturalHeight * k);
+  const e = (w * pct) / 100;
+  const pad = e / w;
+  const c = document.createElement('canvas');
+  c.width = Math.round(w + e * 2);
+  c.height = Math.round(h + e * 2);
+  const g = c.getContext('2d');
+  if (!g) return null;
+  for (let i = 0; i < 28; i++) g.drawImage(im, e + Math.cos((i / 28) * Math.PI * 2) * e, e + Math.sin((i / 28) * Math.PI * 2) * e, w, h);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  const out = { c, pad };
+  if (mine.size > 4) mine.clear();
+  mine.set(key, out);
+  return out;
+}
+
+function framePath(shape: Frame, w: number, h: number): Path2D {
+  const p = new Path2D();
+  if (shape === 'circle') p.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+  else if (shape === 'arch') {
+    p.moveTo(-w / 2, h / 2);
+    p.lineTo(-w / 2, -h / 2 + w / 2);
+    p.arc(0, -h / 2 + w / 2, w / 2, Math.PI, 0);
+    p.lineTo(w / 2, h / 2);
+    p.closePath();
+  } else p.roundRect(-w / 2, -h / 2, w, h, w * (shape === 'round' ? 0.06 : 0.035));
+  return p;
+}
+
+// ---------- Formas ----------
+function shapePath(kind: ShapeKind, w: number, h: number): Path2D {
+  const p = new Path2D();
+  const poly = (n: number, inner: number, turn = -Math.PI / 2) => {
+    for (let i = 0; i < n * 2; i++) {
+      const q = i % 2 ? inner : 1;
+      const a = turn + (i * Math.PI) / n;
+      p[i ? 'lineTo' : 'moveTo']((Math.cos(a) * q * w) / 2, (Math.sin(a) * q * h) / 2);
     }
-    g.restore();
+    p.closePath();
+  };
+  if (kind === 'rect') p.roundRect(-w / 2, -h / 2, w, h, Math.min(w, h) * 0.12);
+  else if (kind === 'circle') p.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+  else if (kind === 'line') {
+    p.moveTo(-w / 2, 0);
+    p.lineTo(w / 2, 0);
+  } else if (kind === 'arrow') {
+    p.moveTo(-w / 2, h * 0.2);
+    p.quadraticCurveTo(0, -h * 0.6, w / 2, 0);
+    p.moveTo(w * 0.36, -h * 0.36);
+    p.lineTo(w / 2, 0);
+    p.lineTo(w * 0.3, h * 0.3);
+  } else if (kind === 'underline') {
+    p.moveTo(-w / 2, h * 0.1);
+    p.bezierCurveTo(-w * 0.2, -h * 0.5, w * 0.2, -h * 0.3, w / 2, -h * 0.1);
+    p.bezierCurveTo(w * 0.1, h * 0.05, -w * 0.1, h * 0.2, -w * 0.3, h * 0.45);
+  } else if (kind === 'scribble') {
+    p.moveTo(w * 0.1, -h * 0.5);
+    p.bezierCurveTo(-w * 0.6, -h * 0.55, -w * 0.62, h * 0.5, 0, h * 0.48);
+    p.bezierCurveTo(w * 0.66, h * 0.46, w * 0.6, -h * 0.52, -w * 0.18, -h * 0.4);
+  } else if (kind === 'wave') {
+    p.moveTo(-w / 2, 0);
+    for (let i = 0; i < 6; i++) p.quadraticCurveTo(-w / 2 + (w * (i + 0.5)) / 6, i % 2 ? h : -h, -w / 2 + (w * (i + 1)) / 6, 0);
+  } else if (kind === 'star') poly(5, 0.46);
+  else if (kind === 'burst') poly(14, 0.8);
+  else if (kind === 'sparkle') {
+    p.moveTo(0, -h / 2);
+    p.quadraticCurveTo(w * 0.07, -h * 0.07, w / 2, 0);
+    p.quadraticCurveTo(w * 0.07, h * 0.07, 0, h / 2);
+    p.quadraticCurveTo(-w * 0.07, h * 0.07, -w / 2, 0);
+    p.quadraticCurveTo(-w * 0.07, -h * 0.07, 0, -h / 2);
+  } else if (kind === 'heart') {
+    p.moveTo(0, h / 2);
+    p.bezierCurveTo(-w * 0.75, -h * 0.02, -w * 0.45, -h * 0.72, 0, -h * 0.24);
+    p.bezierCurveTo(w * 0.45, -h * 0.72, w * 0.75, -h * 0.02, 0, h / 2);
+  } else if (kind === 'tape') {
+    const n = 7;
+    p.moveTo(-w / 2, -h / 2);
+    p.lineTo(w / 2, -h / 2);
+    for (let i = 1; i <= n; i++) p.lineTo(w / 2 - (i % 2 ? h * 0.14 : 0), -h / 2 + (h * i) / n);
+    p.lineTo(-w / 2, h / 2);
+    for (let i = n - 1; i >= 0; i--) p.lineTo(-w / 2 + (i % 2 ? h * 0.14 : 0), -h / 2 + (h * i) / n);
+    p.closePath();
+  } else {
+    p.roundRect(-w / 2, -h / 2, w, h * 0.8, Math.min(w, h) * 0.22);
+    p.moveTo(-w * 0.22, h * 0.29);
+    p.lineTo(-w * 0.3, h / 2);
+    p.lineTo(-w * 0.04, h * 0.29);
+  }
+  return p;
+}
+const OPEN_SHAPES: ShapeKind[] = ['line', 'arrow', 'underline', 'scribble', 'wave'];
+export const isLine = (k: ShapeKind) => OPEN_SHAPES.includes(k);
+function drawShape(g: CanvasRenderingContext2D, l: ShapeL, W: number) {
+  const w = (l.w * W) / 100;
+  const p = shapePath(l.kind, w, w * l.r);
+  g.globalAlpha = l.opacity;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  if (l.shadow) shade(g, 'rgba(0,0,0,.28)', W * 0.018, W * 0.008);
+  if (l.stroke > 0 || isLine(l.kind)) {
+    g.strokeStyle = l.color;
+    g.lineWidth = (W * (l.stroke || 1)) / 100;
+    g.stroke(p);
+  } else {
+    g.fillStyle = l.color;
+    g.fill(p);
   }
 }
 
+function drawImg(g: CanvasRenderingContext2D, l: ImgL, W: number, getImg: GetImg, edit: boolean) {
+  const im = getImg(l.fileId);
+  const w = (l.w * W) / 100;
+  if (!im) {
+    // Hueco para tu foto: solo se ve mientras editas, nunca en la descarga.
+    if (!edit) return;
+    const q = l.shape ? (FRAME_R[l.shape] ?? 1) : l.frame === 'polaroid' ? 1.1 : 1;
+    const p = l.shape ? framePath(l.shape, w, w * q) : framePath('square', w, w * q);
+    g.fillStyle = 'rgba(255,255,255,.72)';
+    g.fill(p);
+    g.setLineDash([16, 12]);
+    g.lineWidth = 4;
+    g.strokeStyle = '#E6247C';
+    g.stroke(p);
+    g.setLineDash([]);
+    g.fillStyle = '#121A3E';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `700 ${Math.max(24, w * 0.09)}px "DM Sans", sans-serif`;
+    g.fillText(l.fileId ? 'Cargando…' : '+ Tu foto', 0, 0);
+    return;
+  }
+  const src = tuned(im, l.adj, edit ? 1300 : 4000);
+  const sx = (src instanceof HTMLImageElement ? src.naturalWidth : (src as HTMLCanvasElement).width) / im.naturalWidth;
+  g.globalAlpha = l.opacity;
+  /** Recorta la foto a la proporción q (alto/ancho) con tu acercamiento y posición. */
+  const crop = (q: number, y0: number) => {
+    const h = w * q;
+    const z = Math.max(1, l.cz ?? 1);
+    const ih = im.naturalHeight / im.naturalWidth;
+    const cw = (ih > q ? im.naturalWidth : im.naturalHeight / q) / z;
+    const ch = cw * q;
+    const ox = ((im.naturalWidth - cw) * ((l.cx ?? 0) + 50)) / 100;
+    const oy = ((im.naturalHeight - ch) * ((l.cy ?? 0) + 50)) / 100;
+    if (l.flip) g.scale(-1, 1);
+    g.drawImage(src, ox * sx, oy * sx, cw * sx, ch * sx, -w / 2, -h / 2 + y0, w, h);
+  };
+  if (l.frame === 'polaroid') {
+    // foto recortada a 10:11 dentro de un marco blanco, con sombra y cinta arriba
+    const h = w * 1.1;
+    const p = w * 0.05;
+    g.save();
+    shade(g, 'rgba(0,0,0,0.25)', w * 0.04, w * 0.012);
+    g.fillStyle = l.borderColor ?? '#FFFFFF';
+    g.fillRect(-w / 2 - p, -h / 2 - p - w * 0.08, w + p * 2, h + p * 2 + w * 0.16);
+    g.restore();
+    g.save();
+    crop(1.1, -w * 0.08);
+    g.restore();
+    g.fillStyle = 'rgba(250,243,227,0.85)';
+    g.rotate(-0.06);
+    g.fillRect(-w * 0.16, -h / 2 - p - w * 0.08 - w * 0.05, w * 0.32, w * 0.09);
+    return;
+  }
+  if (l.shape) {
+    const q = FRAME_R[l.shape] ?? im.naturalHeight / im.naturalWidth;
+    const p = framePath(l.shape, w, w * q);
+    if (l.shadow) {
+      g.save();
+      shade(g, 'rgba(0,0,0,.32)', w * 0.06, w * 0.02);
+      g.fillStyle = '#fff';
+      g.fill(p);
+      g.restore();
+    }
+    g.save();
+    g.clip(p);
+    crop(q, 0);
+    g.restore();
+    if (l.border) {
+      g.lineWidth = (w * l.border) / 100;
+      g.strokeStyle = l.borderColor ?? '#FFFFFF';
+      g.stroke(p);
+    }
+    return;
+  }
+  const h = (w * im.naturalHeight) / im.naturalWidth;
+  if (l.flip) g.scale(-1, 1);
+  if (l.shadow) shade(g, 'rgba(0,0,0,.35)', w * 0.05, w * 0.018);
+  if (l.border) {
+    const e = edgeOf(im, l.border, l.borderColor ?? '#FFFFFF');
+    if (e) g.drawImage(e.c, -w / 2 - e.pad * w, -h / 2 - e.pad * w, w + e.pad * w * 2, h + e.pad * w * 2);
+    g.shadowColor = 'transparent';
+  }
+  g.drawImage(src, -w / 2, -h / 2, w, h);
+}
+
+function drawText(g: CanvasRenderingContext2D, l: TextL, W: number) {
+  const t = layoutText(g, l, W);
+  const al = l.align ?? 'center';
+  g.globalAlpha = l.opacity ?? 1;
+  g.textAlign = al;
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  const top = -t.h / 2;
+  const lx = al === 'left' ? -t.w / 2 : al === 'right' ? t.w / 2 : 0;
+  if (l.bg === 'card') {
+    // tarjeta tipo nota/app: blanca, redondeada, con sombra y tres puntitos
+    const cw = Math.max(t.w, W * 0.62) + t.fs * 2.4;
+    const ch = t.h + t.fs * 3;
+    g.save();
+    shade(g, 'rgba(0,0,0,0.18)', t.fs * 0.9, t.fs * 0.25);
+    g.fillStyle = l.bgColor;
+    g.beginPath();
+    g.roundRect(-cw / 2, -ch / 2, cw, ch, t.fs * 0.9);
+    g.fill();
+    g.restore();
+    ['#FF5F57', '#FEBC2E', '#28C840'].forEach((c, k) => {
+      g.fillStyle = c;
+      g.beginPath();
+      g.arc(-cw / 2 + t.fs * (0.9 + k * 0.55), -ch / 2 + t.fs * 0.8, t.fs * 0.17, 0, Math.PI * 2);
+      g.fill();
+    });
+  }
+  // Primero todos los fondos y después las letras: así una línea no tapa a la otra.
+  if (l.bg === 'pill' || l.bg === 'box')
+    t.lines.forEach((ln, i) => {
+      if (!ln) return;
+      const y = top + (i + 0.5) * t.lh;
+      const mw = g.measureText(ln).width;
+      const pad = t.fs * 0.3;
+      const bx = (al === 'left' ? lx : al === 'right' ? lx - mw : -mw / 2) - pad;
+      const bh = t.fs * 1.08;
+      g.fillStyle = l.bgColor;
+      g.beginPath();
+      g.roundRect(bx, y - bh / 2, mw + pad * 2, bh, l.bg === 'pill' ? t.fs * 0.4 : 0);
+      g.fill();
+    });
+  t.lines.forEach((ln, i) => {
+    const y = top + (i + 0.5) * t.lh + (l.bg === 'card' ? t.fs * 0.4 : 0);
+    if (l.outline) {
+      g.lineWidth = t.fs * 0.16;
+      g.strokeStyle = l.outColor ?? '#000';
+      g.strokeText(ln, lx, y);
+    }
+    if (l.shadow) shade(g, 'rgba(0,0,0,0.6)', t.fs * 0.2, t.fs * 0.05);
+    g.fillStyle = l.color;
+    g.fillText(ln, lx, y);
+    g.shadowColor = 'transparent';
+  });
+}
+
+function drawLayer(g: CanvasRenderingContext2D, l: Layer, W: number, H: number, getImg: GetImg, edit = false) {
+  g.save();
+  g.translate((l.x / 100) * W, (l.y / 100) * H);
+  g.rotate((l.rot * Math.PI) / 180);
+  if (l.type === 'img') drawImg(g, l, W, getImg, edit);
+  else if (l.type === 'shape') drawShape(g, l, W);
+  else drawText(g, l, W);
+  g.restore();
+}
+
+/** Dibuja solo las capas (sin fondo): sirve para poner títulos con tu estilo encima de un video. */
+export function renderLayers(g: CanvasRenderingContext2D, layers: Layer[], W: number, H: number, getImg: GetImg) {
+  for (const l of order(layers)) drawLayer(g, l, W, H, getImg);
+}
+
 /** Copia desenfocada de la foto que llena el cuadro. Se reduce y se amplía porque Safari no siempre admite `filter` en canvas. */
+const blurs = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>();
 function drawBlurFill(g: CanvasRenderingContext2D, im: HTMLImageElement, W: number, H: number) {
+  const mine = blurs.get(im) ?? new Map<string, HTMLCanvasElement>();
+  blurs.set(im, mine);
+  let ready = mine.get(`${W}x${H}`);
+  if (!ready) {
+    const made = makeBlur(im, W, H);
+    if (!made) return;
+    ready = made;
+    mine.set(`${W}x${H}`, ready);
+  }
+  g.save();
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(ready, 0, 0, W, H);
+  g.restore();
+}
+function makeBlur(im: HTMLImageElement, W: number, H: number): HTMLCanvasElement | null {
   let c = document.createElement('canvas');
   c.width = Math.round(W / 4);
   c.height = Math.round(H / 4);
   let q = c.getContext('2d');
-  if (!q) return;
+  if (!q) return null;
   q.imageSmoothingQuality = 'high';
   const k = Math.max(c.width / im.naturalWidth, c.height / im.naturalHeight) * 1.08;
   const w = im.naturalWidth * k;
@@ -408,10 +671,7 @@ function drawBlurFill(g: CanvasRenderingContext2D, im: HTMLImageElement, W: numb
     c = n;
   };
   for (const d of [8, 16, 32, 64, 32, 16, 8, 4]) step(W / d, H / d);
-  g.save();
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(c, 0, 0, W, H);
-  g.restore();
+  return c;
 }
 
 /** Ancho (en % del lienzo) para que la foto llene todo el cuadro, o quepa entera. */
@@ -460,46 +720,90 @@ export function refitSlide(s: Slide, from: SizeKey, to: SizeKey, getImg: GetImg)
   return out;
 }
 
-export function renderSlide(g: CanvasRenderingContext2D, s: Slide, W: number, H: number, getImg: GetImg, selId: string | null) {
-  if (s.bg.kind === 'color') {
-    g.fillStyle = s.bg.color;
-    g.fillRect(0, 0, W, H);
-  } else if (s.bg.kind === 'grad') {
-    const gr = g.createLinearGradient(0, 0, 0, H);
-    gr.addColorStop(0, s.bg.color);
-    gr.addColorStop(1, s.bg.color2);
+function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getImg: GetImg) {
+  g.fillStyle = bg.color;
+  if (bg.kind === 'grad') {
+    const gr = bg.dir === 'h' ? g.createLinearGradient(0, 0, W, 0) : g.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, bg.color);
+    gr.addColorStop(1, bg.color2);
     g.fillStyle = gr;
-    g.fillRect(0, 0, W, H);
-  } else {
-    g.fillStyle = s.bg.color;
-    g.fillRect(0, 0, W, H);
-    const im = getImg(s.bg.fileId);
-    if (im && s.bg.fit === 'blur') drawBlurFill(g, im, W, H);
-    else if (im) {
-      const whole = s.bg.fit === 'whole';
-      if (whole) drawBlurFill(g, im, W, H);
-      const k = (whole ? Math.min : Math.max)(W / im.naturalWidth, H / im.naturalHeight) * s.bg.zoom;
-      const w = im.naturalWidth * k;
-      const h = im.naturalHeight * k;
-      g.drawImage(im, (W - w) / 2 + (s.bg.ox / 100) * W, (H - h) / 2 + (s.bg.oy / 100) * H, w, h);
-    }
   }
-  renderLayers(g, s.layers, W, H, getImg);
-  const sel = selId ? s.layers.find((l) => l.id === selId) : undefined;
-  if (sel) {
-    const b = boundsOf(g, sel, W, getImg);
+  g.fillRect(0, 0, W, H);
+  const im = bg.kind === 'img' ? getImg(bg.fileId) : undefined;
+  if (im && bg.fit === 'blur') drawBlurFill(g, im, W, H);
+  else if (im) {
+    const whole = bg.fit === 'whole';
+    if (whole) drawBlurFill(g, im, W, H);
+    const k = (whole ? Math.min : Math.max)(W / im.naturalWidth, H / im.naturalHeight) * bg.zoom;
+    const w = im.naturalWidth * k;
+    const h = im.naturalHeight * k;
+    g.drawImage(im, (W - w) / 2 + (bg.ox / 100) * W, (H - h) / 2 + (bg.oy / 100) * H, w, h);
+  }
+  if (bg.pattern) {
+    // 54 px cabe justo 20 veces en el ancho: el dibujo sigue igual al pasar de diapositiva.
+    const n = 54;
     g.save();
-    g.translate((sel.x / 100) * W, (sel.y / 100) * H);
-    g.rotate((sel.rot * Math.PI) / 180);
-    g.lineWidth = 5;
-    g.strokeStyle = '#E6247C';
-    g.setLineDash([18, 12]);
-    g.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
+    g.fillStyle = g.strokeStyle = 'rgba(18,26,62,.13)';
+    g.lineWidth = 2;
+    g.beginPath();
+    if (bg.pattern === 'dots') for (let y = n / 2; y < H; y += n) for (let x = n / 2; x < W; x += n) { g.moveTo(x + 4, y); g.arc(x, y, 4, 0, Math.PI * 2); }
+    else {
+      for (let y = n; y < H; y += n) { g.moveTo(0, y); g.lineTo(W, y); }
+      if (bg.pattern === 'grid') for (let x = 0; x <= W; x += n) { g.moveTo(x, 0); g.lineTo(x, H); }
+    }
+    if (bg.pattern === 'dots') g.fill();
+    else g.stroke();
     g.restore();
   }
 }
 
-// ---------- Imágenes guardadas en el dispositivo ----------
+/** Todos los elementos del carrusel en el orden en que se dibujan, con la diapositiva donde viven. */
+export type Placed = { l: Layer; j: number };
+export function stack(d: Doc): Placed[] {
+  const all = d.slides.flatMap((s, j) => s.layers.map((l) => ({ l, j })));
+  const out = all.map((p, i) => ({ p, i })).sort((a, b) => (a.p.l.z ?? 0) - (b.p.l.z ?? 0) || a.i - b.i).map((x) => x.p);
+  d.slides.forEach((s, j) => {
+    if (!s.layers.some((l) => l.type === 'img' && l.cut) || !s.layers.some((l) => l.type === 'text' && l.behind)) return;
+    const back = out.filter((p) => p.j === j && p.l.type === 'text' && p.l.behind);
+    back.forEach((p) => out.splice(out.indexOf(p), 1));
+    out.splice(out.findIndex((p) => p.j === j && p.l.type === 'img' && p.l.cut), 0, ...back);
+  });
+  return out;
+}
+/** Deja escrito el orden actual en cada elemento, para poder moverlos entre diapositivas sin que cambie. */
+export function fixOrder(d: Doc, list: Placed[] = stack(d)): Doc {
+  const z = new Map(list.map((p, i) => [p.l.id, i]));
+  return { ...d, slides: d.slides.map((s) => ({ ...s, layers: s.layers.map((l) => ({ ...l, z: z.get(l.id) ?? 0 }) as Layer) })) };
+}
+let ruler: CanvasRenderingContext2D | null = null;
+export function measureCtx(): CanvasRenderingContext2D {
+  ruler ??= document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+  return ruler;
+}
+/** Elementos que se ven en la diapositiva `i`, contando los que vienen de las de al lado. */
+export function visibleOn(d: Doc, i: number, getImg: GetImg, list: Placed[] = stack(d)): Placed[] {
+  const { w: W } = SIZES[d.size];
+  return list.filter(({ l, j }) => {
+    if (j === i) return true;
+    const b = boundsOf(measureCtx(), l, W, getImg);
+    const reach = Math.hypot(b.w, b.h) / 2 + W * 0.05;
+    const x = (l.x / 100) * W + (j - i) * W;
+    return x + reach > 0 && x - reach < W;
+  });
+}
+/** Dibuja la diapositiva `i`. La vista previa y la descarga usan esta misma función. */
+export function renderSlideOf(g: CanvasRenderingContext2D, d: Doc, i: number, getImg: GetImg, edit = false, list = visibleOn(d, i, getImg)) {
+  const { w: W, h: H } = SIZES[d.size];
+  drawBg(g, d.slides[i].bg, W, H, getImg);
+  for (const { l, j } of list) {
+    g.save();
+    g.translate((j - i) * W, 0);
+    drawLayer(g, l, W, H, getImg, edit);
+    g.restore();
+  }
+}
+
+// ---------- Imágenes y letras ----------
 export function makeImgCache() {
   const imgs = new Map<string, HTMLImageElement>();
   const loading = new Map<string, Promise<HTMLImageElement | null>>();
@@ -508,8 +812,11 @@ export function makeImgCache() {
     let p = loading.get(id);
     if (!p) {
       p = (async () => {
-        const f = await getFile(id);
-        if (!f) return null;
+        const f = await fetchFile(id).catch(() => null);
+        if (!f) {
+          loading.delete(id);
+          return null;
+        }
         const im = new Image();
         im.src = URL.createObjectURL(f.blob);
         try {
@@ -536,28 +843,50 @@ export type ImgCache = ReturnType<typeof makeImgCache>;
 export function slideImgIds(s: Slide): string[] {
   const ids = new Set<string>();
   if (s.bg.kind === 'img' && s.bg.fileId) ids.add(s.bg.fileId);
-  for (const l of s.layers) if (l.type === 'img') ids.add(l.fileId);
+  for (const l of s.layers) if (l.type === 'img' && l.fileId) ids.add(l.fileId);
   return [...ids];
 }
-
-export async function renderBlob(s: Slide, size: SizeKey, cache: ImgCache): Promise<Blob> {
-  const { w: W, h: H } = SIZES[size];
-  await Promise.all(slideImgIds(s).map(cache.load));
-  await document.fonts?.ready;
-  const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
-  renderSlide(g, s, W, H, cache.get, null);
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('No se pudo crear la imagen.'))), 'image/png'));
+/** Trae las letras que usa el diseño antes de dibujarlo: sin esto el canvas usa una de respaldo. */
+export async function loadDocFonts(d: Doc): Promise<void> {
+  const used = new Map<string, string>();
+  for (const s of d.slides) for (const l of s.layers) if (l.type === 'text') used.set(l.font, (used.get(l.font) ?? '') + l.text);
+  await Promise.all([...used].map(async ([key, text]) => {
+    if (key.startsWith('custom:') && !CUSTOM_FONTS[key]) {
+      const f = await fetchFile(key.slice(7)).catch(() => null);
+      if (f) await registerCustomFont(f.id, f.name, f.blob).catch(() => undefined);
+    }
+    const f = fontOf(key);
+    await Promise.race([document.fonts?.load(`${f.weight} 40px ${f.css}`, text || 'A').catch(() => []), new Promise((r) => setTimeout(r, 6000))]);
+  }));
+}
+export async function loadDocAll(d: Doc, cache: ImgCache): Promise<void> {
+  await Promise.all([loadDocFonts(d), ...d.slides.flatMap(slideImgIds).map(cache.load)]);
 }
 
-/** Guarda las imágenes con la hoja de compartir (iPhone/iPad) o las descarga. */
-export async function exportPngs(slides: Slide[], size: SizeKey, base: string, cache: ImgCache): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const blobs = await Promise.all(slides.map((s) => renderBlob(s, size, cache)));
-  const fs = blobs.map((b, i) => new File([b], slides.length > 1 ? `${base}-${i + 1}.png` : `${base}.png`, { type: 'image/png' }));
+export async function renderBlob(d: Doc, i: number, cache: ImgCache, type: 'image/png' | 'image/jpeg' = 'image/png', scale = 1): Promise<Blob> {
+  const { w: W, h: H } = SIZES[d.size];
+  await loadDocAll(d, cache);
+  const c = document.createElement('canvas');
+  c.width = W * scale;
+  c.height = H * scale;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  g.imageSmoothingQuality = 'high';
+  g.setTransform(scale, 0, 0, scale, 0, 0);
+  renderSlideOf(g, d, i, cache.get);
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('No se pudo crear la imagen.'))), type, 0.95));
+}
+
+export async function renderFiles(d: Doc, base: string, cache: ImgCache, which: number[] = d.slides.map((_, i) => i), type: 'image/png' | 'image/jpeg' = 'image/png', scale = 1): Promise<File[]> {
+  const out: File[] = [];
+  // De una en una: varias a la vez llenan la memoria del teléfono.
+  for (const i of which) out.push(new File([await renderBlob(d, i, cache, type, scale)], `${which.length > 1 ? `${base}-${String(i + 1).padStart(2, '0')}` : base}.${type === 'image/png' ? 'png' : 'jpg'}`, { type }));
+  return out;
+}
+/** Guarda con la hoja de compartir (iPhone/iPad). Hay que llamarla directo desde el toque, con las imágenes ya hechas. */
+export async function shareFiles(fs: File[]): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-  if (nav.canShare && nav.canShare({ files: fs })) {
+  const touch = window.matchMedia?.('(pointer: coarse)').matches;
+  if (touch && nav.canShare && nav.canShare({ files: fs })) {
     try {
       await nav.share({ files: fs });
       return 'shared';
@@ -573,3 +902,4 @@ export async function exportPngs(slides: Slide[], size: SizeKey, base: string, c
   });
   return 'downloaded';
 }
+export const exportPngs = async (d: Doc, base: string, cache: ImgCache, which?: number[]) => shareFiles(await renderFiles(d, base, cache, which));
