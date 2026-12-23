@@ -1,5 +1,6 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { loadBusiness, logoUrl, saveBusiness, type Business } from '../lib/docs';
+import { solidLogo, solidPath, uploadLogo } from '../lib/logo';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 
@@ -15,7 +16,13 @@ export async function toPng(f: File, max = 900, type = 'image/png'): Promise<Blo
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(w * k));
     c.height = Math.max(1, Math.round(h * k));
-    c.getContext('2d')?.drawImage(img, 0, 0, c.width, c.height);
+    const g = c.getContext('2d')!;
+    // El JPG no guarda transparencia: sin este blanco, el fondo de un logo sale negro.
+    if (type === 'image/jpeg') {
+      g.fillStyle = '#FFFFFF';
+      g.fillRect(0, 0, c.width, c.height);
+    }
+    g.drawImage(img, 0, 0, c.width, c.height);
     return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('vacío'))), type, 0.86));
   } finally {
     URL.revokeObjectURL(src);
@@ -44,19 +51,28 @@ export function InvoiceBrand({ biz, onChange, payment = true }: { biz: Business;
     else if (msg) toast(msg);
   }
 
+  // Un logo de fondo transparente no se ve en correos con modo oscuro: se le pone su fondo una sola vez.
+  const checked = useRef('');
+  useEffect(() => {
+    const now = biz.logo;
+    if (!now || checked.current === now) return;
+    checked.current = now;
+    void solidPath(now).then((path) => {
+      if (path === now) return;
+      checked.current = path;
+      return save({ logo: path });
+    }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [biz.logo]);
+
   async function upload(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
     setBusy(true);
     try {
-      const png = await toPng(f).catch(() => { throw new Error('No pude leer esa imagen. Prueba con un PNG o JPG.'); });
-      const { data: u } = await supabase.auth.getUser();
-      if (!u.user) throw new Error('Sesión vencida');
-      const path = `${u.user.id}/brand/logo-${Date.now()}.png`;
-      const { error } = await supabase.storage.from('portfolio').upload(path, png, { contentType: 'image/png' });
-      if (error) throw new Error(error.message);
-      await save({ logo: path }, 'Logo guardado');
+      const png = await solidLogo(f).then((b) => b ?? toPng(f)).catch(() => { throw new Error('No pude leer esa imagen. Prueba con un PNG o JPG.'); });
+      await save({ logo: await uploadLogo(png) }, 'Logo guardado');
     } catch (err) {
       toast((err as Error).message, 'error');
     }

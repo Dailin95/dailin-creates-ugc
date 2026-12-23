@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { MAIL_TEXT, mailLook, payMail, sampleDoc, VARS, type MailKind, type MailLook, type MailText, type PayMails } from '../../../../supabase/functions/pay/mail';
 import { InvoiceBrand, toPng } from '../components/InvoiceBrand';
-import { EMPTY_BUSINESS, loadBusiness, logoUrl, today, type Business, type Lang } from '../lib/docs';
+import { solidLogo, uploadLogo } from '../lib/logo';
+import { EMPTY_BUSINESS, loadBusiness, logoUrl, saveBusiness, today, type Business, type Lang } from '../lib/docs';
 import { pay } from '../lib/pay';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -86,6 +87,17 @@ export function CorreosCobro() {
     if (!f) return;
     setBusy('photo');
     try {
+      // Subió su logo donde va la foto: se pone en su lugar, arriba del correo.
+      const logo = await solidLogo(f).catch(() => null);
+      if (logo) {
+        const path = await uploadLogo(logo);
+        const err = await saveBusiness({ ...(await loadBusiness()), logo: path });
+        if (err) throw new Error(err);
+        setBiz((b) => ({ ...b, logo: path }));
+        toast('Esa imagen es un logo de fondo transparente: la puse arriba, como tu logo.');
+        setBusy('');
+        return;
+      }
       const jpg = await toPng(f, 1200, 'image/jpeg').catch(() => { throw new Error('No pude leer esa imagen. Prueba con un PNG o JPG.'); });
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) throw new Error('Sesión vencida');
