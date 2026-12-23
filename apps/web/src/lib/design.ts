@@ -19,7 +19,7 @@ export type TextL = Common & {
   upper: boolean;
   outline: boolean;
   shadow: boolean;
-  bg: 'none' | 'pill' | 'box' | 'card';
+  bg: 'none' | 'pill' | 'box' | 'card' | /** Cada letra en su papelito de color. */ 'cut';
   bgColor: string;
   behind: boolean;
   role?: TextRole;
@@ -34,19 +34,19 @@ export type Fit = 'cover' | 'whole' | 'auto';
 export type Frame = 'round' | 'circle' | 'square' | 'tall' | 'arch' | 'wide' | 'torn';
 /** Ajustes de la foto, de -100 a 100. */
 export type Adj = { light: number; contrast: number; color: number; warm: number };
-export type ShapeKind = 'rect' | 'circle' | 'line' | 'arrow' | 'underline' | 'scribble' | 'star' | 'sparkle' | 'heart' | 'tape' | 'bubble' | 'burst' | 'wave' | 'check' | 'awning';
+export type ShapeKind = 'rect' | 'circle' | 'line' | 'arrow' | 'underline' | 'scribble' | 'star' | 'sparkle' | 'heart' | 'tape' | 'bubble' | 'burst' | 'wave' | 'check' | 'awning' | /** Papel roto liso y a cuadros. */ 'roto' | 'cuadro' | 'curl' | 'rayos' | 'confeti';
 /** Paneles para escribir encima de una foto. */
 export type PanelLook = 'cristal' | 'humo' | 'claro' | 'nota' | 'libreta' | 'ventana' | 'marco';
 /** `tint`: qué tan lleno está de color (0 a 100). `soft`: cuánto se desenfoca lo de atrás. `round`: esquinas. `edge`: borde fino. */
 type Panel = { panel?: PanelLook; tint?: number; soft?: number; round?: number; edge?: boolean };
 /** `r`: alto dividido por ancho. `stroke`: grosor del borde en % del ancho; 0 es relleno. */
-export type ShapeL = Common & { type: 'shape'; kind: ShapeKind; color: string; x: number; y: number; w: number; r: number; rot: number; opacity: number; stroke: number; shadow?: boolean } & Panel;
+export type ShapeL = Common & { type: 'shape'; kind: ShapeKind; color: string; x: number; y: number; w: number; r: number; rot: number; opacity: number; stroke: number; shadow?: boolean; /** Línea punteada. */ dash?: boolean } & Panel;
 export type ImgL = Common & { type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid'; fit?: Fit; shape?: Frame; cx?: number; cy?: number; cz?: number; shadow?: boolean; border?: number; borderColor?: string; adj?: Adj };
 export type Layer = TextL | ImgL | ShapeL;
 export const isSticker = (id: string) => id.startsWith('stk:');
 /** Papel o textura de tu colección: es fondo, no una foto tuya. Las casas sí son fotos. */
 export const isPaper = (bg: Bg) => bg.kind === 'img' && bg.fileId.startsWith('fdo:') && !bg.fileId.startsWith('fdo:casa-');
-export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** Luz, contraste y color de la foto de fondo. */ adj?: Adj; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' };
+export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** Luz, contraste y color de la foto de fondo. */ adj?: Adj; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' | /** Papel arrugado. */ 'paper' };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string; /** Cuánto dura como video. */ secs?: number };
 export type SizeKey = '916' | '45' | '11';
@@ -61,7 +61,7 @@ export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {
 };
 
 // ---------- Mi estilo ----------
-export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck';
+export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck' | 'recortes';
 export type Brand = {
   look: Look;
   script: string; // letra de acentos a mano
@@ -97,7 +97,8 @@ export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Bran
   editorial: { label: 'Editorial burdeos', note: 'Burdeos, azul cielo y letra a mano', brand: { script: 'dancing', star: '#E9C46A', titleFont: 'poppins', bodyFont: 'dmsans', bg: '#F6EFE2', bg2: '#CFE0F2', ink: '#6B1E2A', accent: '#6B1E2A', upper: false, textBg: 'none' } },
   scrapbook: { label: 'Libreta', note: 'Notas de papel, letra a mano y pegatinas', brand: { script: 'caveat', star: '#F2B705', titleFont: 'poppins', bodyFont: 'caveat', bg: '#FFF8E7', bg2: '#FFE27A', ink: '#1A1A1A', accent: '#F2B705', upper: false, textBg: 'none' } },
   butter: { label: 'Mantequilla y azul', note: 'Amarillo suave, azul marino y polaroids', brand: { script: 'caveat', star: '#F2C94C', titleFont: 'playfair', bodyFont: 'montserrat', bg: '#F8EDB5', bg2: '#FFF7D6', ink: '#1F3A6B', accent: '#2F5AA8', upper: false, textBg: 'none' } },
-  truck: { label: 'Food truck', note: 'Letra gigante, cursiva fina, papel roto y cuadritos (tus posts de Red Mile)', brand: { script: 'caveat', star: '#C4161C', titleFont: 'barlow', bodyFont: 'dmsans', bg: '#FDF0E0', bg2: '#F3D9A5', ink: '#041B2A', accent: '#C4161C', upper: true, textBg: 'none' } }
+  truck: { label: 'Food truck', note: 'Letra gigante, cursiva fina, papel roto y cuadritos (tus posts de Red Mile)', brand: { script: 'caveat', star: '#C4161C', titleFont: 'barlow', bodyFont: 'dmsans', bg: '#FDF0E0', bg2: '#F3D9A5', ink: '#041B2A', accent: '#C4161C', upper: true, textBg: 'none' } },
+  recortes: { label: 'Recortes', note: 'Collage: papel arrugado, letra gordita, letras recortadas y stickers con borde blanco', brand: { script: 'patrick', star: '#8E2C86', titleFont: 'dynapuff', bodyFont: 'patrick', bg: '#E8E3DB', bg2: '#F4C3D5', ink: '#17131C', accent: '#E0407B', upper: false, textBg: 'none' } }
 };
 export const withLook = (b: Brand, look: Look): Brand => ({ ...b, ...LOOKS[look].brand, look });
 const BRAND_KEY = 'dc_brand_v1';
@@ -140,6 +141,13 @@ function styleFor(b: Brand, role: TextRole, onPhoto: boolean): Partial<TextL> {
     if (role === 'label') return { font: 'instrument', size: 9, color: onPhoto ? '#FF8A78' : b.accent, upper: false, bg: 'none', shadow: onPhoto, lh: 0.98 };
     if (role === 'number') return { font: 'instrument', size: 24, color: b.accent, upper: false, bg: 'none' };
     if (role === 'deco') return { font: b.script, size: 5, color: light, bg: 'none', upper: false, shadow: onPhoto };
+  }
+  if (lk === 'recortes') {
+    if (role === 'title') return { font: b.titleFont, size: 10, color: onPhoto ? '#FFFAF0' : b.ink, upper: false, bg: 'none', shadow: onPhoto, lh: 1.04 };
+    if (role === 'label') return { font: b.script, size: 5.4, color: light, upper: false, bg: 'none', shadow: onPhoto };
+    if (role === 'number') return { font: b.titleFont, size: 13, color: b.ink, upper: false, bg: 'cut' };
+    if (role === 'body') return onPhoto ? { font: b.bodyFont, size: 5.8, color: b.ink, bg: 'box', bgColor: '#FFFFFF' } : { font: b.bodyFont, size: 5.8, color: b.ink, bg: 'none' };
+    if (role === 'handle') return { font: b.bodyFont, size: 3.9, color: light, upper: false, bg: 'none', shadow: onPhoto };
   }
   if (role === 'deco') return { font: 'dmsans', size: 6, color: b.star, bg: 'none', upper: false, shadow: false };
   if (role === 'label') {
@@ -208,11 +216,11 @@ export function brandFromText(b: Brand, l: TextL, s: Slide): Brand {
   if (role === 'title' || role === 'number') {
     next.titleFont = l.font;
     next.upper = l.upper;
-    next.textBg = l.bg === 'card' ? 'none' : l.bg;
+    next.textBg = l.bg === 'card' || l.bg === 'cut' ? 'none' : l.bg;
   } else next.bodyFont = l.font;
   if (role === 'number' || role === 'small') next.accent = l.color;
   else if (s.bg.kind !== 'img') next.ink = l.color;
-  if (l.bg !== 'none' && l.bg !== 'card' && role !== 'small') next.bg2 = l.bgColor;
+  if (l.bg !== 'none' && l.bg !== 'card' && l.bg !== 'cut' && role !== 'small') next.bg2 = l.bgColor;
   if (s.bg.kind !== 'img') {
     next.bg = s.bg.color;
     if (s.bg.kind === 'grad') next.bg2 = s.bg.color2;
@@ -284,6 +292,9 @@ export function order(layers: Layer[]): Layer[] {
   return rest;
 }
 
+/** Ancho del papelito de cada letra. */
+const cutCells = (g: CanvasRenderingContext2D, t: string, fs: number) => Array.from(t, (c) => (c === ' ' ? fs * 0.4 : Math.max(g.measureText(c).width, fs * 0.34) + fs * 0.36));
+const CUT: [string, string][] = [['#F47CC0', '#FF7E5F'], ['#6DB9EE', '#D77A92'], ['#F26FBE', '#4F9B45'], ['#FFD15C', '#4A7BD0'], ['#9ED8A4', '#E0407B'], ['#C6A5F0', '#FFB03A']];
 type Lay = { lines: string[]; fs: number; lh: number; w: number; h: number };
 export function layoutText(g: CanvasRenderingContext2D, l: TextL, W: number): Lay {
   const fs = (W * l.size) / 100;
@@ -291,6 +302,7 @@ export function layoutText(g: CanvasRenderingContext2D, l: TextL, W: number): La
   g.font = `${f.weight} ${fs}px ${f.css}`;
   const raw = (l.upper ? l.text.toUpperCase() : l.text).split('\n');
   const maxW = W * ((l.wrap ?? (l.bg === 'card' ? 70 : 84)) / 100);
+  const wide = (t: string) => (l.bg === 'cut' ? cutCells(g, t, fs).reduce((a, c) => a + c, 0) : g.measureText(t).width);
   const lines: string[] = [];
   for (const para of raw) {
     const words = para.split(/\s+/).filter(Boolean);
@@ -301,16 +313,16 @@ export function layoutText(g: CanvasRenderingContext2D, l: TextL, W: number): La
     let cur = '';
     for (const w of words) {
       const t = cur ? `${cur} ${w}` : w;
-      if (cur && g.measureText(t).width > maxW) {
+      if (cur && wide(t) > maxW) {
         lines.push(cur);
         cur = w;
       } else cur = t;
     }
     lines.push(cur);
   }
-  const lh = fs * (l.lh ?? 1.18);
+  const lh = fs * (l.bg === 'cut' ? Math.max(1.36, l.lh ?? 0) : (l.lh ?? 1.18));
   let w = 0;
-  for (const ln of lines) w = Math.max(w, g.measureText(ln).width);
+  for (const ln of lines) w = Math.max(w, wide(ln));
   return { lines, fs, lh, w, h: lines.length * lh };
 }
 
@@ -442,6 +454,52 @@ function framePath(shape: Frame, w: number, h: number): Path2D {
   return p;
 }
 
+// ---------- Papel ----------
+let paperC: HTMLCanvasElement | null = null;
+/** Arrugas suaves de papel, siempre las mismas. A lo ancho empata consigo misma: el carrusel sigue sin cortes. */
+function paperTex(): HTMLCanvasElement | null {
+  if (paperC) return paperC;
+  const [w, h] = [360, 450];
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  const r = (x: number, y: number, s: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const noise = (x: number, y: number, n: number, s: number) => {
+    const [fx, fy] = [(x / w) * n, (y / w) * n];
+    const [ix, iy] = [Math.floor(fx), Math.floor(fy)];
+    const m = (t: number) => t * t * (3 - 2 * t);
+    const [u, v] = [m(fx - ix), m(fy - iy)];
+    const a = r(ix % n, iy, s) * (1 - u) + r((ix + 1) % n, iy, s) * u;
+    const b = r(ix % n, iy + 1, s) * (1 - u) + r((ix + 1) % n, iy + 1, s) * u;
+    return a * (1 - v) + b * v;
+  };
+  // Dobleces: planos rectos que se cruzan, como una hoja que se arrugó y se volvió a estirar.
+  const pts = Array.from({ length: 34 }, (_, i) => [r(i, 1, 4) * w, r(i, 2, 4) * h, r(i, 3, 4) - 0.5, r(i, 4, 4) * 6.28]);
+  const facet = (x: number, y: number) => {
+    let near = 1e9;
+    let out = 0;
+    for (const [a, b, lum, dir] of pts) for (const k of [-w, 0, w]) {
+      const [dx, dy] = [x - a - k, y - b];
+      const q = dx * dx + dy * dy;
+      if (q < near) { near = q; out = lum + (dx * Math.cos(dir) + dy * Math.sin(dir)) / 95; }
+    }
+    return out;
+  };
+  const px = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const soft = noise(x, y, 5, 1) * 0.6 + noise(x, y, 11, 2) * 0.4 - 0.5;
+    const v = soft * 0.3 + facet(x, y) * 0.16 + (r(x, y, 9) - 0.5) * 0.045;
+    const o = (y * w + x) * 4;
+    px.data[o] = px.data[o + 1] = px.data[o + 2] = v > 0 ? 255 : 40;
+    px.data[o + 3] = Math.min(120, Math.abs(v) * (v > 0 ? 420 : 210));
+  }
+  g.putImageData(px, 0, 0);
+  paperC = c;
+  return c;
+}
+
 // ---------- Formas ----------
 function shapePath(kind: ShapeKind, w: number, h: number): Path2D {
   const p = new Path2D();
@@ -481,6 +539,28 @@ function shapePath(kind: ShapeKind, w: number, h: number): Path2D {
   } else if (kind === 'awning') {
     const s = w / 9;
     for (let i = 0; i < 9; i += 2) p.roundRect(-w / 2 + i * s, -h / 2, s, h, [0, 0, s / 2, s / 2]);
+  } else if (kind === 'curl') {
+    p.moveTo(-w / 2, -h * 0.3);
+    p.bezierCurveTo(-w * 0.42, h * 0.55, -w * 0.02, h * 0.62, 0, h * 0.02);
+    p.bezierCurveTo(w * 0.01, -h * 0.42, -w * 0.2, -h * 0.3, -w * 0.12, h * 0.1);
+    p.bezierCurveTo(-w * 0.04, h * 0.42, w * 0.26, h * 0.34, w * 0.46, h * 0.02);
+  } else if (kind === 'rayos') {
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI * (0.98 - i * 0.2);
+      p.moveTo(Math.cos(a) * w * 0.3, h * 0.4 + Math.sin(a) * h * 0.42);
+      p.lineTo(Math.cos(a) * w * 0.5, h * 0.4 + Math.sin(a) * h * 0.86);
+    }
+  } else if (kind === 'confeti') {
+    for (let i = 0; i < 11; i++) {
+      const q = (k: number) => { const v = Math.sin(i * 12.9 + k * 78.2) * 43758.5; return v - Math.floor(v); };
+      const s = w * (0.022 + q(3) * 0.022);
+      const [cx, cy] = [(q(1) - 0.5) * w * 0.94, (q(2) - 0.5) * h * 0.94];
+      for (let k = 0; k < 10; k++) {
+        const a = q(4) * 2 + (k * Math.PI) / 5;
+        p[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * s * (k % 2 ? 0.45 : 1), cy + Math.sin(a) * s * (k % 2 ? 0.45 : 1));
+      }
+      p.closePath();
+    }
   } else if (kind === 'star') poly(5, 0.46);
   else if (kind === 'burst') poly(14, 0.8);
   else if (kind === 'sparkle') {
@@ -509,7 +589,7 @@ function shapePath(kind: ShapeKind, w: number, h: number): Path2D {
   }
   return p;
 }
-const OPEN_SHAPES: ShapeKind[] = ['line', 'arrow', 'underline', 'scribble', 'wave'];
+const OPEN_SHAPES: ShapeKind[] = ['line', 'arrow', 'underline', 'scribble', 'wave', 'curl', 'rayos'];
 export const isLine = (k: ShapeKind) => OPEN_SHAPES.includes(k);
 
 // ---------- Paneles ----------
@@ -651,6 +731,33 @@ function drawPanel(g: CanvasRenderingContext2D, l: ShapeL, W: number) {
 function drawShape(g: CanvasRenderingContext2D, l: ShapeL, W: number) {
   if (l.panel) return drawPanel(g, l, W);
   const w = (l.w * W) / 100;
+  if (l.kind === 'roto' || l.kind === 'cuadro') {
+    const h = w * l.r;
+    g.globalAlpha *= l.opacity;
+    g.save();
+    if (l.shadow) shade(g, 'rgba(40,28,20,.3)', W * 0.014, W * 0.004);
+    g.fillStyle = '#FFFDF8';
+    g.fill(tornPath(w, h, W * 0.006));
+    g.restore();
+    const cut = tornPath(w, h);
+    g.save();
+    g.fillStyle = l.color;
+    g.fill(cut);
+    g.clip(cut);
+    if (l.kind === 'cuadro') {
+      g.strokeStyle = 'rgba(120,60,80,.2)';
+      g.lineWidth = W * 0.0022;
+      g.beginPath();
+      const u = W * 0.058;
+      for (let x = -w / 2; x <= w / 2; x += u) { g.moveTo(x, -h / 2); g.lineTo(x, h / 2); }
+      for (let y = -h / 2; y <= h / 2; y += u) { g.moveTo(-w / 2, y); g.lineTo(w / 2, y); }
+      g.stroke();
+    }
+    const tx = paperTex();
+    if (tx) for (let x = -w / 2; x < w / 2; x += W * 0.8) for (let y = -h / 2; y < h / 2; y += W) g.drawImage(tx, x, y, W * 0.8, W);
+    g.restore();
+    return;
+  }
   const p = shapePath(l.kind, w, w * l.r);
   g.globalAlpha *= l.opacity;
   g.lineCap = 'round';
@@ -659,7 +766,20 @@ function drawShape(g: CanvasRenderingContext2D, l: ShapeL, W: number) {
   if (l.stroke > 0 || isLine(l.kind)) {
     g.strokeStyle = l.color;
     g.lineWidth = (W * (l.stroke || 1)) / 100;
+    if (l.dash) g.setLineDash([g.lineWidth * 2.6, g.lineWidth * 2.4]);
     g.stroke(p);
+    g.setLineDash([]);
+    if (l.kind === 'curl') {
+      const s = w * 0.075;
+      g.translate(w * 0.5, -w * l.r * 0.04);
+      g.rotate(-0.62);
+      g.fillStyle = l.color;
+      g.beginPath();
+      g.moveTo(s, 0);
+      g.lineTo(-s, -s * 0.8);
+      g.lineTo(-s, s * 0.8);
+      g.fill();
+    }
   } else {
     g.fillStyle = l.color;
     g.fill(p);
@@ -767,6 +887,51 @@ function drawText(g: CanvasRenderingContext2D, l: TextL, W: number, chars = 1) {
   g.textBaseline = 'middle';
   g.lineJoin = 'round';
   const top = -t.h / 2;
+  if (l.bg === 'cut') {
+    // Letras de revista: cada una en su papelito, un poco torcidas y siempre iguales.
+    const tx = paperTex();
+    let n = 0;
+    g.textAlign = 'center';
+    t.lines.forEach((ln, i) => {
+      const cells = cutCells(g, ln, t.fs);
+      const wide = cells.reduce((a, c) => a + c, 0);
+      let x = al === 'left' ? -t.w / 2 : al === 'right' ? t.w / 2 - wide : -wide / 2;
+      Array.from(ln).forEach((ch, k) => {
+        const cw = cells[k];
+        const cx = x + cw / 2;
+        x += cw;
+        if (ch === ' ') return;
+        const q = (a: number) => { const v = Math.sin(n * 12.9 + ch.charCodeAt(0) * 3.7 + a * 78.2) * 43758.5; return v - Math.floor(v) - 0.5; };
+        const [paper, ink] = CUT[n % CUT.length];
+        n++;
+        if (k >= Array.from(seen[i] ?? '').length) return;
+        g.save();
+        g.translate(cx, top + (i + 0.5) * t.lh + q(1) * t.fs * 0.06);
+        g.rotate(q(2) * 0.12);
+        const [pw, ph] = [cw * 0.97, t.fs * 1.24];
+        const p = new Path2D();
+        const pts = [[-0.5, -0.5], [-0.1, -0.47], [0.5, -0.5], [0.47, 0.05], [0.5, 0.5], [0.05, 0.47], [-0.5, 0.5], [-0.46, -0.05]];
+        pts.forEach(([a, b], m) => p[m ? 'lineTo' : 'moveTo']((a + q(m + 3) * 0.07) * pw, (b + q(m + 13) * 0.05) * ph));
+        p.closePath();
+        g.save();
+        shade(g, 'rgba(20,10,20,.32)', t.fs * 0.1, t.fs * 0.04);
+        g.fillStyle = paper;
+        g.fill(p);
+        g.restore();
+        g.save();
+        g.clip(p);
+        if (tx) g.drawImage(tx, (n * 47) % 180, (n * 61) % 220, 180, 220, -pw / 2, -ph / 2, pw, ph);
+        g.restore();
+        g.lineWidth = t.fs * 0.13;
+        g.strokeStyle = l.color;
+        g.strokeText(ch, 0, t.fs * 0.03);
+        g.fillStyle = ink;
+        g.fillText(ch, 0, t.fs * 0.03);
+        g.restore();
+      });
+    });
+    return;
+  }
   const lx = al === 'left' ? -t.w / 2 : al === 'right' ? t.w / 2 : 0;
   if (l.bg === 'card') {
     // tarjeta tipo nota/app: blanca, redondeada, con sombra y tres puntitos
@@ -967,7 +1132,20 @@ function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getIm
     g.fillStyle = `rgba(8,18,32,${Math.min(80, bg.dim) / 100})`;
     g.fillRect(0, 0, W, H);
   }
-  if (bg.pattern) {
+  if (bg.pattern === 'paper') {
+    const tx = paperTex();
+    g.save();
+    g.imageSmoothingQuality = 'high';
+    // En vertical el papel se repite en espejo para que no se note la unión.
+    if (tx) for (let y = 0, k = 0; y < H; y += W * 1.25, k++) {
+      g.save();
+      g.translate(0, k % 2 ? y + W * 1.25 : y);
+      if (k % 2) g.scale(1, -1);
+      g.drawImage(tx, 0, 0, W, W * 1.25);
+      g.restore();
+    }
+    g.restore();
+  } else if (bg.pattern) {
     // 54 px cabe justo 20 veces en el ancho: el dibujo sigue igual al pasar de diapositiva.
     const n = 54;
     g.save();

@@ -6,7 +6,7 @@ import { FX_STYLES, inLen, type Fx } from '../lib/fx';
 import { FxPicker } from '../components/FxPicker';
 import { cutoutFlat, cutoutPerson } from '../lib/segment';
 import { deleteFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
-import { addArt, artLinks, artPath, dropCloud, eraseGone, fetchFile, fitImage, isFondo, knownStickers, lastBatch, listFondos, listGone, listStickers, putBack, takeOut, type Added, type Sticker } from '../lib/cloudfiles';
+import { addArt, addSheet, artLinks, artPath, dropCloud, eraseGone, fetchFile, fitImage, isFondo, knownStickers, lastBatch, listFondos, listGone, listStickers, putBack, takeOut, type Added, type Sticker } from '../lib/cloudfiles';
 import {
   LOOKS, SIZES, animate, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, inkAt, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, moves, newSlide, peekOpen,
   refitSlide, renderBlob, renderSlideOf, roleOf, saveBrand, saveDoc, secsOf, slideImgIds, stack, swatchesFor, waiting, clearOpen, queueOpen, withLook,
@@ -40,9 +40,9 @@ const TOOLS: { id: Tool; label: string; icon: string; only?: DesignMode }[] = [
   { id: 'disenos', label: 'Mis diseños', icon: '▤' }
 ];
 const PARTS: [Part, string][] = [['reel', 'Portada'], ['post', 'Post'], ['carousel', 'Carrusel'], ['stories', 'Historias'], ['clips', 'Animaciones']];
-const GROUPS: Record<string, string> = { avatar: 'Avatares', fitness: 'Fitness', frase: 'Frases', mios: 'Míos', luz: 'Mi espacio', brillo: 'Brillo', dije: 'Dijes', creadora: 'Creadora', icono: 'Íconos', rosa: 'Rosa' };
-const SHAPES: ShapeKind[] = ['scribble', 'underline', 'arrow', 'wave', 'line', 'tape', 'sparkle', 'star', 'heart', 'burst', 'bubble', 'rect', 'circle', 'check', 'awning'];
-const SHAPE_ES: Record<ShapeKind, string> = { check: 'Cuadritos', awning: 'Toldo', scribble: 'Círculo a mano', underline: 'Subrayado', arrow: 'Flecha', wave: 'Onda', line: 'Línea', tape: 'Cinta', sparkle: 'Destello', star: 'Estrella', heart: 'Corazón', burst: 'Sello', bubble: 'Globo', rect: 'Rectángulo', circle: 'Círculo' };
+const GROUPS: Record<string, string> = { avatar: 'Avatares', fitness: 'Fitness', frase: 'Frases', recortes: 'Recortes', mios: 'Míos', luz: 'Mi espacio', brillo: 'Brillo', dije: 'Dijes', creadora: 'Creadora', icono: 'Íconos', rosa: 'Rosa' };
+const SHAPES: ShapeKind[] = ['scribble', 'underline', 'arrow', 'wave', 'line', 'tape', 'sparkle', 'star', 'heart', 'burst', 'bubble', 'rect', 'circle', 'check', 'awning', 'roto', 'cuadro', 'curl', 'rayos', 'confeti'];
+const SHAPE_ES: Record<ShapeKind, string> = { roto: 'Papel roto', cuadro: 'Papel a cuadros', curl: 'Flecha punteada', rayos: 'Rayitas', confeti: 'Estrellitas', check: 'Cuadritos', awning: 'Toldo', scribble: 'Círculo a mano', underline: 'Subrayado', arrow: 'Flecha', wave: 'Onda', line: 'Línea', tape: 'Cinta', sparkle: 'Destello', star: 'Estrella', heart: 'Corazón', burst: 'Sello', bubble: 'Globo', rect: 'Rectángulo', circle: 'Círculo' };
 const FRAMES: [Frame | '', string][] = [['', 'Original'], ['round', 'Redondeada'], ['square', 'Cuadrada'], ['tall', 'Vertical'], ['wide', 'Ancha'], ['torn', 'Papel roto'], ['arch', 'Arco'], ['circle', 'Círculo']];
 const ADJ: [keyof Adj, string][] = [['light', 'Luz'], ['contrast', 'Contraste'], ['color', 'Color'], ['warm', 'Calidez']];
 const HOUSES: Record<string, string> = { 'casa-primavera': 'Casas de primavera', 'casa-verano': 'Casas de verano', 'casa-otono': 'Casas de otoño', 'casa-invierno': 'Casas de invierno', fondo: 'Mis papeles' };
@@ -483,17 +483,22 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     const have = new Set<string>([...stks, ...fondos].map((x) => x.id));
     const done: Added[] = [];
     let at = 0;
+    let read = 0;
     const work = async () => {
       while (at < items.length) {
         const it = items[at++];
         try {
-          const a = await addArt(await it.get(), it.path, have);
-          done.push(a);
-          (a.kind === 'fondo' ? setFondos : setStks)((o) => [a.art, ...o.filter((x) => x.id !== a.art.id)]);
+          const file = await it.get();
+          const all = (await addSheet(file, it.path, have)) ?? [await addArt(file, it.path, have)];
+          read++;
+          for (const a of all) {
+            done.push(a);
+            (a.kind === 'fondo' ? setFondos : setStks)((o) => [a.art, ...o.filter((x) => x.id !== a.art.id)]);
+          }
         } catch (e) {
           bad.push(`${it.name}: ${(e as Error).message}`);
         }
-        setBusy(`Guardando… ${done.length + bad.length} de ${items.length}. No cierres.`);
+        setBusy(`Guardando… ${read + bad.length} de ${items.length}. No cierres.`);
       }
     };
     await Promise.all([work(), work()]);
@@ -944,7 +949,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           {[...new Set(stks.map((s) => s.group))].map((x) => <Chip key={x} on={stkGroup === x} onClick={() => showGroup(x)}>{GROUPS[x] ?? x}</Chip>)}
           {(gone.length > 0 || seeGone) && <Chip on={seeGone} onClick={() => { showGroup(''); setSeeGone(true); setCull(new Set()); }}>Quitados · {gone.length}</Chip>}
         </Chips></div>
-        {!stks.length && !seeGone && <p className="muted">Tu colección está vacía. Sube el paquete de stickers (.zip) o tus PNG sin fondo: quedan en todos tus dispositivos.</p>}
+        {!stks.length && !seeGone && <p className="muted">Tu colección está vacía. Sube el paquete de stickers (.zip), tus PNG sin fondo o una hoja entera de Canva: quedan en todos tus dispositivos.</p>}
         {cull && shownStks.length > 0 && (
           <div className="ds-cull">
             <b role="status">{cull.size ? `${cull.size} de ${shownStks.length}` : seeGone ? 'Toca los que quieres recuperar o borrar' : 'Toca los que no usas'}</b>
@@ -973,7 +978,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             </button>
           ))}
         </div>
-        <p className="muted">Puedes subir muchos a la vez, hasta varios .zip. Los fondos se guardan solos en «Fondo».</p>
+        <p className="muted">Puedes subir muchos a la vez, hasta varios .zip. Una hoja llena de stickers con borde blanco se corta sola, sticker por sticker. Los fondos se guardan solos en «Fondo».</p>
       </>
     ),
     paneles: () => (
@@ -1036,7 +1041,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         )}
         <p className="ds-sub">Papel</p>
         <Chips>
-          {([[undefined, 'Liso'], ['grid', 'Cuadrícula'], ['lines', 'Rayas'], ['dots', 'Puntos']] as [Bg['pattern'], string][]).map(([k, t]) => <Chip key={t} on={slide.bg.pattern === k} onClick={() => patchBg({ pattern: k })}>{t}</Chip>)}
+          {([[undefined, 'Liso'], ['grid', 'Cuadrícula'], ['lines', 'Rayas'], ['dots', 'Puntos'], ['paper', 'Papel arrugado']] as [Bg['pattern'], string][]).map(([k, t]) => <Chip key={t} on={slide.bg.pattern === k} onClick={() => patchBg({ pattern: k })}>{t}</Chip>)}
         </Chips>
         {doc.slides.length > 1 && (
           <Chips>
@@ -1208,7 +1213,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         }}>Detrás de mí</Chip>
       </Chips>
       <p className="ds-sub">Fondo del texto</p>
-      <Chips>{([['none', 'Sin fondo'], ['pill', 'Burbuja'], ['box', 'Caja'], ['card', 'Nota']] as [TextL['bg'], string][]).map(([k, t]) => <Chip key={k} on={l.bg === k} onClick={() => patch({ bg: k })}>{t}</Chip>)}</Chips>
+      <Chips>{([['none', 'Sin fondo'], ['pill', 'Burbuja'], ['box', 'Caja'], ['card', 'Nota'], ['cut', 'Recortada']] as [TextL['bg'], string][]).map(([k, t]) => <Chip key={k} on={l.bg === k} onClick={() => patch({ bg: k })}>{t}</Chip>)}</Chips>
       {l.bg !== 'none' && color('Color del fondo', l.bgColor, (c) => patch({ bgColor: c }))}
       <details>
         <summary>Más ajustes</summary>

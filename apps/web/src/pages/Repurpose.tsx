@@ -463,7 +463,7 @@ export function Repurpose() {
             </button>
           ))}
         </div>
-        <p className="muted">{LOOKS[brand.look].note}. Food truck, Rosa pop, Libreta y Mantequilla lucen más con el video subido (usan sus cuadros).</p>
+        <p className="muted">{LOOKS[brand.look].note}. Recortes, Food truck, Rosa pop, Libreta y Mantequilla lucen más con el video subido (usan sus cuadros).</p>
         {busy && <p className="muted">{busy}</p>}
         <div className="actions" style={{ flexWrap: 'wrap', marginTop: 8 }}>
           <button className="btn pink" onClick={create}>{pieces ? 'Volver a crear las 6 piezas' : 'Crear las 6 piezas'}</button>

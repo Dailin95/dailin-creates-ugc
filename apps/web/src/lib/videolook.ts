@@ -20,6 +20,8 @@ export function captionForLook(b: Brand): SubStyle {
       return { ...base, font: b.titleFont, size: 5.6, color: b.bg, bgMode: 'box', bgColor: b.ink, bgOp: 0.92, shadow: false, effect: 'fade' };
     case 'truck':
       return { ...base, font: b.titleFont, size: 8, color: '#FDF0E0', hl: b.accent, upper: true, effect: 'marker' };
+    case 'recortes':
+      return { ...base, font: b.titleFont, size: 5.8, color: '#FFFAF0', hl: '#F47CC0', effect: 'marker' };
     default:
       return { ...base, font: b.titleFont, bgMode: 'pill', bgColor: b.ink, bgOp: 0.78, shadow: false };
   }

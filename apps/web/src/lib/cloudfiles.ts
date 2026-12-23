@@ -1,6 +1,7 @@
 /** Archivos pequeños de diseño en tu espacio privado (bucket `assets`): stickers, tu manera de editar y las fotos que usa. */
 import { supabase } from './supabase';
 import { sortArt } from './pack';
+import { splitSheet } from './sheet';
 import { deleteFile, getFile, listFiles, putFile, type StoredFile } from './mediastore';
 import { isPub, pubName, pubUrl } from './brandphotos';
 
@@ -295,6 +296,61 @@ export async function addArt(src: Blob, path: string, have: Set<string>): Promis
     if (!blob) throw new Error('no se pudo preparar la imagen');
     const name = `${tidy(file) || kind}-${hash}1.${blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg'}`;
     return await save(kind, kind === 'fondo' ? `fdo:${name}` : `stk:mios__${name}`, blob);
+  } finally {
+    URL.revokeObjectURL(url);
+    c.width = 0;
+  }
+}
+/** Una hoja con muchos stickers se corta sola en stickers sueltos. Si no es una hoja, devuelve null y sigue el camino normal. */
+export async function addSheet(src: Blob, path: string, have: Set<string>): Promise<Added[] | null> {
+  if (/^[a-z]+__/.test(path.split('/').pop() ?? '') || !/png|jpe?g|webp/.test(src.type)) return null;
+  const url = URL.createObjectURL(src);
+  const im = new Image();
+  const c = document.createElement('canvas');
+  try {
+    im.src = url;
+    await im.decode();
+    if (Math.min(im.naturalWidth, im.naturalHeight) < 700) return null;
+    const k = Math.min(1, 2200 / Math.max(im.naturalWidth, im.naturalHeight));
+    c.width = Math.round(im.naturalWidth * k);
+    c.height = Math.round(im.naturalHeight * k);
+    const g = c.getContext('2d', { willReadFrequently: true });
+    if (!g) return null;
+    g.drawImage(im, 0, 0, c.width, c.height);
+    const cut = splitSheet(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+    if (!cut) return null;
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await src.arrayBuffer())).slice(0, 5), (x) => (x % 36).toString(36)).join('');
+    const out: Added[] = [];
+    for (let i = 0; i < cut.length; i++) {
+      const p = cut[i];
+      const q = Math.min(1, 640 / Math.max(p.w, p.h));
+      c.width = p.w;
+      c.height = p.h;
+      g.putImageData(new ImageData(new Uint8ClampedArray(p.px), p.w, p.h), 0, 0);
+      const s = document.createElement('canvas');
+      s.width = Math.max(1, Math.round(p.w * q));
+      s.height = Math.max(1, Math.round(p.h * q));
+      const z = s.getContext('2d');
+      if (!z) throw new Error('al dispositivo le falta memoria');
+      z.imageSmoothingQuality = 'high';
+      z.drawImage(c, 0, 0, s.width, s.height);
+      const to = (t: string, v?: number) => new Promise<Blob | null>((r) => s.toBlob(r, t, v));
+      let blob = await to('image/webp', 0.86);
+      if (blob?.type !== 'image/webp') blob = await to('image/png');
+      s.width = 0;
+      if (!blob) throw new Error('no se pudo preparar la imagen');
+      const id = `stk:recortes__hoja-${hash}-${i + 1}-r${Math.round(p.ratio * 100)}${p.cut ? `-${p.cut}` : ''}.${blob.type === 'image/webp' ? 'webp' : 'png'}`;
+      const had = have.has(id);
+      if (!had) await upTry(artPath(id), blob);
+      have.add(id);
+      when.set(artPath(id), had ? when.get(artPath(id)) ?? 0 : Date.now());
+      await putFile('sticker', id.slice(4), blob, id).catch(() => undefined);
+      out.push({ kind: 'sticker', art: stickerOf(id.slice(4)), had });
+    }
+    return out;
+  } catch (e) {
+    if (e instanceof DOMException) return null; // no abrió: el camino normal explica por qué
+    throw e;
   } finally {
     URL.revokeObjectURL(url);
     c.width = 0;
