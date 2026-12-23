@@ -474,7 +474,7 @@ export function Repurpose() {
   return (
     <div>
       <h1 className="h1">1 video → 6 piezas</h1>
-      <p className="lead">De cada video que grabas salen la portada del reel, un post, un carrusel y 3 historias con tu estilo. El texto sale de tu guion; revísalo antes de publicar.</p>
+      <p className="lead">De cada video que grabas salen la portada del reel, un post, un carrusel y 3 historias con tu estilo. El post y el carrusel hablan del mismo tema, pero no repiten el video.</p>
 
       {packId ? (
         <div className="card" style={{ padding: 14 }}>
@@ -487,6 +487,7 @@ export function Repurpose() {
           {inPack && (
             <>
               <p className="muted">{busy || (!frames.length ? 'Todavía sin fotos de fondo.' : frames.every(isPub) ? 'Con las fotos de esta marca, una distinta en cada pieza.' : 'Con fotos de tu video.')} Lo que edites se guarda aquí.</p>
+              {!src.side && <p className="muted" role="note">Este post y su carrusel todavía salen del guion. Para que cuenten otra cosa, escribe sus textos en el guion, en las partes POST y CARRUSEL. {row?.scriptId && <Link to={`/centro/guiones?g=${row.scriptId}`}>Abrir el guion</Link>}</p>}
               <div className="actions">
                 {!frames.length && <button type="button" className="btn pink small" disabled={!!busy} onClick={() => void photos()}>{brandSet(src.title).length ? 'Poner fotos de la marca' : 'Poner fotos de mi video'}</button>}
                 <button type="button" className="btn dark small" disabled={!!busy} onClick={() => void finish()}>Ya lo usé</button>
@@ -518,7 +519,7 @@ export function Repurpose() {
       {!packId && drafts.length > 0 && (
         <div className="card" style={{ padding: 14 }}>
           <h2>Carruseles de la semana ({drafts.length})</h2>
-          <p className="muted" style={{ marginTop: 0 }}>Los prepara el agente cada domingo con lo que ya grabaste y una investigación del tema. {maneraOf('carousel') ? 'Salen a tu manera, con tus stickers.' : 'Salen con tu estilo y tus stickers.'} Ábrelos para ajustar.</p>
+          <p className="muted" style={{ marginTop: 0 }}>Los prepara el agente cada domingo sobre el tema de tus videos, de 3 a 5 láminas, sin repetir el guion. {maneraOf('carousel') ? 'Salen a tu manera, con tus stickers.' : 'Salen con tu estilo y tus stickers.'} Ábrelos para ajustar.</p>
           {drafts.map((d, i) => {
             const doc = draftDocs[i];
             if (!doc) return null;
