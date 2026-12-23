@@ -1,3 +1,4 @@
+import { solidLogo, solidPath } from '../lib/logo';
 import { shrinkImage } from '../lib/shrink';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
@@ -337,7 +338,9 @@ export function EmailStudio() {
         toast(`${f.name}: máximo ${MAX_MB} MB`, 'error');
         continue;
       }
-      f = await shrinkImage(f, 1400);
+      // Un logo de fondo transparente lleva su fondo dentro: así se lee también en modo oscuro.
+      const solid = asLogo ? await solidLogo(f).catch(() => null) : null;
+      f = solid ? new File([solid], `${f.name.replace(/\.[^.]+$/, '')}.png`, { type: 'image/png' }) : await shrinkImage(f, 1400);
       const safe = f.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const path = `${uid}/email/${Date.now()}-${safe}`;
       const { error } = await supabase.storage.from('portfolio').upload(path, f, { contentType: f.type });
@@ -346,6 +349,15 @@ export function EmailStudio() {
     }
     setUp(false);
     void loadImgs(uid);
+  }
+
+  async function pickLogo(path: string) {
+    if (d?.design?.logo === path) return editDesign({ logo: '' });
+    editDesign({ logo: path });
+    const solid = await solidPath(path, 'email').catch(() => path);
+    if (solid === path) return;
+    editDesign({ logo: solid });
+    if (uid) void loadImgs(uid);
   }
 
   async function saveComposition(blob: Blob, spec: Spec) {
@@ -505,7 +517,7 @@ export function EmailStudio() {
                 <figure key={i.path}>
                   <img src={mediaUrl(i.path)} alt="" loading="lazy" />
                   <div>
-                    <button type="button" className={g.logo === i.path ? 'on' : ''} onClick={() => editDesign({ logo: g.logo === i.path ? '' : i.path })}>Logo</button>
+                    <button type="button" className={g.logo === i.path ? 'on' : ''} onClick={() => void pickLogo(i.path)}>Logo</button>
                     <button type="button" className={g.hero === i.path ? 'on' : ''} onClick={() => editDesign({ hero: g.hero === i.path ? '' : i.path })}>Principal</button>
                     <button type="button" className={(g.extras ?? []).includes(i.path) ? 'on' : ''} onClick={() => {
                       const ex = g.extras ?? [];
