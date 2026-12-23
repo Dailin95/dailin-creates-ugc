@@ -8,11 +8,11 @@ import { cutoutFlat, cutoutPerson } from '../lib/segment';
 import { deleteFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
 import { addArt, artPath, dropCloud, fetchFile, fitImage, isFondo, knownStickers, listFondos, listStickers, type Added, type Sticker } from '../lib/cloudfiles';
 import {
-  LOOKS, SIZES, animate, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, moves, newSlide, peekOpen,
-  refitSlide, renderBlob, roleOf, saveBrand, saveDoc, secsOf, slideImgIds, stack, swatchesFor, waiting, clearOpen, queueOpen, withLook,
-  type Adj, type Bg, type Brand, type DesignMode, type Doc, type Frame, type ImgL, type Layer, type Look, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL
+  LOOKS, SIZES, animate, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, inkAt, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, moves, newSlide, peekOpen,
+  refitSlide, renderBlob, renderSlideOf, roleOf, saveBrand, saveDoc, secsOf, slideImgIds, stack, swatchesFor, waiting, clearOpen, queueOpen, withLook,
+  type Adj, type Bg, type Brand, type DesignMode, type Doc, type Frame, type ImgL, type Layer, type Look, type PanelLook, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL
 } from '../lib/design';
-import { KITS, acrossWidth, flowBg, makeKit, photoLayer, shapeLayer, type Kit } from '../lib/kits';
+import { KITS, PANELS, acrossWidth, flowBg, makeKit, panelLayer, photoLayer, shapeLayer, type Kit } from '../lib/kits';
 import { isZip, openZip, type Item } from '../lib/pack';
 import { autoCarousel, dressUp, learns, maneraBefore, maneraOf, saveManera, setLearns, stickerLayer, syncManera, undoManera, worthLearning } from '../lib/manera';
 import type { Part } from '../lib/paquete';
@@ -22,12 +22,13 @@ import { ColorPick, paletteOf } from '../components/design/ColorPick';
 import { ExportSheet } from '../components/design/ExportSheet';
 import './design.css';
 
-type Tool = 'caption' | 'fotos' | 'texto' | 'stickers' | 'formas' | 'fondo' | 'plantillas' | 'guion' | 'capas' | 'animar' | 'estilo' | 'disenos' | 'ajustes';
-type Patch = Partial<Omit<TextL, 'type'>> & Partial<Omit<ImgL, 'type' | 'shape'>> & { shape?: Frame } & Partial<Pick<ShapeL, 'kind' | 'r' | 'stroke'>>;
+type Tool = 'caption' | 'fotos' | 'paneles' | 'texto' | 'stickers' | 'formas' | 'fondo' | 'plantillas' | 'guion' | 'capas' | 'animar' | 'estilo' | 'disenos' | 'ajustes';
+type Patch = Partial<Omit<TextL, 'type'>> & Partial<Omit<ImgL, 'type' | 'shape'>> & { shape?: Frame } & Partial<Pick<ShapeL, 'kind' | 'r' | 'stroke' | 'panel' | 'tint' | 'soft' | 'round' | 'edge'>>;
 const MAX = 20;
 const TOOLS: { id: Tool; label: string; icon: string; only?: DesignMode }[] = [
   { id: 'fotos', label: 'Fotos', icon: '🖼️' },
   { id: 'texto', label: 'Texto', icon: 'Aa' },
+  { id: 'paneles', label: 'Paneles', icon: '▢' },
   { id: 'stickers', label: 'Stickers', icon: '🎀' },
   { id: 'formas', label: 'Formas', icon: '★' },
   { id: 'fondo', label: 'Fondo', icon: '◐' },
@@ -39,11 +40,28 @@ const TOOLS: { id: Tool; label: string; icon: string; only?: DesignMode }[] = [
   { id: 'disenos', label: 'Mis diseños', icon: '▤' }
 ];
 const PARTS: [Part, string][] = [['reel', 'Portada'], ['post', 'Post'], ['carousel', 'Carrusel'], ['stories', 'Historias'], ['clips', 'Animaciones']];
-const GROUPS: Record<string, string> = { mios: 'Míos', luz: 'Mi espacio', brillo: 'Brillo', dije: 'Dijes', creadora: 'Creadora', icono: 'Íconos', rosa: 'Rosa' };
+const GROUPS: Record<string, string> = { avatar: 'Avatares', mios: 'Míos', luz: 'Mi espacio', brillo: 'Brillo', dije: 'Dijes', creadora: 'Creadora', icono: 'Íconos', rosa: 'Rosa' };
 const SHAPES: ShapeKind[] = ['scribble', 'underline', 'arrow', 'wave', 'line', 'tape', 'sparkle', 'star', 'heart', 'burst', 'bubble', 'rect', 'circle', 'check', 'awning'];
 const SHAPE_ES: Record<ShapeKind, string> = { check: 'Cuadritos', awning: 'Toldo', scribble: 'Círculo a mano', underline: 'Subrayado', arrow: 'Flecha', wave: 'Onda', line: 'Línea', tape: 'Cinta', sparkle: 'Destello', star: 'Estrella', heart: 'Corazón', burst: 'Sello', bubble: 'Globo', rect: 'Rectángulo', circle: 'Círculo' };
 const FRAMES: [Frame | '', string][] = [['', 'Original'], ['round', 'Redondeada'], ['square', 'Cuadrada'], ['tall', 'Vertical'], ['wide', 'Ancha'], ['torn', 'Papel roto'], ['arch', 'Arco'], ['circle', 'Círculo']];
 const ADJ: [keyof Adj, string][] = [['light', 'Luz'], ['contrast', 'Contraste'], ['color', 'Color'], ['warm', 'Calidez']];
+const HOUSES: Record<string, string> = { 'casa-primavera': 'Casas de primavera', 'casa-verano': 'Casas de verano', 'casa-otono': 'Casas de otoño', 'casa-invierno': 'Casas de invierno', fondo: 'Mis papeles' };
+/** Luz de la foto de fondo con un toque. */
+const MOODS: [string, Adj | undefined, number][] = [['Original', undefined, 0], ['Contraste bajo', { light: 18, contrast: -60, color: -15, warm: 0 }, 0], ['Clara y suave', { light: 38, contrast: -70, color: -25, warm: 4 }, 0], ['Oscura', { light: 0, contrast: -35, color: -10, warm: 0 }, 45]];
+/** Muestra de un panel, dibujada con el mismo motor que el lienzo. */
+function PanelSample({ look }: { look: PanelLook }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const g = ref.current?.getContext('2d');
+    if (!g) return;
+    g.setTransform(0.2, 0, 0, 0.2, 0, 0);
+    const slide: Slide = { id: 'm', bg: { kind: 'grad', color: '#5F7F63', color2: '#D9A873', fileId: '', zoom: 1, ox: 0, oy: 0 }, layers: [
+      shapeLayer('circle', '#F7E3B4', { x: 28, y: 30, w: 42 }), shapeLayer('rect', '#2F4A63', { x: 74, y: 70, w: 44, r: 1, rot: 14 }), panelLayer(look, { w: look === 'nota' ? 58 : 74, r: look === 'nota' ? 0.95 : 0.7 })
+    ] };
+    renderSlideOf(g, { size: '11', cur: 0, slides: [slide] }, 0, () => undefined);
+  }, [look]);
+  return <canvas ref={ref} width={216} height={216} aria-hidden="true" />;
+}
 const NOADJ: Adj = { light: 0, contrast: 0, color: 0, warm: 0 };
 
 function Range({ label, min, max, step = 1, value, onChange, unit = '' }: { label: string; min: number; max: number; step?: number; value: number; onChange: (v: number) => void; unit?: string }) {
@@ -88,6 +106,9 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   const [fondos, setFondos] = useState<Sticker[]>([]);
   const [stkUrl, setStkUrl] = useState<Record<string, string>>({});
   const [stkGroup, setStkGroup] = useState('');
+  const [fonGroup, setFonGroup] = useState('');
+  const houses = Object.keys(HOUSES).filter((g) => fondos.some((x) => x.group === g)).concat([...new Set(fondos.map((x) => x.group))].filter((g) => !HOUSES[g]));
+  const shownGroup = houses.includes(fonGroup) ? fonGroup : houses[0] ?? '';
   const [busy, setBusy] = useState('');
   const [report, setReport] = useState<{ ok: string; bad: string[] } | null>(null);
   const [tol, setTol] = useState(40);
@@ -149,7 +170,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   }, [mode, refreshFiles, refreshDesigns]);
   // Los stickers se bajan una vez y quedan en el dispositivo.
   useEffect(() => {
-    const need = tool === 'stickers' ? stks : tool === 'fondo' ? fondos : [];
+    const need = tool === 'stickers' ? stks : tool === 'fondo' ? fondos.filter((x) => x.group === shownGroup) : [];
     if (!need.length) return undefined;
     let on = true;
     void (async () => {
@@ -164,7 +185,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       on = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tool, stks, fondos]);
+  }, [tool, stks, fondos, shownGroup]);
   useEffect(() => {
     saveDoc(mode, doc);
     let on = true;
@@ -312,6 +333,25 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     edit((d) => onSlide(Math.min(d.cur, d.slides.length - 1), (s) => ({ ...s, layers: [...s.layers, put] }))(d));
     setSelId(put.id);
     setTool('ajustes');
+  }
+  /** Un panel entra encima de la foto y debajo de los textos y stickers que ya tenías. */
+  function addPanel(look: PanelLook) {
+    const l = panelLayer(look);
+    edit((d0) => {
+      const d = fixOrder(d0);
+      const zs = d.slides[d.cur].layers.filter((x) => x.type === 'text' || (x.type === 'img' && isSticker(x.fileId))).map((x) => x.z ?? 0);
+      const z = zs.length ? Math.min(...zs) - 0.5 : topZ(d);
+      return fixOrder(onSlide(d.cur, (s) => ({ ...s, layers: [...s.layers, { ...l, z }] }))(d));
+    });
+    setSelId(l.id);
+    setTool('ajustes');
+  }
+  /** Texto dentro del panel, con un color que se lee sobre lo que hay detrás. */
+  function writeOn(l: ShapeL) {
+    const lined = l.panel === 'libreta';
+    const ink = inkAt(docRef.current, home, l, cache.get);
+    add(brandText(brand, 'body', 'Escribe aquí', { x: l.x + (lined ? 3.5 : 0), y: l.y + (l.panel === 'ventana' ? 2 : 0), rot: l.rot, size: Math.min(7, Math.max(3.6, l.w * 0.085)), wrap: Math.max(12, l.w - (lined ? 19 : 12)), color: ink, bg: 'none', shadow: false, ...(l.panel === 'nota' ? { font: brand.script, size: Math.min(9, l.w * 0.13) } : {}) }));
+    setTimeout(() => { textBox.current?.focus(); textBox.current?.select(); }, 60);
   }
   const pick = (id: string | null, j: number) => {
     setSelId(id);
@@ -823,6 +863,14 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         </div>
       </>
     ),
+    paneles: () => (
+      <>
+        <p className="muted">Toca uno para ponerlo sobre tu foto. Después lo estiras desde sus bordes y le cambias color, transparencia y esquinas.</p>
+        <div className="ds-pans">
+          {PANELS.map((x) => <button key={x.id} type="button" onClick={() => addPanel(x.id)}><PanelSample look={x.id} />{x.label}</button>)}
+        </div>
+      </>
+    ),
     formas: () => (
       <div className="ds-adds shapes">
         {SHAPES.map((k) => <button key={k} type="button" onClick={() => add(shapeLayer(k, brand.accent, k === 'tape' ? { opacity: 0.8, color: brand.bg2, w: 30 } : {}))}>{SHAPE_ES[k]}</button>)}
@@ -835,8 +883,9 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         {fondos.length > 0 && (
           <>
             <p className="ds-sub">Mis fondos</p>
+            {houses.length > 1 && <Chips>{houses.map((x) => <Chip key={x} on={shownGroup === x} onClick={() => setFonGroup(x)}>{HOUSES[x] ?? x}</Chip>)}</Chips>}
             <div className="ds-grid">
-              {fondos.map((s) => (
+              {fondos.filter((s) => s.group === shownGroup).map((s) => (
                 <button key={s.id} type="button" className={slide.bg.kind === 'img' && slide.bg.fileId === s.id ? 'on' : ''} aria-label={s.name} onClick={() => void cache.load(s.id).then((im) => (im ? patchBg({ kind: 'img', fileId: s.id, fit: 'cover', zoom: 1, ox: 0, oy: 0 }) : toast('No pude bajar ese fondo. Revisa tu conexión.', 'error')))}>{stkUrl[s.id] ? <img src={stkUrl[s.id]} alt="" /> : <i />}</button>
               ))}
             </div>
@@ -854,6 +903,11 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         {slide.bg.kind === 'grad' && color('Color final', slide.bg.color2, (c) => patchBg({ color2: c }))}
         {slide.bg.kind === 'img' && (
           <>
+            <p className="ds-sub">Luz de la foto</p>
+            <Chips>{MOODS.map(([t, m, dim]) => <Chip key={t} on={JSON.stringify(slide.bg.adj) === JSON.stringify(m) && (slide.bg.dim ?? 0) === dim} onClick={() => patchBg({ adj: m, dim })}>{t}</Chip>)}</Chips>
+            {ADJ.map(([k, t]) => <Range key={k} label={t} min={-100} max={100} value={(slide.bg.adj ?? NOADJ)[k]} onChange={(v) => patchBg({ adj: { ...(slide.bg.adj ?? NOADJ), [k]: v } })} />)}
+            <Range label="Oscurecer" min={0} max={80} value={slide.bg.dim ?? 0} onChange={(v) => patchBg({ dim: v })} unit=" %" />
+            <p className="ds-sub">Tamaño y lugar</p>
             <Chips>
               <Chip on={!slide.bg.fit || slide.bg.fit === 'cover'} onClick={() => patchBg({ fit: 'cover', zoom: 1, ox: 0, oy: 0 })}>Llenar</Chip>
               <Chip on={slide.bg.fit === 'whole'} onClick={() => patchBg({ fit: 'whole', zoom: 1, ox: 0, oy: 0 })}>Completa</Chip>
@@ -865,7 +919,6 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             <Chips>
               {([[undefined, 'Foto quieta'], ['in', 'Se acerca'], ['out', 'Se aleja']] as [Bg['move'], string][]).map(([k, t]) => <Chip key={t} on={slide.bg.move === k} onClick={() => patchBg({ move: k })}>{t}</Chip>)}
             </Chips>
-            <Range label="Oscurecer" min={0} max={80} value={slide.bg.dim ?? 0} onChange={(v) => patchBg({ dim: v })} unit=" %" />
           </>
         )}
         <p className="ds-sub">Papel</p>
@@ -975,7 +1028,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         {stack(doc).filter((x) => Math.abs(x.j - cur) < 1).reverse().map(({ l, j }) => (
           <div key={l.id} className={l.id === selId ? 'on' : ''}>
             <button type="button" className="nm" onClick={() => { setSelId(l.id); goTo(j); }}>
-              {l.type === 'text' ? `Aa  ${l.text.slice(0, 26) || 'Texto vacío'}` : l.type === 'shape' ? SHAPE_ES[l.kind] : !l.fileId ? 'Hueco para foto' : isSticker(l.fileId) ? 'Sticker' : l.cut ? 'Foto recortada' : 'Foto'}
+              {l.type === 'text' ? `Aa  ${l.text.slice(0, 26) || 'Texto vacío'}` : l.type === 'shape' ? (l.panel ? `Panel · ${PANELS.find((x) => x.id === l.panel)?.label}` : SHAPE_ES[l.kind]) : !l.fileId ? 'Hueco para foto' : isSticker(l.fileId) ? 'Sticker' : l.cut ? 'Foto recortada' : 'Foto'}
             </button>
             <button type="button" aria-label="Traer adelante" onClick={() => reorder(l.id, 1)}>↑</button>
             <button type="button" aria-label="Llevar atrás" onClick={() => reorder(l.id, -1)}>↓</button>
@@ -1001,7 +1054,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         <p className="muted">Tus diseños viven en este dispositivo. Tu manera y tus stickers sí están en todos.</p>
       </>
     ),
-    ajustes: () => (!sel ? <p className="muted">Toca algo del lienzo para ajustarlo.</p> : sel.type === 'text' ? textPanel(sel) : sel.type === 'img' ? imgPanel(sel) : shapePanel(sel))
+    ajustes: () => (!sel ? <p className="muted">Toca algo del lienzo para ajustarlo.</p> : sel.type === 'text' ? textPanel(sel) : sel.type === 'img' ? imgPanel(sel) : sel.panel ? panelPanel(sel) : shapePanel(sel))
   };
 
   const place = (l: Layer) => (
@@ -1119,6 +1172,28 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           </details>
         )}
         {st && l.fileId.startsWith('stk:mios__') && <Chips><Chip onClick={() => void dropArt(l.fileId)}>Borrar de mi colección</Chip></Chips>}
+        {place(l)}
+      </>
+    );
+  };
+  const panelPanel = (l: ShapeL) => {
+    const glass = l.panel === 'cristal' || l.panel === 'humo';
+    return (
+      <>
+        <button type="button" className="btn pink" onClick={() => writeOn(l)}>Escribir en este panel</button>
+        <p className="ds-sub">Estilo</p>
+        <Chips>{PANELS.map((x) => <Chip key={x.id} on={l.panel === x.id} onClick={() => patch({ panel: x.id, ...x.at, w: l.w, r: l.r, rot: l.rot })}>{x.label}</Chip>)}</Chips>
+        {color('Color', l.color, (c) => patch({ color: c }))}
+        {l.panel === 'marco' ? <Range label="Grosor" min={0.2} max={4} step={0.1} value={l.stroke || 0.6} onChange={(v) => patch({ stroke: v })} /> : <Range label="Transparencia" min={0} max={100} value={100 - (l.tint ?? 60)} onChange={(v) => patch({ tint: 100 - v })} unit="%" />}
+        {glass && <Range label="Desenfocar lo de atrás" min={0} max={100} value={l.soft ?? 60} onChange={(v) => patch({ soft: v })} unit="%" />}
+        <Range label="Esquinas redondas" min={0} max={50} value={l.round ?? 0} onChange={(v) => patch({ round: v })} />
+        <Range label="Ancho" min={6} max={Math.max(120, Math.ceil(l.w))} value={l.w} onChange={(v) => patch({ w: v, r: (l.r * l.w) / v })} unit="%" />
+        <Range label="Alto" min={4} max={Math.max(180, Math.ceil(l.w * l.r))} value={l.w * l.r} onChange={(v) => patch({ r: v / l.w })} unit="%" />
+        <Chips>
+          {l.panel !== 'marco' && <Chip on={!!l.shadow} onClick={() => patch({ shadow: !l.shadow })}>Sombra</Chip>}
+          {l.panel !== 'marco' && <Chip on={!!l.edge} onClick={() => patch({ edge: !l.edge })}>Borde fino</Chip>}
+          {doc.slides.length > 1 && <Chip onClick={() => edit((d) => ({ ...d, slides: d.slides.map((s, j) => (j === home ? s : { ...s, layers: [{ ...l, id: uid(), z: -0.5 + Math.min(0, ...s.layers.map((x) => x.z ?? 0)) }, ...s.layers] })) }))}>Este panel en todas</Chip>}
+        </Chips>
         {place(l)}
       </>
     );
@@ -1246,7 +1321,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         {sel && <button type="button" className={tool === 'ajustes' ? 'on sel' : 'sel'} onClick={() => setTool('ajustes')}><i aria-hidden="true">⚙</i>Ajustes</button>}
         {tabs.map((t) => <button key={t.id} type="button" className={tool === t.id ? 'on' : ''} onClick={() => setTool(t.id)}><i aria-hidden="true">{t.icon}</i>{t.label}</button>)}
       </nav>
-      <section className="ds-panel card">{panels[tool]()}</section>
+      <section key={tool} className="ds-panel card">{panels[tool]()}</section>
       {saving && (
         <ExportSheet
           doc={saving} base={mode === 'cover' ? 'portada' : 'carrusel'} cache={cache} learn={learn} onLearn={(on) => { setLearn(on); setLearns(on); }}

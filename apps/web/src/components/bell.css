@@ -18,5 +18,5 @@
 .bell-tip em{font-style:normal;font-size:14.5px;color:#FFC4DF}
 @keyframes bell-tip{from{opacity:0;transform:translateY(-14px) scale(.94)}}
 html.ds-open .bell-tip{display:none}
-@media (max-width:999px){html.ds-open .bell{display:none}}
+
 @media (prefers-reduced-motion:reduce){.bell *,.bell::after,.bell-tip{animation:none!important}.bell.ring::after{opacity:1}}

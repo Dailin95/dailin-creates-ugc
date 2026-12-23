@@ -76,7 +76,7 @@ export async function listStickers(): Promise<Sticker[]> {
 }
 /** Tus fondos: `fdo:nombre.webp`, también iguales en todos tus dispositivos. */
 export const isFondo = (id: string) => id.startsWith('fdo:');
-const fondoOf = (file: string): Sticker => ({ ...stickerOf(`fondo__${file}`), id: `fdo:${file}` });
+const fondoOf = (file: string): Sticker => ({ ...stickerOf(file.includes('__') ? file : `fondo__${file}`), id: `fdo:${file}` });
 export const listFondos = async (): Promise<Sticker[]> => (await listArt('fondos')).map(fondoOf);
 /** Dónde vive en la nube un sticker o un fondo. */
 export const artPath = (id: string) => `${isFondo(id) ? 'fondos' : 'stickers'}/${id.slice(4)}`;
@@ -163,6 +163,8 @@ export async function addArt(src: Blob, path: string, have: Set<string>): Promis
   };
   // Los del paquete ya vienen listos y con su grupo en el nombre.
   if (/^[a-z]+__[a-z0-9-]+\.webp$/.test(file) && src.size < 300_000) return save('sticker', `stk:${file}`, src);
+  // Las casas llevan su estación en el nombre: van a fondos y no se vuelven a comprimir.
+  if (/^casa-[a-z]+__[a-z0-9-]+\.webp$/.test(file) && src.size < 700_000) return save('fondo', `fdo:${file}`, src);
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await src.arrayBuffer())).slice(0, 4), (x) => (x % 36).toString(36)).join('');
   const im = new Image();
   const url = URL.createObjectURL(src);

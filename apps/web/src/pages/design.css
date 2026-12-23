@@ -27,7 +27,8 @@
 .st-sel .h::after{content:'';position:absolute;inset:-14px}
 .st-sel .nw{left:-10px;top:-10px;cursor:nwse-resize}.st-sel .ne{right:-10px;top:-10px;cursor:nesw-resize}
 .st-sel .sw{left:-10px;bottom:-10px;cursor:nesw-resize}.st-sel .se{right:-10px;bottom:-10px;cursor:nwse-resize}
-.st-sel .side{right:-7px;top:50%;width:10px;height:24px;border-radius:8px;transform:translateY(-50%);cursor:ew-resize}
+.st-sel .wide{right:-7px;top:50%;width:10px;height:24px;border-radius:8px;transform:translateY(-50%);cursor:ew-resize}
+.st-sel .tall{top:-7px;left:50%;width:24px;height:10px;border-radius:8px;transform:translateX(-50%);cursor:ns-resize}
 .st-sel .rot{left:50%;bottom:-38px;width:26px;height:26px;transform:translateX(-50%);display:grid;place-items:center;font-size:15px;color:#E6247C;cursor:grab}
 .st-sel .rot::after{inset:-9px}
 .st-sel.live .h{opacity:0}
@@ -116,7 +117,7 @@
 @media (max-width:999px){
   .ds-back{display:none}
   html.ds-open,html.ds-open body{overflow:hidden}
-  html.ds-open :is(.tabs,.ds-title,.back-btn,.rf-btn){display:none}
+  html.ds-open :is(.tabs,.ds-title,.back-btn,.rf-btn,.bell){display:none}
   .ds{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100dvh);z-index:120;display:flex;flex-direction:column;gap:0;background:linear-gradient(#A9C8FA,#F6D3E4)}
   .ds-top{flex:none;flex-wrap:nowrap;padding:calc(env(safe-area-inset-top,0px) + 6px) 6px 6px;gap:4px}
   .ds-top .ds-i{flex:none;width:40px;border-radius:14px}.ds-top .ds-exit{width:36px}
@@ -155,7 +156,7 @@
   html.ds-open,html.ds-open body{overflow:hidden}
   .ds.ds{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100dvh);min-height:0;z-index:120;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 10px);background:linear-gradient(#A9C8FA,#F6D3E4)}
   .ds-exit{display:grid;place-items:center;text-decoration:none}
-  html.ds-open .rf-btn{display:none}
+  html.ds-open :is(.rf-btn,.bell){display:none}
 }
 
 /* Un post entero: sus partes en una fila y su nombre arriba */
@@ -177,3 +178,8 @@
 .ds-pairs small{font-size:12px;opacity:.75}
 .ds-pairs b{font-size:20px;line-height:1.15}
 .ds-pairs span{font-size:15px}
+/* Muestras de paneles */
+.ds-pans{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.ds-pans button{display:grid;gap:6px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;font-size:14.5px;cursor:pointer}
+.ds-pans canvas{display:block;width:100%;aspect-ratio:1;border-radius:18px}
+.ds-pans button:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:18px}
