@@ -53,8 +53,8 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
 
 export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
-export async function putFile(kind: StoredKind, name: string, blob: Blob, id = uid()): Promise<StoredFile> {
-  const f: StoredFile = { id, kind, name, blob, at: Date.now() };
+export async function putFile(kind: StoredKind, name: string, blob: Blob, id = uid(), at = Date.now()): Promise<StoredFile> {
+  const f: StoredFile = { id, kind, name, blob, at };
   await run('readwrite', (s) => s.put(f));
   return f;
 }

@@ -46,7 +46,7 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 - [ ] Conectar redes (Metricool) — en curso por otro agente.
 - [ ] Make nuevo.
 - [ ] Idioma de toda la app en inglés (Ajustes lo marca "Próximamente"; hoy solo el portfolio, media kit y correos tienen versión EN).
-- [ ] Pruebas automatizadas nuevas (hoy solo typecheck y build en CI).
+- [x] Pruebas automatizadas de pantallas en CI (`apps/web/tests/`). Falta cubrir cámara, Drive y exportación.
 - [ ] AI Video Lab y Photo Studio: "Próximamente".
 
 ## Notas técnicas
@@ -56,7 +56,7 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 - Hecho: `/centro/portadas` (Cover Studio y Carrusel Studio): capas de texto y fotos, fondo de color, degradado o foto propia, arrastrar y pellizcar con el dedo, deshacer, exportar PNG (9:16, 4:5, 1:1; hoja de compartir en iPhone).
 - Hecho: quitar fondo en el dispositivo (personas con MediaPipe cargado de jsDelivr; fondo liso por color), «Texto detrás de mí» en fotos.
 - Hecho: Montaje con 18 letras, 3 efectos nuevos, caja recta, subir tu propia letra, mover el texto con el dedo y «Detrás de mí» sobre el video.
-- Límite: fotos, letras y diseños de Portadas viven en este dispositivo (IndexedDB y localStorage); no se sincronizan entre iPhone y iPad. Próximo: subirlos a Supabase Storage (bucket privado + RLS).
+- Límite: fotos, letras y diseños de Portadas viven en este dispositivo (IndexedDB y localStorage); se guardan también en la nube desde el 2026-12-23 (`lib/mirror.ts`).
 - Límite: el recorte automático detecta personas; objetos en fondos complejos no. «Texto detrás de mí» en video depende de la velocidad del teléfono y no está probado con clips largos.
 - Pendiente: borrador de recorte con pincel, plantillas de portada, subir elementos a Drive.
 

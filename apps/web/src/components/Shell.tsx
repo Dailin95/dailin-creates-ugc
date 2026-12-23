@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigationType } from 'react-router-dom';
-import { MODULES } from '../lib/modules';
+import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom';
+import { HUBS, MODULES, hubOf, iconOf, type Hub } from '../lib/modules';
 import { applyLook, applyMotion, loadPrefs, pullPrefs } from '../lib/prefs';
 import { setIcon } from '../lib/favicon';
 import { usePlace } from '../lib/place';
@@ -16,6 +16,7 @@ import { calChanged } from '../lib/notices';
 import { UpdateWatch } from './UpdateWatch';
 import { WordWatch } from './WordBox';
 import { PackWatch } from './PackWatch';
+import { MirrorWatch } from './MirrorWatch';
 import { DriveWatch } from './DriveWatch';
 import '../motion.css';
 import '../wide.css';
@@ -84,9 +85,29 @@ function useReveal(rootRef: RefObject<HTMLElement | null>, key: string) {
   }, [rootRef, key]);
 }
 
+/** Los puestos que van siempre a mano en el teléfono; lo demás está en Menú. */
+const PHONE = ['Hoy', 'Grabar', 'Publicar', 'Galería'];
+
+/** Las pantallas de un mismo puesto, juntas. La abierta siempre queda a la vista. */
+function HubTabs({ hub, path }: { hub: Hub; path: string }) {
+  const row = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const [box, on] = [row.current, row.current?.querySelector<HTMLElement>('.on')];
+    if (box && on) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
+  }, [path]);
+  return (
+    <nav className="hub-tabs" ref={row} aria-label={hub.label}>
+      {hub.tabs.map((t) => (
+        <Link key={t.to} to={t.to} className={`chip-btn${t.to === path ? ' on' : ''}`} aria-current={t.to === path ? 'page' : undefined}>{t.label}</Link>
+      ))}
+    </nav>
+  );
+}
+
 export function Shell() {
-  const groups = Array.from(new Set(MODULES.map((m) => m.group)));
+  const groups = Array.from(new Set(HUBS.map((h) => h.group)));
   const { pathname, search, state, key } = useLocation();
+  const hub = hubOf(pathname);
   const navType = useNavigationType();
   const goBack = usePlace();
   const brain = useBrain()?.pct ?? null;
@@ -180,6 +201,7 @@ export function Shell() {
       <Palette />
       <UpdateWatch />
       <PackWatch />
+      <MirrorWatch />
       <DriveWatch />
       <WordWatch pathname={pathname} />
       <RefreshButton onRefresh={() => { setRev((r) => r + 1); calChanged(); }} />
@@ -214,23 +236,15 @@ export function Shell() {
           </div>
           <Link to="/centro/ideas?nueva=1" className="side-new">+ Nueva idea</Link>
           {groups.map((g) => (
-            <details key={g} open={g !== 'Más' || MODULES.some((m) => m.group === g && m.to === pathname)}>
+            <details key={g} open>
               <summary className="group">{g}</summary>
-              {MODULES.filter((m) => m.group === g).map((m) =>
-                m.to ? (
-                  <NavLink key={m.label} to={m.to} end={m.to === '/centro'} className="item">
-                    <Icon d={m.icon} />
-                    {m.label}
-                    {m.to === '/centro/mi-marca' && brain != null && <small>{brain}%</small>}
-                  </NavLink>
-                ) : (
-                  <span key={m.label} className="item soon" aria-disabled="true">
-                    <Icon d={m.icon} />
-                    {m.label}
-                    <small>Pronto</small>
-                  </span>
-                )
-              )}
+              {HUBS.filter((h) => h.group === g).map((h) => (
+                <Link key={h.label} to={h.tabs[0].to} className={`item${h === hub ? ' active' : ''}`} aria-current={h === hub ? 'page' : undefined}>
+                  <Icon d={iconOf(h)} />
+                  {h.label}
+                  {h.label === 'Mi cerebro' && brain != null && <small>{brain}%</small>}
+                </Link>
+              ))}
             </details>
           ))}
         </nav>
@@ -250,31 +264,25 @@ export function Shell() {
             </button>
           )}
           <div className="content page" key={`${pathname}:${rev}:${asked}`} ref={content}>
+            {hub && hub.tabs.length > 1 && hub.tabs.some((t) => t.to === pathname) && <HubTabs hub={hub} path={pathname} />}
             <Guard><Outlet /></Guard>
           </div>
         </main>
         <nav className={`tabs${gTabs.show ? ' has-glide' : ''}`} aria-label="Principal" ref={tabs}>
           <span className={`glide${gTabs.ready ? ' ready' : ''}`} style={glideStyle(gTabs)} aria-hidden="true" />
-          <NavLink to="/centro" end className="tab">
-            <Icon d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" />
-            Inicio
-          </NavLink>
-          <NavLink to="/centro/agenda" className="tab">
-            <Icon d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h4" />
-            Agenda
-          </NavLink>
-          <NavLink to="/centro/galeria" className="tab">
-            <Icon d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z" />
-            Galería
-          </NavLink>
-          <NavLink to="/centro/terminados" className="tab">
-            <Icon d="M3 5h18v14H3zM10 9l5 3-5 3z" />
-            Videos
-          </NavLink>
-          <NavLink to="/centro/mas" className="tab">
+          {PHONE.map((l) => {
+            const h = HUBS.find((x) => x.label === l)!;
+            return (
+              <Link key={l} to={h.tabs[0].to} className={`tab${h === hub ? ' active' : ''}`} aria-current={h === hub ? 'page' : undefined}>
+                <Icon d={iconOf(h)} />
+                {l}
+              </Link>
+            );
+          })}
+          <Link to="/centro/mas" className={`tab${!hub || !PHONE.includes(hub.label) ? ' active' : ''}`} aria-current={pathname === '/centro/mas' ? 'page' : undefined}>
             <Icon d="M4 7h16M4 12h16M4 17h16" />
             Menú
-          </NavLink>
+          </Link>
         </nav>
       </div>
     </ToastProvider>

@@ -113,12 +113,26 @@ export function loadBrand(): Brand {
   }
   return { ...DEFAULT_BRAND };
 }
-export function saveBrand(b: Brand) {
+const BRAND_AT = 'dc_brand_at';
+/** Cuándo cambiaste Mi estilo aquí. 0: nunca. 1: antes de que se guardara la fecha. */
+export function brandStamp(): number {
+  try {
+    return Number(localStorage.getItem(BRAND_AT)) || (localStorage.getItem(BRAND_KEY) ? 1 : 0);
+  } catch {
+    return 0;
+  }
+}
+export function keepBrand(b: Brand, at: number) {
   try {
     localStorage.setItem(BRAND_KEY, JSON.stringify(b));
+    localStorage.setItem(BRAND_AT, String(at));
   } catch {
     /* ignorar */
   }
+}
+export function saveBrand(b: Brand) {
+  keepBrand(b, Date.now());
+  window.dispatchEvent(new Event('dc:mio'));
 }
 export const swatchesFor = (b: Brand) => [...new Set([b.bg, b.bg2, b.accent, b.ink, '#FFFFFF', '#FFFDF7', '#F6D66B', '#B7C77A'])];
 

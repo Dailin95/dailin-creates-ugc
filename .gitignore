@@ -27,3 +27,7 @@ supabase/.branches/
 
 # Videos del portafolio público (cortos y aprobados por Dailin)
 !apps/web/public/colecciones/*.mp4
+# Pruebas
+apps/web/.smoke/
+test-results/
+playwright-report/
