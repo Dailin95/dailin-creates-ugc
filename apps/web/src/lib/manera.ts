@@ -111,11 +111,16 @@ export function poolFor(topics: Topic[], list: Sticker[], used: Set<string>, see
   }
   return out;
 }
+/** Lo que dice una lámina solo cuenta si va con el tema del post: una palabra suelta («descansa») no trae una vela a un post de tu app. */
+const within = (text: string, mood: Topic[]): Topic[] => {
+  const ok = [...mood, ...(KIN[mood[0]] ?? [])];
+  return topicsOf(text).filter((k) => !ok.length || ok.includes(k));
+};
 /** Elige un sticker de la colección que vaya con el texto (o con el tema del post). Vacío si nada le va. */
 export function stickerFor(text: string, list: Sticker[], used: Set<string>, shiny = false, mood: Topic[] = []): string {
   if (shiny) return SHINY.map((n) => list.find((s) => s.id.startsWith(`stk:${n}.`) && !used.has(s.id))?.id).find(Boolean) ?? '';
   const seed = seedOf(text);
-  return poolFor(topicsOf(text), list, used, seed)[0] ?? poolFor(mood, list, used, seed)[0] ?? '';
+  return poolFor(within(text, mood), list, used, seed)[0] ?? poolFor(mood, list, used, seed)[0] ?? '';
 }
 export const stickerLayer = (fileId: string, at: Partial<ImgL> = {}): ImgL => ({ id: uid(), type: 'img', fileId, origId: fileId, x: 50, y: 50, w: 26, rot: 0, opacity: 1, flip: false, cut: false, z: 900, ...at });
 
@@ -167,7 +172,7 @@ export function dressCollage(d: Doc, list: Sticker[] = knownStickers(), mood?: T
   }));
   const free = (b: Box) => taken.every((t) => Math.abs(t.x - b.x) > (t.w + b.w) / 2 + 8 || Math.abs(t.y - b.y) > (t.h + b.h) / 2 + 8);
   const put = (j: number, spots: [number, number][], sizes: number[], text: string, floor = false) => {
-    const here = [...new Set([...topicsOf(text), ...topics])];
+    const here = [...new Set([...within(text, topics), ...topics])];
     // Primero los recortados de tus hojas que van con lo que dice la diapositiva; luego cualquier otro del tema.
     // Abajo sí puede salir una persona: es parte del collage. Los cortados por un lado se ponen a mano.
     const id = floor ? poolFor(here, list, used, seed, (s) => cut(s) && /-bajo\./.test(s.id))[0]
