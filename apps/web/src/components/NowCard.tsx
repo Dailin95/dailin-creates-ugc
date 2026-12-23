@@ -6,6 +6,7 @@ import { loadSteps, type Done, type Step } from '../lib/next';
 import { localDay } from '../lib/record';
 import { planPublish } from '../lib/publishPlan';
 import { useToast } from '../lib/toast';
+import { calChanged } from '../lib/notices';
 import './now.css';
 
 const TIMES = [
@@ -77,6 +78,7 @@ export function NowCard({ rev = 0, onChange }: { rev?: number; onChange?: () => 
     if (await write(d, false)) {
       setLast(d);
       if (d.table !== 'plan_items') recorded();
+      calChanged();
       if (d.table === 'studio_pieces' && d.to === 'ready') toast(await planPublish(d.id, d.title));
       await load();
       onChange?.();

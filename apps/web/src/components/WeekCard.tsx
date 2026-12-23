@@ -6,6 +6,8 @@ import { supabase } from '../lib/supabase';
 import { localDay } from '../lib/record';
 import { addDays } from '../lib/schedule';
 import { useToast } from '../lib/toast';
+import { calChanged } from '../lib/notices';
+import { KindIcon } from './KindIcon';
 
 type Item = { id: string; title: string; kind: string; starts_at: string; done: boolean };
 const KIND: Record<string, string> = { shoot: 'Grabar', edit: 'Editar', post: 'Publicar', deadline: 'Fecha límite', follow_up: 'Seguimiento', other: 'Pendiente' };
@@ -56,7 +58,7 @@ export function WeekCard({ rev, onChange }: { rev: number; onChange: () => void 
     if (busy) return;
     setBusy(it.id);
     const { error: e } = await supabase.from('calendar_items').update({ done: !it.done }).eq('id', it.id);
-    if (!e) recorded();
+    if (!e) { recorded(); calChanged(); }
     setBusy('');
     if (e) return toast('No se pudo guardar. Prueba otra vez.', 'error');
     setItems((p) => (p ?? []).map((x) => (x.id === it.id ? { ...x, done: !it.done } : x)));
@@ -96,7 +98,7 @@ export function WeekCard({ rev, onChange }: { rev: number; onChange: () => void 
             <button key={k} type="button" className={`${k === day ? 'on' : ''}${k === today ? ' today' : ''}`} aria-pressed={k === day} aria-label={`${longDay(k)}: ${its.length ? `${left} por hacer` : 'libre'}`} onClick={() => setDay(k)}>
               <small>{d}</small>
               <b>{date.getDate()}</b>
-              <i className={its.length ? (left ? 'todo' : 'ok') : ''} />
+              <i className={its.length ? (left ? `todo${k === today ? ' live' : ''}` : 'ok') : ''} />
             </button>
           );
         })}
@@ -112,6 +114,7 @@ export function WeekCard({ rev, onChange }: { rev: number; onChange: () => void 
                 <button type="button" disabled={busy === it.id} aria-pressed={it.done} aria-label={`${it.done ? 'Desmarcar' : 'Marcar como hecho'}: ${it.title}`} onClick={() => void toggle(it)}>
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7" /></svg>
                 </button>
+                {!it.done && day === today && <KindIcon kind={it.kind} on />}
                 <div>
                   <button type="button" className="open-ev" onClick={() => setSheet(it.id)}>
                     <b>{clean(it.title)}</b>

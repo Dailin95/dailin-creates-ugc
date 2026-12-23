@@ -20,8 +20,8 @@
 .find-bar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .find-bar:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .find-bar.inline{width:100%;margin:14px 0}
-@media (max-width:743px){.find-bar:not(.inline){position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:116px;right:66px;z-index:50}}
-@media (min-width:744px){.find-bar:not(.inline){position:absolute;z-index:2;top:20px;left:130px;width:min(420px,calc(100% - 210px))}.shell.collapsed .find-bar:not(.inline){left:180px;top:10px;width:min(420px,calc(100% - 260px))}}
+@media (max-width:743px){.find-bar:not(.inline){position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:116px;right:118px;z-index:50}}
+@media (min-width:744px){.find-bar:not(.inline){position:absolute;z-index:2;top:20px;left:130px;width:min(420px,calc(100% - 262px))}.shell.collapsed .find-bar:not(.inline){left:180px;top:10px;width:min(420px,calc(100% - 312px))}}
 .found{animation:found 2.4s ease}
 @keyframes found{0%,70%{box-shadow:0 0 0 4px #e6247c}100%{box-shadow:0 0 0 4px transparent}}
 .find-bar em{font-style:normal}
@@ -31,3 +31,4 @@
 .pal-note{margin:6px 16px;font-size:13.5px;line-height:1.35}
 .find-all{max-width:100%;height:auto;white-space:normal;margin:10px 0}
 .pal-item i{font-family:inherit}
+@media (max-width:359px){.find-bar:not(.inline):not(.alone){padding:0 10px;gap:5px}}

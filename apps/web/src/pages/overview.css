@@ -81,3 +81,6 @@ html[data-motion='reduced'] .wk-confetti{display:none}
 .wins summary small{margin-right:auto}
 @media (max-width:359px){.in-faces .ag-face:nth-child(n+4){display:none}.in-cols .card{padding:18px 14px}.in-cols .in-todo{padding:4px 14px}.in-quick a{font-size:12px}.now-more .btn{padding:0 8px}}
 @media (max-width:743px){.find-bar.alone em{display:inline!important}}
+.wk-days i.live{animation:wk-live 1.4s ease-in-out infinite}
+@keyframes wk-live{50%{transform:scale(1.7);opacity:.55}}
+@media (prefers-reduced-motion:reduce){.wk-days i.live{animation:none}}

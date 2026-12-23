@@ -9,7 +9,8 @@ self.addEventListener('push', (e) => {
       tag: d.tag || undefined,
       icon: 'icons/icon-192.png',
       badge: 'icons/icon-192.png',
-      data: { url: d.url || 'centro/solicitudes' }
+      // El resumen de la mañana abre el centro de notificaciones: ahí dice qué hacer con cada cosa.
+      data: { url: d.tag === 'daily' ? 'centro/avisos' : d.url || 'centro/solicitudes' }
     })
   );
 });

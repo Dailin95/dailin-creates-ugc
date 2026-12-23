@@ -11,6 +11,8 @@ import { Guard } from './Guard';
 import { Palette } from './Palette';
 import { Icon } from './Icon';
 import { RefreshButton } from './RefreshButton';
+import { Bell } from './Bell';
+import { calChanged } from '../lib/notices';
 import { UpdateWatch } from './UpdateWatch';
 import { WordWatch } from './WordBox';
 import { PackWatch } from './PackWatch';
@@ -180,7 +182,8 @@ export function Shell() {
       <PackWatch />
       <DriveWatch />
       <WordWatch pathname={pathname} />
-      <RefreshButton onRefresh={() => setRev((r) => r + 1)} />
+      <RefreshButton onRefresh={() => { setRev((r) => r + 1); calChanged(); }} />
+      <Bell />
       <div className="glow" aria-hidden="true">
         <i />
         <i />

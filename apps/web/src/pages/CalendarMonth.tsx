@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { EventSheet } from '../components/EventSheet';
 import { recorded } from '../lib/paquete';
+import { calChanged, cleanCal } from '../lib/notices';
+import { KindIcon } from '../components/KindIcon';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { PostSheet, coverUrl, type PostItem } from '../components/PostSheet';
@@ -22,6 +24,7 @@ const KINDS: readonly (readonly [string, string])[] = [
   ['other', 'Otro']
 ];
 const KIND_LABEL = new Map(KINDS);
+const TURN: Record<string, string> = { shoot: 'Grabar', edit: 'Editar', post: 'Publicar', deadline: 'Entregar', follow_up: 'Seguimiento' };
 const DOW = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
 const p2 = (n: number) => String(n).padStart(2, '0');
@@ -64,6 +67,7 @@ export function CalendarMonth() {
     return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
   }, [month]);
 
+  const loaded = useRef(false);
   const loadNext = useCallback(async () => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
@@ -81,6 +85,8 @@ export function CalendarMonth() {
       setItems(data as Item[]);
     }
     void loadNext();
+    if (loaded.current) calChanged();
+    loaded.current = true;
   }, [days, loadNext]);
 
   useEffect(() => {
@@ -99,6 +105,8 @@ export function CalendarMonth() {
   }, [items, who]);
 
   const list = byDay.get(sel) ?? [];
+  // Lo de hoy, esté o no a la vista el mes: se anuncia arriba y se mueve hasta que lo marques.
+  const turn = (byDay.get(today) ?? []).filter((x) => !x.done);
   const selDate = new Date(`${sel}T00:00:00`);
   const title = month.toLocaleDateString('es', { month: 'long', year: 'numeric' });
 
@@ -181,6 +189,20 @@ export function CalendarMonth() {
         </div>
       )}
 
+      {turn.length > 0 && (
+        <section className="turn" aria-label="Te toca hoy">
+          <h2>Te toca hoy</h2>
+          <div>
+            {turn.map((it, i) => (
+              <button key={it.id} type="button" style={{ animationDelay: `${i * 90}ms` }} onClick={() => setOpenEv(it.id)}>
+                <KindIcon kind={it.kind} on />
+                <span><small>{TURN[it.kind] ?? 'Tarea'} · {timeOf(it.starts_at)}</small><b>{cleanCal(it.title)}</b></span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="cm-layout">
         <div className="card calmonth">
           <div className="cal-head">
@@ -213,10 +235,12 @@ export function CalendarMonth() {
             {days.map((d) => {
               const k = key(d);
               const its = byDay.get(k) ?? [];
-              const cls = ['cal-day', d.getMonth() !== month.getMonth() ? 'out' : '', k === today ? 'today' : '', k === sel ? 'sel' : ''].join(' ');
+              const live = k === today && its.some((x) => !x.done);
+              const shoot = k >= today && its.some((x) => x.kind === 'shoot' && !x.done);
+              const cls = ['cal-day', live ? 'live' : '', d.getMonth() !== month.getMonth() ? 'out' : '', k === today ? 'today' : '', k === sel ? 'sel' : ''].join(' ');
               return (
                 <button type="button" key={k} className={cls} onClick={() => pickDay(k)} aria-label={`${d.getDate()}, ${its.length} eventos`}>
-                  <span className="cal-n">{d.getDate()}</span>
+                  <span className="cal-n">{d.getDate()}{shoot && <i className="cal-rec" title="Toca grabar" />}</span>
                   <span className="cal-dots">
                     {its.slice(0, 4).map((it) => (
                       <i key={it.id} className={`k-${it.kind}${it.done ? ' done' : ''}`} />
