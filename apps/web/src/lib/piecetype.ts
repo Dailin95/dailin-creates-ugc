@@ -13,6 +13,13 @@ export function typeOf(p: { title: string; format: string | null }): PieceType {
 }
 const bare = (t: string) => t.replace(/^(Grabar|Editar|Publicar|Grabación):\s*/i, '').trim();
 
+/** «Post · Título» y «Carrusel · Título»: lo que acompaña a un reel. Van sin pieza conectada, para que publicar el reel no los marque. */
+export function companion(title: string): { type: PieceType; of: string } | null {
+  const m = /^(Post|Carrusel) · (.+)$/i.exec(bare(title));
+  return m ? { type: m[1].toLowerCase() === 'post' ? 'post' : 'carrusel', of: m[2].trim() } : null;
+}
+
+let idOf = new Map<string, string>();
 let byId = new Map<string, PieceType>();
 let byTitle = new Map<string, PieceType>();
 let rev = 0;
@@ -29,7 +36,9 @@ async function load() {
   const rows = (data ?? []) as Row[];
   byId = new Map(rows.map((r) => [r.id, typeOf(r)]));
   // Dos piezas con el mismo nombre: manda la que ya pasó de Idea.
-  byTitle = new Map([...rows].sort((a, b) => Number(b.status === 'idea') - Number(a.status === 'idea')).map((r) => [r.title, typeOf(r)]));
+  const ranked = [...rows].sort((a, b) => Number(b.status === 'idea') - Number(a.status === 'idea'));
+  byTitle = new Map(ranked.map((r) => [r.title, typeOf(r)]));
+  idOf = new Map(ranked.map((r) => [r.title, r.id]));
   rev += 1;
   subs.forEach((f) => f());
 }
@@ -44,5 +53,12 @@ const watch = (f: () => void) => {
 export function usePieceType(): (x: { id?: string | null; title: string }) => PieceType | null {
   useSyncExternalStore(watch, () => rev);
   useEffect(() => void load(), []);
-  return ({ id, title }) => (id ? byId.get(id) : undefined) ?? byTitle.get(bare(title)) ?? (/slideshow/i.test(title) ? 'slideshow' : null);
+  return ({ id, title }) => (id ? byId.get(id) : undefined) ?? byTitle.get(bare(title)) ?? companion(title)?.type ?? (/slideshow/i.test(title) ? 'slideshow' : null);
+}
+
+/** La pieza del reel al que acompaña este post o carrusel. */
+export function useReelOf(title: string): string | null {
+  usePieceType();
+  const c = companion(title);
+  return c ? idOf.get(c.of) ?? null : null;
 }
