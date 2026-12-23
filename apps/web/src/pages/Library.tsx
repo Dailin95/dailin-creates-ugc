@@ -12,6 +12,7 @@ import { CLIP_TYPES, clipType } from '../lib/cliptype';
 import { useToast } from '../lib/toast';
 import { extraCopies, findDuplicate, missingNumbers, originalName } from '../lib/dupes';
 import { renameProject } from '../lib/projectLink';
+import { guessTheme } from '../lib/themes';
 import './library.css';
 import './terminados.css';
 import { toSrt, transcribeDriveClip, type Transcript } from '../lib/transcribe';
@@ -206,6 +207,7 @@ export function Library() {
           drive_web_link: f.webViewLink ?? null,
           thumbnail: await driveThumb(f.thumbnailLink),
           project_name: name,
+          theme: p.theme ?? guessTheme(name),
           title: f.name,
           shot_at: new Date(start + i * 1000).toISOString()
         });
@@ -277,6 +279,7 @@ export function Library() {
           drive_web_link: up.webViewLink,
           thumbnail: meta.thumb,
           project_name: name,
+          theme: guessTheme(name),
           title: finalName,
           notes: `Archivo original: ${f.name}`,
           shot_at: new Date(f.lastModified || Date.now()).toISOString()

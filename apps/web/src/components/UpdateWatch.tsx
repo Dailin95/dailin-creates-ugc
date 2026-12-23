@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { firstTry, isOld, updateApp } from '../lib/version';
 
 /** Pantallas donde una recarga sola te interrumpiría: ahí solo avisa. */
-const BUSY = /\/(montaje|teleprompter|sesion|grabacion|portadas|email|biblioteca|documentos|contratos|portafolio)/;
+const BUSY = /\/(montaje|teleprompter|sesion|grabacion|portadas|email|biblioteca|galeria|documentos|contratos|portafolio)/;
 
 /** Mantiene la app al día: se actualiza sola al volver a ella, o avisa si estás en medio de algo. */
 export function UpdateWatch() {

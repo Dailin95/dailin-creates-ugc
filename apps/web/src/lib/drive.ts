@@ -187,6 +187,16 @@ export async function ensureProjectFolder(project: string): Promise<string> {
   return ensureNamed(`material/${project}`, project, matId);
 }
 
+/** Galería por temas: Dailin Creates UGC / 01 Material / Galería / Tema / Lugar (el lugar es opcional). */
+export async function ensureThemeFolder(theme?: string, place?: string): Promise<string> {
+  const rootId = await ensureFolderRoot();
+  const matId = await ensureNamed('material', '01 Material', rootId);
+  const gal = await ensureNamed('galeria', 'Galería', matId);
+  if (!theme) return gal;
+  const t = await ensureNamed(`galeria/${theme}`, theme, gal);
+  return place && place !== theme ? ensureNamed(`galeria/${theme}/${place}`, place, t) : t;
+}
+
 /** Carpeta de los videos terminados en Montaje: Dailin Creates UGC / 04 Videos listos. */
 export async function ensureFinalsFolder(): Promise<string> {
   const rootId = await ensureFolderRoot();
@@ -331,7 +341,7 @@ export const downloadDriveFile = async (id: string): Promise<ArrayBuffer> => (aw
 // recibe permiso solo para esos. No usa ventanas, iframes ni llaves nuevas.
 const PICK = 'dc-pick';
 const PICK_PATH = '/centro/biblioteca';
-export type Picked = { ids: string[]; code: string; project: string };
+export type Picked = { ids: string[]; code: string; project: string; theme?: string };
 type PickBack = { ok: Picked } | { error: string } | null;
 
 /** Lee la vuelta de Google una sola vez, antes de que cargue la pantalla, y limpia la dirección. */
@@ -340,7 +350,7 @@ function readBack(): PickBack {
   const q = new URLSearchParams(window.location.search);
   if (!window.location.pathname.endsWith(PICK_PATH) || !q.has('state') || !(q.has('code') || q.has('error'))) return null;
   window.history.replaceState(window.history.state, '', window.location.pathname);
-  let saved: { state?: string; project?: string; t?: number } = {};
+  let saved: { state?: string; project?: string; theme?: string; t?: number } = {};
   try {
     saved = JSON.parse(localStorage.getItem(PICK) ?? '{}') as typeof saved;
     localStorage.removeItem(PICK);
@@ -349,7 +359,7 @@ function readBack(): PickBack {
   if (q.has('error')) return { error: 'No se trajo nada: cancelaste en Google.' };
   const ids = (q.get('picked_file_ids') ?? '').split(',').filter((x) => /^[\w-]{10,}$/.test(x));
   if (!ids.length) return { error: 'No elegiste ningún archivo.' };
-  return { ok: { ids, code: q.get('code') ?? '', project: saved.project ?? '' } };
+  return { ok: { ids, code: q.get('code') ?? '', project: saved.project ?? '', theme: saved.theme } };
 }
 export function takePicked(): PickBack {
   const b = back;
@@ -358,9 +368,9 @@ export function takePicked(): PickBack {
 }
 
 /** Abre el selector de Google. La página se va y vuelve a la Biblioteca. */
-export function pickFromDrive(project: string) {
+export function pickFromDrive(project: string, theme?: string) {
   const state = crypto.randomUUID();
-  localStorage.setItem(PICK, JSON.stringify({ state, project, t: Date.now() }));
+  localStorage.setItem(PICK, JSON.stringify({ state, project, theme, t: Date.now() }));
   const q = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
     scope: SCOPE,

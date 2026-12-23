@@ -47,7 +47,8 @@ export async function readMeta(file: File): Promise<ClipMeta> {
         const h = v.videoHeight || 1;
         resolve({ kind: 'video', duration: Number.isFinite(v.duration) ? v.duration : null, width: w, height: h, thumb: drawThumb(v, w, h) });
       };
-      v.src = url;
+      // Siempre es una dirección local (blob:) creada por el navegador, sin caracteres que escapar.
+      v.src = encodeURI(url);
     });
   } finally {
     URL.revokeObjectURL(url);

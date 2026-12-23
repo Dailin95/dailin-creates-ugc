@@ -50,14 +50,15 @@ import { VoiceCoach } from '../components/VoiceCoach';
 import { VoiceScript } from '../components/VoiceScript';
 import { formulaOf } from '../lib/formulas';
 import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../lib/recipes';
+import { ClipSheet } from '../components/ClipWall';
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
 
-type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null; clip_type?: string | null; width?: number | null; height?: number | null; notes?: string | null };
+type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null; theme?: string | null; shot_at?: string | null; clip_type?: string | null; width?: number | null; height?: number | null; notes?: string | null };
 /** Animación ya terminada (del Centro o de Drive): entra completa y sin texto encima. */
 const madeAnim = (a: Asset) => isAnimNote(a.notes) || isAnimName(a.filename);
 type Item = { asset: Asset; blob: Blob; url: string; segs: Seg[]; bestT?: number; still?: HTMLCanvasElement };
 type Out = { file: File; url: string };
-const ASSET_COLS = 'id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript,clip_type,width,height,notes';
+const ASSET_COLS = 'id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript,clip_type,width,height,notes,theme,shot_at';
 
 /** Foto de la mejor toma de una escena (para el diario y la portada del video terminado). */
 async function stillOf(it: Item): Promise<HTMLCanvasElement | undefined> {
@@ -140,6 +141,9 @@ const pickLookStyle = (b: SubStyle): Partial<SubStyle> => ({ font: b.font, color
 export function Montage() {
   const [assets, setAssets] = useState<Asset[] | null>(null);
   const [project, setProject] = useState('');
+  // Tomas de otros días o proyectos que sumaste a este video desde la Galería.
+  const [mixed, setMixed] = useState<string[]>([]);
+  const [adding, setAdding] = useState(false);
   const [order, setOrder] = useState<string[]>([]);
   const [items, setItems] = useState<Item[]>([]);
   const [status, setStatus] = useState('');
@@ -453,6 +457,14 @@ export function Montage() {
         const list = (data as Asset[] | null) ?? [];
         setAssets(list);
         // Viene de la Biblioteca con un proyecto elegido: deja todos sus clips marcados.
+        // Viene de la Galería con tomas escogidas de distintos días.
+        const picks = params.get('v') ? [] : (params.get('c') ?? '').split(',').filter((id) => list.some((a) => a.id === id));
+        if (picks.length) {
+          setProject(params.get('n')?.trim() || 'Video nuevo');
+          setMixed(picks);
+          setOrder(picks);
+          return;
+        }
         const want = params.get('v') ? null : params.get('p');
         const ids = want ? list.filter((a) => a.project_name === want).map((a) => a.id) : [];
         if (want && ids.length) {
@@ -536,7 +548,8 @@ export function Montage() {
   );
 
   const projects = Array.from(new Set((assets ?? []).map((a) => a.project_name).filter((p): p is string => Boolean(p))));
-  const inProject = (assets ?? []).filter((a) => a.project_name === project);
+  if (project && !projects.includes(project)) projects.unshift(project);
+  const inProject = (assets ?? []).filter((a) => a.project_name === project || mixed.includes(a.id));
   const byId = (id: string) => assets?.find((a) => a.id === id);
   const keptOf = (it: Item) => it.segs.filter((s) => s.keep);
 
@@ -896,6 +909,7 @@ export function Montage() {
     fromFinal.current = final?.id ?? null;
     baseline.current = 'abrir';
     setProject(edit.project);
+    setMixed(list0.map((x) => x.asset_id).filter((x) => x !== final?.id));
     setOrder([...new Set(list0.map((x) => x.asset_id))].filter((x) => x !== final?.id));
     setHeadline(edit.headline ?? '');
     if (edit.style) setStyle(edit.style);
@@ -989,7 +1003,7 @@ export function Montage() {
   }, [items]);
   // Miniaturas que faltan: primero lo que ya está en el teléfono; si no, solo un pedacito desde Drive.
   useEffect(() => {
-    const need = (assets ?? []).filter((a) => a.project_name === project && !a.thumbnail && a.drive_file_id);
+    const need = inProject.filter((a) => !a.thumbnail && a.drive_file_id);
     if (!project || !need.length || status || exporting) return undefined;
     const stop = { now: false };
     void fillThumbs(need.map((a) => ({ id: a.id, drive: a.drive_file_id!, name: a.filename ?? '' })), (id, thumbnail) => setAssets((l) => l && l.map((a) => (a.id === id ? { ...a, thumbnail } : a))), stop);
@@ -997,7 +1011,7 @@ export function Montage() {
       stop.now = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project, assets === null, Boolean(status), exporting]);
+  }, [project, mixed.length, assets === null, Boolean(status), exporting]);
   /** Miniatura de una toma: la del clip o, si no tiene, su foto recién sacada. */
   const thumbUrls = useRef(new Map<string, string>());
   function thumbFor(it: Item): string | null {
@@ -2698,6 +2712,18 @@ export function Montage() {
           <div className="skeleton" />
         </>
       )}
+      {adding && assets && (
+        <ClipSheet
+          clips={assets.filter((a) => !/^referencias?$/i.test(a.project_name ?? ''))}
+          start={order}
+          onClose={() => setAdding(false)}
+          onDone={(ids) => {
+            setMixed((m) => [...new Set([...m, ...ids])]);
+            setOrder(ids);
+            setAdding(false);
+          }}
+        />
+      )}
       {assets?.length === 0 && <div className="empty">Primero sube tus clips en la Biblioteca.</div>}
 
       <Link className="btn ghost small mt-finals" to="/centro/terminados">★ Mis videos terminados</Link>
@@ -2723,7 +2749,7 @@ export function Montage() {
                 ? 'Cambia lo que quieras y toca «Exportar video». El nuevo queda en su lugar y el anterior se guarda en Versiones anteriores.'
                 : 'Está todo como lo dejaste.'}
           </p>
-          {editing.flat && project && <button type="button" className="btn ghost small" onClick={() => { closeOpened(); stopAll(); setItems([]); setOrder((assets ?? []).filter((a) => a.project_name === project).map((a) => a.id)); }}>Mejor volver a sus tomas</button>}
+          {editing.flat && project && <button type="button" className="btn ghost small" onClick={() => { closeOpened(); stopAll(); setItems([]); setMixed([]); setOrder((assets ?? []).filter((a) => a.project_name === project).map((a) => a.id)); }}>Mejor volver a sus tomas</button>}
         </div>
       )}
 
@@ -2739,6 +2765,7 @@ export function Montage() {
                 stopAll();
                 closeOpened();
                 setProject(e.target.value);
+                setMixed([]);
                 setOrder([]);
                 setItems([]);
               }}
@@ -2792,6 +2819,9 @@ export function Montage() {
             </label>
           )}
           {project && linked && <p className="muted">Conectado a «{linked.title}»: sus ganchos van en «3 versiones» y su guion sale en pantalla sobre las tomas sin voz.</p>}
+          {project && (
+            <button type="button" className="btn ghost" disabled={exporting || recVoice} onClick={() => setAdding(true)}>Sumar tomas de otros días</button>
+          )}
           {project && inProject.length === 0 && <p className="muted">Este proyecto no tiene videos.</p>}
           {project && draft && !items.length && !editing && (
             <button type="button" className="btn dark" disabled={exporting || recVoice} onClick={() => void resume()}>

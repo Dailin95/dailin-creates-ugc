@@ -259,13 +259,13 @@ export function Shell() {
             <Icon d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z" />
             Inicio
           </NavLink>
-          <NavLink to="/centro/equipo" className="tab">
-            <Icon d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 3.2a4 4 0 0 1 0 7.6M22 21v-2a4 4 0 0 0-3-3.9" />
-            Equipo
+          <NavLink to="/centro/agenda" className="tab">
+            <Icon d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h4" />
+            Agenda
           </NavLink>
-          <NavLink to="/centro/marcas" className="tab">
-            <Icon d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />
-            Marcas
+          <NavLink to="/centro/galeria" className="tab">
+            <Icon d="M3 3h8v8H3zM13 3h8v5h-8zM13 10h8v11h-8zM3 13h8v8H3z" />
+            Galería
           </NavLink>
           <NavLink to="/centro/terminados" className="tab">
             <Icon d="M3 5h18v14H3zM10 9l5 3-5 3z" />
