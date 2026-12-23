@@ -24,6 +24,7 @@ import { Grabar } from './pages/Grabar';
 import { Sesion } from './pages/Sesion';
 import { Plan } from './pages/Plan';
 import { Bandeja } from './pages/Bandeja';
+import { Avisos } from './pages/Avisos';
 import { Equipo } from './pages/Equipo';
 import { MiMarca } from './pages/MiMarca';
 import { Estratega } from './pages/Estratega';
@@ -115,6 +116,7 @@ export function App() {
             <Route path="sesion" element={<Sesion />} />
             <Route path="plan" element={<Plan />} />
             <Route path="bandeja" element={<Bandeja />} />
+            <Route path="avisos" element={<Avisos />} />
             <Route path="equipo" element={<Equipo />} />
             <Route path="mi-marca" element={<MiMarca />} />
             <Route path="estratega" element={<Estratega />} />

@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase';
 import { scriptSaved } from '../lib/paquete';
 import { WordBox } from './WordBox';
 import { useToast } from '../lib/toast';
+import { calChanged } from '../lib/notices';
 import { ScriptBody } from '../pages/Scripts';
 import { PostSheet, type PostItem } from './PostSheet';
 import '../pages/calendar.css';
@@ -67,6 +68,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
     setBusy(false);
     if (e) return toast('No se pudo guardar. Prueba otra vez.', 'error');
     if (ev.piece_id) recorded();
+    calChanged();
     toast(ev.done ? 'Quedó pendiente otra vez.' : 'Hecho. Una menos.');
     onClose();
   }
@@ -148,7 +150,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
           <>
             {tips && <div className="ev-tips">{tips.split('\n').map((l) => <p key={l}>{l}</p>)}</div>}
             {shown.map(script)}
-            {shown.length === 0 && (
+            {shown.length === 0 && (ev.kind === 'shoot' || ev.kind === 'edit') && (
               <label className="ev-pick">
                 Este día no tiene guion. Elige cuál es y queda conectado.
                 <select value="" onChange={(e) => void connect(e.target.value)}>

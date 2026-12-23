@@ -1,0 +1,30 @@
+.av-page{max-width:760px}
+.av-h{margin:26px 0 10px;font-size:19px}
+.av-list,.av-items{list-style:none;margin:0;padding:0}
+.av-list{display:grid;gap:12px}
+.av{display:flex;gap:14px;padding:18px;border-radius:24px;background:rgba(255,255,255,.82);border:1px solid var(--line);color:#121A3E}
+.av.z-ahora{background:#fff;box-shadow:0 0 0 3px #FF7DB4,0 18px 40px -20px rgba(18,26,62,.5)}
+.av-b{flex:1;min-width:0}
+.av h3{margin:0;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+.av-new{display:inline-block;margin-left:8px;padding:2px 9px;border-radius:99px;background:#121A3E;color:#fff;font-size:13px;font-weight:700;vertical-align:2px}
+.av p{margin:5px 0 0;font-size:16px;line-height:1.45;overflow-wrap:anywhere}
+.av-what{color:#36416F}
+.av-items{margin-top:10px}
+.av-items li{display:flex;align-items:center;gap:12px;padding:8px 0;min-height:60px}
+.av-items li+li{border-top:1px solid var(--line)}
+.av-ok{flex:none;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center;border:2px solid #121A3E;background:none;color:transparent;cursor:pointer;transition:background .2s,transform .2s}
+.av-ok:active,.av-ok:disabled{background:#121A3E;color:#fff;transform:scale(1.08)}
+@media (hover:hover){.av-ok:hover{color:#121A3E}}
+.av-open{flex:1;min-width:0;min-height:44px;display:grid;align-content:center;gap:2px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.av-open b{font-size:16px;line-height:1.3;overflow-wrap:anywhere}
+.av-open span{font-size:15px;font-weight:700;color:#A8155A}
+.av-open small{font-size:14px;color:#36416F}
+.av-open small::first-letter{text-transform:uppercase}
+.av button:focus-visible{outline:3px solid #121A3E;outline-offset:2px;border-radius:14px}
+.av-act{display:flex;flex-wrap:wrap;gap:8px}
+.av-act .btn{margin:12px 0 0}
+.av-undo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 0;padding:8px 8px 8px 18px;border-radius:22px;background:#121A3E;color:#fff;font-weight:600}
+.av-undo span{min-width:0;overflow-wrap:anywhere}
+.av-undo button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:99px;background:#FF7DB4;color:#121A3E;font:inherit;font-weight:700;cursor:pointer}
+.av-page>.card{margin-top:26px}
+@media (max-width:420px){.av{padding:15px;gap:11px}.av .ki{width:40px;height:40px;border-radius:14px}}

@@ -4,6 +4,7 @@ export type Module = { label: string; group: string; icon: string; to?: string }
 // `to` solo existe cuando el módulo ya funciona de verdad. Sin `to` se muestra como "Pronto".
 export const MODULES: Module[] = [
   { group: 'Mi Centro', label: 'Inicio', to: '/centro', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z' },
+  { group: 'Mi Centro', label: 'Notificaciones', to: '/centro/avisos', icon: 'M18 9a6 6 0 0 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9zM10 20a2.2 2.2 0 0 0 4 0' },
   { group: 'Mi Centro', label: 'Mi cerebro', to: '/centro/mi-marca', icon: 'M12 21s-8-4.6-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.4-8 11-8 11z' },
   { group: 'Mi Centro', label: 'Tu equipo', to: '/centro/equipo', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 3.2a4 4 0 0 1 0 7.6M22 21v-2a4 4 0 0 0-3-3.9' },
   { group: 'Crear', label: 'Estratega', to: '/centro/estratega', icon: 'M3 21h18M6 17v-6M12 17V5M18 17v-9' },

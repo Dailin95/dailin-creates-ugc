@@ -20,6 +20,13 @@
 - Aviso 2: campañas y entregas que vencen en 3 días o ya vencidas, oportunidades que cierran pronto, seguimientos de correo y publicaciones de hoy → abre Inicio.
 - Sin nada que avisar, no manda nada.
 
+## Campanita y centro de notificaciones
+- **Campanita** (`components/Bell.tsx`) arriba a la derecha en todo el Centro. Se mueve hasta que se abre `/centro/avisos`; muestra cuántos avisos nuevos hay y, 9 segundos, el más urgente (no al grabar ni editar).
+- **Centro** (`pages/Avisos.tsx`): Ahora, Más tarde hoy, Se quedó pendiente (14 días), Novedades y Para mañana. Cada aviso dice qué pasa y qué hacer, abre la tarea y se marca ahí mismo, con «Deshacer».
+- **Reglas** (`lib/notices.ts`): calendario sin marcar + solicitudes, oportunidades, marcas, paquetes, equipo y facturas. Una tarea avisa dos veces: el día y al llegar su hora (10 minutos antes). Revisa la hora cada 30 segundos y los datos cada 5 minutos. Sin IA ni costo.
+- **Vistos:** `localStorage` y `assets/<uid>/avisos/vistos.json`. En los otros dispositivos se leen al abrir la app.
+- Con la app cerrada solo llega el push de las 8 a. m., que ahora abre `/centro/avisos`. No hay push a la hora exacta de cada tarea.
+
 ## Web Push
 - Implementado con WebCrypto (`supabase/functions/inquiry/webpush.ts`, RFC 8291 aes128gcm + VAPID). Sin servicios de terceros ni costo.
 - Las llaves VAPID se crean solas la primera vez y viven en `public.push_keys` (RLS sin políticas: solo service role).

@@ -114,3 +114,26 @@
 /* El título del día nunca se aplasta: si no caben, los botones bajan. */
 .cal-item{flex-wrap:wrap}
 .cal-item>div:nth-child(2){flex:1 1 200px!important}
+/* Te toca hoy: lo pendiente del día se mueve hasta que lo marcas */
+.turn{margin:0 0 18px}
+.turn h2{margin:0 0 10px;font-size:19px}
+.turn>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px}
+.turn button{display:flex;align-items:center;gap:14px;min-width:0;padding:13px 16px 13px 13px;border:0;border-radius:22px;background:#fff;color:#121A3E;font:inherit;text-align:left;cursor:pointer;box-shadow:0 12px 28px -16px rgba(18,26,62,.55);animation:turn-in .55s cubic-bezier(.2,1.2,.4,1) both}
+.turn button:active{transform:scale(.98)}
+.turn button:focus-visible{outline:3px solid #121A3E;outline-offset:2px}
+.turn span{min-width:0}
+.turn small{display:block;font-size:14.5px;font-weight:700;color:#A8155A}
+.turn b{display:block;font-size:16.5px;line-height:1.3;overflow-wrap:anywhere}
+@keyframes turn-in{from{opacity:0;transform:translateY(16px) scale(.96)}}
+.cal-n{display:inline-flex;align-items:center;gap:5px}
+.cal-rec{width:8px;height:8px;border-radius:50%;background:#D3123F}
+.cal-day.live{position:relative}
+.cal-day.live::after{content:'';position:absolute;inset:-2px;border-radius:15px;box-shadow:0 0 0 3px #FF3E8A;pointer-events:none;animation:cal-live 1.8s ease-in-out infinite}
+.cal-day.live .cal-rec{animation:cal-blink 1.1s ease-in-out infinite}
+.cal-day.live .cal-dots i:not(.done){animation:cal-hop 1.8s ease-in-out infinite}
+.cal-day.live .cal-dots i:nth-child(2){animation-delay:.12s}.cal-day.live .cal-dots i:nth-child(3){animation-delay:.24s}.cal-day.live .cal-dots i:nth-child(4){animation-delay:.36s}
+@keyframes cal-live{50%{opacity:.25}}
+@keyframes cal-blink{50%{opacity:.2}}
+@keyframes cal-hop{0%,40%,100%{transform:none}20%{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.turn button,.cal-day.live::after,.cal-day.live i{animation:none!important}}
+.cal-day.sel .cal-rec{box-shadow:0 0 0 2px #fff}
