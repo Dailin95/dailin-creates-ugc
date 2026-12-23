@@ -141,7 +141,7 @@ export function Scripts() {
             <textarea value={draft.hook} onChange={(e) => setDraft({ ...draft, hook: e.target.value })} />
           </label>
           <label>
-            Guion, tomas y edición (usa los títulos GUION, TOMAS y EDICIÓN)
+            Guion, tomas y edición (usa los títulos GUION, TOMAS, EDICIÓN, POST y CARRUSEL)
             <textarea required value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
           </label>
           <label>

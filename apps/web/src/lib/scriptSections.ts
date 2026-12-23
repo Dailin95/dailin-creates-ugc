@@ -1,9 +1,9 @@
 export type ScriptSection = { label: string; text: string };
 
-const HEAD = /^(GUION|PREPARACIÓN|TOMAS|EDICIÓN)\s*(\(.*\))?:?\s*$/;
-const NICE: Record<string, string> = { GUION: 'Guion', 'PREPARACIÓN': 'Preparación', TOMAS: 'Tomas', 'EDICIÓN': 'Edición' };
+const HEAD = /^(GUION|PREPARACIÓN|TOMAS|EDICIÓN|POST|CARRUSEL)\s*(\(.*\))?:?\s*$/;
+const NICE: Record<string, string> = { GUION: 'Guion', 'PREPARACIÓN': 'Preparación', TOMAS: 'Tomas', 'EDICIÓN': 'Edición', POST: 'Post', CARRUSEL: 'Carrusel' };
 
-// Separa un guion en secciones (GUION, PREPARACIÓN, TOMAS, EDICIÓN). Un guion sin esos encabezados
+// Separa un guion en secciones (GUION, PREPARACIÓN, TOMAS, EDICIÓN, POST, CARRUSEL). Un guion sin esos encabezados
 // (por ejemplo, uno pasado desde Publicaciones) devuelve cero secciones y se muestra tal cual.
 export function parseScript(body: string): { producto: string | null; sections: ScriptSection[] } {
   const sections: ScriptSection[] = [];
@@ -48,6 +48,27 @@ export function spokenText(body: string): string {
   return g ? g.text : body;
 }
 
+/** El post y el carrusel de un video: hablan del mismo tema, pero cuentan otra cosa. No repiten el guion. */
+export type Side = { post: string; postCaption: string; carousel: string[]; carouselCaption: string };
+/** Portada y cierre incluidos. */
+export const MAX_SLIDES = 5;
+/** Más de 5 láminas: se quedan la portada, las primeras y el cierre. */
+export const capSlides = <T,>(x: T[]): T[] => (x.length <= MAX_SLIDES ? x : [...x.slice(0, MAX_SLIDES - 1), x[x.length - 1]]);
+/** Lee las secciones POST y CARRUSEL (una línea en blanco entre láminas; «Caption:» al final de cada una). */
+export function sideOf(body: string): Side | undefined {
+  const { sections } = parseScript(body);
+  const cut = (label: string) => {
+    const t = sections.find((s) => s.label === label)?.text ?? '';
+    const i = t.search(/^Caption:/im);
+    return i < 0 ? { text: t.trim(), caption: '' } : { text: t.slice(0, i).trim(), caption: t.slice(i).replace(/^Caption:\s*/i, '').trim() };
+  };
+  const p = cut('Post');
+  const c = cut('Carrusel');
+  const carousel = capSlides(c.text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean));
+  if (!p.text && carousel.length < 3) return undefined;
+  return { post: p.text, postCaption: p.caption, carousel: carousel.length < 3 ? [] : carousel, carouselCaption: c.caption };
+}
+
 export const SCRIPT_TEMPLATE = `GUION
 
 
@@ -57,4 +78,8 @@ TOMAS
 3.
 
 EDICIÓN
+
+POST
+
+CARRUSEL
 `;

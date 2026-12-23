@@ -10,7 +10,7 @@ import { driveConnected } from './drive';
 import { framesOf } from './thumbs';
 import { slug, isLowRes } from './clipmeta';
 import { findSlots } from './slots';
-import { spokenText } from './scriptSections';
+import { sideOf, spokenText } from './scriptSections';
 import { loadBrand, isPaper, isSticker, photoOf, swapPhoto, withLook, type Brand, type Doc, type ImgCache, type Look } from './design';
 import { buildAll, type Pieces, type Source } from './repurpose';
 import { autoCarousel, dressUp, fromManera, maneraOf, oneSticker, syncManera } from './manera';
@@ -55,8 +55,12 @@ export function sourceOf(title: string, hook: string | null, body: string, rawCt
     const i = said.toLowerCase().lastIndexOf(cta.toLowerCase());
     if (i > 0) said = said.slice(0, i).trim();
   }
-  return { title, hook: (hook ?? '').trim(), body: said, cta, caption };
+  const side = sideOf(body);
+  return { title, hook: (hook ?? '').trim(), body: said, cta, caption, ...(side ? { side } : {}) };
 }
+
+/** Lo escrito para el post y el carrusel, en un solo texto. */
+const sideText = (s: Source) => (s.side ? [s.side.post, s.side.postCaption, ...s.side.carousel, s.side.carouselCaption].join('\n') : '');
 
 // ---------- Crear las piezas ----------
 const EN: Record<string, string> = {
@@ -191,7 +195,7 @@ async function loadWork(): Promise<Work[]> {
       if (!pack) return null; // no se pudo leer ahora: mejor no pisarlo
       mem.set(p.id, { stamp, pack });
     }
-    return { piece: p, sc, src, pack, slots: findSlots([src.hook, src.body, src.cta, src.caption].join('\n')), lang: sc?.language ?? 'es' };
+    return { piece: p, sc, src, pack, slots: findSlots([src.hook, src.body, src.cta, src.caption, sideText(src)].join('\n')), lang: sc?.language ?? 'es' };
   });
   return all.filter((x): x is Work => x !== null);
 }
@@ -287,6 +291,16 @@ const stampOf = (w: Work) => [w.src.hook, bodyOf(w), w.src.cta].join('\n').trim(
 const mineNow = (p: Pack) => p.touched || [p.pieces.reel, p.pieces.post, p.pieces.carousel, p.pieces.stories, p.pieces.clips].some((d) => d?.touched);
 /** Cambiaste el guion y todavía no has editado nada a mano: se arma otra vez con el guion nuevo. */
 const stale = (w: Work) => Boolean(w.pack && !mineNow(w.pack) && ((early(w.piece.status) && w.pack.from !== stampOf(w)) || (brandLook(w.piece.title) && !w.pack.look) || (brandSet(w.piece.title).length > 0 && !w.pack.own)));
+/** El guion ya trae post y carrusel propios y el paquete todavía no los usa. */
+const newSide = (w: Work) => Boolean(w.pack && w.src.side && sideText(w.src) !== sideText(w.pack.src));
+/** Cambia solo el post y el carrusel. Lo que editaste a mano se queda como está. */
+function withSide(p: Pack, src: Source, lang: string): Pack {
+  const next: Source = { ...p.src, side: src.side };
+  const now = buildMine(next, brandOfPack(p), p.frames, lang, Boolean(brandLook(p.title)));
+  const note = p.frames.some(isPub) ? (t: string) => withNote(t, lang) : (t: string) => t;
+  const { post, carousel, captions } = p.pieces;
+  return { ...p, src: next, pieces: { ...p.pieces, post: post.touched ? post : now.post, carousel: carousel.touched ? carousel : now.carousel, captions: p.touched ? captions : { ...captions, post: note(now.captions.post), carousel: note(now.captions.carousel) } } };
+}
 /** Le pone su reel: qué grabas tú y las animaciones ya diseñadas. */
 export function withReel(p: Pack, body: string): Pack {
   const { scenes, doc } = clipsFor(planReel(p.src.hook, body || p.src.body), brandOfPack(p), p.frames);
@@ -336,15 +350,19 @@ let running: Promise<Pack[]> | null = null;
 export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> {
   running ??= (async () => {
     const work = await loadWork();
-    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.slots.length && w.src.body.length >= 40 && (stale(w) || !w.pack.scenes)));
+    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.slots.length && w.src.body.length >= 40 && (stale(w) || newSide(w) || !w.pack.scenes)));
     const made: Pack[] = [];
     if (!todo.length) return made;
     await Promise.allSettled([listStickers(), syncManera('carousel'), syncManera('cover')]);
     for (const w of todo) {
       if (paused()) break;
       if (w.pack && !stale(w)) {
-        // Un post que ya tenías: solo se le suma su reel toma por toma.
-        await changePack(w.piece.id, (x) => (x.scenes ? x : withReel(x, bodyOf(w))));
+        // Un post que ya tenías: se le suma lo que le falta (su reel toma por toma, o su post y carrusel propios).
+        const side = newSide(w);
+        await changePack(w.piece.id, (x) => {
+          const y = side ? withSide(x, w.src, w.lang) : x;
+          return y.scenes ? y : withReel(y, bodyOf(w));
+        });
         continue;
       }
       const look = brandLook(w.piece.title) ?? w.pack?.look;

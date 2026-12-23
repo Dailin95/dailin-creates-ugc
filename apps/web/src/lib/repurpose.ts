@@ -2,11 +2,11 @@
 // Todo el texto sale de tu guion; no se inventan cifras ni experiencias.
 import { brandText, newSlide, photoBg, type Brand, type Doc, type ImgL, type SizeKey, type Slide, type TextL } from './design';
 import { truckCover, truckEnd, truckPoint, truckPost } from './truck';
-import { spokenText } from './scriptSections';
+import { MAX_SLIDES, spokenText, type Side } from './scriptSections';
 import { putFile, uid } from './mediastore';
 import { turn } from './brandphotos';
 
-export type Source = { title: string; hook: string; body: string; cta: string; caption?: string };
+export type Source = { title: string; hook: string; body: string; cta: string; caption?: string; /** Post y carrusel propios, si el guion los trae. */ side?: Side };
 export type Parts = { hook: string; points: string[]; quote: string; cta: string };
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -205,19 +205,24 @@ export type Pieces = { reel: Doc; post: Doc; carousel: Doc; stories: Doc; /** La
 
 export function buildAll(src: Source, b: Brand, frames: string[]): Pieces {
   const p = extractParts(src);
-  const pts = p.points.length ? p.points : [p.quote];
+  const side = src.side;
+  // Con texto propio, el post y el carrusel complementan el reel. Sin él salen del guion, pero nunca pasan de 5 láminas.
+  const own = side?.carousel.length ? side.carousel : null;
+  const pts = own ? own.slice(1, -1) : (p.points.length ? p.points : [p.quote]).slice(0, MAX_SLIDES - 2);
+  const cover = own ? own[0] : p.hook;
+  const end = own ? own[own.length - 1] : p.cta;
   // Cada pieza empieza en otra foto: portada, post, carrusel e historias no repiten fondo mientras haya fotos.
   const at = (i: number) => (frames.length ? frames[i % frames.length] : '');
   return {
     reel: buildReelCover(p, b, at(0)),
-    post: buildPost(p, b, at(1)),
-    carousel: buildCarousel(p.hook, pts, p.cta, b, '45', at(2), turn(frames, 2)),
+    post: buildPost(side?.post ? { ...p, quote: side.post } : p, b, at(1)),
+    carousel: buildCarousel(cover, pts, end, b, '45', at(2), turn(frames, 2)),
     stories: buildStories(p, b, turn(frames, 3)),
     captions: {
       // Si el guion ya trae su caption, ese es el del reel.
-      reel: (src.caption ? [src.caption, src.caption.includes(p.cta) ? '' : p.cta] : [p.hook, pts.slice(0, 2).join('\n\n'), p.cta]).filter(Boolean).join('\n\n'),
-      post: [p.quote, p.hook, p.cta].filter(Boolean).join('\n\n'),
-      carousel: [p.hook, `Desliza para ver los ${pts.length} puntos →`, p.cta].join('\n\n')
+      reel: (src.caption ? [src.caption, src.caption.includes(p.cta) ? '' : p.cta] : [p.hook, p.points.slice(0, 2).join('\n\n'), p.cta]).filter(Boolean).join('\n\n'),
+      post: side?.post ? side.postCaption || side.post : [p.quote, p.hook, p.cta].filter(Boolean).join('\n\n'),
+      carousel: (own && side?.carouselCaption) || [cover, `Desliza para ver los ${pts.length} puntos →`, end].join('\n\n')
     }
   };
 }
