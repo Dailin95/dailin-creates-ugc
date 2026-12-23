@@ -1,0 +1,9 @@
+.tt{display:inline-flex;align-items:center;gap:5px;width:max-content;padding:3px 9px 3px 7px;border-radius:999px;font:700 12px/1.3 'DM Sans',system-ui,sans-serif;font-style:normal;letter-spacing:0;text-transform:none;text-decoration:none;color:#121A3E;background:#FFC9DF;vertical-align:middle}
+.tt svg{flex:none}
+.tt-post{background:#FFE3A3}
+.tt-carrusel{background:#DCCBFF}
+.tt-slideshow{background:#CFE2F8}
+.open-ev .tt,.sc-head .tt,.ps-top .tt{display:flex;margin:2px 0 5px}
+.turn .tt,.av-open .tt{margin-top:4px}
+.row>b .tt{margin-right:6px}
+.cm-types{margin:0 0 12px}

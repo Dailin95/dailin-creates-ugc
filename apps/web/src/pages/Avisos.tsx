@@ -7,6 +7,7 @@ import { cleanCal, hourOf, loadNotices, useNotices, type CalRow, type Notice, ty
 import { recorded } from '../lib/paquete';
 import { localDay } from '../lib/record';
 import { supabase } from '../lib/supabase';
+import { TypeTag } from '../components/TypeTag';
 import { useToast } from '../lib/toast';
 import './avisos.css';
 
@@ -68,6 +69,7 @@ export function Avisos() {
                 </button>
                 <button type="button" className="av-open" onClick={() => setSheet(r.id)}>
                   {(n.items?.length ?? 0) > 1 && <b>{cleanCal(r.title)}</b>}
+                  <TypeTag id={r.piece_id} title={r.title} />
                   <span>{OPEN[r.kind] ?? 'Ver los pasos'} ›</span>
                   {(n.items?.length ?? 0) > 1 && <small>{when(r)}</small>}
                 </button>

@@ -4,6 +4,8 @@ import { recorded } from '../lib/paquete';
 import { calChanged, cleanCal } from '../lib/notices';
 import { KindIcon } from '../components/KindIcon';
 import { supabase } from '../lib/supabase';
+import { TypeTag } from '../components/TypeTag';
+import { TYPE_NAME, usePieceType, type PieceType } from '../lib/piecetype';
 import { useToast } from '../lib/toast';
 import { PostSheet, coverUrl, type PostItem } from '../components/PostSheet';
 import { AccountPick } from '../components/AccountPick';
@@ -13,7 +15,7 @@ import './cuentas.css';
 
 type Item = PostItem;
 
-const COLS = 'id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id';
+const COLS = 'id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id,piece_id';
 
 const KINDS: readonly (readonly [string, string])[] = [
   ['post', 'Publicación'],
@@ -58,6 +60,9 @@ export function CalendarMonth() {
   const accounts = useAccounts();
   // 'all' = todo, '' = tus cuentas de siempre, o el id de una cuenta (?cuenta=… desde Cuentas).
   const [who, setWho] = useState(() => new URLSearchParams(window.location.search).get('cuenta') || 'all');
+  // Ver solo reels, posts o carruseles. Vacío = todo.
+  const [only, setOnly] = useState<PieceType | ''>('');
+  const kindOf = usePieceType();
   const handleOf = (it: Item) => accounts.find((a) => a.id === it.account_id)?.handle;
 
   const days = useMemo(() => {
@@ -98,11 +103,12 @@ export function CalendarMonth() {
     const m = new Map<string, Item[]>();
     for (const it of items ?? []) {
       if (who !== 'all' && (it.account_id ?? '') !== who) continue;
+      if (only && kindOf({ id: it.piece_id, title: it.title }) !== only) continue;
       const k = key(new Date(it.starts_at));
       m.set(k, [...(m.get(k) ?? []), it]);
     }
     return m;
-  }, [items, who]);
+  }, [items, who, only, kindOf]);
 
   const list = byDay.get(sel) ?? [];
   // Lo de hoy, esté o no a la vista el mes: se anuncia arriba y se mueve hasta que lo marques.
@@ -189,6 +195,12 @@ export function CalendarMonth() {
         </div>
       )}
 
+      <div className="chips cu-filter cm-types" role="group" aria-label="Ver por tipo">
+        {([['', 'Todo'], ['reel', 'Reels'], ['post', 'Posts'], ['carrusel', 'Carruseles']] as [PieceType | '', string][]).map(([k, l]) => (
+          <button key={k || 'todo'} type="button" aria-pressed={only === k} className={`chip-btn${only === k ? ' on' : ''}`} onClick={() => setOnly(k)}>{l}</button>
+        ))}
+      </div>
+
       {turn.length > 0 && (
         <section className="turn" aria-label="Te toca hoy">
           <h2>Te toca hoy</h2>
@@ -196,7 +208,7 @@ export function CalendarMonth() {
             {turn.map((it, i) => (
               <button key={it.id} type="button" style={{ animationDelay: `${i * 90}ms` }} onClick={() => setOpenEv(it.id)}>
                 <KindIcon kind={it.kind} on />
-                <span><small>{TURN[it.kind] ?? 'Tarea'} · {timeOf(it.starts_at)}</small><b>{cleanCal(it.title)}</b></span>
+                <span><small>{TURN[it.kind] ?? 'Tarea'} · {timeOf(it.starts_at)}</small><b>{cleanCal(it.title)}</b><TypeTag id={it.piece_id} title={it.title} /></span>
               </button>
             ))}
           </div>
@@ -319,12 +331,13 @@ export function CalendarMonth() {
             )}
 
             {items === null && !error && <div className="skeleton" />}
-            {items !== null && list.length === 0 && !form && <p className="muted">Nada este día. Toca "Nuevo evento".</p>}
+            {items !== null && list.length === 0 && !form && <p className="muted">{only ? `Nada de «${TYPE_NAME[only]}» este día.` : 'Nada este día. Toca "Nuevo evento".'}</p>}
             {list.map((it) => (
               <div className="cal-item" key={it.id}>
                 <input type="checkbox" checked={it.done} onChange={() => void toggle(it)} aria-label="Hecho" style={{ width: 24, minHeight: 24, margin: 0 }} />
                 <div style={{ flex: 1, minWidth: 0, opacity: it.done ? 0.5 : 1 }}>
                   <button type="button" className="open-ev" onClick={() => setOpenEv(it.id)}>
+                    <TypeTag id={it.piece_id} title={it.title} />
                     <b style={{ textDecoration: it.done ? 'line-through' : 'none' }}>{it.title}</b>
                     <em>{it.kind === 'shoot' ? 'Ver guion y tomas' : it.kind === 'edit' ? 'Ver cómo se edita' : 'Abrir'} ›</em>
                   </button>
@@ -363,6 +376,7 @@ export function CalendarMonth() {
                 <span className="np-cover">{npCover ? <img src={npCover} alt="" /> : <span>Sin portada</span>}</span>
                 <span className="np-body">
                   <small>{new Date(np.starts_at).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} · {timeOf(np.starts_at)}</small>
+                  <TypeTag id={np.piece_id} title={np.title} />
                   <b>{np.title}</b>
                   <span className="np-cap">{np.caption ? np.caption : 'Toca para agregar portada, texto y link del video.'}</span>
                   <span className="np-open">Abrir publicación</span>

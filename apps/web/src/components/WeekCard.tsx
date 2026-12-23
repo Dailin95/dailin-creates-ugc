@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import { EventSheet } from './EventSheet';
 import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
+import { TypeTag } from './TypeTag';
 import { localDay } from '../lib/record';
 import { addDays } from '../lib/schedule';
 import { useToast } from '../lib/toast';
 import { calChanged } from '../lib/notices';
 import { KindIcon } from './KindIcon';
 
-type Item = { id: string; title: string; kind: string; starts_at: string; done: boolean };
+type Item = { id: string; piece_id: string | null; title: string; kind: string; starts_at: string; done: boolean };
 const KIND: Record<string, string> = { shoot: 'Grabar', edit: 'Editar', post: 'Publicar', deadline: 'Fecha límite', follow_up: 'Seguimiento', other: 'Pendiente' };
 const DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const clean = (t: string) => t.replace(/^(Grabar|Editar|Publicar|Grabación):\s*/i, '');
@@ -45,7 +46,7 @@ export function WeekCard({ rev, onChange }: { rev: number; onChange: () => void 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase
       .from('calendar_items')
-      .select('id,title,kind,starts_at,done')
+      .select('id,piece_id,title,kind,starts_at,done')
       .gte('starts_at', monday.toISOString())
       .lt('starts_at', addDays(monday, 7).toISOString())
       .order('starts_at');
@@ -117,6 +118,7 @@ export function WeekCard({ rev, onChange }: { rev: number; onChange: () => void 
                 {!it.done && day === today && <KindIcon kind={it.kind} on />}
                 <div>
                   <button type="button" className="open-ev" onClick={() => setSheet(it.id)}>
+                    <TypeTag id={it.piece_id} title={it.title} />
                     <b>{clean(it.title)}</b>
                     <small>{KIND[it.kind] ?? 'Pendiente'} · {hour(it.starts_at)}</small>
                     <em>{it.kind === 'shoot' ? 'Ver guion y tomas' : it.kind === 'edit' ? 'Ver cómo se edita' : 'Abrir'} ›</em>

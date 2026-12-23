@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { TypeTag } from '../components/TypeTag';
 import { scriptSaved } from '../lib/paquete';
 import { WordBox } from '../components/WordBox';
 import { FindAll } from '../components/Palette';
@@ -187,6 +188,7 @@ export function Scripts() {
             <article key={r.id} className="card sc-card">
               <button className="sc-head" onClick={() => setOpenId(isOpen ? null : r.id)} aria-expanded={isOpen}>
                 <span className="st-tag">{r.language === 'es' ? 'Español' : 'English'}</span>
+                <TypeTag title={r.title} />
                 <h3>{r.title}</h3>
                 {r.hook && <p className="sc-hook">{r.hook}</p>}
               </button>

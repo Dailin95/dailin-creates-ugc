@@ -17,6 +17,7 @@ import { PostSheet, type PostItem } from './PostSheet';
 import '../pages/calendar.css';
 import '../pages/studio.css';
 import '../pages/scripts.css';
+import { TypeTag } from './TypeTag';
 import './event-sheet.css';
 
 type Ev = PostItem & { piece_id: string | null };
@@ -140,6 +141,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
         <div className="ps-top">
           <div>
             {ev && <small className="ps-when">{WORD[ev.kind] ?? 'Pendiente'} · {new Date(ev.starts_at).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</small>}
+            {ev && <TypeTag id={ev.piece_id} title={ev.title} />}
             <h2>{ev ? cleanTitle(ev.title) : 'Abriendo…'}</h2>
           </div>
           <button type="button" className="btn ghost small" onClick={onClose}>Cerrar</button>

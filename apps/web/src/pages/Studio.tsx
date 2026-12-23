@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link } from 'react-router-dom';
 import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
+import { TypeTag } from '../components/TypeTag';
 import { getClip } from '../lib/clipcache';
 import { planPublish } from '../lib/publishPlan';
 import { PieceBoard } from '../components/PieceBoard';
@@ -368,6 +369,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
               <span>
                 {p.series_id && <span className="st-tag">{seriesName.get(p.series_id)}</span>}
                 <span className="st-tag">{stageLabel(p.status)}</span>
+                <TypeTag id={p.id} title={p.title} />
                 <h3>{p.title}</h3>
                 {p.hook && p.hook !== p.title && <p className="st-hook">{p.hook}</p>}
                 {!isOpen && (p.duration || p.platform) && <p className="st-hook">{[p.duration, p.platform].filter(Boolean).join(' · ')}</p>}
