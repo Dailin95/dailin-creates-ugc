@@ -5,6 +5,7 @@ import { FindAll } from '../components/Palette';
 import { matches } from '../lib/match';
 import { supabase } from '../lib/supabase';
 import { getClip } from '../lib/clipcache';
+import { DriveAuto } from '../components/DriveAuto';
 import { folderName, confirmPick, connectDrive, driveConnected, driveInfo, driveThumb, ensureProjectFolder, pickFromDrive, restoreDrive, takePicked, trashDriveFile, uploadFile, type Picked } from '../lib/drive';
 import { autoName, fmtDur, fmtSize, isLowRes, readMeta } from '../lib/clipmeta';
 import { CLIP_TYPES, clipType } from '../lib/cliptype';
@@ -450,6 +451,7 @@ export function Library() {
             <button type="button" className="btn ghost" style={{ width: '100%' }} disabled={uploading} onClick={() => pickFromDrive(project.trim())}>
               Traer de Drive
             </button>
+            <DriveAuto />
             <p className="muted">¿Ya los subiste a Drive? Elígelos aquí y entran al proyecto sin volver a subirlos. Se quedan en su misma carpeta.</p>
             <p className="muted">Al elegirlos, el iPhone puede tardar en prepararlos. Mantén esta pantalla abierta hasta ver ✓ en cada uno.</p>
           </>

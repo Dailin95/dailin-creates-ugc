@@ -26,7 +26,7 @@ async function google(params: Record<string, string>) {
     body: new URLSearchParams({ client_id: CLIENT_ID, client_secret: CLIENT_SECRET, ...params })
   });
   const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, data: data as { access_token?: string; expires_in?: number; refresh_token?: string; error?: string; error_description?: string } };
+  return { ok: res.ok, data: data as { access_token?: string; expires_in?: number; refresh_token?: string; scope?: string; error?: string; error_description?: string } };
 }
 
 /** Identificador de la cuenta de Drive dueña del token. */
@@ -62,11 +62,20 @@ const handle = async (req: Request): Promise<Response> => {
       console.error('exchange', r.data.error, r.data.error_description);
       return json({ error: r.data.error ?? 'exchange_failed', detail: r.data.error_description });
     }
+    // Si ya había una cuenta conectada, el permiso nuevo tiene que ser de esa misma cuenta.
+    const { data: row } = await admin.from('drive_tokens').select('refresh_token').eq('owner_id', u.user.id).maybeSingle();
+    if (row) {
+      const cur = await google({ refresh_token: row.refresh_token as string, grant_type: 'refresh_token' });
+      if (cur.ok && cur.data.access_token) {
+        const [a, b] = await Promise.all([account(cur.data.access_token), account(r.data.access_token)]);
+        if (a && b && a !== b) return json({ error: 'other_account' });
+      }
+    }
     if (r.data.refresh_token) {
       const { error } = await admin.from('drive_tokens').upsert({ owner_id: u.user.id, refresh_token: r.data.refresh_token, updated_at: new Date().toISOString() });
       if (error) return json({ error: 'store_failed' });
     }
-    return json({ access_token: r.data.access_token, expires_in: r.data.expires_in ?? 3600, permanent: Boolean(r.data.refresh_token) });
+    return json({ access_token: r.data.access_token, expires_in: r.data.expires_in ?? 3600, scope: r.data.scope ?? '', permanent: Boolean(row || r.data.refresh_token) });
   }
 
   // Vuelta de «Traer de Drive»: Google ya dio permiso a los archivos elegidos; aquí se confirma con el código.
@@ -87,13 +96,15 @@ const handle = async (req: Request): Promise<Response> => {
         const [a, b] = await Promise.all([account(cur.data.access_token), account(r.data.access_token)]);
         if (!a || !b) return json({ error: 'account_check' });
         if (a !== b) return json({ error: 'other_account' });
+        // El permiso guardado sigue sirviendo y puede ser más amplio: no se cambia por el de esta selección.
+        return json({ access_token: cur.data.access_token, expires_in: cur.data.expires_in ?? 3600, scope: cur.data.scope ?? '', permanent: true });
       }
     }
     if (r.data.refresh_token) {
       const { error } = await admin.from('drive_tokens').upsert({ owner_id: u.user.id, refresh_token: r.data.refresh_token, updated_at: new Date().toISOString() });
       if (error) return json({ error: 'store_failed' });
     }
-    return json({ access_token: r.data.access_token, expires_in: r.data.expires_in ?? 3600, permanent: Boolean(row || r.data.refresh_token) });
+    return json({ access_token: r.data.access_token, expires_in: r.data.expires_in ?? 3600, scope: r.data.scope ?? '', permanent: Boolean(row || r.data.refresh_token) });
   }
 
   if (body.action === 'refresh') {
@@ -104,7 +115,7 @@ const handle = async (req: Request): Promise<Response> => {
       if (r.data.error === 'invalid_grant') await admin.from('drive_tokens').delete().eq('owner_id', u.user.id);
       return json({ error: r.data.error ?? 'refresh_failed' });
     }
-    return json({ access_token: r.data.access_token, expires_in: r.data.expires_in ?? 3600 });
+    return json({ access_token: r.data.access_token, expires_in: r.data.expires_in ?? 3600, scope: r.data.scope ?? '' });
   }
 
   if (body.action === 'disconnect') {

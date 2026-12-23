@@ -201,7 +201,7 @@ export function buildStories(p: Parts, b: Brand, frames: string[]): Doc {
   return doc('916', [a, t, q]);
 }
 
-export type Pieces = { reel: Doc; post: Doc; carousel: Doc; stories: Doc; captions: { reel: string; post: string; carousel: string } };
+export type Pieces = { reel: Doc; post: Doc; carousel: Doc; stories: Doc; /** Las tomas animadas del reel (9:16). */ clips?: Doc; captions: { reel: string; post: string; carousel: string } };
 
 export function buildAll(src: Source, b: Brand, frames: string[]): Pieces {
   const p = extractParts(src);

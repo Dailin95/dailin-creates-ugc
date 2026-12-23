@@ -8,6 +8,7 @@ import { detectType, recipeOf } from '../lib/recipes';
 import { formulaOf } from '../lib/formulas';
 import { findSlots } from '../lib/slots';
 import { supabase } from '../lib/supabase';
+import { scriptSaved } from '../lib/paquete';
 import { WordBox } from './WordBox';
 import { useToast } from '../lib/toast';
 import { ScriptBody } from '../pages/Scripts';
@@ -81,6 +82,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
     const { error: e } = await supabase.from('scripts').update({ hook: put(s.hook) || null, body: put(s.body), cta: put(s.cta) || null }).eq('id', s.id);
     setBusy(false);
     if (e) return toast('No se pudo guardar. Prueba otra vez.', 'error');
+    void scriptSaved(s.title, s.hook, false);
     toast('Guardado en tu guion.');
     await load();
   }

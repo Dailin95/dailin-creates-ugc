@@ -2,15 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, swapPhoto, loadDocAll, renderSlideOf, type DesignMode, type Doc, type ImgCache } from '../lib/design';
+import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, shareFiles, swapPhoto, loadDocAll, renderSlideOf, type DesignMode, type Doc, type ImgCache } from '../lib/design';
 import { grabFrames, type Pieces, type Source } from '../lib/repurpose';
 import { fetchFile, fitImage, listStickers } from '../lib/cloudfiles';
 import { putFile } from '../lib/mediastore';
+import { connectDrive, driveConnected } from '../lib/drive';
 import { brandSet, isPub } from '../lib/brandphotos';
 import { BgPicker } from '../components/BgPicker';
+import { ReelPlan } from '../components/ReelPlan';
+import type { Scene, Who } from '../lib/reel';
 import { MANO, dropWeek, weekEdits } from '../lib/bundle';
 import { autoCarousel, maneraOf, syncManera } from '../lib/manera';
-import { addPhotos, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
+import { addPhotos, brandOfPack, early, renderClips, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
 
 type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
 type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
@@ -79,6 +82,8 @@ export function Repurpose() {
       if (mine) {
         const old = loadSaved();
         setMine('');
+        setScenes([]);
+        setBrandState(loadBrand());
         setSrc(old.src);
         setFrames(old.frames);
         setPieces(old.pieces);
@@ -91,6 +96,8 @@ export function Repurpose() {
       if (!on || !p) return;
       calm.current = p.pieces;
       setSrc(p.src);
+      setBrandState(brandOfPack(p));
+      setScenes(p.scenes ?? []);
       setFrames(p.frames);
       setPieces(p.pieces);
       setMine(p.id);
@@ -110,6 +117,11 @@ export function Repurpose() {
   const [busy, setBusy] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [brand, setBrandState] = useState(loadBrand);
+  const [scenes, setScenes] = useState<Scene[]>([]);
+  const [film, setFilm] = useState('');
+  const [films, setFilms] = useState<File[]>([]);
+  const stopFilm = useRef(false);
+  useEffect(() => () => { stopFilm.current = true; }, []);
   const [bgOf, setBgOf] = useState<Part | ''>('');
   const formBox = useRef<HTMLDetailsElement>(null);
   const upBox = useRef<HTMLInputElement>(null);
@@ -117,6 +129,14 @@ export function Repurpose() {
   const okToRebuild = () => !pieces || ![pieces.reel, pieces.post, pieces.carousel, pieces.stories].some((d) => d.touched) || window.confirm('Ya editaste estos posts a mano. Si los creas otra vez, se pierden esos cambios. ¿Crear de nuevo?');
   function pickLook(k: Look) {
     const b = withLook(brand, k);
+    if (packId) {
+      // El estilo es de este post: los demás no cambian.
+      if (!okToRebuild()) return;
+      setBrandState(b);
+      setPieces((p) => ({ ...buildMine(src, b, frames), clips: p?.clips, ...(p ? { captions: p.captions } : {}) }));
+      void changePack(packId, (x) => ({ ...x, look: k })).catch(() => undefined);
+      return;
+    }
     setBrandState(b);
     saveBrand(b);
     if (pieces && okToRebuild()) setPieces(buildMine(src, b, frames));
@@ -232,7 +252,7 @@ export function Repurpose() {
         if (!p) return p;
         const now = buildMine(src, brand, ids);
         const keep = (a: Doc, b: Doc) => (a.touched ? a : b);
-        return { reel: keep(p.reel, now.reel), post: keep(p.post, now.post), carousel: keep(p.carousel, now.carousel), stories: keep(p.stories, now.stories), captions: p.captions };
+        return { clips: p.clips, reel: keep(p.reel, now.reel), post: keep(p.post, now.post), carousel: keep(p.carousel, now.carousel), stories: keep(p.stories, now.stories), captions: p.captions };
       });
     }
     if (bad || !ids.length) toast(bad || 'No pude sacar fotos de ese archivo.', 'error');
@@ -245,7 +265,7 @@ export function Repurpose() {
     const c = readCta(src.cta);
     const clean = c.caption ? { ...src, cta: c.cta, caption: c.caption } : src;
     setSrc(clean);
-    setPieces(buildMine(clean, brand, frames));
+    setPieces((p) => ({ ...buildMine(clean, brand, frames), clips: p?.clips }));
     toast('Tus 6 piezas están listas abajo.');
   }
 
@@ -305,6 +325,7 @@ export function Repurpose() {
         const p = await readPack(packId);
         if (p) {
           calm.current = p.pieces;
+          setScenes(p.scenes ?? []);
           setFrames(p.frames);
           setPieces(p.pieces);
           setMine(p.id);
@@ -330,11 +351,44 @@ export function Repurpose() {
     auto.current = packId;
     void photos(false, true);
   }, [inPack, row, packId, frames.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  function setBg(part: Part, i: number, fileId: string) {
+  async function changeWho(id: string, who: Who) {
+    setBusy('Guardando…');
+    try {
+      await changePack(packId, (x) => setWho(x, id, who));
+      const p = await readPack(packId);
+      if (p) {
+        calm.current = p.pieces;
+        setScenes(p.scenes ?? []);
+        setPieces(p.pieces);
+      }
+    } catch {
+      toast('No pude guardar el cambio. Revisa tu conexión.', 'error');
+    }
+    setBusy('');
+  }
+  async function makeFilms(toDrive: boolean) {
+    stopFilm.current = false;
+    setFilm('Preparando…');
+    try {
+      // La ventana de Google solo se puede abrir desde tu toque, antes de empezar.
+      if (toDrive && !driveConnected()) await connectDrive();
+      await settle();
+      const p = await readPack(packId);
+      if (!p) throw new Error('No pude leer este post. Revisa tu conexión.');
+      const fs = await renderClips(p, cache, { toDrive, isCancelled: () => stopFilm.current, onStep: (n, of, q) => setFilm(`${of > 1 ? `Video ${n} de ${of} · ` : ''}${Math.round(q * 100)} %`) });
+      if (!fs.length) toast(stopFilm.current ? 'Paré antes de terminar. No se guardó ninguno.' : 'Sus animaciones ya estaban en tu Biblioteca.');
+      else if (toDrive) toast(`${fs.length === 1 ? '1 animación guardada' : `${fs.length} animaciones guardadas`} en tu Biblioteca y en Drive.`);
+      else setFilms(fs);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'No se pudieron crear los videos.', 'error');
+    }
+    setFilm('');
+  }
+  function setBg(part: Exclude<Part, 'clips'>, i: number, fileId: string) {
     setPieces((p) => (p ? { ...p, [part]: { ...p[part], touched: true, slides: p[part].slides.map((s, j) => (j === i ? swapPhoto(s, fileId, brand) : s)) } } : p));
   }
-  const bgBtn = (part: Part) => <button type="button" className="btn ghost small" aria-expanded={bgOf === part} onClick={() => setBgOf(bgOf === part ? '' : part)}>{bgOf === part ? 'Cerrar fondos' : 'Cambiar fondo'}</button>;
-  const bgBox = (part: Part) => pieces && bgOf === part && <BgPicker doc={pieces[part]} frames={frames} onPick={(i, id) => setBg(part, i, id)} onError={(t) => toast(t, 'error')} />;
+  const bgBtn = (part: Exclude<Part, 'clips'>) => <button type="button" className="btn ghost small" aria-expanded={bgOf === part} onClick={() => setBgOf(bgOf === part ? '' : part)}>{bgOf === part ? 'Cerrar fondos' : 'Cambiar fondo'}</button>;
+  const bgBox = (part: Exclude<Part, 'clips'>) => pieces && bgOf === part && <BgPicker doc={pieces[part]} frames={frames} onPick={(i, id) => setBg(part, i, id)} onError={(t) => toast(t, 'error')} />;
   /** Lo que falta para poder crear el paquete, ahí mismo. */
   const need = (x: PackRow) =>
     x.state === 'espacios' ? (
@@ -397,7 +451,7 @@ export function Repurpose() {
             {frameUrls.map((u, i) => (
               <img key={u} src={u} alt={`Cuadro ${i + 1}`} style={{ width: 64, height: 96, objectFit: 'cover', borderRadius: 8 }} />
             ))}
-            <button className="btn ghost small" onClick={() => { if (okToRebuild()) { setFrames([]); setPieces(buildMine(src, brand, [])); } }}>Sin fondos</button>
+            <button className="btn ghost small" onClick={() => { if (okToRebuild()) { setFrames([]); setPieces((p) => ({ ...buildMine(src, brand, []), clips: p?.clips })); } }}>Sin fondos</button>
           </div>
         )}
         <p className="muted">Estilo</p>
@@ -427,7 +481,7 @@ export function Repurpose() {
           <button type="button" className="chip-btn" onClick={() => setParams({})}>‹ Todos los paquetes</button>
           <h2 style={{ marginTop: 12 }}>{row?.title ?? src.title ?? ''}</h2>
           {rowErr && <p role="alert">{rowErr}</p>}
-          {rows && !row && <p className="muted">Este paquete ya no está en la lista: el video no está marcado como grabado o ya lo usaste.</p>}
+          {rows && !row && <p className="muted">Este post ya no está en la lista: no tiene guion o ya lo usaste.</p>}
           {row?.state === 'creando' && <p className="muted" role="status">Creando sus 6 piezas… deja la app abierta un momento.</p>}
           {row && need(row)}
           {inPack && (
@@ -442,15 +496,20 @@ export function Repurpose() {
         </div>
       ) : (
         <div className="card" style={{ padding: 14 }}>
-          <h2>Paquetes de tus videos</h2>
-          <p className="muted" style={{ marginTop: 0 }}>Se crean solos cuando marcas «Ya lo grabé» o guardas el video.</p>
+          <h2>Tus videos</h2>
+          <p className="muted" style={{ marginTop: 0 }}>Se preparan solos desde que hay guion: el reel toma por toma, el post, la portada, el carrusel y las historias.</p>
           {rowErr && <p role="alert">{rowErr}</p>}
-          {!rows && !rowErr && <p className="muted">Buscando tus videos grabados…</p>}
-          {rows?.length === 0 && <p className="muted">Aún no hay videos grabados. Cuando grabes uno, su paquete aparece aquí.</p>}
-          {rows?.map((x) => (
+          {!rows && !rowErr && <p className="muted">Buscando tus guiones y videos…</p>}
+          {rows?.length === 0 && <p className="muted">Aún no hay guiones listos. Cuando termines uno, todo lo demás aparece aquí.</p>}
+          {[rows?.filter((x) => !early(x.status)) ?? [], rows?.filter((x) => early(x.status)) ?? []].map((group, g) => group.length > 0 && (
+            <div key={g}>
+              <h3 style={{ margin: '16px 0 4px' }}>{g ? `Por grabar (${group.length})` : `Ya grabados o terminados (${group.length})`}</h3>
+              {group.map((x) => (
             <div className="pk-row" key={x.id}>
-              <div><b>{x.title}</b>{x.fresh && <span className="pk-new">Nuevo</span>}<small>{x.state === 'listo' ? `6 piezas listas${x.photos ? ' · con fotos de tu video' : ''}` : x.state === 'creando' ? 'Creándose…' : x.state === 'guion' ? 'Falta lo que dices en el video' : 'El guion tiene espacios sin llenar'}</small></div>
+              <div><b>{x.title}</b>{x.fresh && <span className="pk-new">Nuevo</span>}<small>{x.state === 'listo' ? `Todo preparado${x.photos ? ' · con fotos' : ''}` : x.state === 'creando' ? 'Creándose…' : x.state === 'guion' ? 'Falta lo que dices en el video' : 'El guion tiene espacios sin llenar'}</small></div>
               {x.state === 'listo' ? <button type="button" className="btn pink small" onClick={() => setParams({ p: x.id })}>Ver</button> : need(x)}
+            </div>
+              ))}
             </div>
           ))}
         </div>
@@ -495,12 +554,21 @@ export function Repurpose() {
             <h2>Así se ve tu post</h2>
             <p className="muted" style={{ marginTop: 0 }}>Toca cualquiera para abrirla en el lienzo y editarla. Todo se guarda solo.</p>
             <div className="pz-all">
-              {([['reel', 'cover', 'Portada'], ['post', 'cover', 'Post'], ['carousel', 'carousel', 'Carrusel'], ['stories', 'carousel', 'Historias']] as [Part, DesignMode, string][]).map(([k, m, t]) => (
+              {([['reel', 'cover', 'Portada'], ['post', 'cover', 'Post'], ['carousel', 'carousel', 'Carrusel'], ['stories', 'carousel', 'Historias']] as [Exclude<Part, 'clips'>, DesignMode, string][]).map(([k, m, t]) => (
                 <button key={k} type="button" aria-label={`Editar ${t} en el lienzo`} onClick={() => edit(m, pieces[k], k)}><Thumb doc={pieces[k]} i={0} cache={cache} w={130} />{t}</button>
               ))}
             </div>
             <button className="btn pink" onClick={() => edit('cover', pieces.reel, 'reel')}>Editar el post entero</button>
           </div>
+          {inPack && scenes.length > 0 && (
+            <ReelPlan scenes={scenes} doc={pieces.clips} cache={cache} scriptId={row?.scriptId ?? null} busy={film || busy} onWho={(id, who) => void changeWho(id, who)} onEdit={(i) => pieces.clips && edit('carousel', pieces.clips, 'clips', i)} onRender={(d) => void makeFilms(d)} onStop={() => { stopFilm.current = true; }} />
+          )}
+          {films.length > 0 && (
+            <div className="card" role="status" style={{ padding: 14 }}>
+              <p style={{ marginTop: 0 }}>{films.length === 1 ? 'Tu animación está lista.' : `Tus ${films.length} animaciones están listas.`}</p>
+              <button type="button" className="btn pink" onClick={() => void shareFiles(films).then((r) => r !== 'cancelled' && setFilms([]))}>Guardar en este dispositivo</button>
+            </div>
+          )}
           <div className="card" style={{ padding: 14 }}>
             <h2>1 · Reel: portada</h2>
             {strip(pieces.reel, () => edit('cover', pieces.reel, 'reel'), 170)}
