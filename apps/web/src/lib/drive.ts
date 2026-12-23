@@ -8,6 +8,11 @@ export const GOOGLE_CLIENT_ID =
   '723198921859-pv7a4bfed56o73fb5qb4r8s32u6rarhu.apps.googleusercontent.com';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+// Opcional: ver (solo leer) lo que Dailin sube a Drive por su cuenta. Se pide aparte, con un botón que lo explica.
+const READ = 'https://www.googleapis.com/auth/drive.readonly';
+let wide = false;
+/** ¿Dio permiso para revisar todo su Drive de UGC? */
+export const driveWide = () => driveConnected() && wide;
 const FOLDER = 'application/vnd.google-apps.folder';
 
 type TokenClient = { requestAccessToken: (o?: { prompt?: string }) => void };
@@ -18,6 +23,7 @@ type GIS = {
       initCodeClient: (c: {
         client_id: string;
         scope: string;
+        login_hint?: string;
         ux_mode: 'popup';
         callback: (r: { code?: string; error?: string }) => void;
         error_callback?: (e: { type: string }) => void;
@@ -59,7 +65,8 @@ const FN = 'drive-auth';
 const KEY = 'dc-drive-linked';
 let timer: number | undefined;
 
-function remember(access: string, expiresIn: number) {
+function remember(access: string, expiresIn: number, scope?: string) {
+  if (scope !== undefined) wide = scope.split(' ').includes(READ);
   token = { value: access, exp: Date.now() + expiresIn * 1000 };
   if (timer) window.clearTimeout(timer);
   // Se renueva solo unos minutos antes de vencer.
@@ -76,7 +83,7 @@ export async function silentDrive(): Promise<boolean> {
       }
       return false;
     }
-    remember(data.access_token as string, (data.expires_in as number) ?? 3600);
+    remember(data.access_token as string, (data.expires_in as number) ?? 3600, (data.scope as string) ?? '');
     return true;
   } catch {
     return false;
@@ -104,12 +111,21 @@ export async function disconnectDrive() {
 export async function connectDrive(): Promise<string> {
   if (driveConnected()) return token!.value;
   if (await silentDrive()) return token!.value;
+  return askGoogle(SCOPE);
+}
+/** Pide el permiso de solo lectura. Debe llamarse desde un toque. */
+export async function widenDrive(): Promise<void> {
+  await askGoogle(`${SCOPE} ${READ}`);
+  if (!wide) throw new Error('Google no dio ese permiso. Toca otra vez y marca la casilla para ver tus archivos de Drive.');
+}
+async function askGoogle(scope: string): Promise<string> {
   const g = await loadGis();
   const code = await new Promise<string>((resolve, reject) => {
     g.accounts.oauth2
       .initCodeClient({
         client_id: GOOGLE_CLIENT_ID,
-        scope: SCOPE,
+        scope,
+        login_hint: 'dailincreatesugc1@gmail.com',
         ux_mode: 'popup',
         callback: (r) => (r.code ? resolve(r.code) : reject(new Error(r.error ?? 'Google no dio acceso'))),
         error_callback: (e) => reject(new Error(e.type === 'popup_closed' ? 'Cerraste la ventana de Google.' : `Google: ${e.type}`))
@@ -127,9 +143,10 @@ export async function connectDrive(): Promise<string> {
     if (reason === 'missing_secret') throw new Error('Supabase no encuentra el secreto GOOGLE_CLIENT_SECRET. Revisa que el nombre esté exacto y vuelve a intentar.');
     if (reason === 'invalid_client') throw new Error('Google rechazó el secreto: no corresponde a este ID de cliente.');
     if (reason === 'redirect_uri_mismatch' || reason === 'invalid_request') throw new Error('Google rechazó la conexión. Revisa que creates.thelaunchera.com esté autorizado en el cliente OAuth.');
+    if (reason === 'other_account') throw new Error('Elegiste otra cuenta de Google. Usa dailincreatesugc1@gmail.com.');
     throw new Error(`No se pudo enlazar Drive${reason ? ` (${reason})` : ''}. Inténtalo otra vez.`);
   }
-  remember(data.access_token as string, (data.expires_in as number) ?? 3600);
+  remember(data.access_token as string, (data.expires_in as number) ?? 3600, (data.scope as string) ?? '');
   if (data.permanent) {
     try { localStorage.setItem(KEY, '1'); } catch { /* sin almacenamiento */ }
   }
@@ -364,7 +381,7 @@ export async function confirmPick(code: string): Promise<void> {
   const { data, error } = await supabase.functions.invoke(FN, { body: { action: 'pick', code } });
   if (data?.error === 'other_account') throw new Error('Elegiste otra cuenta de Google. Usa dailincreatesugc1@gmail.com.');
   if (error || !data?.access_token) throw new Error('Google no confirmó la selección. Toca «Traer de Drive» otra vez.');
-  remember(data.access_token as string, (data.expires_in as number) ?? 3600);
+  remember(data.access_token as string, (data.expires_in as number) ?? 3600, (data.scope as string) ?? '');
   if (data.permanent) {
     try { localStorage.setItem(KEY, '1'); } catch { /* sin almacenamiento */ }
   }
@@ -385,6 +402,27 @@ export type DriveInfo = {
 export const driveInfo = (id: string) => api<DriveInfo>(`https://www.googleapis.com/drive/v3/files/${id}?fields=id,name,mimeType,size,webViewLink,createdTime,thumbnailLink,parents,videoMediaMetadata(width,height,durationMillis),imageMediaMetadata(width,height)`);
 
 /** Nombre de la carpeta de Drive (para nombrar el proyecto igual). Null si no se puede leer. */
+/** Lista archivos de Drive (hasta 1000, los más nuevos primero). Con el permiso normal solo salen los que creó el Centro. */
+export async function driveList(q: string): Promise<DriveInfo[]> {
+  const out: DriveInfo[] = [];
+  let page = '';
+  for (let n = 0; n < 5; n++) {
+    const p = new URLSearchParams({ q, pageSize: '200', orderBy: 'createdTime desc', fields: 'nextPageToken,files(id,name,mimeType,size,webViewLink,createdTime,thumbnailLink,parents,videoMediaMetadata(width,height,durationMillis))', ...(page ? { pageToken: page } : {}) });
+    const r = await api<{ files?: DriveInfo[]; nextPageToken?: string }>(`https://www.googleapis.com/drive/v3/files?${p}`);
+    out.push(...(r.files ?? []));
+    if (!r.nextPageToken) break;
+    page = r.nextPageToken;
+  }
+  return out;
+}
+export async function folderInfo(id: string): Promise<{ name: string; parent?: string } | null> {
+  try {
+    const f = await api<{ name?: string; parents?: string[] }>(`https://www.googleapis.com/drive/v3/files/${id}?fields=name,parents`);
+    return { name: f.name?.trim() ?? '', parent: f.parents?.[0] };
+  } catch {
+    return null;
+  }
+}
 export async function folderName(id?: string): Promise<string | null> {
   if (!id) return null;
   try {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { scriptSaved } from '../lib/paquete';
 import { WordBox } from '../components/WordBox';
 import { FindAll } from '../components/Palette';
 import { matches } from '../lib/match';
@@ -101,6 +102,7 @@ export function Scripts() {
       setError('No se pudo guardar.');
       return;
     }
+    void scriptSaved(payload.title, payload.hook, editId === 'new');
     setEditId(null);
     await load();
   }

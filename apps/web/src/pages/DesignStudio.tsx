@@ -38,7 +38,7 @@ const TOOLS: { id: Tool; label: string; icon: string; only?: DesignMode }[] = [
   { id: 'capas', label: 'Capas', icon: '≡' },
   { id: 'disenos', label: 'Mis diseños', icon: '▤' }
 ];
-const PARTS: [Part, string][] = [['reel', 'Portada'], ['post', 'Post'], ['carousel', 'Carrusel'], ['stories', 'Historias']];
+const PARTS: [Part, string][] = [['reel', 'Portada'], ['post', 'Post'], ['carousel', 'Carrusel'], ['stories', 'Historias'], ['clips', 'Animaciones']];
 const GROUPS: Record<string, string> = { mios: 'Míos', luz: 'Mi espacio', brillo: 'Brillo', dije: 'Dijes', creadora: 'Creadora', icono: 'Íconos', rosa: 'Rosa' };
 const SHAPES: ShapeKind[] = ['scribble', 'underline', 'arrow', 'wave', 'line', 'tape', 'sparkle', 'star', 'heart', 'burst', 'bubble', 'rect', 'circle', 'check', 'awning'];
 const SHAPE_ES: Record<ShapeKind, string> = { check: 'Cuadritos', awning: 'Toldo', scribble: 'Círculo a mano', underline: 'Subrayado', arrow: 'Flecha', wave: 'Onda', line: 'Línea', tape: 'Cinta', sparkle: 'Destello', star: 'Estrella', heart: 'Corazón', burst: 'Sello', bubble: 'Globo', rect: 'Rectángulo', circle: 'Círculo' };
@@ -260,7 +260,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     if (b) setPost(b);
     setDoc(to);
   }
-  const capKey = doc.from && doc.from.part !== 'stories' ? doc.from.part : null;
+  const capKey = doc.from && doc.from.part !== 'stories' && doc.from.part !== 'clips' ? doc.from.part : null;
   function setCaption(v: string) {
     if (!post || !capKey) return;
     setPost({ ...post, captions: { ...post.captions, [capKey]: v } });
@@ -862,6 +862,9 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             <Range label="Acercar" min={1} max={3} step={0.05} value={slide.bg.zoom} onChange={(v) => patchBg({ zoom: v })} unit="×" />
             <Range label="Izquierda y derecha" min={-50} max={50} value={slide.bg.ox} onChange={(v) => patchBg({ ox: v })} />
             <Range label="Arriba y abajo" min={-50} max={50} value={slide.bg.oy} onChange={(v) => patchBg({ oy: v })} />
+            <Chips>
+              {([[undefined, 'Foto quieta'], ['in', 'Se acerca'], ['out', 'Se aleja']] as [Bg['move'], string][]).map(([k, t]) => <Chip key={t} on={slide.bg.move === k} onClick={() => patchBg({ move: k })}>{t}</Chip>)}
+            </Chips>
             <Range label="Oscurecer" min={0} max={80} value={slide.bg.dim ?? 0} onChange={(v) => patchBg({ dim: v })} unit=" %" />
           </>
         )}
@@ -955,7 +958,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           <b>Animar todo de un toque</b>
           <Chips>
             {FX_STYLES.map(([k, t]) => <Chip key={k} onClick={() => animateAll(k)}>{t}</Chip>)}
-            {moves(doc) && <Chip onClick={() => { setPlay(null); edit((d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, secs: undefined, layers: s.layers.map((l) => ({ ...l, fx: undefined }) as Layer) })) })); }}>Quitar</Chip>}
+            {moves(doc) && <Chip onClick={() => { setPlay(null); edit((d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, secs: undefined, bg: { ...s.bg, move: undefined }, layers: s.layers.map((l) => ({ ...l, fx: undefined }) as Layer) })) })); }}>Quitar</Chip>}
           </Chips>
           {moves(doc) && (
             <>

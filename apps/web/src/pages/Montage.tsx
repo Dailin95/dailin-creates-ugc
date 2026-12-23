@@ -41,6 +41,7 @@ import { LAYOUTS, journalGeom, decorate, isStep, keepsPerson, listTotal, newMem,
 import { OUTRO, TEXTURES, TRANSITIONS, newMotionMem, outro, texture, transition, type MotionMem, type Texture, type Transition } from '../lib/vmotion';
 import { LH, LW, drawScan, drawVoice } from '../lib/livehud';
 import { bestMoment, speakSecs, type Moment } from '../lib/bestshots';
+import { isAnimName, isAnimNote } from '../lib/reel';
 import { TALK, timeline, type ScriptLine } from '../lib/prompter';
 import { VoiceCoach } from '../components/VoiceCoach';
 import { VoiceScript } from '../components/VoiceScript';
@@ -48,10 +49,12 @@ import { formulaOf } from '../lib/formulas';
 import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../lib/recipes';
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
 
-type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null; clip_type?: string | null; width?: number | null; height?: number | null };
+type Asset = { id: string; filename: string | null; drive_file_id: string | null; project_name: string | null; duration_seconds: number | null; thumbnail: string | null; transcript: Transcript | null; clip_type?: string | null; width?: number | null; height?: number | null; notes?: string | null };
+/** Animación ya terminada (del Centro o de Drive): entra completa y sin texto encima. */
+const madeAnim = (a: Asset) => isAnimNote(a.notes) || isAnimName(a.filename);
 type Item = { asset: Asset; blob: Blob; url: string; segs: Seg[]; bestT?: number; still?: HTMLCanvasElement };
 type Out = { file: File; url: string };
-const ASSET_COLS = 'id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript,clip_type,width,height';
+const ASSET_COLS = 'id,filename,drive_file_id,project_name,duration_seconds,thumbnail,transcript,clip_type,width,height,notes';
 
 /** Foto de la mejor toma de una escena (para el diario y la portada del video terminado). */
 async function stillOf(it: Item): Promise<HTMLCanvasElement | undefined> {
@@ -621,7 +624,11 @@ export function Montage() {
         // Sin voz no hay frases que cortar: entra completo, o su mejor parte si es «Editar por mí».
         if (!segs.length) {
           const d = a.duration_seconds ?? (await probeDuration(url));
-          if (auto) {
+          // Las animaciones ya vienen con su texto y su ritmo: entran completas.
+          if (auto && madeAnim(a)) {
+            segs = wholeClip(d);
+            liveUp(n, { state: 'ok', note: 'animación', len: d });
+          } else if (auto) {
             setStatus(`Buscando el mejor momento del clip ${n + 1} de ${ids.length}…`);
             const shown = document.createElement('canvas');
             let last: { look: Parameters<typeof drawScan>[3]; all: Parameters<typeof drawScan>[4] } | null = null;
@@ -701,7 +708,7 @@ export function Montage() {
         const fill = () => {
           const queue = [...lines];
           const out = list.map((it) => {
-            if (it.asset.transcript) return it.segs;
+            if (it.asset.transcript || madeAnim(it.asset)) return it.segs;
             const d = it.asset.duration_seconds ?? it.segs[0]?.end ?? 0;
             return it.segs.map((sg) => {
               if (!sg.keep || sg.text) return sg;

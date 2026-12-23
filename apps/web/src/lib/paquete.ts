@@ -1,23 +1,34 @@
 // Paquete automático: cuando un video queda grabado, salen solos su portada, post, carrusel, 3 historias y captions.
 // Todo sale de su guion. Vive en tu espacio privado (`assets/<uid>/paquetes/<pieza>.json`), sin tabla nueva.
 import { supabase } from './supabase';
-import { cached, ensureDrive } from './clipcache';
+import { cached, ensureDrive, inPool } from './clipcache';
+import { animNote, clipsFor, isAnimNote, planReel, type Scene, type Who } from './reel';
+import { saveClipToDrive } from './ingest';
+import { slideVideo } from './slidevideo';
 import { brandOf, brandSet, isPub, turn, withNote } from './brandphotos';
 import { driveConnected } from './drive';
 import { framesOf } from './thumbs';
 import { slug, isLowRes } from './clipmeta';
 import { findSlots } from './slots';
 import { spokenText } from './scriptSections';
-import { loadBrand, isPaper, isSticker, photoOf, swapPhoto, type Brand, type Doc } from './design';
+import { loadBrand, isPaper, isSticker, photoOf, swapPhoto, withLook, type Brand, type Doc, type ImgCache, type Look } from './design';
 import { buildAll, type Pieces, type Source } from './repurpose';
 import { autoCarousel, dressUp, fromManera, maneraOf, oneSticker, syncManera } from './manera';
 import { downCloud, dropCloud, fetchFile, fitImage, knownStickers, listCloud, listStickers, moveCloud, upCloud } from './cloudfiles';
 import { putFile } from './mediastore';
 
-export type Part = 'reel' | 'post' | 'carousel' | 'stories';
-export type Pack = { id: string; title: string; at: number; src: Source; frames: string[]; pieces: Pieces; opened: boolean; touched: boolean; files: string[] };
+export type Part = 'reel' | 'post' | 'carousel' | 'stories' | 'clips';
+export type Pack = { id: string; title: string; at: number; src: Source; frames: string[]; pieces: Pieces; opened: boolean; touched: boolean; files: string[]; /** El reel toma por toma. */ scenes?: Scene[]; /** Su propio estilo. */ look?: Look; /** Guion con el que se armó: si cambia y no lo tocaste, se arma otra vez. */ from?: string };
 export type PackRow = { id: string; title: string; status: string; state: 'listo' | 'guion' | 'espacios' | 'creando'; fresh: boolean; photos: boolean; slots: string[]; scriptId: string | null };
 
+/** Guardaste un guion: si es nuevo y no tiene pieza, se le crea en la etapa Guion. Todo lo demás se prepara solo. */
+export async function scriptSaved(title: string, hook: string | null, isNew: boolean): Promise<void> {
+  if (isNew) {
+    const { data, error } = await supabase.from('studio_pieces').select('id').eq('title', title).limit(1);
+    if (!error && !data?.length) await supabase.from('studio_pieces').insert({ title, hook, status: 'script' });
+  }
+  recorded();
+}
 /** Avisa que un video quedó grabado. */
 export const recorded = () => {
   window.dispatchEvent(new Event('dc:grabado'));
@@ -59,18 +70,19 @@ const toEnglish = (d: Doc): Doc => ({ ...d, slides: d.slides.map((s) => ({ ...s,
 /** Si tu molde no llevaba ninguna foto, al menos la primera imagen enseña la del video. */
 const seen = (d: Doc, frame: string | undefined, b: Brand): Doc => (!frame || d.slides.some((s) => photoOf(s) || isPaper(s.bg)) ? d : { ...d, slides: d.slides.map((s, i) => (i ? s : swapPhoto(s, frame, b))) });
 /** Las 6 piezas con tu manera de editar: el carrusel siempre; la portada, si tu molde es del mismo tamaño. */
-export function buildMine(src: Source, b: Brand, frames: string[], lang = 'es'): Pieces {
+export function buildMine(src: Source, b: Brand, frames: string[], lang = 'es', own = false): Pieces {
   const list = knownStickers();
   let p = buildAll(src, b, frames);
   if (lang === 'en') p = { ...p, reel: toEnglish(p.reel), post: toEnglish(p.post), carousel: toEnglish(p.carousel), stories: toEnglish(p.stories), captions: { ...p.captions, carousel: p.captions.carousel.replace(/Desliza para ver los (\d+) puntos/, 'Swipe to see all $1 points') } };
   const script = p.carousel.slides.map((s) => s.script ?? '').join('\n\n');
-  const cover = maneraOf('cover')?.doc;
+  // `own`: la marca manda con su estilo (Red Mile Deli), no tu molde.
+  const cover = own ? undefined : maneraOf('cover')?.doc;
   const all = `${src.title} ${src.hook}`;
   const used = new Set<string>();
   const each = (d: Doc): Doc => ({ ...d, slides: d.slides.map((s) => oneSticker(s, d.size, list, used, all)) });
   return {
     ...p,
-    carousel: maneraOf('carousel') ? seen(autoCarousel(script, b, turn(frames, 2), list) ?? p.carousel, turn(frames, 2)[0], b) : dressUp(p.carousel, list),
+    carousel: !own && maneraOf('carousel') ? seen(autoCarousel(script, b, turn(frames, 2), list) ?? p.carousel, turn(frames, 2)[0], b) : dressUp(p.carousel, list),
     reel: cover?.size === '916' ? seen(fromManera(cover, [p.reel.slides[0].script ?? src.hook], frames, list), frames[0], b) : each(p.reel),
     post: each(p.post),
     stories: each(p.stories)
@@ -109,7 +121,7 @@ export async function pushImages(docs: Doc[], extra: string[], had: string[]): P
   return [...files];
 }
 export async function writePack(p: Pack): Promise<Pack> {
-  const next = { ...p, files: await pushImages([p.pieces.reel, p.pieces.post, p.pieces.carousel, p.pieces.stories], p.frames, p.files) };
+  const next = { ...p, files: await pushImages([p.pieces.reel, p.pieces.post, p.pieces.carousel, p.pieces.stories, ...(p.pieces.clips ? [p.pieces.clips] : [])], p.frames, p.files) };
   await upCloud(`${DIR}/${p.id}.json`, new Blob([JSON.stringify(next)], { type: 'application/json' }));
   mem.delete(p.id);
   return next;
@@ -154,27 +166,33 @@ async function loadWork(): Promise<Work[]> {
   const gone = new Set(done.map((f) => f.name));
   const stamps = new Map(now.map((f) => [f.name, f.stamp]));
   const scripts = (scs.data ?? []) as ScriptRow[];
-  const out: Work[] = [];
-  for (const p of (pcs.data ?? []) as (Piece & { series_id: string | null })[]) {
+  const rows = ((pcs.data ?? []) as (Piece & { series_id: string | null })[]).flatMap((p) => {
     const f = `${p.id}.json`;
     const stamp = stamps.get(f);
     // La serie IA no se graba, y lo ya publicado no estrena paquete.
-    // Sin grabar solo salen los posts que ya abriste desde Publicaciones.
-    if (!stamp && !['edit', 'ready', 'published'].includes(p.status)) continue;
-    if ((p.series_id && aiIds.has(p.series_id)) || gone.has(f) || (!stamp && p.status === 'published')) continue;
+    if (!stamp && !['script', 'shoot', 'edit', 'ready'].includes(p.status)) return [];
+    if ((p.series_id && aiIds.has(p.series_id)) || gone.has(f)) return [];
+    const sc = scripts.find((s) => s.title === p.title);
+    const src = sourceOf(p.title, sc?.hook ?? p.hook, sc?.body ?? p.script ?? '', sc?.cta ?? null);
+    // Por grabar: solo cuentan los que ya tienen guion.
+    if (!stamp && early(p.status) && src.body.length < 40) return [];
+    return [{ p, stamp, sc, src }];
+  });
+  // De seis en seis: con muchos guiones, leer uno por uno tardaba demasiado.
+  const all = await inPool(rows, 6, async ({ p, stamp, sc, src }): Promise<Work | null> => {
     let pack: Pack | null = null;
     if (stamp) {
       const m = mem.get(p.id);
       pack = m?.stamp === stamp ? m.pack : await readPack(p.id);
-      if (pack) mem.set(p.id, { stamp, pack });
-      else continue; // no se pudo leer ahora: mejor no pisarlo
+      if (!pack) return null; // no se pudo leer ahora: mejor no pisarlo
+      mem.set(p.id, { stamp, pack });
     }
-    const sc = scripts.find((s) => s.title === p.title);
-    const src = sourceOf(p.title, sc?.hook ?? p.hook, sc?.body ?? p.script ?? '', sc?.cta ?? null);
-    out.push({ piece: p, sc, src, pack, slots: findSlots([src.hook, src.body, src.cta, src.caption].join('\n')), lang: sc?.language ?? 'es' });
-  }
-  return out;
+    return { piece: p, sc, src, pack, slots: findSlots([src.hook, src.body, src.cta, src.caption].join('\n')), lang: sc?.language ?? 'es' };
+  });
+  return all.filter((x): x is Work => x !== null);
 }
+/** Todavía por grabar. */
+export const early = (status: string) => status === 'script' || status === 'shoot';
 const needs = (w: Work): PackRow['state'] => (w.pack ? 'listo' : w.src.body.length < 40 ? 'guion' : w.slots.length ? 'espacios' : 'creando');
 export async function listPacks(): Promise<PackRow[]> {
   return (await loadWork()).map((w) => ({ id: w.piece.id, title: w.piece.title, status: w.piece.status, state: needs(w), fresh: Boolean(w.pack && !w.pack.opened), photos: Boolean(w.pack?.frames.length), slots: w.slots, scriptId: w.sc?.id ?? null }));
@@ -210,7 +228,7 @@ async function photosFor(p: Piece, real: boolean): Promise<string[] | NoPhotos> 
   const project = final?.project_name || p.project_name;
   const mine = (c: ClipRow) => c.notes === `Guion: ${p.title}` || (project ? c.project_name === project : slug(c.project_name ?? '') === slug(p.title));
   // «Referencias» son videos de otras creadoras: nunca van de fondo.
-  const all = ((data ?? []) as ClipRow[]).filter((c) => !/^referencias?$/i.test((c.project_name ?? '').trim()) && mine(c));
+  const all = ((data ?? []) as ClipRow[]).filter((c) => !isAnimNote(c.notes) && !/^referencias?$/i.test((c.project_name ?? '').trim()) && mine(c));
   const good = all.filter((c) => !isLowRes(c));
   const pool = good.length ? good : all;
   const n = Math.min(5, pool.length);
@@ -237,17 +255,73 @@ async function photosFor(p: Piece, real: boolean): Promise<string[] | NoPhotos> 
   return ids.length ? ids : own.length ? own : 'leer';
 }
 /** Las piezas con esas fotos: las que no tocaste se arman otra vez; en las tuyas no cambia nada. */
-function dress(p: Pack, frames: string[], lang = 'es'): Pieces {
-  const now = buildMine(p.src, loadBrand(), frames, lang);
+function dress(p: Pack, frames: string[], lang = 'es'): Pack {
+  const now = buildMine(p.src, brandOfPack(p), frames, lang, Boolean(brandLook(p.title)));
   const keep = (a: Doc, b: Doc) => (a.touched ? a : b);
   const caps = p.touched ? p.pieces.captions : now.captions;
   const note = frames.some(isPub) ? (t: string) => withNote(t, lang) : (t: string) => t;
-  return { reel: keep(p.pieces.reel, now.reel), post: keep(p.pieces.post, now.post), carousel: keep(p.pieces.carousel, now.carousel), stories: keep(p.pieces.stories, now.stories), captions: { reel: note(caps.reel), post: note(caps.post), carousel: note(caps.carousel) } };
+  const film = p.scenes && !p.pieces.clips?.touched ? clipsFor(p.scenes.map((x) => ({ ...x, slide: undefined })), brandOfPack(p), frames) : { scenes: p.scenes, doc: p.pieces.clips };
+  return { ...p, frames, scenes: film.scenes, pieces: { clips: film.doc, reel: keep(p.pieces.reel, now.reel), post: keep(p.pieces.post, now.post), carousel: keep(p.pieces.carousel, now.carousel), stories: keep(p.pieces.stories, now.stories), captions: { reel: note(caps.reel), post: note(caps.post), carousel: note(caps.carousel) } } };
 }
-/** Un paquete nuevo de una marca de la serie ya nace con sus fotos: son livianas y no abren ningún video. */
+/** Un post que se abre desde Publicaciones ya nace con las fotos de su marca y su reel: son livianas y no abren ningún video. */
 export async function firstPhotos(p: Pack, lang = 'es'): Promise<Pack> {
   const frames = await brandPhotos(p.title).catch(() => []);
-  return frames.length ? { ...p, frames, pieces: dress(p, frames, lang) } : p;
+  return frames.length ? dress(p, frames, lang) : p;
+}
+
+// ---------- El reel, toma por toma ----------
+/** Las marcas de la serie que tienen estilo propio aprobado. */
+const brandLook = (title: string): Look | undefined => (brandOf(title).toLowerCase() === 'red mile deli' ? 'truck' : undefined);
+export function brandOfPack(p: { look?: Look }): Brand {
+  const b = loadBrand();
+  return p.look && p.look !== b.look ? withLook(b, p.look) : b;
+}
+const bodyOf = (w: Work) => w.sc?.body ?? w.piece.script ?? '';
+const stampOf = (w: Work) => [w.src.hook, bodyOf(w), w.src.cta].join('\n').trim();
+const mineNow = (p: Pack) => p.touched || [p.pieces.reel, p.pieces.post, p.pieces.carousel, p.pieces.stories, p.pieces.clips].some((d) => d?.touched);
+/** Cambiaste el guion y todavía no has editado nada a mano: se arma otra vez con el guion nuevo. */
+const stale = (w: Work) => Boolean(w.pack && !mineNow(w.pack) && ((early(w.piece.status) && w.pack.from !== stampOf(w)) || (brandLook(w.piece.title) && !w.pack.look)));
+/** Le pone su reel: qué grabas tú y las animaciones ya diseñadas. */
+export function withReel(p: Pack, body: string): Pack {
+  const { scenes, doc } = clipsFor(planReel(p.src.hook, body || p.src.body), brandOfPack(p), p.frames);
+  return { ...p, scenes, pieces: { ...p.pieces, clips: doc } };
+}
+/** Cambia quién sale en una toma. Las animaciones que ya editaste se quedan como están. */
+export function setWho(p: Pack, id: string, who: Who): Pack {
+  const { scenes, doc } = clipsFor((p.scenes ?? []).map((x) => (x.id === id ? { ...x, who } : x)), brandOfPack(p), p.frames, p.pieces.clips);
+  return { ...p, scenes, pieces: { ...p.pieces, clips: doc } };
+}
+/** Crea los videos de las tomas animadas, uno por uno, y los guarda en el Drive de su proyecto (y en la Biblioteca). */
+export async function renderClips(p: Pack, cache: ImgCache, o: { onStep: (n: number, of: number, part: number) => void; isCancelled: () => boolean; toDrive: boolean }): Promise<File[]> {
+  const doc = p.pieces.clips;
+  const list = (p.scenes ?? []).map((x, i) => ({ x, n: i + 1 })).filter(({ x }) => x.who === 'anim' && x.slide);
+  if (!doc || !list.length) return [];
+  const { data } = await supabase.from('studio_pieces').select('project_name,title').eq('id', p.id).maybeSingle();
+  const row = data as { project_name: string | null; title: string } | null;
+  const project = (!/^referencias?$/i.test(row?.project_name ?? '') && row?.project_name) || row?.title || p.title;
+  const files: File[] = [];
+  // Las que ya estaban hechas (las del truck, por ejemplo) y ya entraron a la Biblioteca no se repiten.
+  const { data: lib } = await supabase.from('media_assets').select('filename').eq('project_name', project).is('archived_at', null);
+  const have = new Set(((lib ?? []) as { filename: string | null }[]).map((y) => (y.filename ?? '').replace(/\.[^.]+$/, '')));
+  for (const [k, { x, n }] of list.entries()) {
+    const i = doc.slides.findIndex((s) => s.id === x.slide);
+    if (i < 0 || (o.toDrive && x.ready && have.has(x.ready))) continue;
+    // Tu voz va encima: solo llevan los sonidos cortos de cada entrada.
+    const blob = await slideVideo({ ...doc, slides: [doc.slides[i]] }, 0, cache, { pops: true, isCancelled: o.isCancelled, onProgress: (q) => o.onStep(k + 1, list.length, q * (o.toDrive ? 0.7 : 1)) });
+    if (!blob) return files;
+    const name = `Toma ${n} - Animacion.mp4`;
+    const file = new File([blob], name, { type: 'video/mp4', lastModified: Date.now() + k });
+    if (o.toDrive) {
+      const note = animNote(p.title, n);
+      const { data: old } = await supabase.from('media_assets').select('id').eq('notes', note).is('archived_at', null);
+      await saveClipToDrive(file, project, (q) => o.onStep(k + 1, list.length, 0.7 + q * 0.3), note, name);
+      // La versión anterior de esa toma se archiva; en Drive no se borra nada.
+      const ids = ((old ?? []) as { id: string }[]).map((y) => y.id);
+      if (ids.length) await supabase.from('media_assets').update({ archived_at: new Date().toISOString() }).in('id', ids);
+    }
+    files.push(file);
+  }
+  return files;
 }
 
 // ---------- El trabajo de fondo ----------
@@ -256,20 +330,26 @@ let running: Promise<Pack[]> | null = null;
 export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> {
   running ??= (async () => {
     const work = await loadWork();
-    const todo = work.filter((w) => needs(w) === 'creando');
+    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.slots.length && w.src.body.length >= 40 && (stale(w) || !w.pack.scenes)));
     const made: Pack[] = [];
     if (!todo.length) return made;
     await Promise.allSettled([listStickers(), syncManera('carousel'), syncManera('cover')]);
     for (const w of todo) {
       if (paused()) break;
-      const frames: string[] = [];
-      const src = w.pack?.src ?? w.src;
-      const pack: Pack = { id: w.piece.id, title: w.piece.title, at: Date.now(), src, frames, pieces: buildMine(src, loadBrand(), frames, w.lang), opened: w.pack?.opened ?? false, touched: false, files: w.pack?.files ?? [] };
+      if (w.pack && !stale(w)) {
+        // Un post que ya tenías: solo se le suma su reel toma por toma.
+        await changePack(w.piece.id, (x) => (x.scenes ? x : withReel(x, bodyOf(w))));
+        continue;
+      }
+      const look = brandLook(w.piece.title) ?? w.pack?.look;
+      const pack: Pack = { id: w.piece.id, title: w.piece.title, at: Date.now(), src: w.src, frames: [], pieces: buildMine(w.src, brandOfPack({ look }), [], w.lang, Boolean(brandLook(w.piece.title))), opened: w.pack?.opened ?? false, touched: false, files: w.pack?.files ?? [], look, from: stampOf(w) };
+      const frames = w.pack?.frames.length ? w.pack.frames : await brandPhotos(w.piece.title).catch(() => []);
       if (w.pack) {
         const now = await readPack(w.piece.id);
-        if (!now || now.touched) continue; // lo cambiaste mientras tanto: no se toca
+        if (!now || mineNow(now)) continue; // lo cambiaste mientras tanto: no se toca
       }
-      const saved = await writePack(await firstPhotos(pack, w.lang));
+      const full = withReel(frames.length ? dress(pack, frames, w.lang) : pack, bodyOf(w));
+      const saved = await writePack(full);
       if (!w.pack) made.push(saved);
       changed();
     }
@@ -289,6 +369,6 @@ export async function addPhotos(id: string, real = false): Promise<number | NoPh
   if (typeof frames === 'string') return frames;
   const { data: sc } = await supabase.from('scripts').select('language').eq('title', piece.title).order('created_at', { ascending: false }).limit(1);
   const lang = (sc as { language: string | null }[] | null)?.[0]?.language ?? 'es';
-  await changePack(id, (x) => ({ ...x, frames, pieces: dress(x, frames, lang) }));
+  await changePack(id, (x) => dress(x, frames, lang));
   return frames.length;
 }

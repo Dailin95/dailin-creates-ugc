@@ -38,3 +38,17 @@
 .bgp-up{position:relative;display:grid;place-items:center;min-height:84px;margin:0;padding:6px;text-align:center;border:2px dashed currentColor;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer}
 .bgp-up input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .bgp-up:focus-within{outline:3px solid var(--pink)}
+/* El reel toma por toma */
+.rp{list-style:none;margin:12px 0;padding:0;display:grid;gap:12px}
+.rp li{padding:12px;border-radius:16px;background:rgba(255,255,255,.55);border-left:6px solid #9AA3C7}
+.rp li.rp-tu{border-left-color:var(--pink)}.rp li.rp-anim{border-left-color:#121A3E}
+.rp-t{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rp-t small{margin-left:auto}
+.rp-tag{padding:3px 11px;border-radius:99px;font-size:14px;font-weight:700;background:#E4E8F7;color:#121A3E}
+.rp-tu .rp-tag{background:var(--pink)}.rp-anim .rp-tag{background:#121A3E;color:#fff}
+.rp-b{display:flex;gap:14px;align-items:flex-start;margin-top:8px}.rp-b>div{flex:1;min-width:0}
+.rp-b p{margin:0 0 6px;overflow-wrap:anywhere}.rp-say{font-weight:600}
+.rp-mini{position:relative;flex:0 0 104px;padding:0;border:0;border-radius:12px;overflow:hidden;background:#121A3E;cursor:pointer;line-height:0}
+.rp-mini canvas{width:100%;aspect-ratio:9/16;display:block}
+.rp-mini i{position:absolute;inset:auto 6px 6px auto;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.92);color:#121A3E;font-style:normal;font-size:14px;line-height:1}
+.rp-mini:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+@media (max-width:480px){.rp-b .actions .btn{flex:1 1 100%}.rp-mini{flex-basis:92px}}

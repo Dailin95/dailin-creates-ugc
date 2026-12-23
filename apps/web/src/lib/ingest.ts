@@ -7,7 +7,7 @@ import { autoName, readMeta } from './clipmeta';
  * y lo registra en `media_assets`, igual que la Biblioteca de material.
  * Debe llamarse desde un toque del usuario (Safari bloquea la ventana de Google si no).
  */
-export async function saveClipToDrive(file: File, project: string, onProgress: (p: number) => void, notes?: string): Promise<string> {
+export async function saveClipToDrive(file: File, project: string, onProgress: (p: number) => void, notes?: string, fixedName?: string): Promise<string> {
   const name = project.trim();
   if (!name) throw new Error('Escribe primero el nombre del proyecto (por ejemplo: microfono).');
   if (!driveConnected()) await connectDrive();
@@ -15,7 +15,7 @@ export async function saveClipToDrive(file: File, project: string, onProgress: (
   const { count, error: ce } = await supabase.from('media_assets').select('id', { count: 'exact', head: true }).eq('project_name', name);
   if (ce) throw new Error(ce.message);
   const meta = await readMeta(file);
-  const finalName = autoName(file, name, (count ?? 0) + 1, meta);
+  const finalName = fixedName ?? autoName(file, name, (count ?? 0) + 1, meta);
   const up = await uploadFile(file, finalName, folderId, onProgress);
   const { error } = await supabase.from('media_assets').insert({
     kind: meta.kind,

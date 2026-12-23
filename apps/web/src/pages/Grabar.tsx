@@ -93,7 +93,7 @@ export function Grabar() {
           )}
           {sc && <Link className="btn pink small" to={`/centro/teleprompter?s=${sc.id}&rec=1`}>Grabar con teleprompter</Link>}
           {sc && <Link className="btn ghost small" to={`/centro/teleprompter?s=${sc.id}`}>Solo leer</Link>}
-          {isDone && <Link className="btn dark small" to={`/centro/reutilizar?p=${p.id}`}>Ver su paquete</Link>}
+          {(isDone || (sc && !slots.length)) && <Link className="btn dark small" to={`/centro/reutilizar?p=${p.id}`}>{isDone ? 'Ver su paquete' : 'Ver toma por toma'}</Link>}
           <Link className="btn ghost small" to={sc ? `/centro/guiones?g=${sc.id}` : '/centro/guiones'}>Editar guion</Link>
         </div>
       </div>

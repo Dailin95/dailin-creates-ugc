@@ -14,6 +14,7 @@ import { RefreshButton } from './RefreshButton';
 import { UpdateWatch } from './UpdateWatch';
 import { WordWatch } from './WordBox';
 import { PackWatch } from './PackWatch';
+import { DriveWatch } from './DriveWatch';
 import '../motion.css';
 import '../wide.css';
 import '../sky.css';
@@ -177,6 +178,7 @@ export function Shell() {
       <Palette />
       <UpdateWatch />
       <PackWatch />
+      <DriveWatch />
       <WordWatch pathname={pathname} />
       <RefreshButton onRefresh={() => setRev((r) => r + 1)} />
       <div className="glow" aria-hidden="true">

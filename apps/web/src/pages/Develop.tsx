@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { scriptSaved } from '../lib/paquete';
 import { useToast } from '../lib/toast';
 
 type Idea = { id: string; title: string; body: string | null; platform: string | null; status: string };
@@ -158,8 +159,9 @@ export function Develop() {
       const up = await supabase.from('content_ideas').update({ status: 'scripted' }).eq('id', idea.id);
       if (!up.error) setIdeas((l) => (l ?? []).map((i) => (i.id === idea.id ? { ...i, status: 'scripted' } : i)));
     }
+    void scriptSaved(idea.title, row.hook, !savedId);
     setBusy(false);
-    toast('Guion guardado.');
+    toast('Guion guardado. Su reel y su post se preparan solos.');
   }
 
   async function schedule() {

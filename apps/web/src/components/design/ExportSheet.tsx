@@ -29,7 +29,7 @@ export function ExportSheet({ doc, base, cache, learn, onLearn, onClose, onSaved
     const films = async () => {
       const out: File[] = [];
       for (let i = 0; i < n; i++) {
-        const b = await slideVideo(doc, i, cache, { pops, isCancelled: () => !mine, onProgress: (x) => mine && setDone(`${n > 1 ? `Video ${i + 1} de ${n}: ` : ''}${Math.round(x * 100)} %`) });
+        const b = await slideVideo(doc.from?.part === 'clips' ? { ...doc, slides: [doc.slides[i]] } : doc, doc.from?.part === 'clips' ? 0 : i, cache, { pops, isCancelled: () => !mine, onProgress: (x) => mine && setDone(`${n > 1 ? `Video ${i + 1} de ${n}: ` : ''}${Math.round(x * 100)} %`) });
         if (!b) return [];
         out.push(new File([b], `${base}${n > 1 ? `-${String(i + 1).padStart(2, '0')}` : ''}.mp4`, { type: 'video/mp4' }));
       }

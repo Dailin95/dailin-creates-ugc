@@ -18,6 +18,10 @@ El código de la función está en `supabase/functions/drive-auth/index.ts`.
 Botón de la Biblioteca (`pickFromDrive` en `lib/drive.ts`). Usa el selector de Google por redirección (`trigger_onepick=true`): Google devuelve `picked_file_ids` y la app recibe permiso solo para esos archivos, con el mismo scope `drive.file`. La acción `pick` de `drive-auth` confirma el código y rechaza una cuenta distinta a la ya conectada. No copia ni mueve archivos; solo crea las filas en `media_assets`.
 Requisitos en Google Cloud (mismo cliente OAuth): URI de redirección autorizado `https://creates.thelaunchera.com/centro/biblioteca` y Google Picker API habilitada.
 
+## Revisión de Drive
+Con `drive.file` el Centro solo ve lo que él mismo subió. «Activar la revisión de Drive» (Biblioteca, `widenDrive`) pide además `drive.readonly`: leer los archivos del Drive de UGC, sin cambiar ni borrar. Google puede mostrar «Google no ha verificado esta app» porque es una app privada. `drive-auth` devuelve `scope` para saber si el permiso está, rechaza otra cuenta y ya no cambia el permiso guardado al usar «Traer de Drive». Se quita con «Desconectar» en Ajustes. La función va antes que la app; es compatible con la versión anterior.
+`scanDrive` ignora: 04 Videos listos, 05 Posts terminados, 02 Series IA, 03 Portafolio, referencias, respaldos, «guía completa», y lo que ya está (por id, o por nombre y tamaño, también archivado).
+
 ## Estado (2026-12-20)
 - Probado: `GOOGLE_CLIENT_SECRET` corregido por Dailin; conectar Drive guardó 1 fila en `drive_tokens` (verificado en Supabase).
 - Sin comprobar: subir un archivo, refrescar sesión tras 1 hora y desconectar.

@@ -42,12 +42,12 @@ export type Layer = TextL | ImgL | ShapeL;
 export const isSticker = (id: string) => id.startsWith('stk:');
 /** Papel o textura de tu colección: es fondo, no una foto tuya. */
 export const isPaper = (bg: Bg) => bg.kind === 'img' && bg.fileId.startsWith('fdo:');
-export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' };
+export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string; /** Cuánto dura como video. */ secs?: number };
 export type SizeKey = '916' | '45' | '11';
 /** `from`: paquete de video al que pertenece; lo que cambies en el editor vuelve ahí. */
-export type Doc = { size: SizeKey; slides: Slide[]; cur: number; script?: string; /** Lo cambiaste tú: no se vuelve a armar sin preguntar. */ touched?: boolean; from?: { pack: string; part: 'reel' | 'post' | 'carousel' | 'stories' } };
+export type Doc = { size: SizeKey; slides: Slide[]; cur: number; script?: string; /** Lo cambiaste tú: no se vuelve a armar sin preguntar. */ touched?: boolean; from?: { pack: string; part: 'reel' | 'post' | 'carousel' | 'stories' | 'clips' } };
 export type DesignMode = 'cover' | 'carousel';
 
 export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {
@@ -798,7 +798,7 @@ export function refitSlide(s: Slide, from: SizeKey, to: SizeKey, getImg: GetImg)
   return out;
 }
 
-function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getImg: GetImg) {
+function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getImg: GetImg, clock?: Clock) {
   g.fillStyle = bg.color;
   if (bg.kind === 'grad') {
     const gr = bg.dir === 'h' ? g.createLinearGradient(0, 0, W, 0) : g.createLinearGradient(0, 0, 0, H);
@@ -812,7 +812,7 @@ function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getIm
   else if (im) {
     const whole = bg.fit === 'whole';
     if (whole) drawBlurFill(g, im, W, H);
-    const k = (whole ? Math.min : Math.max)(W / im.naturalWidth, H / im.naturalHeight) * bg.zoom;
+    const k = (whole ? Math.min : Math.max)(W / im.naturalWidth, H / im.naturalHeight) * bg.zoom * (clock && bg.move ? 1 + 0.14 * (bg.move === 'in' ? clock.t / clock.dur : 1 - clock.t / clock.dur) : 1);
     const w = im.naturalWidth * k;
     const h = im.naturalHeight * k;
     g.drawImage(im, (W - w) / 2 + (bg.ox / 100) * W, (H - h) / 2 + (bg.oy / 100) * H, w, h);
@@ -876,7 +876,7 @@ export function visibleOn(d: Doc, i: number, getImg: GetImg, list: Placed[] = st
 /** Dibuja la diapositiva `i`. La vista previa y la descarga usan esta misma función. */
 export function renderSlideOf(g: CanvasRenderingContext2D, d: Doc, i: number, getImg: GetImg, edit = false, list = visibleOn(d, i, getImg), clock?: Clock) {
   const { w: W, h: H } = SIZES[d.size];
-  drawBg(g, d.slides[i].bg, W, H, getImg);
+  drawBg(g, d.slides[i].bg, W, H, getImg, clock);
   for (const { l, j } of list) {
     g.save();
     g.translate((j - i) * W, 0);
@@ -886,7 +886,7 @@ export function renderSlideOf(g: CanvasRenderingContext2D, d: Doc, i: number, ge
 }
 
 // ---------- Movimiento ----------
-export const moves = (d: Doc) => d.slides.some((s) => s.layers.some((l) => l.fx));
+export const moves = (d: Doc) => d.slides.some((s) => (s.bg.kind === 'img' && s.bg.move) || s.layers.some((l) => l.fx));
 /** Cuánto dura una diapositiva como video: lo que elegiste, o lo que necesita para que todo entre y se lea. */
 export function secsOf(s: Slide): number {
   if (s.secs) return s.secs;
