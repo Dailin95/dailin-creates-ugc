@@ -24,7 +24,8 @@ import { VideoCutout } from '../lib/segment';
 import { LOOKS, brandText, loadBrand, newSlide, photoBg, queueOpen, saveBrand, withLook, type Brand, type Look } from '../lib/design';
 import { captionForLook, drawFixedHeadline, drawLookHeadline } from '../lib/videolook';
 import { decodeVoice, loadVoice, removeVoice, startMic, storeVoice, storeVoiceText, type Voice } from '../lib/voiceover';
-import { deleteFile, getFile, listFiles, putFile } from '../lib/mediastore';
+import { getFile, listFiles, putFile } from '../lib/mediastore';
+import { forgetMine, mineChanged } from '../lib/mirror';
 import { Icon } from '../components/Icon';
 import { drawWithFx, frameFx, shotAt, type FxMode, type Kind } from '../lib/motion';
 import { cutSilences, dropRetakes, loudness, snapToSound, trimBroll } from '../lib/cleancut';
@@ -388,10 +389,11 @@ export function Montage() {
       added.push({ id: f.id, url, img });
     }
     setStickers((s) => [...added, ...s]);
+    if (added.length) mineChanged();
     if (added.length) toast(added.length === 1 ? 'Sticker agregado.' : `${added.length} stickers agregados.`);
   }
   async function removeSticker(id: string) {
-    await deleteFile(id);
+    await forgetMine('img', id);
     setStickers((s) => s.filter((x) => x.id !== id));
   }
   const [fontTick, setFontTick] = useState(0);
@@ -422,6 +424,7 @@ export function Montage() {
       await registerCustomFont(f.id, f.name, f.blob);
       up({ font: `custom:${f.id}` });
       setFontTick((n) => n + 1);
+      mineChanged();
       toast('Letra agregada.');
     } catch {
       toast('Ese archivo de letra no se pudo leer. Usa .ttf, .otf o .woff.');
@@ -429,7 +432,7 @@ export function Montage() {
   }
   async function removeFont(key: string) {
     const id = key.replace('custom:', '');
-    await deleteFile(id).catch(() => undefined);
+    await forgetMine('font', id).catch(() => undefined);
     delete CUSTOM_FONTS[key];
     if (style.font === key) up({ font: 'moderna' });
     setFontTick((n) => n + 1);

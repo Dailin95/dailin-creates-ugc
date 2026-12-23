@@ -198,6 +198,16 @@ export async function setTopicOf(ids: string[], letter: string): Promise<void> {
 /** Dónde vive en la nube un sticker o un fondo. */
 export const artPath = (id: string) => `${isFondo(id) ? 'fondos' : 'stickers'}/${id.slice(4)}`;
 
+/** Una foto que subiste en otro dispositivo: su archivo empieza con el id. */
+async function findPhoto(id: string): Promise<Blob | null> {
+  if (!/^[a-z0-9]+$/.test(id)) return null;
+  for (const dir of ['fotos', 'letras']) {
+    const { data } = await supabase.storage.from(BUCKET).list(`${await me()}/${dir}`, { limit: 5, search: `${id}.` });
+    const f = (data ?? []).filter((x) => x.name.startsWith(`${id}.`)).sort((a, b) => (a.name < b.name ? 1 : -1))[0];
+    if (f) return downCloud(`${dir}/${f.name}`);
+  }
+  return null;
+}
 /** Un archivo por su id: primero el del dispositivo; si no está, el de tu espacio privado (y queda guardado aquí). */
 export async function fetchFile(id: string, fresh = false): Promise<StoredFile | null> {
   // Si el dispositivo falla al leer, la nube tiene la copia buena.
@@ -211,7 +221,7 @@ export async function fetchFile(id: string, fresh = false): Promise<StoredFile |
     return putFile('img', pubName(id), b, id).catch(() => ({ id, kind: 'img' as const, name: pubName(id), blob: b, at: Date.now() }));
   }
   const stk = id.startsWith('stk:') || isFondo(id);
-  const blob = (await downCloud(stk ? artPath(id) : `diseno/${id}`)) ?? (id.startsWith('stk:') ? await downCloud(gonePath(id)) : null);
+  const blob = (await downCloud(stk ? artPath(id) : `diseno/${id}`)) ?? (id.startsWith('stk:') ? await downCloud(gonePath(id)) : stk ? null : await findPhoto(id));
   if (!blob) return null;
   return putFile(stk ? 'sticker' : 'img', id, blob, id).catch(() => ({ id, kind: 'img' as const, name: id, blob, at: Date.now() }));
 }

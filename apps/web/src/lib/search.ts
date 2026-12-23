@@ -1,6 +1,6 @@
 /** Buscador general: mira en todo lo tuyo a la vez y dice en qué pantalla está cada cosa. */
 import { supabase } from './supabase';
-import { MODULES } from './modules';
+import { MODULES, hubOf } from './modules';
 import { inPool } from './clipcache';
 
 import { flat, hasTerm, nearTerm, norm, terms, type Term } from './match';
@@ -64,7 +64,7 @@ const SOURCES: Source[] = [
   { group: 'Skills de edición', kind: 'skill', table: 'resources_skills', cols: 'id,name,description,content_md', title: (r) => s(r.name), hay: ['description', 'content_md'], sub: (r) => s(r.description), path: '/centro/skills' }
 ];
 
-const screens: Hit[] = MODULES.filter((m) => m.to).map((m) => ({ key: `m:${m.to}`, title: m.label, sub: m.group, group: 'Pantallas', to: m.to!, path: m.to!, t: flat(m.label), kind: flat('pantalla'), hay: flat(m.group), text: '', order: -1 }));
+const screens: Hit[] = MODULES.map((m) => ({ key: `m:${m.to}`, title: m.label, sub: hubOf(m.to)?.label ?? m.group, group: 'Pantallas', to: m.to, path: m.to, t: flat(m.label), kind: flat('pantalla'), hay: flat(`${m.group} ${hubOf(m.to)?.label ?? ''}`), text: '', order: -1 }));
 
 /** Trae todo una vez al abrir el buscador; lo que falle se omite y se avisa qué secciones faltaron. */
 let last: { at: number; data: { hits: Hit[]; missing: string[] } } | null = null;

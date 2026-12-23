@@ -16,6 +16,7 @@ import { KITS, PANELS, acrossWidth, flowBg, makeKit, panelLayer, photoLayer, sha
 import { isZip, openZip, type Item } from '../lib/pack';
 import { TOPICS, TOPIC_IDS, artTopics, backsFor, topicList, topicsOf, withTexture, type Topic } from '../lib/topics';
 import { dressUp, learns, maneraBefore, maneraOf, saveManera, setLearns, stickerLayer, syncManera, undoManera, worthLearning } from '../lib/manera';
+import { forgetMine, mineChanged } from '../lib/mirror';
 import { weekDoc, type Part } from '../lib/paquete';
 import { MANO, backTo, readBundle, saveCaption, savePart, type Bundle, type Cap } from '../lib/bundle';
 import { Stage, twinsOf } from '../components/design/Stage';
@@ -232,6 +233,20 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     void syncTopics().then(() => setTopicTick((n) => n + 1)).catch(() => undefined);
     void listGone().then(setGone).catch(() => undefined);
   }, [mode, refreshFiles, refreshDesigns]);
+  // Llegó algo de otro dispositivo: diseños, fotos, letras o Mi estilo.
+  useEffect(() => {
+    const on = () => {
+      void refreshFiles();
+      void refreshDesigns();
+      setBrandState(loadBrand());
+      void listFiles('font').then(async (fs) => {
+        for (const f of fs) await registerCustomFont(f.id, f.name, f.blob).catch(() => undefined);
+        setTick((n) => n + 1);
+      });
+    };
+    window.addEventListener('dc:mio-listo', on);
+    return () => window.removeEventListener('dc:mio-listo', on);
+  }, [refreshFiles, refreshDesigns]);
   // Miniaturas: enlaces directos, todas a la vez. Antes se bajaban de una en una y las últimas parecían vacías.
   useEffect(() => {
     if (busy) return undefined;
@@ -646,6 +661,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     }
     setBusy('');
     if (bad) toast(bad, 'error');
+    if (ids.length) mineChanged();
     await refreshFiles();
     if (!ids.length) return;
     // La primera foto va directo al lienzo: no hay que buscarla abajo.
@@ -707,8 +723,8 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     setFresh([]);
   }
   async function dropFile(id: string) {
-    if (!window.confirm('¿Borrar esta foto de este dispositivo? Se quita también de tu diseño abierto.')) return;
-    await deleteFile(id);
+    if (!window.confirm('¿Borrar esta foto? Se borra en todos tus dispositivos y se quita de tu diseño abierto.')) return;
+    await forgetMine('img', id);
     cache.forget(id);
     setFileSel('');
     setDoc((d) => ({ ...d, slides: d.slides.map((s) => ({ ...s, bg: s.bg.fileId === id ? { ...s.bg, kind: 'color', fileId: '' } : s.bg, layers: s.layers.filter((l) => !(l.type === 'img' && (l.fileId === id || l.origId === id))) })) }));
@@ -767,6 +783,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       await registerCustomFont(f.id, f.name, f.blob);
       if (sel?.type === 'text') patch({ font: `custom:${f.id}` });
       setTick((n) => n + 1);
+      mineChanged();
       toast('Letra agregada.');
     } catch {
       toast('Ese archivo de letra no se pudo leer. Usa .ttf, .otf o .woff.', 'error');
@@ -828,6 +845,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       });
     } catch { /* sin miniatura */ }
     await keepDesign(d, mode, thumb, name);
+    mineChanged();
     await refreshDesigns();
   }
   async function start(d: Doc, note = '') {
@@ -1235,7 +1253,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     ),
     disenos: () => (
       <>
-        <button type="button" className="btn dark small" onClick={() => void keep().then(() => toast('Guardado en este dispositivo.')).catch(() => toast('No hay espacio en este dispositivo.', 'error'))}>Guardar una copia</button>
+        <button type="button" className="btn dark small" onClick={() => void keep().then(() => toast('Guardado. Lo verás en todos tus dispositivos.')).catch(() => toast('No hay espacio en este dispositivo.', 'error'))}>Guardar una copia</button>
         <button type="button" className="btn ghost small" onClick={() => void start({ size: doc.size, slides: [newSlide(brand)], cur: 0 }, 'Lienzo nuevo.')}>Empezar uno nuevo</button>
         <div className="ds-grid des">
           {designs.map((x) => (
@@ -1243,11 +1261,11 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
               <button type="button" onClick={() => { if (x.mode === mode) void start({ ...x.doc, cur: 0 }); else { sessionStorage.setItem('dc_design_open', JSON.stringify({ mode: x.mode, doc: x.doc })); setMode(x.mode); } }}>
                 {x.thumb ? <img src={x.thumb} alt={x.name} /> : <i />}<small>{x.name}</small>
               </button>
-              <button type="button" className="del" aria-label={`Borrar ${x.name}`} onClick={() => window.confirm('¿Borrar este diseño?') && void deleteFile(x.id).then(refreshDesigns)}>✕</button>
+              <button type="button" className="del" aria-label={`Borrar ${x.name}`} onClick={() => window.confirm('¿Borrar este diseño? Se borra en todos tus dispositivos.') && void forgetMine('design', x.id).then(refreshDesigns)}>✕</button>
             </div>
           ))}
         </div>
-        <p className="muted">Tus diseños viven en este dispositivo. Tu manera y tus stickers sí están en todos.</p>
+        <p className="muted">Tus diseños, tus fotos, tus letras y tu estilo se guardan en tu cuenta: están en todos tus dispositivos. Se guardan los últimos 40 diseños.</p>
       </>
     ),
     ajustes: () => (!sel ? <p className="muted">Toca algo del lienzo para ajustarlo.</p> : sel.type === 'text' ? textPanel(sel) : sel.type === 'img' ? imgPanel(sel) : sel.panel ? panelPanel(sel) : shapePanel(sel))
@@ -1529,14 +1547,14 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   );
 }
 
-/** Guarda un diseño en este dispositivo (máximo 40: se quita el más viejo). */
+/** Guarda un diseño (máximo 40: se quita el más viejo). `mineChanged` lo lleva a los demás dispositivos. */
 async function keepDesign(d: Doc, mode: DesignMode, thumb = '', name?: string) {
   const first = d.slides[0].layers.filter((l): l is TextL => l.type === 'text').sort((a, b) => b.size - a.size)[0]?.text;
   const all = await listFiles('design');
   const body = JSON.stringify({ mode, doc: { ...d, cur: 0, from: undefined }, thumb });
   const id = `des:${d.slides[0].id}`;
   await putFile('design', name ?? (first?.slice(0, 40) || 'Sin título'), new Blob([body], { type: 'application/json' }), id);
-  for (const old of all.filter((x) => x.id !== id).slice(39)) await deleteFile(old.id);
+  for (const old of all.filter((x) => x.id !== id).slice(39)) await forgetMine('design', old.id);
 }
 
 const LAST = 'dc_design_last';
