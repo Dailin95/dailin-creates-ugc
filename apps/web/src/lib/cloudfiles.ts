@@ -76,7 +76,11 @@ export async function listStickers(): Promise<Sticker[]> {
 }
 /** Tus fondos: `fdo:nombre.webp`, también iguales en todos tus dispositivos. */
 export const isFondo = (id: string) => id.startsWith('fdo:');
-const fondoOf = (file: string): Sticker => ({ ...stickerOf(file.includes('__') ? file : `fondo__${file}`), id: `fdo:${file}` });
+const fondoOf = (file: string): Sticker => {
+  // Casas subidas con una versión anterior: «casa-otono-sala-ohf01.jpg», con un solo guion.
+  const named = file.replace(/^(casa-(?:primavera|verano|otono|invierno))-/, '$1__');
+  return { ...stickerOf(named.includes('__') ? named : `fondo__${file}`), id: `fdo:${file}` };
+};
 export const listFondos = async (): Promise<Sticker[]> => (await listArt('fondos')).map(fondoOf);
 /** Dónde vive en la nube un sticker o un fondo. */
 export const artPath = (id: string) => `${isFondo(id) ? 'fondos' : 'stickers'}/${id.slice(4)}`;
