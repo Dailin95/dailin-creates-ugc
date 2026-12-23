@@ -316,10 +316,10 @@ export function Repurpose() {
     setBusy('');
   }
   /** Abrir un video 4K pesa: solo se hace cuando tú lo pides. */
-  async function photos(real: boolean, quiet = false) {
+  async function photos(quiet = false) {
     setBusy('Poniendo fotos… no cierres');
     try {
-      const n = await addPhotos(packId, real);
+      const n = await addPhotos(packId);
       if (typeof n === 'number') {
         await settle();
         const p = await readPack(packId);
@@ -349,7 +349,7 @@ export function Repurpose() {
   useEffect(() => {
     if (!inPack || !row || row.photos || frames.length || auto.current === packId || !brandSet(row.title).length) return;
     auto.current = packId;
-    void photos(false, true);
+    void photos(true);
   }, [inPack, row, packId, frames.length]); // eslint-disable-line react-hooks/exhaustive-deps
   async function changeWho(id: string, who: Who) {
     setBusy('Guardando…');
@@ -488,7 +488,7 @@ export function Repurpose() {
             <>
               <p className="muted">{busy || (!frames.length ? 'Todavía sin fotos de fondo.' : frames.every(isPub) ? 'Con las fotos de esta marca, una distinta en cada pieza.' : 'Con fotos de tu video.')} Lo que edites se guarda aquí.</p>
               <div className="actions">
-                {(!frames.length || frames.every(isPub)) && <button type="button" className={frames.length ? 'btn ghost small' : 'btn pink small'} disabled={!!busy} onClick={() => void photos(frames.length > 0)}>{frames.length ? 'Usar fotos de mi video' : 'Poner fotos de mi video'}</button>}
+                {!frames.length && <button type="button" className="btn pink small" disabled={!!busy} onClick={() => void photos()}>{brandSet(src.title).length ? 'Poner fotos de la marca' : 'Poner fotos de mi video'}</button>}
                 <button type="button" className="btn dark small" disabled={!!busy} onClick={() => void finish()}>Ya lo usé</button>
               </div>
             </>
