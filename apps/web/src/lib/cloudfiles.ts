@@ -1,7 +1,7 @@
 /** Archivos pequeños de diseño en tu espacio privado (bucket `assets`): stickers, tu manera de editar y las fotos que usa. */
 import { supabase } from './supabase';
 import { sortArt } from './pack';
-import { getFile, listFiles, putFile, type StoredFile } from './mediastore';
+import { deleteFile, getFile, listFiles, putFile, type StoredFile } from './mediastore';
 import { isPub, pubName, pubUrl } from './brandphotos';
 
 const BUCKET = 'assets';
@@ -57,22 +57,102 @@ export function knownStickers(): Sticker[] {
     return [];
   }
 }
-async function listArt(dir: 'stickers' | 'fondos'): Promise<string[]> {
+/** Lo último que subiste va primero. */
+const when = new Map<string, number>();
+async function listArt(dir: 'stickers' | 'fondos' | 'stickers-quitados'): Promise<string[]> {
   const out: string[] = [];
   const root = `${await me()}/${dir}`;
   for (let at = 0; ; at += 1000) {
     const { data, error } = await supabase.storage.from(BUCKET).list(root, { limit: 1000, offset: at, sortBy: { column: 'name', order: 'asc' } });
     if (error) throw new Error(error.message);
-    out.push(...(data ?? []).map((x) => x.name).filter((n) => /\.(webp|png|jpg)$/.test(n)));
-    if ((data ?? []).length < 1000) return out;
+    for (const x of data ?? []) {
+      if (!/\.(webp|png|jpg)$/.test(x.name)) continue;
+      out.push(x.name);
+      when.set(`${dir}/${x.name}`, Date.parse(x.created_at ?? '') || 0);
+    }
+    if ((data ?? []).length < 1000) return out.sort((a, b) => (when.get(`${dir}/${b}`) ?? 0) - (when.get(`${dir}/${a}`) ?? 0));
   }
 }
-export async function listStickers(): Promise<Sticker[]> {
-  const files = await listArt('stickers');
+const keepList = (files: string[]) => {
   try {
     localStorage.setItem(LIST, JSON.stringify(files));
   } catch { /* sin almacenamiento */ }
+};
+export async function listStickers(): Promise<Sticker[]> {
+  const files = await listArt('stickers');
+  keepList(files);
   return files.map(stickerOf);
+}
+/** Los de la última subida: todo lo que entró en la media hora anterior al más nuevo. */
+export function lastBatch(list: Sticker[]): Set<string> {
+  const at = (s: Sticker) => when.get(artPath(s.id)) ?? 0;
+  const top = Math.max(0, ...list.map(at));
+  const out = list.filter((s) => top && top - at(s) < 30 * 60_000);
+  return new Set(out.length < list.length ? out.map((s) => s.id) : []);
+}
+
+// ---------- Quitar stickers ----------
+/** Quitados: salen de tu colección pero siguen guardados, para que tus diseños de antes no queden con huecos. */
+const gonePath = (id: string) => `stickers-quitados/${id.slice(4)}`;
+export const listGone = async (): Promise<Sticker[]> => (await listArt('stickers-quitados')).map(stickerOf);
+/** De seis en seis. Devuelve los que sí se pudieron. */
+async function each(ids: string[], fn: (id: string) => Promise<void>, step?: (n: number) => void): Promise<string[]> {
+  const ok: string[] = [];
+  let at = 0;
+  const work = async () => {
+    while (at < ids.length) {
+      const id = ids[at++];
+      await fn(id).then(() => ok.push(id)).catch(() => undefined);
+      step?.(ok.length);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, work));
+  return ok;
+}
+export async function takeOut(ids: string[], step?: (n: number) => void): Promise<string[]> {
+  const ok = await each(ids, (id) => moveCloud(artPath(id), gonePath(id)), step);
+  const out = new Set(ok);
+  keepList(knownStickers().filter((s) => !out.has(s.id)).map((s) => s.id.slice(4)));
+  return ok;
+}
+export const putBack = (ids: string[], step?: (n: number) => void) => each(ids, (id) => moveCloud(gonePath(id), artPath(id)), step);
+export async function eraseGone(ids: string[]): Promise<void> {
+  const root = await me();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await supabase.storage.from(BUCKET).remove(ids.slice(i, i + 100).map((id) => `${root}/${gonePath(id)}`));
+    if (error) throw new Error(error.message);
+  }
+  await Promise.all(ids.map((id) => deleteFile(id).catch(() => undefined)));
+}
+
+// ---------- Miniaturas ----------
+/** Enlaces privados con fecha de vencimiento: el navegador baja muchas a la vez, y solo las que se ven. */
+const LINKS = 'dc_art_links_v1';
+const WEEK = 7 * 86_400;
+export async function artLinks(ids: string[], gone = false): Promise<Record<string, string>> {
+  let had: Record<string, [string, number]> = {};
+  try {
+    had = JSON.parse(localStorage.getItem(LINKS) ?? '{}') as typeof had;
+  } catch { /* se piden otra vez */ }
+  const now = Date.now();
+  for (const k of Object.keys(had)) if (had[k][1] < now) delete had[k];
+  const path = (id: string) => (gone ? gonePath(id) : artPath(id));
+  const need = ids.filter((id) => !had[path(id)]);
+  if (need.length) {
+    const root = await me();
+    for (let i = 0; i < need.length; i += 200) {
+      const part = need.slice(i, i + 200);
+      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(part.map((id) => `${root}/${path(id)}`), WEEK);
+      if (error) throw new Error(error.message);
+      (data ?? []).forEach((x, k) => {
+        if (x.signedUrl && !x.error) had[path(part[k])] = [x.signedUrl, now + (WEEK - 86_400) * 1000];
+      });
+    }
+    try {
+      localStorage.setItem(LINKS, JSON.stringify(had));
+    } catch { /* sin almacenamiento */ }
+  }
+  return Object.fromEntries(ids.flatMap((id) => (had[path(id)] ? [[id, had[path(id)][0]]] : [])));
 }
 /** Tus fondos: `fdo:nombre.webp`, también iguales en todos tus dispositivos. */
 export const isFondo = (id: string) => id.startsWith('fdo:');
@@ -86,8 +166,9 @@ export const listFondos = async (): Promise<Sticker[]> => (await listArt('fondos
 export const artPath = (id: string) => `${isFondo(id) ? 'fondos' : 'stickers'}/${id.slice(4)}`;
 
 /** Un archivo por su id: primero el del dispositivo; si no está, el de tu espacio privado (y queda guardado aquí). */
-export async function fetchFile(id: string): Promise<StoredFile | null> {
-  const here = await getFile(id);
+export async function fetchFile(id: string, fresh = false): Promise<StoredFile | null> {
+  // Si el dispositivo falla al leer, la nube tiene la copia buena.
+  const here = fresh ? undefined : await getFile(id).catch(() => undefined);
   if (here) return here;
   if (isPub(id)) {
     const r = await fetch(pubUrl(id));
@@ -97,7 +178,7 @@ export async function fetchFile(id: string): Promise<StoredFile | null> {
     return putFile('img', pubName(id), b, id).catch(() => ({ id, kind: 'img' as const, name: pubName(id), blob: b, at: Date.now() }));
   }
   const stk = id.startsWith('stk:') || isFondo(id);
-  const blob = await downCloud(stk ? artPath(id) : `diseno/${id}`);
+  const blob = (await downCloud(stk ? artPath(id) : `diseno/${id}`)) ?? (id.startsWith('stk:') ? await downCloud(gonePath(id)) : null);
   if (!blob) return null;
   return putFile(stk ? 'sticker' : 'img', id, blob, id).catch(() => ({ id, kind: 'img' as const, name: id, blob, at: Date.now() }));
 }
@@ -161,6 +242,7 @@ export async function addArt(src: Blob, path: string, have: Set<string>): Promis
     const had = have.has(id);
     if (!had) await upTry(artPath(id), blob);
     have.add(id);
+    when.set(artPath(id), had ? when.get(artPath(id)) ?? 0 : Date.now());
     // Ya está en tu nube: si el iPad no tiene espacio para la copia, no pasa nada.
     await putFile('sticker', id.slice(4), blob, id).catch(() => undefined);
     return { kind, art: kind === 'fondo' ? fondoOf(id.slice(4)) : stickerOf(id.slice(4)), had };

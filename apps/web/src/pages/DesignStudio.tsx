@@ -6,7 +6,7 @@ import { FX_STYLES, inLen, type Fx } from '../lib/fx';
 import { FxPicker } from '../components/FxPicker';
 import { cutoutFlat, cutoutPerson } from '../lib/segment';
 import { deleteFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
-import { addArt, artPath, dropCloud, fetchFile, fitImage, isFondo, knownStickers, listFondos, listStickers, type Added, type Sticker } from '../lib/cloudfiles';
+import { addArt, artLinks, artPath, dropCloud, eraseGone, fetchFile, fitImage, isFondo, knownStickers, lastBatch, listFondos, listGone, listStickers, putBack, takeOut, type Added, type Sticker } from '../lib/cloudfiles';
 import {
   LOOKS, SIZES, animate, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, inkAt, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, moves, newSlide, peekOpen,
   refitSlide, renderBlob, renderSlideOf, roleOf, saveBrand, saveDoc, secsOf, slideImgIds, stack, swatchesFor, waiting, clearOpen, queueOpen, withLook,
@@ -46,6 +46,31 @@ const SHAPE_ES: Record<ShapeKind, string> = { check: 'Cuadritos', awning: 'Toldo
 const FRAMES: [Frame | '', string][] = [['', 'Original'], ['round', 'Redondeada'], ['square', 'Cuadrada'], ['tall', 'Vertical'], ['wide', 'Ancha'], ['torn', 'Papel roto'], ['arch', 'Arco'], ['circle', 'Círculo']];
 const ADJ: [keyof Adj, string][] = [['light', 'Luz'], ['contrast', 'Contraste'], ['color', 'Color'], ['warm', 'Calidez']];
 const HOUSES: Record<string, string> = { 'casa-primavera': 'Casas de primavera', 'casa-verano': 'Casas de verano', 'casa-otono': 'Casas de otoño', 'casa-invierno': 'Casas de invierno', fondo: 'Mis papeles' };
+/** Miniatura. Si el enlace falla (venció o no hay señal), usa la copia del dispositivo o la baja otra vez. */
+function Thumb({ url, id }: { url?: string; id: string }) {
+  const [own, setOwn] = useState('');
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    // Sin enlace después de un momento: probablemente no hay señal.
+    if (url || own) return undefined;
+    const t = setTimeout(() => setTries((n) => n || 1), 4000);
+    return () => clearTimeout(t);
+  }, [url, own]);
+  useEffect(() => {
+    if (!tries || tries > 2) return undefined;
+    let on = true;
+    void fetchFile(id, tries > 1).catch(() => null).then((f) => {
+      if (!on) return;
+      if (f) setOwn(URL.createObjectURL(f.blob));
+    });
+    return () => {
+      on = false;
+    };
+  }, [tries, id]);
+  useEffect(() => () => { if (own) URL.revokeObjectURL(own); }, [own]);
+  const src = own || (tries ? '' : url);
+  return src ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => { setOwn(''); setTries((n) => n + 1); }} /> : <i />;
+}
 /** Luz de la foto de fondo con un toque. */
 const MOODS: [string, Adj | undefined, number][] = [['Original', undefined, 0], ['Contraste bajo', { light: 18, contrast: -60, color: -15, warm: 0 }, 0], ['Clara y suave', { light: 38, contrast: -70, color: -25, warm: 4 }, 0], ['Oscura', { light: 0, contrast: -35, color: -10, warm: 0 }, 45]];
 /** Muestra de un panel, dibujada con el mismo motor que el lienzo. */
@@ -106,6 +131,23 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   const [fondos, setFondos] = useState<Sticker[]>([]);
   const [stkUrl, setStkUrl] = useState<Record<string, string>>({});
   const [stkGroup, setStkGroup] = useState('');
+  const [gone, setGone] = useState<Sticker[]>([]);
+  const [seeGone, setSeeGone] = useState(false);
+  /** Stickers marcados para quitar; null: no estás quitando. */
+  const [cull, setCull] = useState<Set<string> | null>(null);
+  const lastIds = useMemo(() => lastBatch(stks), [stks]);
+  const shownStks = seeGone ? gone : stks.filter((x) => !stkGroup || (stkGroup === 'ultimos' ? !lastIds.size || lastIds.has(x.id) : x.group === stkGroup));
+  const showGroup = (x: string) => {
+    if (seeGone) setCull(null);
+    else if (cull) setCull(new Set());
+    setSeeGone(false);
+    setStkGroup(x);
+  };
+  const toggleCull = (id: string) => setCull((o) => {
+    const n = new Set(o ?? []);
+    if (!n.delete(id)) n.add(id);
+    return n;
+  });
   const [fonGroup, setFonGroup] = useState('');
   const houses = Object.keys(HOUSES).filter((g) => fondos.some((x) => x.group === g)).concat([...new Set(fondos.map((x) => x.group))].filter((g) => !HOUSES[g]));
   const shownGroup = houses.includes(fonGroup) ? fonGroup : houses[0] ?? '';
@@ -167,25 +209,21 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     void syncManera(mode).then((m) => setMine(Boolean(m)));
     void listStickers().then(setStks).catch(() => undefined);
     void listFondos().then(setFondos).catch(() => undefined);
+    void listGone().then(setGone).catch(() => undefined);
   }, [mode, refreshFiles, refreshDesigns]);
-  // Los stickers se bajan una vez y quedan en el dispositivo.
+  // Miniaturas: enlaces directos, todas a la vez. Antes se bajaban de una en una y las últimas parecían vacías.
   useEffect(() => {
-    const need = tool === 'stickers' ? stks : tool === 'fondo' ? fondos.filter((x) => x.group === shownGroup) : [];
+    if (busy) return undefined;
+    const need = tool === 'stickers' ? (seeGone ? gone : stks) : tool === 'fondo' ? fondos : [];
     if (!need.length) return undefined;
     let on = true;
-    void (async () => {
-      for (const s of need) {
-        if (!on) return;
-        if (stkUrl[s.id]) continue;
-        const f = await fetchFile(s.id).catch(() => null);
-        if (f && on) setStkUrl((o) => ({ ...o, [s.id]: URL.createObjectURL(f.blob) }));
-      }
-    })();
+    void artLinks(need.map((x) => x.id), tool === 'stickers' && seeGone)
+      .then((m) => on && setStkUrl((o) => ({ ...o, ...m })))
+      .catch(() => undefined);
     return () => {
       on = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tool, stks, fondos, shownGroup]);
+  }, [tool, stks, fondos, gone, seeGone, busy]);
   useEffect(() => {
     saveDoc(mode, doc);
     let on = true;
@@ -459,7 +497,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       }
     };
     await Promise.all([work(), work()]);
-    void listStickers().catch(() => undefined);
+    void listStickers().then(setStks).catch(() => undefined);
     setBusy('');
     const n = (k: Added['kind']) => done.filter((x) => x.kind === k && !x.had).length;
     const say = (k: number, one: string, many: string) => (k ? [`${k} ${k === 1 ? one : many}`] : []);
@@ -468,7 +506,52 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     setReport({ ok, bad });
     if (n('fondo') && !n('sticker')) setTool('fondo');
     else if (n('sticker') && !n('fondo')) setTool('stickers');
+    // Lo que acabas de subir se ve de una vez, no perdido entre todos.
+    if (n('sticker')) { setSeeGone(false); setCull(null); setStkGroup('ultimos'); }
     toast(ok ? `Listo: ${ok}.${bad.length ? ` ${bad.length} no entraron.` : ''}` : 'No entró ninguna. Abajo te digo por qué.', bad.length ? 'error' : undefined);
+  }
+  const many = (n: number) => `${n} ${n === 1 ? 'sticker' : 'stickers'}`;
+  /** Salen de la colección en todos los dispositivos; se pueden devolver. */
+  async function takeThem(only?: string) {
+    const ids = only ? [only] : [...(cull ?? [])];
+    if (!ids.length || busy) return;
+    setBusy(`Quitando ${many(ids.length)}…`);
+    const ok = new Set(await takeOut(ids, (n) => setBusy(`Quitando… ${n} de ${ids.length}`)));
+    const left = stks.filter((x) => !ok.has(x.id));
+    setGone((o) => [...stks.filter((x) => ok.has(x.id)), ...o.filter((x) => !ok.has(x.id))]);
+    setStks(left);
+    if (stkGroup && stkGroup !== 'ultimos' && !left.some((x) => x.group === stkGroup)) setStkGroup('');
+    if (!only) setCull(ok.size === ids.length ? null : new Set(ids.filter((x) => !ok.has(x))));
+    setBusy('');
+    if (ok.size === ids.length) toast(`Listo: quité ${many(ok.size)}. Están en «Quitados» por si los quieres de vuelta.`);
+    else toast(`Quité ${ok.size} de ${ids.length}. Revisa tu conexión y prueba con los que quedan marcados.`, 'error');
+  }
+  async function bringBack() {
+    const ids = [...(cull ?? [])];
+    if (!ids.length || busy) return;
+    setBusy(`Devolviendo ${many(ids.length)}…`);
+    const ok = new Set(await putBack(ids));
+    const back = gone.filter((x) => ok.has(x.id));
+    setStks((o) => [...back, ...o.filter((x) => !ok.has(x.id))]);
+    setGone((o) => o.filter((x) => !ok.has(x.id)));
+    setCull(new Set(ids.filter((x) => !ok.has(x))));
+    void listStickers().then(setStks).catch(() => undefined);
+    setBusy('');
+    toast(ok.size === ids.length ? `Listo: ${many(ok.size)} de vuelta en tu colección.` : `Volvieron ${ok.size} de ${ids.length}. Revisa tu conexión.`, ok.size === ids.length ? undefined : 'error');
+  }
+  async function eraseThem() {
+    const ids = [...(cull ?? [])];
+    if (!ids.length || busy || !window.confirm(`¿Borrar ${many(ids.length)} para siempre? No se puede deshacer. Si alguno está en un diseño guardado, ahí queda un hueco.`)) return;
+    setBusy('Borrando…');
+    try {
+      await eraseGone(ids);
+      setGone((o) => o.filter((x) => !ids.includes(x.id)));
+      setCull(new Set());
+      toast(`Borré ${many(ids.length)} para siempre.`);
+    } catch {
+      toast('No se pudo borrar. Revisa tu conexión.', 'error');
+    }
+    setBusy('');
   }
   async function dropArt(id: string) {
     if (!window.confirm(`¿Borrar este ${isFondo(id) ? 'fondo' : 'sticker'} de tu colección? Se borra en todos tus dispositivos.`)) return;
@@ -848,19 +931,49 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     ),
     stickers: () => (
       <>
-        {uploadBtn('Subir stickers o .zip', 'arte', 'btn dark')}
+        {!cull && (
+          <div className="ds-stkbar">
+            {uploadBtn('Subir stickers', 'arte', 'btn dark small')}
+            {shownStks.length > 0 && <button type="button" className="btn ghost small" onClick={() => setCull(new Set())}>Quitar stickers</button>}
+          </div>
+        )}
         {reportBox}
-        <p className="muted">Puedes elegir muchos a la vez, hasta varios .zip. Los fondos se guardan solos en «Fondo».</p>
-        <Chips>
-          <Chip on={!stkGroup} onClick={() => setStkGroup('')}>Todos</Chip>
-          {[...new Set(stks.map((s) => s.group))].map((x) => <Chip key={x} on={stkGroup === x} onClick={() => setStkGroup(x)}>{GROUPS[x] ?? x}</Chip>)}
-        </Chips>
-        {!stks.length && <p className="muted">Tu colección está vacía. Sube el paquete de stickers (.zip) o tus PNG sin fondo: quedan en todos tus dispositivos.</p>}
+        <div className="ds-row"><Chips>
+          <Chip on={!stkGroup && !seeGone} onClick={() => showGroup('')}>Todos · {stks.length}</Chip>
+          {lastIds.size > 0 && <Chip on={stkGroup === 'ultimos'} onClick={() => showGroup('ultimos')}>Últimos que subiste · {lastIds.size}</Chip>}
+          {[...new Set(stks.map((s) => s.group))].map((x) => <Chip key={x} on={stkGroup === x} onClick={() => showGroup(x)}>{GROUPS[x] ?? x}</Chip>)}
+          {(gone.length > 0 || seeGone) && <Chip on={seeGone} onClick={() => { showGroup(''); setSeeGone(true); setCull(new Set()); }}>Quitados · {gone.length}</Chip>}
+        </Chips></div>
+        {!stks.length && !seeGone && <p className="muted">Tu colección está vacía. Sube el paquete de stickers (.zip) o tus PNG sin fondo: quedan en todos tus dispositivos.</p>}
+        {cull && shownStks.length > 0 && (
+          <div className="ds-cull">
+            <b role="status">{cull.size ? `${cull.size} de ${shownStks.length}` : seeGone ? 'Toca los que quieres recuperar o borrar' : 'Toca los que no usas'}</b>
+            <div className="ds-cullbtns">
+              <button type="button" className="btn ghost small" onClick={() => setCull(cull.size === shownStks.length ? new Set() : new Set(shownStks.map((x) => x.id)))}>{cull.size === shownStks.length ? 'Ninguno' : 'Todos estos'}</button>
+              {!cull.size ? !seeGone && <button type="button" className="btn dark small" onClick={() => setCull(null)}>Terminar</button> : seeGone ? (
+                <>
+                  <button type="button" className="btn dark small" disabled={!!busy} onClick={() => void bringBack()}>Devolver {cull.size}</button>
+                  <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => void eraseThem()}>Borrar para siempre</button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="btn ghost small" onClick={() => setCull(null)}>Cancelar</button>
+                  <button type="button" className="btn pink small" disabled={!!busy} onClick={() => void takeThem()}>Quitar {cull.size}</button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        {seeGone && !gone.length && <p className="muted">No has quitado ninguno.</p>}
         <div className="ds-grid stk">
-          {stks.filter((s) => !stkGroup || s.group === stkGroup).map((s) => (
-            <button key={s.id} type="button" aria-label={s.name} onClick={() => void cache.load(s.id).then((im) => (im ? add(stickerLayer(s.id)) : toast('No pude bajar ese sticker. Revisa tu conexión.', 'error')))}>{stkUrl[s.id] ? <img src={stkUrl[s.id]} alt="" /> : <i />}</button>
+          {shownStks.map((s) => (
+            <button key={s.id} type="button" className={cull?.has(s.id) ? 'on cut' : ''} aria-label={s.name} aria-pressed={cull ? cull.has(s.id) : undefined}
+              onClick={() => (cull ? toggleCull(s.id) : void cache.load(s.id).then((im) => (im ? add(stickerLayer(s.id)) : toast('No pude bajar ese sticker. Revisa tu conexión.', 'error'))))}>
+              <Thumb url={stkUrl[s.id]} id={s.id} />
+            </button>
           ))}
         </div>
+        <p className="muted">Puedes subir muchos a la vez, hasta varios .zip. Los fondos se guardan solos en «Fondo».</p>
       </>
     ),
     paneles: () => (
@@ -886,7 +999,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             {houses.length > 1 && <Chips>{houses.map((x) => <Chip key={x} on={shownGroup === x} onClick={() => setFonGroup(x)}>{HOUSES[x] ?? x}</Chip>)}</Chips>}
             <div className="ds-grid">
               {fondos.filter((s) => s.group === shownGroup).map((s) => (
-                <button key={s.id} type="button" className={slide.bg.kind === 'img' && slide.bg.fileId === s.id ? 'on' : ''} aria-label={s.name} onClick={() => void cache.load(s.id).then((im) => (im ? patchBg({ kind: 'img', fileId: s.id, fit: 'cover', zoom: 1, ox: 0, oy: 0 }) : toast('No pude bajar ese fondo. Revisa tu conexión.', 'error')))}>{stkUrl[s.id] ? <img src={stkUrl[s.id]} alt="" /> : <i />}</button>
+                <button key={s.id} type="button" className={slide.bg.kind === 'img' && slide.bg.fileId === s.id ? 'on' : ''} aria-label={s.name} onClick={() => void cache.load(s.id).then((im) => (im ? patchBg({ kind: 'img', fileId: s.id, fit: 'cover', zoom: 1, ox: 0, oy: 0 }) : toast('No pude bajar ese fondo. Revisa tu conexión.', 'error')))}><Thumb url={stkUrl[s.id]} id={s.id} /></button>
               ))}
             </div>
             {slide.bg.kind === 'img' && isFondo(slide.bg.fileId) && <Chips><Chip onClick={() => void dropArt(slide.bg.fileId)}>Borrar este fondo</Chip></Chips>}
@@ -1171,7 +1284,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             </Chips>
           </details>
         )}
-        {st && l.fileId.startsWith('stk:mios__') && <Chips><Chip onClick={() => void dropArt(l.fileId)}>Borrar de mi colección</Chip></Chips>}
+        {st && stks.some((x) => x.id === l.fileId) && <Chips><Chip disabled={!!busy} onClick={() => void takeThem(l.fileId)}>Quitar de mi colección</Chip></Chips>}
         {place(l)}
       </>
     );
@@ -1321,7 +1434,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         {sel && <button type="button" className={tool === 'ajustes' ? 'on sel' : 'sel'} onClick={() => setTool('ajustes')}><i aria-hidden="true">⚙</i>Ajustes</button>}
         {tabs.map((t) => <button key={t.id} type="button" className={tool === t.id ? 'on' : ''} onClick={() => setTool(t.id)}><i aria-hidden="true">{t.icon}</i>{t.label}</button>)}
       </nav>
-      <section key={tool} className="ds-panel card">{panels[tool]()}</section>
+      <section key={tool} className={`ds-panel card${tool === 'stickers' ? ' tall' : ''}`}>{panels[tool]()}</section>
       {saving && (
         <ExportSheet
           doc={saving} base={mode === 'cover' ? 'portada' : 'carrusel'} cache={cache} learn={learn} onLearn={(on) => { setLearn(on); setLearns(on); }}
