@@ -2,7 +2,7 @@
  * Estilo «Food truck»: sale de los seis posts de Red Mile Deli que Dailin guardó como estilo suyo (2026-12-22).
  * Letra gigante y angosta + remate en cursiva elegante, papel roto, cuadritos, toldo, cinta y notas a mano.
  */
-import { SIZES, brandText, layoutText, measureCtx, newSlide, type Brand, type ImgL, type Layer, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL } from './design';
+import { SIZES, brandText, layoutText, measureCtx, newSlide, photoBg, type Brand, type ImgL, type Layer, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL } from './design';
 import { uid } from './mediastore';
 
 export const CREAM = '#FDF0E0';
@@ -83,13 +83,13 @@ export function truckPoint(b: Brand, i: number, n: number, text: string, frame: 
   const num = (color: string, top = 5): TextL => dock(brandText(b, 'number', String(i + 1), { size: 30, color, z: 490, lh: 0.9 }), W, H, 7, top).l;
   const foot = (color: string) => [brandText(b, 'handle', b.handle, { x: 24, y: 94, color, z: 520 }), brandText(b, 'handle', `${i + 1} de ${n}`, { x: 86, y: 94, color, z: 520 })];
   if (k === 0) {
-    s.bg = { ...s.bg, kind: 'color', color: PAPER, pattern: 'grid' };
+    s.bg = frame ? { ...photoBg(frame, b), dim: 30 } : { ...s.bg, kind: 'color', color: PAPER, pattern: 'grid' };
     s.layers = [
-      num(b.accent),
+      { ...num(frame ? CREAM : b.accent), shadow: Boolean(frame) },
       shape('rect', '#FFFFFF', { y: 61, w: 88, r: 0.62, rot: -1.2, shadow: true, z: 20 }),
       shape('tape', b.bg2, { y: 61 - ((W * 0.88 * 0.62) / H) * 50, w: 22, r: 0.27, rot: 3, z: 30, opacity: 0.92 }),
       (() => { const l = fill(brandText(b, 'body', text, { wrap: 74, color: b.ink, bg: 'none', lh: 1.22, z: 500, rot: -1.2 }), W, H, 7.6, ((W * 0.88 * 0.52) / H) * 100); return { ...l, x: 50, y: 61 }; })(),
-      ...foot(b.ink)
+      ...foot(frame ? CREAM : b.ink)
     ];
   } else if (k === 1) {
     s.bg = { ...s.bg, kind: 'color', color: b.ink };
@@ -100,7 +100,7 @@ export function truckPoint(b: Brand, i: number, n: number, text: string, frame: 
       ...foot(CREAM)
     ];
   } else {
-    s.bg = { ...s.bg, kind: 'color', color: b.accent };
+    s.bg = frame ? { ...photoBg(frame, b), dim: 62 } : { ...s.bg, kind: 'color', color: b.accent };
     s.layers = [checks(CREAM, 2.2), checks(CREAM, 98), num(CREAM, 8), body(CREAM, 40, 44), ...foot(CREAM).map((l) => ({ ...l, y: 91 }))];
   }
   s.script = text;
@@ -119,9 +119,18 @@ export function truckEnd(b: Brand, cta: string, size: SizeKey = '45'): Slide {
   s.script = cta;
   return s;
 }
-export function truckPost(b: Brand, quote: string): Slide {
+export function truckPost(b: Brand, quote: string, frame = ''): Slide {
   const { w: W, h: H } = SIZES['45'];
   const s = newSlide(b);
+  if (frame) {
+    // Como «One business. One dashboard.»: azul noche, letra crema y la foto rota abajo.
+    s.bg = { ...s.bg, kind: 'color', color: b.ink };
+    const t = truckHead(b, quote, W, H, { top: 7, high: 38, max: 19, color: CREAM, accent: PINK });
+    const y = Math.max(72, t.end + 4 + ((W * 0.62) / H) * 50);
+    s.layers = [pic(frame, { shape: 'torn', w: 100, y, z: 10 }), ...t.layers, brandText(b, 'handle', b.handle, { x: 50, y: 95, z: 520, color: CREAM, shadow: true })];
+    s.script = quote;
+    return s;
+  }
   const h = truckHead(b, quote, W, H, { top: 12, high: 66, max: 21 });
   s.layers = [checks(b.accent, 2.2), ...h.layers, shape('underline', b.accent, { x: 30, y: Math.min(86, h.end + 4), w: 44, r: 0.12, stroke: 0.9, z: 480 }), brandText(b, 'handle', b.handle, { x: 50, y: 93, z: 520 })];
   s.script = quote;

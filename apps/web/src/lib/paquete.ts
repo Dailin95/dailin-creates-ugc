@@ -2,12 +2,13 @@
 // Todo sale de su guion. Vive en tu espacio privado (`assets/<uid>/paquetes/<pieza>.json`), sin tabla nueva.
 import { supabase } from './supabase';
 import { cached, ensureDrive } from './clipcache';
+import { brandOf, brandSet, isPub, turn, withNote } from './brandphotos';
 import { driveConnected } from './drive';
 import { framesOf } from './thumbs';
 import { slug, isLowRes } from './clipmeta';
 import { findSlots } from './slots';
 import { spokenText } from './scriptSections';
-import { loadBrand, isPaper, isSticker, type Brand, type Doc } from './design';
+import { loadBrand, isPaper, isSticker, photoOf, swapPhoto, type Brand, type Doc } from './design';
 import { buildAll, type Pieces, type Source } from './repurpose';
 import { autoCarousel, dressUp, fromManera, maneraOf, oneSticker, syncManera } from './manera';
 import { downCloud, dropCloud, fetchFile, fitImage, knownStickers, listCloud, listStickers, moveCloud, upCloud } from './cloudfiles';
@@ -55,6 +56,8 @@ const EN: Record<string, string> = {
 const EN_LOW = new Map(Object.entries(EN).flatMap(([k, v]) => [[k, v], [`[ ${k.toLowerCase()} ]`, `[ ${v.toLowerCase()} ]`]]));
 const toEnglish = (d: Doc): Doc => ({ ...d, slides: d.slides.map((s) => ({ ...s, script: EN_LOW.get(s.script ?? '') ?? s.script, layers: s.layers.map((l) => (l.type === 'text' ? { ...l, text: EN_LOW.get(l.text) ?? l.text } : l)) })) });
 
+/** Si tu molde no llevaba ninguna foto, al menos la primera imagen enseña la del video. */
+const seen = (d: Doc, frame: string | undefined, b: Brand): Doc => (!frame || d.slides.some((s) => photoOf(s) || isPaper(s.bg)) ? d : { ...d, slides: d.slides.map((s, i) => (i ? s : swapPhoto(s, frame, b))) });
 /** Las 6 piezas con tu manera de editar: el carrusel siempre; la portada, si tu molde es del mismo tamaño. */
 export function buildMine(src: Source, b: Brand, frames: string[], lang = 'es'): Pieces {
   const list = knownStickers();
@@ -67,8 +70,8 @@ export function buildMine(src: Source, b: Brand, frames: string[], lang = 'es'):
   const each = (d: Doc): Doc => ({ ...d, slides: d.slides.map((s) => oneSticker(s, d.size, list, used, all)) });
   return {
     ...p,
-    carousel: maneraOf('carousel') ? (autoCarousel(script, b, frames, list) ?? p.carousel) : dressUp(p.carousel, list),
-    reel: cover?.size === '916' ? fromManera(cover, [p.reel.slides[0].script ?? src.hook], frames, list) : each(p.reel),
+    carousel: maneraOf('carousel') ? seen(autoCarousel(script, b, turn(frames, 2), list) ?? p.carousel, turn(frames, 2)[0], b) : dressUp(p.carousel, list),
+    reel: cover?.size === '916' ? seen(fromManera(cover, [p.reel.slides[0].script ?? src.hook], frames, list), frames[0], b) : each(p.reel),
     post: each(p.post),
     stories: each(p.stories)
   };
@@ -97,7 +100,7 @@ export async function pushImages(docs: Doc[], extra: string[], had: string[]): P
     }
   const files = new Set(had);
   for (const id of ids) {
-    if (files.has(id)) continue;
+    if (files.has(id) || isPub(id)) continue;
     const f = await fetchFile(id);
     if (!f) continue;
     await upCloud(`diseno/${id}`, await fitImage(f.blob, 1350, true));
@@ -135,7 +138,7 @@ export async function finishPack(id: string): Promise<void> {
 }
 
 // ---------- Qué videos tienen paquete ----------
-type Piece = { id: string; title: string; hook: string | null; script: string | null; status: string; project_name: string | null };
+type Piece = { id: string; title: string; hook: string | null; script: string | null; status: string; project_name: string | null; final_asset_id?: string | null };
 type Work = { piece: Piece; sc: ScriptRow | undefined; src: Source; slots: string[]; pack: Pack | null; lang: string };
 
 async function loadWork(): Promise<Work[]> {
@@ -186,28 +189,65 @@ export async function writeSaid(title: string, scriptId: string | null, said: st
 
 // ---------- Fotos del propio video ----------
 type ClipRow = { drive_file_id: string | null; project_name: string | null; notes: string | null; width: number | null; height: number | null; duration_seconds: number | null };
-async function photosFor(p: Piece): Promise<string[]> {
-  const { data } = await supabase.from('media_assets').select('drive_file_id,project_name,notes,width,height,duration_seconds').eq('kind', 'video').eq('is_final', false).is('archived_at', null).not('drive_file_id', 'is', null).limit(1000);
-  const all = ((data ?? []) as ClipRow[]).filter((c) => c.notes === `Guion: ${p.title}` || (p.project_name ? c.project_name === p.project_name : slug(c.project_name ?? '') === slug(p.title)));
+/** Por qué no hubo fotos: no hay video conectado, Drive está apagado o el video no se pudo leer. */
+export type NoPhotos = 'nada' | 'drive' | 'leer';
+/** Fotos de su marca, empezando en un lugar distinto para cada post de la serie. */
+async function brandPhotos(title: string): Promise<string[]> {
+  const set = brandSet(title);
+  if (!set.length) return [];
+  const { data } = await supabase.from('studio_pieces').select('title').ilike('title', `${brandOf(title)} · %`).order('created_at').order('title');
+  return turn(set, Math.max(0, ((data ?? []) as { title: string }[]).findIndex((x) => x.title === title)));
+}
+async function photosFor(p: Piece, real: boolean): Promise<string[] | NoPhotos> {
+  const own = real ? [] : await brandPhotos(p.title);
+  const cols = 'drive_file_id,project_name,notes,width,height,duration_seconds';
+  const [{ data }, fin] = await Promise.all([
+    supabase.from('media_assets').select(cols).eq('kind', 'video').eq('is_final', false).is('archived_at', null).not('drive_file_id', 'is', null).limit(1000),
+    p.final_asset_id ? supabase.from('media_assets').select(cols).eq('id', p.final_asset_id).maybeSingle() : null
+  ]);
+  const final = fin?.data as ClipRow | null | undefined;
+  // El proyecto del video terminado manda: la conexión de la pieza puede haber quedado en otro.
+  const project = final?.project_name || p.project_name;
+  const mine = (c: ClipRow) => c.notes === `Guion: ${p.title}` || (project ? c.project_name === project : slug(c.project_name ?? '') === slug(p.title));
+  // «Referencias» son videos de otras creadoras: nunca van de fondo.
+  const all = ((data ?? []) as ClipRow[]).filter((c) => !/^referencias?$/i.test((c.project_name ?? '').trim()) && mine(c));
   const good = all.filter((c) => !isLowRes(c));
-  const clips = (good.length ? good : all).slice(0, 12);
-  if (!clips.length) return [];
-  if (!driveConnected() && !(await cached(clips[0].drive_file_id!))) {
+  const pool = good.length ? good : all;
+  const n = Math.min(5, pool.length);
+  const clips = Array.from({ length: n }, (_, i) => pool[Math.floor((i * pool.length) / n)]);
+  // Repartidas: de clips distintos si los hay; si no, de varios momentos del mismo o del video terminado.
+  const plan: (readonly [ClipRow, number[]])[] = n >= 3 ? clips.map((c) => [c, [0.45]] as const) : n === 2 ? [[clips[0], [0.3, 0.7]], [clips[1], [0.3, 0.7]]] : n === 1 ? [[clips[0], [0.15, 0.35, 0.55, 0.8]]] : [];
+  const end = final?.drive_file_id ? ([final, [0.1, 0.3, 0.5, 0.7, 0.88]] as [ClipRow, number[]]) : null;
+  if (!plan.length && !end) return own.length ? own : 'nada';
+  const first = plan[0]?.[0] ?? final;
+  if (!driveConnected() && !(await cached(first!.drive_file_id!))) {
     try {
       await ensureDrive(false);
     } catch {
-      return []; // Drive sin conectar: las fotos se ponen cuando vuelva
+      return own.length ? own : 'drive';
     }
   }
-  // Repartidas: de tres clips distintos si los hay; si no, de tres momentos del mismo.
-  const step = Math.max(1, Math.floor(clips.length / 3));
-  const plan = clips.length >= 3 ? [clips[0], clips[step], clips[step * 2]].map((c) => [c, [0.45]] as const) : clips.length === 2 ? [[clips[0], [0.3, 0.7]] as const, [clips[1], [0.5]] as const] : [[clips[0], [0.2, 0.5, 0.8]] as const];
   const ids: string[] = [];
-  for (const [c, at] of plan) {
-    const shots = await Promise.race([framesOf(c.drive_file_id!, [...at], 1080).catch(() => []), new Promise<Blob[]>((r) => setTimeout(() => r([]), 60_000))]);
+  const shoot = async (c: ClipRow, at: number[]) => {
+    const shots = await Promise.race([framesOf(c.drive_file_id!, at, 1080).catch(() => []), new Promise<Blob[]>((r) => setTimeout(() => r([]), 60_000))]);
     for (const s of shots) ids.push((await putFile('img', `${p.title} · foto ${ids.length + 1}`, s)).id);
-  }
-  return ids;
+  };
+  for (const [c, at] of plan) await shoot(c, at);
+  if (!ids.length && end) await shoot(end[0], end[1]);
+  return ids.length ? ids : own.length ? own : 'leer';
+}
+/** Las piezas con esas fotos: las que no tocaste se arman otra vez; en las tuyas no cambia nada. */
+function dress(p: Pack, frames: string[], lang = 'es'): Pieces {
+  const now = buildMine(p.src, loadBrand(), frames, lang);
+  const keep = (a: Doc, b: Doc) => (a.touched ? a : b);
+  const caps = p.touched ? p.pieces.captions : now.captions;
+  const note = frames.some(isPub) ? (t: string) => withNote(t, lang) : (t: string) => t;
+  return { reel: keep(p.pieces.reel, now.reel), post: keep(p.pieces.post, now.post), carousel: keep(p.pieces.carousel, now.carousel), stories: keep(p.pieces.stories, now.stories), captions: { reel: note(caps.reel), post: note(caps.post), carousel: note(caps.carousel) } };
+}
+/** Un paquete nuevo de una marca de la serie ya nace con sus fotos: son livianas y no abren ningún video. */
+export async function firstPhotos(p: Pack, lang = 'es'): Promise<Pack> {
+  const frames = await brandPhotos(p.title).catch(() => []);
+  return frames.length ? { ...p, frames, pieces: dress(p, frames, lang) } : p;
 }
 
 // ---------- El trabajo de fondo ----------
@@ -229,7 +269,7 @@ export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> 
         const now = await readPack(w.piece.id);
         if (!now || now.touched) continue; // lo cambiaste mientras tanto: no se toca
       }
-      const saved = await writePack(pack);
+      const saved = await writePack(await firstPhotos(pack, w.lang));
       if (!w.pack) made.push(saved);
       changed();
     }
@@ -240,13 +280,15 @@ export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> 
   return running;
 }
 
-/** Pone fotos de tu video en un paquete. Solo cuando tú lo pides, con la pantalla abierta. */
-export async function addPhotos(id: string): Promise<number> {
-  const { data } = await supabase.from('studio_pieces').select('id,title,hook,script,status,project_name,series_id').eq('id', id).maybeSingle();
-  if (!data) return 0;
-  const frames = await photosFor(data as Piece);
-  if (!frames.length) return 0;
-  await changePack(id, (x) => ({ ...x, frames, pieces: x.touched ? x.pieces : buildMine(x.src, loadBrand(), frames) }));
-  changed();
+/** Pone fotos en un paquete. Con la pantalla abierta: leer un video 4K pesa. `real`: solo las de su video, no las de su marca. Devuelve cuántas o por qué no pudo. */
+export async function addPhotos(id: string, real = false): Promise<number | NoPhotos> {
+  const { data } = await supabase.from('studio_pieces').select('id,title,hook,script,status,project_name,series_id,final_asset_id').eq('id', id).maybeSingle();
+  if (!data) return 'nada';
+  const piece = data as Piece;
+  const frames = await photosFor(piece, real);
+  if (typeof frames === 'string') return frames;
+  const { data: sc } = await supabase.from('scripts').select('language').eq('title', piece.title).order('created_at', { ascending: false }).limit(1);
+  const lang = (sc as { language: string | null }[] | null)?.[0]?.language ?? 'es';
+  await changePack(id, (x) => ({ ...x, frames, pieces: dress(x, frames, lang) }));
   return frames.length;
 }

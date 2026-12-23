@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, loadDocAll, renderSlideOf, type DesignMode, type Doc, type ImgCache } from '../lib/design';
+import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, swapPhoto, loadDocAll, renderSlideOf, type DesignMode, type Doc, type ImgCache } from '../lib/design';
 import { grabFrames, type Pieces, type Source } from '../lib/repurpose';
-import { getFile } from '../lib/mediastore';
-import { listStickers } from '../lib/cloudfiles';
+import { fetchFile, fitImage, listStickers } from '../lib/cloudfiles';
+import { putFile } from '../lib/mediastore';
+import { brandSet, isPub } from '../lib/brandphotos';
+import { BgPicker } from '../components/BgPicker';
 import { MANO, dropWeek, weekEdits } from '../lib/bundle';
 import { autoCarousel, maneraOf, syncManera } from '../lib/manera';
 import { addPhotos, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
@@ -108,6 +110,9 @@ export function Repurpose() {
   const [busy, setBusy] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [brand, setBrandState] = useState(loadBrand);
+  const [bgOf, setBgOf] = useState<Part | ''>('');
+  const formBox = useRef<HTMLDetailsElement>(null);
+  const upBox = useRef<HTMLInputElement>(null);
   /** Lo que editaste a mano no se pierde sin preguntar. */
   const okToRebuild = () => !pieces || ![pieces.reel, pieces.post, pieces.carousel, pieces.stories].some((d) => d.touched) || window.confirm('Ya editaste estos posts a mano. Si los creas otra vez, se pierden esos cambios. ¿Crear de nuevo?');
   function pickLook(k: Look) {
@@ -187,7 +192,7 @@ export function Repurpose() {
   useEffect(() => {
     let live = true;
     const urls: string[] = [];
-    void Promise.all(frames.map((id) => getFile(id))).then((fs) => {
+    void Promise.all(frames.map((id) => fetchFile(id).catch(() => null))).then((fs) => {
       if (!live) return;
       for (const f of fs) if (f) urls.push(URL.createObjectURL(f.blob));
       setFrameUrls(urls);
@@ -205,18 +210,33 @@ export function Repurpose() {
     setPieces(null);
   }
 
-  async function addVideo(f: File | undefined) {
-    if (!f) return;
-    setBusy('Sacando 3 cuadros de tu video…');
-    try {
-      const ids = await grabFrames(f);
-      setFrames(ids);
-      setPieces(null);
-      toast(ids.length ? `Listo: ${ids.length} cuadros guardados en «Mis fotos».` : 'No pude sacar cuadros de ese video.');
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'No pude leer ese video.');
+  /** Tu video o tus fotos, tal como los eliges: pasan a ser los fondos y las piezas que no tocaste se arman otra vez. */
+  async function addMedia(fs: File[]) {
+    if (!fs.length) return;
+    setBusy('Preparando tus fondos…');
+    const ids: string[] = [];
+    let bad = '';
+    const vids = fs.filter((f) => f.type.startsWith('video/')).length;
+    for (const f of fs.slice(0, 12)) {
+      try {
+        if (f.type.startsWith('video/')) ids.push(...(await grabFrames(f, vids > 1 ? [0.3, 0.7] : [0.1, 0.25, 0.4, 0.55, 0.7, 0.85])));
+        else ids.push((await putFile('img', f.name, await fitImage(f, 2200))).id);
+      } catch (e) {
+        bad = e instanceof Error ? e.message : 'No pude leer uno de tus archivos.';
+      }
     }
     setBusy('');
+    if (ids.length) {
+      setFrames(ids);
+      setPieces((p) => {
+        if (!p) return p;
+        const now = buildMine(src, brand, ids);
+        const keep = (a: Doc, b: Doc) => (a.touched ? a : b);
+        return { reel: keep(p.reel, now.reel), post: keep(p.post, now.post), carousel: keep(p.carousel, now.carousel), stories: keep(p.stories, now.stories), captions: p.captions };
+      });
+    }
+    if (bad || !ids.length) toast(bad || 'No pude sacar fotos de ese archivo.', 'error');
+    else toast(`Listo: ${ids.length} ${ids.length === 1 ? 'fondo' : 'fondos'}.`);
   }
 
   function create() {
@@ -239,8 +259,8 @@ export function Repurpose() {
     }
     setBusy('');
   }
-  function edit(mode: DesignMode, d: Doc, part: Part) {
-    queueOpen(mode, { ...d, from: { pack: inPack ? packId : MANO, part } });
+  function edit(mode: DesignMode, d: Doc, part: Part, cur = 0) {
+    queueOpen(mode, { ...d, cur, from: { pack: inPack ? packId : MANO, part } });
     nav('/centro/portadas');
   }
   async function copy(t: string) {
@@ -276,21 +296,45 @@ export function Repurpose() {
     setBusy('');
   }
   /** Abrir un video 4K pesa: solo se hace cuando tú lo pides. */
-  async function photos() {
-    setBusy('Sacando fotos… no cierres');
+  async function photos(real: boolean, quiet = false) {
+    setBusy('Poniendo fotos… no cierres');
     try {
-      const n = await addPhotos(packId);
-      if (n) {
-        setMine('');
-        setFrames([]);
+      const n = await addPhotos(packId, real);
+      if (typeof n === 'number') {
+        await settle();
+        const p = await readPack(packId);
+        if (p) {
+          calm.current = p.pieces;
+          setFrames(p.frames);
+          setPieces(p.pieces);
+          setMine(p.id);
+        }
         await loadRows();
-        toast(`Listo: ${n} fotos de tu video.`);
-      } else toast('No pude sacar fotos. Revisa que Drive esté conectado, o súbelas en «Cambiar textos, fotos o estilo».', 'error');
+        if (!quiet) toast(`Listo: ${n} fotos para tus fondos.`);
+      } else if (!quiet) {
+        toast(n === 'nada' ? 'Este post no tiene un video conectado en el Centro. Sube el video o tus fotos aquí abajo.' : n === 'drive' ? 'Tu Drive está desconectado. Conéctalo en Biblioteca, o sube el video o tus fotos aquí abajo.' : 'Encontré tu video, pero no pude leerlo. Súbelo desde tu iPad aquí abajo.', 'error');
+        if (formBox.current) {
+          formBox.current.open = true;
+          formBox.current.scrollIntoView({ block: 'start' });
+        }
+      }
     } catch {
-      toast('No pude sacar las fotos. Prueba otra vez.', 'error');
+      if (!quiet) toast('No pude sacar las fotos. Prueba otra vez.', 'error');
     }
     setBusy('');
   }
+  // Las marcas de la serie traen sus fotos: se ponen solas al abrir el post.
+  const auto = useRef('');
+  useEffect(() => {
+    if (!inPack || !row || row.photos || frames.length || auto.current === packId || !brandSet(row.title).length) return;
+    auto.current = packId;
+    void photos(false, true);
+  }, [inPack, row, packId, frames.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  function setBg(part: Part, i: number, fileId: string) {
+    setPieces((p) => (p ? { ...p, [part]: { ...p[part], touched: true, slides: p[part].slides.map((s, j) => (j === i ? swapPhoto(s, fileId, brand) : s)) } } : p));
+  }
+  const bgBtn = (part: Part) => <button type="button" className="btn ghost small" aria-expanded={bgOf === part} onClick={() => setBgOf(bgOf === part ? '' : part)}>{bgOf === part ? 'Cerrar fondos' : 'Cambiar fondo'}</button>;
+  const bgBox = (part: Part) => pieces && bgOf === part && <BgPicker doc={pieces[part]} frames={frames} onPick={(i, id) => setBg(part, i, id)} onError={(t) => toast(t, 'error')} />;
   /** Lo que falta para poder crear el paquete, ahí mismo. */
   const need = (x: PackRow) =>
     x.state === 'espacios' ? (
@@ -308,10 +352,10 @@ export function Repurpose() {
         <button className="btn pink small" disabled={!!busy}>Crear su paquete</button>
       </form>
     ) : null;
-  const strip = (d: Doc, w = 120) => (
-    <div style={{ display: 'flex', gap: 10, overflowX: 'auto', padding: '4px 2px 10px', WebkitOverflowScrolling: 'touch' }}>
+  const strip = (d: Doc, open: (i: number) => void, w = 120) => (
+    <div className="pz-strip">
       {d.slides.map((s, i) => (
-        <Thumb key={s.id} doc={d} i={i} cache={cache} w={w} />
+        <button key={s.id} type="button" aria-label={d.slides.length > 1 ? `Editar la ${i + 1} en el lienzo` : 'Editar en el lienzo'} onClick={() => open(i)}><Thumb doc={d} i={i} cache={cache} w={w} /></button>
       ))}
     </div>
   );
@@ -345,17 +389,15 @@ export function Repurpose() {
           Cierre (CTA)
           <input value={src.cta} placeholder="Guárdalo para cuando lo necesites." onChange={(e) => setSrc({ ...src, cta: e.target.value })} style={{ fontSize: 16 }} />
         </label>
-        <label className="btn ghost small" style={{ cursor: 'pointer', marginTop: 8 }}>
-          {frames.length ? 'Cambiar video (para fondos)' : 'Subir el video (para fondos)'}
-          <input type="file" accept="video/*" hidden onChange={(e) => { void addVideo(e.target.files?.[0]); e.target.value = ''; }} />
-        </label>
-        <p className="muted">Opcional. Saco 3 cuadros del video y los uso de fondo en la portada, el carrusel y las historias. El video no se sube a ningún lado.</p>
+        <button type="button" className="btn ghost small" style={{ marginTop: 8 }} disabled={!!busy} onClick={() => upBox.current?.click()}>{frames.length ? 'Cambiar el video o las fotos' : 'Subir el video o tus fotos'}</button>
+        <input ref={upBox} type="file" accept="video/*,image/*" multiple hidden style={{ display: 'none' }} onChange={(e) => { void addMedia([...(e.target.files ?? [])]); e.target.value = ''; }} />
+        <p className="muted">Puedes elegir varias. De cada video saco cuadros y cada pieza lleva un fondo distinto. El video no se sube a ningún lado.</p>
         {frameUrls.length > 0 && (
-          <div style={{ display: 'flex', gap: 8, margin: '8px 0' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '8px 0' }}>
             {frameUrls.map((u, i) => (
               <img key={u} src={u} alt={`Cuadro ${i + 1}`} style={{ width: 64, height: 96, objectFit: 'cover', borderRadius: 8 }} />
             ))}
-            <button className="btn ghost small" onClick={() => { setFrames([]); setPieces(null); }}>Sin fondos</button>
+            <button className="btn ghost small" onClick={() => { if (okToRebuild()) { setFrames([]); setPieces(buildMine(src, brand, [])); } }}>Sin fondos</button>
           </div>
         )}
         <p className="muted">Estilo</p>
@@ -390,9 +432,9 @@ export function Repurpose() {
           {row && need(row)}
           {inPack && (
             <>
-              <p className="muted">{row?.photos ? 'Con fotos de tu propio video.' : 'Todavía sin fotos de tu video.'} Lo que edites se guarda aquí.</p>
+              <p className="muted">{busy || (!frames.length ? 'Todavía sin fotos de fondo.' : frames.every(isPub) ? 'Con las fotos de esta marca, una distinta en cada pieza.' : 'Con fotos de tu video.')} Lo que edites se guarda aquí.</p>
               <div className="actions">
-                {!row?.photos && <button type="button" className="btn pink small" disabled={!!busy} onClick={() => void photos()}>{busy || 'Poner fotos de mi video'}</button>}
+                {(!frames.length || frames.every(isPub)) && <button type="button" className={frames.length ? 'btn ghost small' : 'btn pink small'} disabled={!!busy} onClick={() => void photos(frames.length > 0)}>{frames.length ? 'Usar fotos de mi video' : 'Poner fotos de mi video'}</button>}
                 <button type="button" className="btn dark small" disabled={!!busy} onClick={() => void finish()}>Ya lo usé</button>
               </div>
             </>
@@ -425,7 +467,7 @@ export function Repurpose() {
               <div key={d.id} style={{ borderTop: i ? '1px solid var(--line)' : 'none', paddingTop: i ? 12 : 0, marginTop: i ? 12 : 0 }}>
                 <b>{d.title}</b>
                 {d.topic && <p className="muted" style={{ marginTop: 2 }}>{d.topic}</p>}
-                {strip(doc, 96)}
+                {strip(doc, (i) => openDraft(d, { ...doc, cur: i }), 96)}
                 <div className="actions" style={{ flexWrap: 'wrap' }}>
                   <button className="btn pink small" onClick={() => openDraft(d, doc)}>Abrir y ajustar</button>
                   <button className="btn dark small" disabled={!!busy} onClick={() => void save(doc, 'carrusel')}>Guardar las {doc.slides.length}</button>
@@ -445,38 +487,47 @@ export function Repurpose() {
         </div>
       )}
 
-      {(!packId || inPack) && (inPack ? <details className="card" style={{ padding: 14 }}><summary><b>Cambiar textos, fotos o estilo</b></summary>{form}</details> : <div className="card" style={{ padding: 14 }}><h2>Hacer uno a mano</h2>{form}</div>)}
+      {!packId && <div className="card" style={{ padding: 14 }}><h2>Hacer uno a mano</h2>{form}</div>}
 
       {pieces && (!packId || inPack) && (
         <>
           <div className="card" style={{ padding: 14 }}>
-            <h2>Tu post está listo</h2>
-            <p className="muted" style={{ marginTop: 0 }}>Edita la portada, el post, el carrusel, las historias y el caption en un solo lugar. Todo se guarda solo.</p>
+            <h2>Así se ve tu post</h2>
+            <p className="muted" style={{ marginTop: 0 }}>Toca cualquiera para abrirla en el lienzo y editarla. Todo se guarda solo.</p>
+            <div className="pz-all">
+              {([['reel', 'cover', 'Portada'], ['post', 'cover', 'Post'], ['carousel', 'carousel', 'Carrusel'], ['stories', 'carousel', 'Historias']] as [Part, DesignMode, string][]).map(([k, m, t]) => (
+                <button key={k} type="button" aria-label={`Editar ${t} en el lienzo`} onClick={() => edit(m, pieces[k], k)}><Thumb doc={pieces[k]} i={0} cache={cache} w={130} />{t}</button>
+              ))}
+            </div>
             <button className="btn pink" onClick={() => edit('cover', pieces.reel, 'reel')}>Editar el post entero</button>
           </div>
           <div className="card" style={{ padding: 14 }}>
             <h2>1 · Reel: portada</h2>
-            {strip(pieces.reel, 140)}
+            {strip(pieces.reel, () => edit('cover', pieces.reel, 'reel'), 170)}
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.reel, 'reel-portada')}>Guardar portada</button>
-              <button className="btn dark small" onClick={() => edit('cover', pieces.reel, 'reel')}>Editar</button>
+              <button className="btn dark small" onClick={() => edit('cover', pieces.reel, 'reel')}>Editar en el lienzo</button>
+              {bgBtn('reel')}
             </div>
+            {bgBox('reel')}
             {capBox('reel')}
           </div>
 
           <div className="card" style={{ padding: 14 }}>
             <h2>2 · Post</h2>
-            {strip(pieces.post, 150)}
+            {strip(pieces.post, () => edit('cover', pieces.post, 'post'), 190)}
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.post, 'post')}>Guardar post</button>
-              <button className="btn dark small" onClick={() => edit('cover', pieces.post, 'post')}>Editar</button>
+              <button className="btn dark small" onClick={() => edit('cover', pieces.post, 'post')}>Editar en el lienzo</button>
+              {bgBtn('post')}
             </div>
+            {bgBox('post')}
             {capBox('post')}
           </div>
 
           <div className="card" style={{ padding: 14 }}>
             <h2>3 · Carrusel ({pieces.carousel.slides.length} diapositivas)</h2>
-            {strip(pieces.carousel)}
+            {strip(pieces.carousel, (i) => edit('carousel', pieces.carousel, 'carousel', i), 150)}
             <details>
               <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>Ver el guion de cada diapositiva</summary>
               <ol style={{ paddingLeft: 20 }}>
@@ -487,8 +538,10 @@ export function Repurpose() {
             </details>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.carousel, 'carrusel')}>Guardar las {pieces.carousel.slides.length}</button>
-              <button className="btn dark small" onClick={() => edit('carousel', pieces.carousel, 'carousel')}>Editar y cambiar guion</button>
+              <button className="btn dark small" onClick={() => edit('carousel', pieces.carousel, 'carousel')}>Editar en el lienzo</button>
+              {bgBtn('carousel')}
             </div>
+            {bgBox('carousel')}
             {capBox('carousel')}
           </div>
 
@@ -496,17 +549,21 @@ export function Repurpose() {
             <div key={s.id} className="card" style={{ padding: 14 }}>
               <h2>{4 + i} · Historia {i + 1}: {['avance', 'tip', 'pregunta'][i]}</h2>
               <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                <Thumb doc={pieces.stories} i={i} cache={cache} w={110} />
+                <div className="pz-strip"><button type="button" aria-label={`Editar la historia ${i + 1} en el lienzo`} onClick={() => edit('carousel', pieces.stories, 'stories', i)}><Thumb doc={pieces.stories} i={i} cache={cache} w={130} /></button></div>
                 <p className="muted" style={{ flex: '1 1 160px' }}>{s.script}</p>
               </div>
               <div className="actions" style={{ flexWrap: 'wrap' }}>
                 <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.stories, `historia-${i + 1}`, i)}>Guardar historia</button>
-                <button className="btn dark small" onClick={() => edit('carousel', { ...pieces.stories, cur: i }, 'stories')}>Editar las 3</button>
+                <button className="btn dark small" onClick={() => edit('carousel', pieces.stories, 'stories', i)}>Editar en el lienzo</button>
+                {i === 0 && bgBtn('stories')}
               </div>
+              {i === 0 && bgBox('stories')}
             </div>
           ))}
         </>
       )}
+
+      {inPack && <details ref={formBox} className="card" style={{ padding: 14 }}><summary><b>Cambiar textos, fotos o estilo</b></summary>{form}</details>}
     </div>
   );
 }
