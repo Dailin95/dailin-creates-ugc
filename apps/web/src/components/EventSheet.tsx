@@ -33,7 +33,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
 
   const load = useCallback(async () => {
     const [e, s] = await Promise.all([
-      supabase.from('calendar_items').select('id,piece_id,title,kind,starts_at,done,notes,cover_path,video_url,caption').eq('id', id).maybeSingle(),
+      supabase.from('calendar_items').select('id,piece_id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id').eq('id', id).maybeSingle(),
       supabase.from('scripts').select('id,title,hook,body,cta')
     ]);
     if (e.error || s.error || !e.data) return setError('No pude abrir esta pieza. Revisa tu internet y prueba otra vez.');

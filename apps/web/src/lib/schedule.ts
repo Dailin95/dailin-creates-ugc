@@ -82,9 +82,12 @@ export async function loadRhythm(): Promise<Rhythm> {
 /** Pone fecha a estas piezas (o las mueve a la próxima fecha libre). Lo ya hecho no se toca. */
 async function place(cands: Cand[], weeks: number): Promise<Slot[]> {
   if (!cands.length) return [];
-  const [r, c] = await Promise.all([loadRhythm(), supabase.from('calendar_items').select('id,piece_id,kind,starts_at,done')]);
-  if (c.error) throw new Error(c.error.message);
-  const cal = (c.data ?? []) as Cal[];
+  const [r, c, b] = await Promise.all([loadRhythm(), supabase.from('calendar_items').select('id,piece_id,kind,starts_at,done,account_id'), supabase.from('social_accounts').select('id').not('brand_id', 'is', null)]);
+  const bad = c.error ?? b.error;
+  if (bad) throw new Error(bad.message);
+  // Lo que se publica en la cuenta de una marca no ocupa los días de tus propias cuentas.
+  const theirs = new Set((b.data ?? []).map((x: { id: string }) => x.id));
+  const cal = ((c.data ?? []) as (Cal & { account_id: string | null })[]).filter((x) => x.piece_id || !x.account_id || !theirs.has(x.account_id));
   const slots = plan(cands, cal, r, new Date(), weeks);
   const fresh: Record<string, unknown>[] = [];
   for (const s of slots) {

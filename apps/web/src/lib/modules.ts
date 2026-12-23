@@ -24,6 +24,7 @@ export const MODULES: Module[] = [
   { group: 'Grabar y publicar', label: 'Resultados', to: '/centro/resultados', icon: 'M4 19V9M10 19V5M16 19v-7M22 19H2' },
   { group: 'Negocio', label: 'Solicitudes', to: '/centro/solicitudes', icon: 'M3 5h18v14H3zM3 7l9 6 9-6M18 3v4M16 5h4' },
   { group: 'Negocio', label: 'Marcas', to: '/centro/marcas', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
+  { group: 'Negocio', label: 'Cuentas', to: '/centro/cuentas', icon: 'M4 4h16v16H4zM12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM7 18a5 5 0 0 1 10 0' },
   { group: 'Negocio', label: 'Oportunidades', to: '/centro/oportunidades', icon: 'M22 2 11 13M22 2l-7 20-4-9-9-4z' },
   { group: 'Negocio', label: 'Campañas', to: '/centro/campanas', icon: 'M2 7h20v13H2zM16 7V4H8v3' },
   { group: 'Negocio', label: 'Email Studio', to: '/centro/email', icon: 'M3 5h18v14H3zM3 7l9 6 9-6' },

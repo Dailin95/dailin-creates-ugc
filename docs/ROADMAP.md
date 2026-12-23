@@ -69,3 +69,6 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 
 - [x] Series IA: panel de producción por escena (prompts copiables, subida y aprobación de clips). Pendiente: conectar Higgsfield por API (requiere autorización de costo) y unir los clips en el edit room.
 
+## Cuentas por marca (dic 2026)
+- Hecho: `/centro/cuentas`, filtro del Calendario por cuenta y cuenta en cada fecha (migración `0031`).
+- Próximamente: resultados separados por cuenta y conexión real con cada red.

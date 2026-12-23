@@ -4,11 +4,14 @@ import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { PostSheet, coverUrl, type PostItem } from '../components/PostSheet';
+import { AccountPick } from '../components/AccountPick';
+import { useAccounts } from '../lib/accounts';
 import './calendar.css';
+import './cuentas.css';
 
 type Item = PostItem;
 
-const COLS = 'id,title,kind,starts_at,done,notes,cover_path,video_url,caption';
+const COLS = 'id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id';
 
 const KINDS: readonly (readonly [string, string])[] = [
   ['post', 'Publicación'],
@@ -33,7 +36,7 @@ const at = (day: string, time: string) => {
   return new Date(y, m - 1, d, h, mi).toISOString();
 };
 
-type Form = { id: string | null; title: string; kind: string; day: string; time: string; notes: string };
+type Form = { id: string | null; title: string; kind: string; day: string; time: string; notes: string; account: string };
 
 export function CalendarMonth() {
   const toast = useToast();
@@ -49,6 +52,10 @@ export function CalendarMonth() {
   const [form, setForm] = useState<Form | null>(null);
   const [moving, setMoving] = useState<Item | null>(null);
   const [error, setError] = useState('');
+  const accounts = useAccounts();
+  // 'all' = todo, '' = tus cuentas de siempre, o el id de una cuenta (?cuenta=… desde Cuentas).
+  const [who, setWho] = useState(() => new URLSearchParams(window.location.search).get('cuenta') || 'all');
+  const handleOf = (it: Item) => accounts.find((a) => a.id === it.account_id)?.handle;
 
   const days = useMemo(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1);
@@ -84,11 +91,12 @@ export function CalendarMonth() {
   const byDay = useMemo(() => {
     const m = new Map<string, Item[]>();
     for (const it of items ?? []) {
+      if (who !== 'all' && (it.account_id ?? '') !== who) continue;
       const k = key(new Date(it.starts_at));
       m.set(k, [...(m.get(k) ?? []), it]);
     }
     return m;
-  }, [items]);
+  }, [items, who]);
 
   const list = byDay.get(sel) ?? [];
   const selDate = new Date(`${sel}T00:00:00`);
@@ -120,7 +128,7 @@ export function CalendarMonth() {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!form) return;
-    const payload = { title: form.title.trim(), kind: form.kind, starts_at: at(form.day, form.time), notes: form.notes.trim() || null };
+    const payload = { title: form.title.trim(), kind: form.kind, starts_at: at(form.day, form.time), notes: form.notes.trim() || null, account_id: form.account || null };
     const res = form.id ? await supabase.from('calendar_items').update(payload).eq('id', form.id) : await supabase.from('calendar_items').insert(payload);
     if (res.error) {
       toast('No se pudo guardar. Revisa los campos.', 'error');
@@ -153,8 +161,8 @@ export function CalendarMonth() {
     void loadNext();
   }
 
-  const blank = (): Form => ({ id: null, title: '', kind: 'post', day: sel, time: '10:00', notes: '' });
-  const edit = (it: Item): Form => ({ id: it.id, title: it.title, kind: it.kind, day: key(new Date(it.starts_at)), time: timeOf(it.starts_at), notes: it.notes ?? '' });
+  const blank = (): Form => ({ id: null, title: '', kind: 'post', day: sel, time: '10:00', notes: '', account: who === 'all' ? '' : who });
+  const edit = (it: Item): Form => ({ id: it.id, title: it.title, kind: it.kind, day: key(new Date(it.starts_at)), time: timeOf(it.starts_at), notes: it.notes ?? '', account: it.account_id ?? '' });
 
   const np = nextPost;
   const npCover = np ? coverUrl(np.cover_path) : '';
@@ -164,6 +172,14 @@ export function CalendarMonth() {
       <h1 className="h1">Calendario editorial</h1>
       <p className="lead">Publicaciones, grabaciones, ediciones y entregas por fecha.</p>
       {error && <div className="error">{error}</div>}
+
+      {accounts.length > 0 && (
+        <div className="chips cu-filter" role="group" aria-label="Ver por cuenta">
+          {[['all', 'Todo'], ['', 'Mis cuentas de siempre'], ...accounts.filter((a) => a.status !== 'closed' || a.id === who).map((a) => [a.id, `@${a.handle}`])].map(([k, l]) => (
+            <button key={k || 'mias'} type="button" aria-pressed={who === k} className={`chip-btn${who === k ? ' on' : ''}`} onClick={() => setWho(k)}>{l}</button>
+          ))}
+        </div>
+      )}
 
       <div className="cm-layout">
         <div className="card calmonth">
@@ -254,6 +270,7 @@ export function CalendarMonth() {
                     ))}
                   </select>
                 </label>
+                <AccountPick accounts={accounts} value={form.account} onChange={(account) => setForm({ ...form, account })} />
                 <div className="cal-two">
                   <label>
                     Día
@@ -289,6 +306,7 @@ export function CalendarMonth() {
                   </button>
                   <small className="muted">
                     {timeOf(it.starts_at)} · <i className={`k-${it.kind} dot`} /> {KIND_LABEL.get(it.kind) ?? it.kind}
+                    {handleOf(it) && <span className="cu-tag"> · @{handleOf(it)}</span>}
                   </small>
                   {it.notes && <p className="muted" style={{ margin: '4px 0 0' }}>{it.notes}</p>}
                 </div>
