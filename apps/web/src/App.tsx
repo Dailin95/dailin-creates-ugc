@@ -41,6 +41,8 @@ import { Documents } from './pages/Documents';
 import { DocEditor } from './pages/DocEditor';
 import { Studio } from './pages/Studio';
 import { Terminados } from './pages/Terminados';
+import { Galeria } from './pages/Galeria';
+import { Agenda } from './pages/Agenda';
 import { Skills } from './pages/Skills';
 import { Settings } from './pages/Settings';
 import { Resources } from './pages/Resources';
@@ -106,6 +108,8 @@ export function App() {
             <Route path="portafolio" element={<PortfolioAdmin />} />
             <Route path="portafolio/vista" element={<Portfolio forcePreview />} />
             <Route path="biblioteca" element={<Library />} />
+            <Route path="galeria" element={<Galeria />} />
+            <Route path="agenda" element={<Agenda />} />
             <Route path="terminados" element={<Terminados />} />
             <Route path="edicion" element={<EditRoom />} />
             <Route path="montaje" element={<Montage />} />

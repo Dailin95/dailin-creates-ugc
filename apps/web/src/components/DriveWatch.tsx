@@ -44,7 +44,7 @@ export function DriveWatch() {
   return (
     <div className="upd pk-ready" role="status">
       <span>{n === 1 ? 'Encontré 1 video nuevo' : `Encontré ${n} videos nuevos`} en tu Drive{one ? ` para «${one.title}».` : `, en ${found.length} proyectos.`}{one?.ready && one.pieceId ? ' Ya pasó a Edición.' : ''}</span>
-      <button type="button" onClick={() => { nav(one?.pieceId ? `/centro/montaje?p=${encodeURIComponent(one.project)}` : '/centro/biblioteca'); setFound([]); }}>Ver</button>
+      <button type="button" onClick={() => { nav(one?.pieceId ? `/centro/montaje?p=${encodeURIComponent(one.project)}` : found.every((x) => x.gallery) ? '/centro/galeria' : '/centro/biblioteca'); setFound([]); }}>Ver</button>
       <button type="button" className="x" aria-label="Cerrar aviso" onClick={() => setFound([])}>✕</button>
     </div>
   );

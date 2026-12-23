@@ -6,7 +6,7 @@ import './refresh.css';
 
 const PULL = 74;
 // Aquí jalar hacia abajo es parte del trabajo (mover, grabar) o se perdería lo que está en pantalla.
-const NOT_HERE = /\/(montaje|portadas|teleprompter|sesion|grabar|grabacion|edicion|biblioteca|portafolio)(\/|$)/;
+const NOT_HERE = /\/(montaje|portadas|teleprompter|sesion|grabar|grabacion|edicion|biblioteca|galeria|portafolio)(\/|$)/;
 
 // Vuelve a cargar los datos de la pantalla y busca una versión nueva de la app.
 // Si hay versión nueva, la app se recarga sola para usarla.

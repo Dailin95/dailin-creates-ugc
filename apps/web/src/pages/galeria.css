@@ -1,0 +1,29 @@
+.gal-up>summary,.gal-drive>summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
+.gal-up{padding-block:10px}
+.gal-up[open]{padding-bottom:20px}
+.gal-up .btn{width:100%}
+.gal-file{cursor:pointer}
+.gal-file.off{opacity:.55;cursor:default}
+.gal-file input{position:absolute;width:1px;height:1px;opacity:0;min-height:0;margin:0;padding:0}
+.gal-drive{border-top:1px solid var(--line);margin-top:4px}
+.gal-drive ol{margin:4px 0 14px;padding-left:20px;display:grid;gap:8px;line-height:1.45}
+.gal-jobs{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.gal-jobs li{display:flex;justify-content:space-between;gap:12px;font-size:14px}
+.gal-jobs span{min-width:0;overflow-wrap:anywhere}
+.gal-more a{color:var(--ink);display:inline-flex;min-height:44px;align-items:center}
+.gal-space{height:90px}
+.gal-bar{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 92px);z-index:30;display:flex;align-items:center;gap:8px;padding:10px 10px 10px 16px;border-radius:24px;background:#fff;color:#121A3E;box-shadow:0 10px 34px rgba(12,18,50,.32)}
+.gal-bar>div{flex:1;min-width:0;display:grid;line-height:1.25}
+.gal-bar>div small{font-size:13px}
+.gal-bar>div button{justify-self:start;min-height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+.gal-bar .btn{flex:none;padding-inline:16px}
+@media (max-width:479px){.gal-bar{flex-wrap:wrap;padding:12px}.gal-bar>div{flex:1 0 100%;display:flex;align-items:center;gap:10px}.gal-bar>div button{margin-left:auto}.gal-bar .btn{flex:1;padding-inline:8px}.gal-space{height:150px}}
+@media (min-width:1024px){.gal-bar{left:auto;right:28px;bottom:24px;width:480px}}
+.gal-back{position:fixed;inset:0;z-index:95;background:rgba(12,18,50,.6);display:flex;align-items:flex-end;justify-content:center}
+.gal-sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;display:grid;gap:14px;padding:22px 20px calc(env(safe-area-inset-bottom) + 22px);border-radius:28px 28px 0 0;background:#FDFEFF;color:#121A3E}
+.gal-sheet h2,.gal-sheet p{margin:0}
+.gal-sheet video{width:100%;max-height:70vh;border-radius:18px;background:#000}
+@media (min-width:744px){.gal-back{align-items:center}.gal-sheet{border-radius:28px}}
+/* Con videos escogidos, los avisos esperan: ocupan el mismo lugar que la barra. */
+body:has(.gal-bar) .upd,body:has(.cw-sheet) .upd,body:has(.rd) .upd{display:none}
+body:has(.gal-bar) .toasts{bottom:auto;top:calc(env(safe-area-inset-top) + 72px)}

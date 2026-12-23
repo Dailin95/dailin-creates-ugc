@@ -22,6 +22,9 @@ Requisitos en Google Cloud (mismo cliente OAuth): URI de redirección autorizado
 Con `drive.file` el Centro solo ve lo que él mismo subió. «Activar la revisión de Drive» (Biblioteca, `widenDrive`) pide además `drive.readonly`: leer los archivos del Drive de UGC, sin cambiar ni borrar. Google puede mostrar «Google no ha verificado esta app» porque es una app privada. `drive-auth` devuelve `scope` para saber si el permiso está, rechaza otra cuenta y ya no cambia el permiso guardado al usar «Traer de Drive». Se quita con «Desconectar» en Ajustes. La función va antes que la app; es compatible con la versión anterior.
 `scanDrive` ignora: 04 Videos listos, 05 Posts terminados, 02 Series IA, 03 Portafolio, referencias, respaldos, «guía completa», y lo que ya está (por id, o por nombre y tamaño, también archivado).
 
+## Galería por temas
+`01 Material › Galería › Tema › Viaje o lugar` (`ensureThemeFolder`). «Crear mis carpetas en Drive» las hace la app, para que con `drive.file` también pueda subir ahí. En la revisión, lo que está dentro de Galería entra con su tema y su lugar aunque tenga años, y nunca se toma como la grabación de un guion. Los videos de otras cuentas de Google no se ven: hay que subirlos a la cuenta de UGC.
+
 ## Estado (2026-12-20)
 - Probado: `GOOGLE_CLIENT_SECRET` corregido por Dailin; conectar Drive guardó 1 fila en `drive_tokens` (verificado en Supabase).
 - Sin comprobar: subir un archivo, refrescar sesión tras 1 hora y desconectar.

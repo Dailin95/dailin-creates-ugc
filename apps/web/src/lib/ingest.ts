@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
-import { connectDrive, driveConnected, ensureProjectFolder, uploadFile } from './drive';
+import { guessTheme } from './themes';
+import { connectDrive, driveConnected, ensureProjectFolder, ensureThemeFolder, uploadFile } from './drive';
 import { autoName, readMeta } from './clipmeta';
 
 /**
@@ -7,11 +8,11 @@ import { autoName, readMeta } from './clipmeta';
  * y lo registra en `media_assets`, igual que la Biblioteca de material.
  * Debe llamarse desde un toque del usuario (Safari bloquea la ventana de Google si no).
  */
-export async function saveClipToDrive(file: File, project: string, onProgress: (p: number) => void, notes?: string, fixedName?: string): Promise<string> {
+export async function saveClipToDrive(file: File, project: string, onProgress: (p: number) => void, notes?: string, fixedName?: string, theme?: string): Promise<string> {
   const name = project.trim();
   if (!name) throw new Error('Escribe primero el nombre del proyecto (por ejemplo: microfono).');
   if (!driveConnected()) await connectDrive();
-  const folderId = await ensureProjectFolder(name);
+  const folderId = await (theme ? ensureThemeFolder(theme, name) : ensureProjectFolder(name));
   const { count, error: ce } = await supabase.from('media_assets').select('id', { count: 'exact', head: true }).eq('project_name', name);
   if (ce) throw new Error(ce.message);
   const meta = await readMeta(file);
@@ -31,6 +32,7 @@ export async function saveClipToDrive(file: File, project: string, onProgress: (
     drive_web_link: up.webViewLink,
     thumbnail: meta.thumb,
     project_name: name,
+    theme: theme ?? guessTheme(name),
     title: finalName,
     notes: notes ?? null,
     shot_at: new Date(file.lastModified || Date.now()).toISOString()
