@@ -1095,20 +1095,23 @@ export function makeImgCache() {
     let p = loading.get(id);
     if (!p) {
       p = (async () => {
-        const f = await fetchFile(id).catch(() => null);
-        if (!f) {
-          loading.delete(id);
-          return null;
+        // Si la copia del dispositivo está dañada, se baja otra vez de tu nube.
+        for (const fresh of [false, true]) {
+          const f = await fetchFile(id, fresh).catch(() => null);
+          if (!f) continue;
+          const im = new Image();
+          im.src = URL.createObjectURL(f.blob);
+          try {
+            await im.decode();
+          } catch {
+            URL.revokeObjectURL(im.src);
+            continue;
+          }
+          imgs.set(id, im);
+          return im;
         }
-        const im = new Image();
-        im.src = URL.createObjectURL(f.blob);
-        try {
-          await im.decode();
-        } catch {
-          return null;
-        }
-        imgs.set(id, im);
-        return im;
+        loading.delete(id);
+        return null;
       })();
       loading.set(id, p);
     }

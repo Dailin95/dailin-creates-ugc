@@ -5,7 +5,23 @@ const STORE = 'files';
 export type StoredKind = 'img' | 'font' | 'voice' | 'el' | 'sticker' | 'design';
 export type StoredFile = { id: string; kind: StoredKind; name: string; blob: Blob; at: number };
 
+/** Una sola conexión para todo: abrir una por archivo deja cientos abiertas, y el iPad se atasca. */
+let conn: Promise<IDBDatabase> | null = null;
 function open(): Promise<IDBDatabase> {
+  conn ??= connect().then(
+    (db) => {
+      db.onclose = () => { conn = null; };
+      db.onversionchange = () => { db.close(); conn = null; };
+      return db;
+    },
+    (e) => {
+      conn = null;
+      throw e;
+    }
+  );
+  return conn;
+}
+function connect(): Promise<IDBDatabase> {
   return new Promise((res, rej) => {
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => {
@@ -16,15 +32,23 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return open().then(
-    (db) =>
-      new Promise<T>((res, rej) => {
-        const req = fn(db.transaction(STORE, mode).objectStore(STORE));
-        req.onsuccess = () => res(req.result);
-        req.onerror = () => rej(req.error);
-      })
-  );
+async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>, again = true): Promise<T> {
+  const db = await open();
+  let tx: IDBTransaction;
+  try {
+    tx = db.transaction(STORE, mode);
+  } catch (e) {
+    // iOS cierra la conexión cuando la app pasa a segundo plano: se abre otra.
+    if (!again) throw e;
+    conn = null;
+    return run(mode, fn, false);
+  }
+  return new Promise<T>((res, rej) => {
+    const req = fn(tx.objectStore(STORE));
+    req.onsuccess = () => res(req.result);
+    req.onerror = () => rej(req.error);
+    tx.onabort = () => rej(tx.error ?? new Error('No se pudo leer este dispositivo.'));
+  });
 }
 
 export const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
