@@ -21,7 +21,7 @@ type Props = {
   onStart: () => void;
   change: (fn: (d: Doc) => Doc) => void;
 };
-type Mode = 'move' | 'pan' | 'scale' | 'rot' | 'wrap' | 'pinch' | 'zoom' | 'tap';
+type Mode = 'move' | 'pan' | 'scale' | 'rot' | 'wrap' | 'pw' | 'ph' | 'pinch' | 'zoom' | 'tap';
 type G = { mode: Mode; id: string; j: number; l0: Layer | null; twins: string[]; sx: number; sy: number; px: number; py: number; cx: number; cy: number; d0: number; a0: number; z0: number; w0: number; moved: boolean };
 type Guide = { x?: number; y?: number; j: number };
 
@@ -189,7 +189,7 @@ export function Stage(p: Props) {
     if (ptrs.current.size > 2) return;
     const h = (e.target as HTMLElement).dataset.h;
     if (h && sel) {
-      const m: Mode = h === 'rot' ? 'rot' : h === 'wrap' ? 'wrap' : 'scale';
+      const m: Mode = h === 'rot' || h === 'wrap' || h === 'pw' || h === 'ph' ? h : 'scale';
       const q = from(m, sel);
       q.d0 = Math.hypot(pt.x - q.cx, pt.y - q.cy) || 1;
       q.a0 = Math.atan2(pt.y - q.cy, pt.x - q.cx);
@@ -212,7 +212,7 @@ export function Stage(p: Props) {
     if (!q.moved) {
       if (q.mode !== 'zoom' && Math.hypot(dx, dy) < (e.pointerType === 'mouse' ? 3 : 7)) return;
       q.moved = true;
-      if (['move', 'scale', 'rot', 'wrap'].includes(q.mode)) {
+      if (['move', 'scale', 'rot', 'wrap', 'pw', 'ph'].includes(q.mode)) {
         p.onStart();
         setLive(true);
         if (q.mode === 'move' && q.id !== selId) p.onSelect(q.id, q.j);
@@ -270,6 +270,17 @@ export function Stage(p: Props) {
       const r = (-l0.rot * Math.PI) / 180;
       const half = Math.abs((pt.x - q.cx) * Math.cos(r) - (pt.y - q.cy) * Math.sin(r));
       return put(q, () => ({ wrap: Math.min(300, Math.max(8, ((half * 2) / W) * 100)) }));
+    }
+    // Un panel se estira a lo ancho o a lo alto por separado.
+    if ((q.mode === 'pw' || q.mode === 'ph') && l0.type === 'shape') {
+      const r = (-l0.rot * Math.PI) / 180;
+      const [ux, uy] = [pt.x - q.cx, pt.y - q.cy];
+      const w0 = (l0.w * W) / 100;
+      if (q.mode === 'pw') {
+        const w = Math.max(W * 0.06, Math.abs(ux * Math.cos(r) - uy * Math.sin(r)) * 2);
+        return put(q, () => ({ w: (w / W) * 100, r: (w0 * l0.r) / w }));
+      }
+      return put(q, () => ({ r: Math.max(W * 0.04, Math.abs(ux * Math.sin(r) + uy * Math.cos(r)) * 2) / w0 }));
     }
     if (q.mode === 'pinch' && b) {
       grow(Math.hypot(a.x - b.x, a.y - b.y) / q.d0);
@@ -361,7 +372,8 @@ export function Stage(p: Props) {
             {!sel.l.lock && (
               <>
                 {['nw', 'ne', 'sw', 'se'].map((c) => <b key={c} data-h={c} className={`h ${c}`} />)}
-                {sel.l.type === 'text' && <b data-h="wrap" className="h side" />}
+                {sel.l.type === 'text' && <b data-h="wrap" className="h wide" />}
+                {sel.l.type === 'shape' && sel.l.panel && <><b data-h="pw" className="h wide" /><b data-h="ph" className="h tall" /></>}
                 <b data-h="rot" className="h rot">⟳</b>
               </>
             )}

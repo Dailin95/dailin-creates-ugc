@@ -1,7 +1,7 @@
 // «Mi manera»: el último diseño que Dailin guardó sirve de molde para los próximos posts.
 // Copia lugares, letras, colores, formas y stickers; solo cambia el texto (que sale de su guion) y las fotos.
 import { DEFAULT_BRAND, SIZES, boundsOf, brandText, isPaper, isSticker, layoutText, measureCtx, roleOf, stack, fixOrder, type Brand, type DesignMode, type Doc, type ImgL, type Layer, type Slide, type TextL } from './design';
-import { downCloud, fetchFile, fitImage, upCloud, knownStickers, type Sticker } from './cloudfiles';
+import { downCloud, fetchFile, fitImage, isFondo, upCloud, knownStickers, type Sticker } from './cloudfiles';
 import { uid } from './mediastore';
 import { isPub } from './brandphotos';
 import { buildCarousel } from './repurpose';
@@ -56,7 +56,7 @@ export async function saveManera(mode: DesignMode, d: Doc): Promise<void> {
     }
   }
   for (const id of ids) {
-    if (isPub(id)) continue; // ya está en el sitio
+    if (isPub(id) || isFondo(id)) continue; // ya está en el sitio o en tu colección
     const f = await fetchFile(id);
     if (f) await upCloud(`diseno/${id}`, f.kind === 'font' ? f.blob : await fitImage(f.blob, 1400, true));
   }

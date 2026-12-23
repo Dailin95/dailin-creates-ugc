@@ -35,14 +35,18 @@ export type Frame = 'round' | 'circle' | 'square' | 'tall' | 'arch' | 'wide' | '
 /** Ajustes de la foto, de -100 a 100. */
 export type Adj = { light: number; contrast: number; color: number; warm: number };
 export type ShapeKind = 'rect' | 'circle' | 'line' | 'arrow' | 'underline' | 'scribble' | 'star' | 'sparkle' | 'heart' | 'tape' | 'bubble' | 'burst' | 'wave' | 'check' | 'awning';
+/** Paneles para escribir encima de una foto. */
+export type PanelLook = 'cristal' | 'humo' | 'claro' | 'nota' | 'libreta' | 'ventana' | 'marco';
+/** `tint`: qué tan lleno está de color (0 a 100). `soft`: cuánto se desenfoca lo de atrás. `round`: esquinas. `edge`: borde fino. */
+type Panel = { panel?: PanelLook; tint?: number; soft?: number; round?: number; edge?: boolean };
 /** `r`: alto dividido por ancho. `stroke`: grosor del borde en % del ancho; 0 es relleno. */
-export type ShapeL = Common & { type: 'shape'; kind: ShapeKind; color: string; x: number; y: number; w: number; r: number; rot: number; opacity: number; stroke: number; shadow?: boolean };
+export type ShapeL = Common & { type: 'shape'; kind: ShapeKind; color: string; x: number; y: number; w: number; r: number; rot: number; opacity: number; stroke: number; shadow?: boolean } & Panel;
 export type ImgL = Common & { type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid'; fit?: Fit; shape?: Frame; cx?: number; cy?: number; cz?: number; shadow?: boolean; border?: number; borderColor?: string; adj?: Adj };
 export type Layer = TextL | ImgL | ShapeL;
 export const isSticker = (id: string) => id.startsWith('stk:');
-/** Papel o textura de tu colección: es fondo, no una foto tuya. */
-export const isPaper = (bg: Bg) => bg.kind === 'img' && bg.fileId.startsWith('fdo:');
-export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' };
+/** Papel o textura de tu colección: es fondo, no una foto tuya. Las casas sí son fotos. */
+export const isPaper = (bg: Bg) => bg.kind === 'img' && bg.fileId.startsWith('fdo:') && !bg.fileId.startsWith('fdo:casa-');
+export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** Luz, contraste y color de la foto de fondo. */ adj?: Adj; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string; /** Cuánto dura como video. */ secs?: number };
 export type SizeKey = '916' | '45' | '11';
@@ -507,7 +511,145 @@ function shapePath(kind: ShapeKind, w: number, h: number): Path2D {
 }
 const OPEN_SHAPES: ShapeKind[] = ['line', 'arrow', 'underline', 'scribble', 'wave'];
 export const isLine = (k: ShapeKind) => OPEN_SHAPES.includes(k);
+
+// ---------- Paneles ----------
+const rgba = (hex: string, a: number) => {
+  const n = parseInt(hex.replace('#', '').replace(/^(.)(.)(.)$/, '$1$1$2$2$3$3').slice(0, 6), 16) || 0;
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+/** Lienzos de trabajo que se reutilizan: crear uno nuevo en cada cuadro llena la memoria del iPad. */
+const pool: HTMLCanvasElement[] = [];
+function scratch(i: number, w: number, h: number): CanvasRenderingContext2D | null {
+  const c = (pool[i] ??= document.createElement('canvas'));
+  c.width = Math.max(1, w);
+  c.height = Math.max(1, h);
+  const x = c.getContext('2d');
+  if (x) x.imageSmoothingQuality = 'high';
+  return x;
+}
+/** Desenfoca lo que ya está dibujado detrás del panel. Achica y agranda, porque Safari no admite `filter` en canvas. */
+function frost(g: CanvasRenderingContext2D, p: Path2D, w: number, h: number, soft: number) {
+  const m = g.getTransform();
+  const src = g.canvas;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const [x, y] of [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]) {
+    xs.push(m.a * x + m.c * y + m.e);
+    ys.push(m.b * x + m.d * y + m.f);
+  }
+  const x0 = Math.max(0, Math.floor(Math.min(...xs)));
+  const y0 = Math.max(0, Math.floor(Math.min(...ys)));
+  const bw = Math.min(src.width, Math.ceil(Math.max(...xs))) - x0;
+  const bh = Math.min(src.height, Math.ceil(Math.max(...ys))) - y0;
+  if (bw < 2 || bh < 2) return;
+  // Siempre la misma medida de trabajo: la descarga queda igual que la vista previa.
+  const k = 0.25 / scaleOf(g);
+  const sizes: [number, number][] = [[Math.max(2, Math.round(bw * k)), Math.max(2, Math.round(bh * k))]];
+  const steps = 1 + Math.round((Math.min(100, soft) / 100) * 4);
+  for (let i = 0; i < steps; i++) sizes.push([Math.max(1, Math.round(sizes[i][0] / 2)), Math.max(1, Math.round(sizes[i][1] / 2))]);
+  let cur: CanvasImageSource = src;
+  let from = [x0, y0, bw, bh];
+  const path = [...sizes, ...sizes.slice(0, -1).reverse()];
+  path.forEach(([a, b], i) => {
+    const q = scratch(i, a, b);
+    if (!q) return;
+    q.drawImage(cur, from[0], from[1], from[2], from[3], 0, 0, a, b);
+    cur = q.canvas;
+    from = [0, 0, a, b];
+  });
+  g.save();
+  g.clip(p);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(cur, 0, 0, from[2], from[3], x0, y0, bw, bh);
+  g.restore();
+}
+function drawPanel(g: CanvasRenderingContext2D, l: ShapeL, W: number) {
+  const w = (l.w * W) / 100;
+  const h = w * l.r;
+  const look = l.panel ?? 'claro';
+  const u = W / 100;
+  const p = new Path2D();
+  p.roundRect(-w / 2, -h / 2, w, h, (Math.min(w, h) * (l.round ?? 0)) / 100);
+  const a = (l.tint ?? 60) / 100;
+  g.globalAlpha *= l.opacity;
+  if (l.shadow && look !== 'marco') {
+    // La sombra va solo por fuera: un panel transparente no se ve sucio por dentro.
+    g.save();
+    const out = new Path2D();
+    out.rect(-w * 2, -h / 2 - W * 2, w * 4, h + W * 4);
+    out.addPath(p);
+    g.clip(out, 'evenodd');
+    shade(g, 'rgba(8,14,34,.34)', u * 4.2, u * 1.4);
+    g.fillStyle = '#000';
+    g.fill(p);
+    g.restore();
+  }
+  if (look === 'marco') {
+    g.strokeStyle = l.color;
+    g.lineWidth = u * (l.stroke || 0.6);
+    g.stroke(p);
+    return;
+  }
+  if ((look === 'cristal' || look === 'humo') && (l.soft ?? 60) > 0) frost(g, p, w, h, l.soft ?? 60);
+  g.fillStyle = rgba(l.color, a);
+  g.fill(p);
+  g.save();
+  g.clip(p);
+  if (look === 'cristal') {
+    // Brillo de vidrio: más luz arriba a la izquierda.
+    const s = g.createLinearGradient(-w / 2, -h / 2, w * 0.2, h / 2);
+    s.addColorStop(0, 'rgba(255,255,255,.34)');
+    s.addColorStop(0.45, 'rgba(255,255,255,.05)');
+    s.addColorStop(1, 'rgba(255,255,255,.14)');
+    g.fillStyle = s;
+    g.fillRect(-w / 2, -h / 2, w, h);
+  } else if (look === 'nota') {
+    const s = g.createLinearGradient(0, -h / 2, 0, h / 2);
+    s.addColorStop(0, 'rgba(0,0,0,.05)');
+    s.addColorStop(0.16, 'rgba(0,0,0,0)');
+    s.addColorStop(0.8, 'rgba(255,255,255,0)');
+    s.addColorStop(1, 'rgba(255,255,255,.22)');
+    g.fillStyle = s;
+    g.fillRect(-w / 2, -h / 2, w, h);
+  } else if (look === 'libreta') {
+    g.lineWidth = u * 0.16;
+    g.strokeStyle = `rgba(70,120,190,${0.34 * Math.max(a, 0.5)})`;
+    g.beginPath();
+    for (let y = -h / 2 + u * 11; y < h / 2 - u * 2; y += u * 6) {
+      g.moveTo(-w / 2, y);
+      g.lineTo(w / 2, y);
+    }
+    g.stroke();
+    g.strokeStyle = `rgba(222,80,104,${0.6 * Math.max(a, 0.5)})`;
+    g.beginPath();
+    g.moveTo(-w / 2 + u * 8, -h / 2);
+    g.lineTo(-w / 2 + u * 8, h / 2);
+    g.stroke();
+  } else if (look === 'ventana') {
+    g.fillStyle = 'rgba(18,26,62,.07)';
+    g.fillRect(-w / 2, -h / 2, w, u * 7);
+    ['#FF5F57', '#FEBC2E', '#28C840'].forEach((c, i) => {
+      g.fillStyle = c;
+      g.beginPath();
+      g.arc(-w / 2 + u * (4.4 + i * 3.1), -h / 2 + u * 3.5, u * 0.95, 0, Math.PI * 2);
+      g.fill();
+    });
+  }
+  g.restore();
+  if (l.edge) {
+    g.strokeStyle = look === 'cristal' || look === 'claro' ? 'rgba(255,255,255,.85)' : look === 'humo' ? 'rgba(255,255,255,.32)' : 'rgba(18,26,62,.22)';
+    g.lineWidth = u * 0.24;
+    g.stroke(p);
+  }
+  if (look === 'nota') {
+    g.fillStyle = 'rgba(255,255,255,.62)';
+    g.rotate(-0.045);
+    g.fillRect(-u * 9, -h / 2 - u * 2.6, u * 18, u * 5.2);
+  }
+}
 function drawShape(g: CanvasRenderingContext2D, l: ShapeL, W: number) {
+  if (l.panel) return drawPanel(g, l, W);
   const w = (l.w * W) / 100;
   const p = shapePath(l.kind, w, w * l.r);
   g.globalAlpha *= l.opacity;
@@ -712,22 +854,24 @@ export function renderLayers(g: CanvasRenderingContext2D, layers: Layer[], W: nu
 
 /** Copia desenfocada de la foto que llena el cuadro. Se reduce y se amplía porque Safari no siempre admite `filter` en canvas. */
 const blurs = new WeakMap<HTMLImageElement, Map<string, HTMLCanvasElement>>();
-function drawBlurFill(g: CanvasRenderingContext2D, im: HTMLImageElement, W: number, H: number) {
+function drawBlurFill(g: CanvasRenderingContext2D, im: HTMLImageElement, W: number, H: number, src: CanvasImageSource = im, mark = '') {
   const mine = blurs.get(im) ?? new Map<string, HTMLCanvasElement>();
   blurs.set(im, mine);
-  let ready = mine.get(`${W}x${H}`);
+  const key = `${W}x${H}${mark}`;
+  let ready = mine.get(key);
   if (!ready) {
-    const made = makeBlur(im, W, H);
+    const made = makeBlur(im, W, H, src);
     if (!made) return;
     ready = made;
-    mine.set(`${W}x${H}`, ready);
+    if (mine.size > 4) mine.clear();
+    mine.set(key, ready);
   }
   g.save();
   g.imageSmoothingQuality = 'high';
   g.drawImage(ready, 0, 0, W, H);
   g.restore();
 }
-function makeBlur(im: HTMLImageElement, W: number, H: number): HTMLCanvasElement | null {
+function makeBlur(im: HTMLImageElement, W: number, H: number, src: CanvasImageSource): HTMLCanvasElement | null {
   let c = document.createElement('canvas');
   c.width = Math.round(W / 4);
   c.height = Math.round(H / 4);
@@ -737,7 +881,7 @@ function makeBlur(im: HTMLImageElement, W: number, H: number): HTMLCanvasElement
   const k = Math.max(c.width / im.naturalWidth, c.height / im.naturalHeight) * 1.08;
   const w = im.naturalWidth * k;
   const h = im.naturalHeight * k;
-  q.drawImage(im, (c.width - w) / 2, (c.height - h) / 2, w, h);
+  q.drawImage(src, (c.width - w) / 2, (c.height - h) / 2, w, h);
   const step = (cw: number, ch: number) => {
     const n = document.createElement('canvas');
     n.width = Math.max(1, Math.round(cw));
@@ -798,7 +942,7 @@ export function refitSlide(s: Slide, from: SizeKey, to: SizeKey, getImg: GetImg)
   return out;
 }
 
-function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getImg: GetImg, clock?: Clock) {
+function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getImg: GetImg, clock?: Clock, edit = false) {
   g.fillStyle = bg.color;
   if (bg.kind === 'grad') {
     const gr = bg.dir === 'h' ? g.createLinearGradient(0, 0, W, 0) : g.createLinearGradient(0, 0, 0, H);
@@ -808,14 +952,16 @@ function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getIm
   }
   g.fillRect(0, 0, W, H);
   const im = bg.kind === 'img' ? getImg(bg.fileId) : undefined;
-  if (im && bg.fit === 'blur') drawBlurFill(g, im, W, H);
+  const photo = im && tuned(im, bg.adj, edit ? 1300 : 3000);
+  const mark = im && bg.adj && photo !== im ? JSON.stringify(bg.adj) : '';
+  if (im && bg.fit === 'blur') drawBlurFill(g, im, W, H, photo, mark);
   else if (im) {
     const whole = bg.fit === 'whole';
-    if (whole) drawBlurFill(g, im, W, H);
+    if (whole) drawBlurFill(g, im, W, H, photo, mark);
     const k = (whole ? Math.min : Math.max)(W / im.naturalWidth, H / im.naturalHeight) * bg.zoom * (clock && bg.move ? 1 + 0.14 * (bg.move === 'in' ? clock.t / clock.dur : 1 - clock.t / clock.dur) : 1);
     const w = im.naturalWidth * k;
     const h = im.naturalHeight * k;
-    g.drawImage(im, (W - w) / 2 + (bg.ox / 100) * W, (H - h) / 2 + (bg.oy / 100) * H, w, h);
+    g.drawImage(photo ?? im, (W - w) / 2 + (bg.ox / 100) * W, (H - h) / 2 + (bg.oy / 100) * H, w, h);
   }
   if (im && bg.dim) {
     g.fillStyle = `rgba(8,18,32,${Math.min(80, bg.dim) / 100})`;
@@ -876,13 +1022,34 @@ export function visibleOn(d: Doc, i: number, getImg: GetImg, list: Placed[] = st
 /** Dibuja la diapositiva `i`. La vista previa y la descarga usan esta misma función. */
 export function renderSlideOf(g: CanvasRenderingContext2D, d: Doc, i: number, getImg: GetImg, edit = false, list = visibleOn(d, i, getImg), clock?: Clock) {
   const { w: W, h: H } = SIZES[d.size];
-  drawBg(g, d.slides[i].bg, W, H, getImg, clock);
+  drawBg(g, d.slides[i].bg, W, H, getImg, clock, edit);
   for (const { l, j } of list) {
     g.save();
     g.translate((j - i) * W, 0);
     drawLayer(g, l, W, H, getImg, edit, clock);
     g.restore();
   }
+}
+
+/** Color de letra que se lee en ese punto del diseño: mira lo que ya está dibujado ahí. */
+export function inkAt(d: Doc, i: number, at: { x: number; y: number; w: number; r: number }, getImg: GetImg): string {
+  const { w: W, h: H } = SIZES[d.size];
+  const c = document.createElement('canvas');
+  c.width = Math.round(W / 6);
+  c.height = Math.round(H / 6);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (!g) return '#14110E';
+  g.scale(1 / 6, 1 / 6);
+  // Sin los textos: lo que importa es lo de atrás.
+  renderSlideOf(g, { ...d, slides: d.slides.map((s) => ({ ...s, layers: s.layers.filter((l) => l.type !== 'text') })) }, i, getImg);
+  const w = Math.max(4, Math.min(c.width, (at.w / 100) * c.width * 0.8));
+  const h = Math.max(4, Math.min(c.height, w * at.r));
+  const x = Math.max(0, Math.min(c.width - w, (at.x / 100) * c.width - w / 2));
+  const y = Math.max(0, Math.min(c.height - h, (at.y / 100) * c.height - h / 2));
+  const px = g.getImageData(Math.floor(x), Math.floor(y), Math.ceil(w), Math.ceil(h)).data;
+  let sum = 0;
+  for (let k = 0; k < px.length; k += 4) sum += 0.3 * px[k] + 0.59 * px[k + 1] + 0.11 * px[k + 2];
+  return sum / (px.length / 4) > 128 ? '#14110E' : '#FFFFFF';
 }
 
 // ---------- Movimiento ----------

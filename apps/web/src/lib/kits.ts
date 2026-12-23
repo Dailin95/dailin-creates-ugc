@@ -1,6 +1,6 @@
 // Plantillas de carrusel sin cortes: elementos que cruzan de una diapositiva a la otra, con tu estilo y huecos para tus fotos.
 import { truckCover, truckEnd, truckPoint } from './truck';
-import { SIZES, brandText, newBg, withLook, type Bg, type Brand, type Doc, type Frame, type ImgL, type Layer, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL } from './design';
+import { SIZES, brandText, newBg, withLook, type Bg, type Brand, type Doc, type Frame, type ImgL, type Layer, type PanelLook, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL } from './design';
 import type { Sticker } from './cloudfiles';
 import { fitText, stickerFor, stickerLayer } from './manera';
 import { uid } from './mediastore';
@@ -10,6 +10,16 @@ export const shapeLayer = (kind: ShapeKind, color: string, at: Partial<ShapeL> =
   const line = ['line', 'arrow', 'underline', 'scribble', 'wave'].includes(kind);
   return { id: uid(), type: 'shape', kind, color, x: 50, y: 50, w: 40, r: r[kind] ?? 1, rot: 0, opacity: 1, stroke: line ? 1 : 0, ...at };
 };
+export const PANELS: { id: PanelLook; label: string; at: Partial<ShapeL> }[] = [
+  { id: 'cristal', label: 'Cristal', at: { color: '#FFFFFF', tint: 30, soft: 60, round: 9, edge: true, shadow: true } },
+  { id: 'humo', label: 'Cristal oscuro', at: { color: '#0B1224', tint: 48, soft: 60, round: 9, edge: true, shadow: true } },
+  { id: 'claro', label: 'Transparente', at: { color: '#FFFFFF', tint: 55, soft: 0, round: 6, edge: false, shadow: false } },
+  { id: 'nota', label: 'Nota', at: { color: '#FFE27A', tint: 100, round: 0, edge: false, shadow: true, w: 62, r: 0.95, rot: -2 } },
+  { id: 'libreta', label: 'Libreta', at: { color: '#FFFDF5', tint: 100, round: 3, edge: false, shadow: true } },
+  { id: 'ventana', label: 'Ventana', at: { color: '#FFFFFF', tint: 100, round: 6, edge: false, shadow: true } },
+  { id: 'marco', label: 'Solo marco', at: { color: '#FFFFFF', tint: 0, round: 4, stroke: 0.6, shadow: false } }
+];
+export const panelLayer = (look: PanelLook, at: Partial<ShapeL> = {}): ShapeL => shapeLayer('rect', '#FFFFFF', { w: 82, r: 0.72, panel: look, ...PANELS.find((p) => p.id === look)?.at, ...at });
 export const photoLayer = (fileId: string, at: Partial<ImgL> = {}): ImgL => ({ id: uid(), type: 'img', fileId, origId: fileId, x: 50, y: 50, w: 60, rot: 0, opacity: 1, flip: false, cut: false, ...at });
 
 export type Kit = 'continua' | 'collage' | 'revista' | 'notas' | 'cinta' | 'truck';

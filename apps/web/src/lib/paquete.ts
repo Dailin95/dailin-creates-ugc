@@ -14,7 +14,7 @@ import { spokenText } from './scriptSections';
 import { loadBrand, isPaper, isSticker, photoOf, swapPhoto, withLook, type Brand, type Doc, type ImgCache, type Look } from './design';
 import { buildAll, type Pieces, type Source } from './repurpose';
 import { autoCarousel, dressUp, fromManera, maneraOf, oneSticker, syncManera } from './manera';
-import { downCloud, dropCloud, fetchFile, fitImage, knownStickers, listCloud, listStickers, moveCloud, upCloud } from './cloudfiles';
+import { downCloud, dropCloud, fetchFile, fitImage, isFondo, knownStickers, listCloud, listStickers, moveCloud, upCloud } from './cloudfiles';
 import { putFile } from './mediastore';
 
 export type Part = 'reel' | 'post' | 'carousel' | 'stories' | 'clips';
@@ -116,7 +116,7 @@ export async function pushImages(docs: Doc[], extra: string[], had: string[]): P
     }
   const files = new Set(had);
   for (const id of ids) {
-    if (files.has(id) || isPub(id)) continue;
+    if (files.has(id) || isPub(id) || isFondo(id)) continue;
     const f = await fetchFile(id);
     if (!f) continue;
     await upCloud(`diseno/${id}`, await fitImage(f.blob, 1350, true));
