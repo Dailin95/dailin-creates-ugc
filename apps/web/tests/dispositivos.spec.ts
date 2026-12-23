@@ -19,10 +19,10 @@ test('un diseño y una foto pasan de un dispositivo a otro, y borrar también', 
   const a = await device(browser, cloud);
   await open(a.page, 'Fotos');
   await a.page.locator('input[type=file]').first().setInputFiles({ name: 'mi foto.png', mimeType: 'image/png', buffer: PNG });
+  await expect.poll(() => has(cloud, 'fotos').length, { timeout: 15_000 }).toBe(1);
   await open(a.page, 'Mis diseños');
   await a.page.getByRole('button', { name: 'Guardar una copia' }).click();
   await expect.poll(() => has(cloud, 'disenos').length, { timeout: 15_000 }).toBe(1);
-  await expect.poll(() => has(cloud, 'fotos').length, { timeout: 15_000 }).toBe(1);
 
   const b = await device(browser, cloud);
   await open(b.page, 'Mis diseños');
