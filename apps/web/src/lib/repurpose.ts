@@ -232,7 +232,7 @@ export async function grabFrames(file: File, at = [0.2, 0.5, 0.8]): Promise<stri
   v.muted = true;
   v.playsInline = true;
   v.preload = 'auto';
-  v.src = url;
+  v.src = encodeURI(url); // un blob: no cambia; así nunca puede leerse como HTML
   try {
     await new Promise<void>((res, rej) => {
       v.onloadedmetadata = () => res();
