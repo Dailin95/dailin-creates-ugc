@@ -2,6 +2,7 @@
 import { supabase } from './supabase';
 import { sortArt } from './pack';
 import { getFile, listFiles, putFile, type StoredFile } from './mediastore';
+import { isPub, pubName, pubUrl } from './brandphotos';
 
 const BUCKET = 'assets';
 let uidP: Promise<string> | null = null;
@@ -84,6 +85,13 @@ export const artPath = (id: string) => `${isFondo(id) ? 'fondos' : 'stickers'}/$
 export async function fetchFile(id: string): Promise<StoredFile | null> {
   const here = await getFile(id);
   if (here) return here;
+  if (isPub(id)) {
+    const r = await fetch(pubUrl(id));
+    const b = r.ok ? await r.blob() : null;
+    // Una ruta que no existe devuelve la página de la app, no una imagen.
+    if (!b?.type.startsWith('image/')) return null;
+    return putFile('img', pubName(id), b, id).catch(() => ({ id, kind: 'img' as const, name: pubName(id), blob: b, at: Date.now() }));
+  }
   const stk = id.startsWith('stk:') || isFondo(id);
   const blob = await downCloud(stk ? artPath(id) : `diseno/${id}`);
   if (!blob) return null;

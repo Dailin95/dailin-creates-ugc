@@ -230,6 +230,12 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       on = false;
     };
   }, [postId]);
+  // Las fotos de su video o su marca quedan a mano en Fotos y Fondo.
+  useEffect(() => {
+    if (!post?.frames?.length) return;
+    void Promise.all(post.frames.map((id) => fetchFile(id).catch(() => null))).then(refreshFiles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [post?.id, post?.frames?.length]);
   const [going, setGoing] = useState(false);
   /** Pasa a otra parte del mismo post con lo último que guardaste. */
   async function goPart(part: Part) {
@@ -842,6 +848,8 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           <Chip on={slide.bg.kind === 'grad'} onClick={() => patchBg({ kind: 'grad', dir: 'v' })}>Degradado</Chip>
           <Chip on={slide.bg.kind === 'img'} onClick={() => (slide.bg.fileId || fileSel ? patchBg({ kind: 'img', fileId: slide.bg.fileId || fileSel }) : toast('Elige abajo la foto que va de fondo.'))}>Foto</Chip>
         </Chips>
+        {files.length > 0 && <p className="ds-sub">Mis fotos</p>}
+        {photoGrid((id) => patchBg({ kind: 'img', fileId: id, zoom: 1, ox: 0, oy: 0 }), slide.bg.kind === 'img' ? slide.bg.fileId : '')}
         {slide.bg.kind !== 'img' && color(slide.bg.kind === 'grad' ? 'Color de inicio' : 'Color', slide.bg.color, (c) => patchBg({ color: c }))}
         {slide.bg.kind === 'grad' && color('Color final', slide.bg.color2, (c) => patchBg({ color2: c }))}
         {slide.bg.kind === 'img' && (
@@ -854,7 +862,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             <Range label="Acercar" min={1} max={3} step={0.05} value={slide.bg.zoom} onChange={(v) => patchBg({ zoom: v })} unit="×" />
             <Range label="Izquierda y derecha" min={-50} max={50} value={slide.bg.ox} onChange={(v) => patchBg({ ox: v })} />
             <Range label="Arriba y abajo" min={-50} max={50} value={slide.bg.oy} onChange={(v) => patchBg({ oy: v })} />
-            {photoGrid((id) => patchBg({ kind: 'img', fileId: id }), slide.bg.fileId)}
+            <Range label="Oscurecer" min={0} max={80} value={slide.bg.dim ?? 0} onChange={(v) => patchBg({ dim: v })} unit=" %" />
           </>
         )}
         <p className="ds-sub">Papel</p>

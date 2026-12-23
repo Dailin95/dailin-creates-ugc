@@ -42,7 +42,7 @@ export type Layer = TextL | ImgL | ShapeL;
 export const isSticker = (id: string) => id.startsWith('stk:');
 /** Papel o textura de tu colección: es fondo, no una foto tuya. */
 export const isPaper = (bg: Bg) => bg.kind === 'img' && bg.fileId.startsWith('fdo:');
-export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' };
+export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string; /** Cuánto dura como video. */ secs?: number };
 export type SizeKey = '916' | '45' | '11';
@@ -183,6 +183,19 @@ export function applyBrand(d: Doc, b: Brand): Doc {
       return { ...s, bg, layers };
     })
   };
+}
+/** La foto que se ve en una diapositiva: la del fondo o la más grande de encima. Vacío si no tiene. */
+export function photoOf(s: Slide): string {
+  if (s.bg.kind === 'img' && s.bg.fileId && !isPaper(s.bg)) return s.bg.fileId;
+  return s.layers.filter((l): l is ImgL => l.type === 'img' && !l.cut && !isSticker(l.fileId)).sort((a, b) => b.w - a.w)[0]?.fileId ?? '';
+}
+/** Cambia la foto de una diapositiva y deja textos, lugares y stickers como están. Si no tenía foto, se la pone de fondo. */
+export function swapPhoto(s: Slide, fileId: string, b: Brand): Slide {
+  if (s.bg.kind === 'img' && !isPaper(s.bg)) return { ...s, bg: { ...s.bg, fileId, zoom: 1, ox: 0, oy: 0 } };
+  const now = photoOf(s);
+  if (now) return { ...s, layers: s.layers.map((l) => (l.type === 'img' && l.fileId === now ? { ...l, fileId, origId: fileId, cx: 0, cy: 0, cz: 1 } : l)) };
+  // Letra clara y sombra, como en las demás diapositivas con foto.
+  return applyBrand({ size: '45', cur: 0, slides: [{ ...s, bg: { ...photoBg(fileId, b), dim: 45 } }] }, b).slides[0];
 }
 /** Toma tu estilo de lo que ya diseñaste: letra y colores del texto elegido y el fondo de la diapositiva. */
 export function brandFromText(b: Brand, l: TextL, s: Slide): Brand {
@@ -803,6 +816,10 @@ function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getIm
     const w = im.naturalWidth * k;
     const h = im.naturalHeight * k;
     g.drawImage(im, (W - w) / 2 + (bg.ox / 100) * W, (H - h) / 2 + (bg.oy / 100) * H, w, h);
+  }
+  if (im && bg.dim) {
+    g.fillStyle = `rgba(8,18,32,${Math.min(80, bg.dim) / 100})`;
+    g.fillRect(0, 0, W, H);
   }
   if (bg.pattern) {
     // 54 px cabe justo 20 veces en el ancho: el dibujo sigue igual al pasar de diapositiva.

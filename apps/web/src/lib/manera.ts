@@ -3,6 +3,7 @@
 import { DEFAULT_BRAND, SIZES, boundsOf, brandText, isPaper, isSticker, layoutText, measureCtx, roleOf, stack, fixOrder, type Brand, type DesignMode, type Doc, type ImgL, type Layer, type Slide, type TextL } from './design';
 import { downCloud, fetchFile, fitImage, upCloud, knownStickers, type Sticker } from './cloudfiles';
 import { uid } from './mediastore';
+import { isPub } from './brandphotos';
 import { buildCarousel } from './repurpose';
 
 export type Manera = { doc: Doc; at: number };
@@ -55,6 +56,7 @@ export async function saveManera(mode: DesignMode, d: Doc): Promise<void> {
     }
   }
   for (const id of ids) {
+    if (isPub(id)) continue; // ya está en el sitio
     const f = await fetchFile(id);
     if (f) await upCloud(`diseno/${id}`, f.kind === 'font' ? f.blob : await fitImage(f.blob, 1400, true));
   }
