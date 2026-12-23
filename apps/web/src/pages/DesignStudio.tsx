@@ -6,7 +6,7 @@ import { FX_STYLES, inLen, type Fx } from '../lib/fx';
 import { FxPicker } from '../components/FxPicker';
 import { cutoutFlat, cutoutPerson } from '../lib/segment';
 import { deleteFile, listFiles, putFile, uid, type StoredFile } from '../lib/mediastore';
-import { addArt, addSheet, artLinks, artPath, dropCloud, eraseGone, fetchFile, fitImage, isFondo, knownStickers, lastBatch, listFondos, listGone, listStickers, putBack, takeOut, type Added, type Sticker } from '../lib/cloudfiles';
+import { addArt, addSheet, artLinks, artPath, dropCloud, eraseGone, fetchFile, fitImage, isFondo, knownStickers, lastBatch, listFondos, listGone, listStickers, putBack, setTopicOf, syncTopics, takeOut, type Added, type Sticker } from '../lib/cloudfiles';
 import {
   LOOKS, SIZES, animate, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, inkAt, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, moves, newSlide, peekOpen,
   refitSlide, renderBlob, renderSlideOf, roleOf, saveBrand, saveDoc, secsOf, slideImgIds, stack, swatchesFor, waiting, clearOpen, queueOpen, withLook,
@@ -14,8 +14,9 @@ import {
 } from '../lib/design';
 import { KITS, PANELS, acrossWidth, flowBg, makeKit, panelLayer, photoLayer, shapeLayer, type Kit } from '../lib/kits';
 import { isZip, openZip, type Item } from '../lib/pack';
-import { autoCarousel, dressUp, learns, maneraBefore, maneraOf, saveManera, setLearns, stickerLayer, syncManera, undoManera, worthLearning } from '../lib/manera';
-import type { Part } from '../lib/paquete';
+import { TOPICS, TOPIC_IDS, artTopics, backsFor, topicList, topicsOf, withTexture, type Topic } from '../lib/topics';
+import { dressUp, learns, maneraBefore, maneraOf, saveManera, setLearns, stickerLayer, syncManera, undoManera, worthLearning } from '../lib/manera';
+import { weekDoc, type Part } from '../lib/paquete';
 import { MANO, backTo, readBundle, saveCaption, savePart, type Bundle, type Cap } from '../lib/bundle';
 import { Stage, twinsOf } from '../components/design/Stage';
 import { ColorPick, paletteOf } from '../components/design/ColorPick';
@@ -87,6 +88,20 @@ function PanelSample({ look }: { look: PanelLook }) {
   }, [look]);
   return <canvas ref={ref} width={216} height={216} aria-hidden="true" />;
 }
+/** Muestra de un fondo dibujado, con sus colores. */
+function TopicSample({ bg }: { bg: Bg }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const key = JSON.stringify(bg);
+  useEffect(() => {
+    const g = ref.current?.getContext('2d');
+    if (!g) return;
+    g.setTransform(0.2, 0, 0, 0.2, 0, 0);
+    renderSlideOf(g, { size: '45', cur: 0, slides: [{ id: 'm', bg, layers: [] }] }, 0, () => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return <canvas ref={ref} width={216} height={270} aria-hidden="true" />;
+}
+const lumOf = (hex: string) => { const n = parseInt(hex.replace('#', '').slice(0, 6), 16) || 0; return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255; };
 const NOADJ: Adj = { light: 0, contrast: 0, color: 0, warm: 0 };
 
 function Range({ label, min, max, step = 1, value, onChange, unit = '' }: { label: string; min: number; max: number; step?: number; value: number; onChange: (v: number) => void; unit?: string }) {
@@ -136,7 +151,12 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   /** Stickers marcados para quitar; null: no estás quitando. */
   const [cull, setCull] = useState<Set<string> | null>(null);
   const lastIds = useMemo(() => lastBatch(stks), [stks]);
-  const shownStks = seeGone ? gone : stks.filter((x) => !stkGroup || (stkGroup === 'ultimos' ? !lastIds.size || lastIds.has(x.id) : x.group === stkGroup));
+  // ---------- Temas ----------
+  const [stkTopic, setStkTopic] = useState<Topic | ''>('');
+  const [bgTopic, setBgTopic] = useState<Topic | ''>('');
+  const [topicTick, setTopicTick] = useState(0);
+  const topicOf = useMemo(() => artTopics([...stks, ...fondos]), [stks, fondos, topicTick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownStks = seeGone ? gone : stks.filter((x) => !stkGroup || (stkGroup === 'ultimos' ? !lastIds.size || lastIds.has(x.id) : x.group === stkGroup)).filter((x) => seeGone || !stkTopic || topicList(topicOf.get(x.id)).includes(stkTopic));
   const showGroup = (x: string) => {
     if (seeGone) setCull(null);
     else if (cull) setCull(new Set());
@@ -209,6 +229,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     void syncManera(mode).then((m) => setMine(Boolean(m)));
     void listStickers().then(setStks).catch(() => undefined);
     void listFondos().then(setFondos).catch(() => undefined);
+    void syncTopics().then(() => setTopicTick((n) => n + 1)).catch(() => undefined);
     void listGone().then(setGone).catch(() => undefined);
   }, [mode, refreshFiles, refreshDesigns]);
   // Miniaturas: enlaces directos, todas a la vez. Antes se bajaban de una en una y las últimas parecían vacías.
@@ -237,6 +258,12 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   useEffect(() => saveDoc(mode, doc), [mode, doc]);
   // El post entero: lo que cambies en cualquier parte se guarda solo en su post, sin esperar a que lo descargues.
   const [post, setPost] = useState<Bundle | null>(null);
+  const about = useMemo(() => {
+    const t = doc.slides.map((s) => s.layers.map((l) => (l.type === 'text' ? l.text : '')).join(' '));
+    return topicsOf(`${post?.title ?? ''} ${t[0] ?? ''}`, `${doc.script ?? ''} ${t.slice(1).join(' ')}`);
+  }, [doc, post?.title]);
+  const topicsFirst = [...about, ...TOPIC_IDS.filter((k) => !about.includes(k))];
+  const theTopic: Topic = bgTopic || about[0] || 'g';
   // Sin más partes (carrusel de la semana, post ya usado o sin señal): quedan Portada y Carrusel para poder salir de ahí.
   const [alone, setAlone] = useState(false);
   const opened = useRef(doc);
@@ -365,6 +392,37 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     edit(onSlide(home, (s) => ({ ...s, layers: s.layers.map((l) => (ids.includes(l.id) ? ({ ...l, ...p } as Layer) : l)) })), false);
   };
   const patchBg = (p: Partial<Bg>, all = false) => edit((d) => ({ ...d, slides: d.slides.map((s, j) => (all || j === cur ? { ...s, bg: { ...s.bg, ...p } } : s)) }), false);
+  /** Cambia el fondo y, si alguna letra ya no se lee, le pone un color que sí. */
+  const pickBg = (p: Partial<Bg>) => edit((d) => {
+    const next = { ...d, slides: d.slides.map((s, j) => (j === cur ? { ...s, bg: { ...s.bg, ...p } } : s)) };
+    return { ...next, slides: next.slides.map((s, j) => (j !== cur ? s : { ...s, layers: s.layers.map((l) => {
+      if (l.type !== 'text' || l.bg !== 'none') return l;
+      const ink = inkAt(next, cur, { x: l.x, y: l.y, w: 40, r: 0.4 }, cache.get);
+      const v = lumOf(l.color);
+      return (ink === '#FFFFFF' ? v < 0.42 : v > 0.66) ? { ...l, color: ink } : l;
+    }) })) };
+  }, false);
+  const usePhotoBg = (id: string) => void cache.load(id).then((im) => (im ? pickBg({ kind: 'img', fileId: id, fit: 'cover', zoom: 1, ox: 0, oy: 0, pattern: undefined }) : toast('No pude bajar ese fondo. Revisa tu conexión.', 'error')));
+  async function putTopic(ids: string[], k: string) {
+    if (!ids.length || !k) return;
+    setBusy('Guardando el tema…');
+    try {
+      await setTopicOf(ids, k);
+      setTopicTick((n) => n + 1);
+      setCull(null);
+      toast(`Listo: ${ids.length === 1 ? 'ahora es' : `${ids.length} ahora son`} de «${k === 'x' ? 'Solo a mano' : TOPICS[k as Topic].label}».`);
+    } catch {
+      toast('No se pudo guardar el tema. Revisa tu conexión.', 'error');
+    }
+    setBusy('');
+  }
+  const topicPick = (ids: string[], now = '') => (
+    <select className="ds-topic" aria-label="Poner tema" value={now} disabled={!!busy} onChange={(e) => void putTopic(ids, e.target.value)}>
+      <option value="">Poner tema…</option>
+      {TOPIC_IDS.map((k) => <option key={k} value={k}>{TOPICS[k].label}</option>)}
+      <option value="x">Solo a mano</option>
+    </select>
+  );
   const topZ = (d: Doc) => Math.max(0, ...d.slides.flatMap((s) => s.layers.map((l) => l.z ?? 0))) + 1;
   function add(l: Layer) {
     const put: Layer = { ...l, z: topZ(docRef.current) } as Layer;
@@ -794,7 +852,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     });
   }
   function fromScript() {
-    const d = autoCarousel(doc.script ?? '', brand, fresh, stks);
+    const d = weekDoc(doc.script ?? '', brand, fresh, stks);
     if (!d) return toast('Escribe el guion primero: un bloque por diapositiva, separados por una línea en blanco.');
     void start({ ...d, script: doc.script, from: doc.from }, `${d.slides.length} diapositivas ${mine ? 'a tu manera' : 'con tu estilo y tus stickers'}.`);
     return undefined;
@@ -939,7 +997,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         {!cull && (
           <div className="ds-stkbar">
             {uploadBtn('Subir stickers', 'arte', 'btn dark small')}
-            {shownStks.length > 0 && <button type="button" className="btn ghost small" onClick={() => setCull(new Set())}>Quitar stickers</button>}
+            {shownStks.length > 0 && <button type="button" className="btn ghost small" onClick={() => setCull(new Set())}>Elegir varios</button>}
           </div>
         )}
         {reportBox}
@@ -949,10 +1007,17 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           {[...new Set(stks.map((s) => s.group))].map((x) => <Chip key={x} on={stkGroup === x} onClick={() => showGroup(x)}>{GROUPS[x] ?? x}</Chip>)}
           {(gone.length > 0 || seeGone) && <Chip on={seeGone} onClick={() => { showGroup(''); setSeeGone(true); setCull(new Set()); }}>Quitados · {gone.length}</Chip>}
         </Chips></div>
+        {!seeGone && stks.length > 0 && (
+          <div className="ds-row" role="group" aria-label="Tema de los stickers"><Chips>
+            <Chip on={!stkTopic} onClick={() => setStkTopic('')}>Cualquier tema</Chip>
+            {topicsFirst.map((k) => ({ k, n: stks.filter((x) => topicList(topicOf.get(x.id)).includes(k)).length })).filter((x) => x.n).map(({ k, n }) => <Chip key={k} on={stkTopic === k} onClick={() => { setStkTopic(stkTopic === k ? '' : k); if (cull) setCull(new Set()); }}>{TOPICS[k].label} · {n}</Chip>)}
+          </Chips></div>
+        )}
+        {!seeGone && stkTopic && !shownStks.length && <p className="muted">Aquí no hay stickers de {TOPICS[stkTopic].label.toLowerCase()}. Mira en «Todos» o ponle el tema a los que quieras con «Elegir varios».</p>}
         {!stks.length && !seeGone && <p className="muted">Tu colección está vacía. Sube el paquete de stickers (.zip), tus PNG sin fondo o una hoja entera de Canva: quedan en todos tus dispositivos.</p>}
         {cull && shownStks.length > 0 && (
           <div className="ds-cull">
-            <b role="status">{cull.size ? `${cull.size} de ${shownStks.length}` : seeGone ? 'Toca los que quieres recuperar o borrar' : 'Toca los que no usas'}</b>
+            <b role="status">{cull.size ? `${cull.size} de ${shownStks.length}` : seeGone ? 'Toca los que quieres recuperar o borrar' : 'Toca los que quieres quitar o cambiar de tema'}</b>
             <div className="ds-cullbtns">
               <button type="button" className="btn ghost small" onClick={() => setCull(cull.size === shownStks.length ? new Set() : new Set(shownStks.map((x) => x.id)))}>{cull.size === shownStks.length ? 'Ninguno' : 'Todos estos'}</button>
               {!cull.size ? !seeGone && <button type="button" className="btn dark small" onClick={() => setCull(null)}>Terminar</button> : seeGone ? (
@@ -962,6 +1027,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
                 </>
               ) : (
                 <>
+                  {topicPick([...cull])}
                   <button type="button" className="btn ghost small" onClick={() => setCull(null)}>Cancelar</button>
                   <button type="button" className="btn pink small" disabled={!!busy} onClick={() => void takeThem()}>Quitar {cull.size}</button>
                 </>
@@ -996,6 +1062,18 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     ),
     fondo: () => (
       <>
+        <p className="ds-sub">Fondos para cada tema</p>
+        <div className="ds-row" role="group" aria-label="Tema del fondo"><Chips>
+          {topicsFirst.map((k) => <Chip key={k} on={theTopic === k} onClick={() => setBgTopic(k)}>{TOPICS[k].label}</Chip>)}
+        </Chips></div>
+        {about[0] === theTopic && <p className="muted">De esto habla tu post.</p>}
+        <div className="ds-grid tema">
+          {TOPICS[theTopic].colors.map(([a, b]) => {
+            const bg: Bg = { ...withTexture({ kind: 'color', color: a, color2: b, fileId: '', zoom: 1, ox: 0, oy: 0 }, theTopic) };
+            return <button key={a} type="button" className={slide.bg.kind !== 'img' && slide.bg.color === a && slide.bg.pattern === bg.pattern ? 'on' : ''} aria-label={`Fondo de ${TOPICS[theTopic].label}`} onClick={() => pickBg({ kind: 'color', color: a, color2: b, pattern: bg.pattern })}><TopicSample bg={bg} /></button>;
+          })}
+          {backsFor(theTopic, fondos).map((id) => <button key={id} type="button" className={slide.bg.kind === 'img' && slide.bg.fileId === id ? 'on' : ''} aria-label={`Foto para ${TOPICS[theTopic].label}`} onClick={() => usePhotoBg(id)}><Thumb url={stkUrl[id]} id={id} /></button>)}
+        </div>
         {uploadBtn('Subir fondos o .zip', 'arte', 'btn dark')}
         {reportBox}
         {fondos.length > 0 && (
@@ -1004,10 +1082,10 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             {houses.length > 1 && <Chips>{houses.map((x) => <Chip key={x} on={shownGroup === x} onClick={() => setFonGroup(x)}>{HOUSES[x] ?? x}</Chip>)}</Chips>}
             <div className="ds-grid">
               {fondos.filter((s) => s.group === shownGroup).map((s) => (
-                <button key={s.id} type="button" className={slide.bg.kind === 'img' && slide.bg.fileId === s.id ? 'on' : ''} aria-label={s.name} onClick={() => void cache.load(s.id).then((im) => (im ? patchBg({ kind: 'img', fileId: s.id, fit: 'cover', zoom: 1, ox: 0, oy: 0 }) : toast('No pude bajar ese fondo. Revisa tu conexión.', 'error')))}><Thumb url={stkUrl[s.id]} id={s.id} /></button>
+                <button key={s.id} type="button" className={slide.bg.kind === 'img' && slide.bg.fileId === s.id ? 'on' : ''} aria-label={s.name} onClick={() => usePhotoBg(s.id)}><Thumb url={stkUrl[s.id]} id={s.id} /></button>
               ))}
             </div>
-            {slide.bg.kind === 'img' && isFondo(slide.bg.fileId) && <Chips><Chip onClick={() => void dropArt(slide.bg.fileId)}>Borrar este fondo</Chip></Chips>}
+            {slide.bg.kind === 'img' && isFondo(slide.bg.fileId) && <div className="ds-cullbtns">{topicPick([slide.bg.fileId], topicList(topicOf.get(slide.bg.fileId))[0] ?? '')}<button type="button" className="btn ghost small" onClick={() => void dropArt(slide.bg.fileId)}>Borrar este fondo</button></div>}
           </>
         )}
         <Chips>
@@ -1041,7 +1119,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         )}
         <p className="ds-sub">Papel</p>
         <Chips>
-          {([[undefined, 'Liso'], ['grid', 'Cuadrícula'], ['lines', 'Rayas'], ['dots', 'Puntos'], ['paper', 'Papel arrugado']] as [Bg['pattern'], string][]).map(([k, t]) => <Chip key={t} on={slide.bg.pattern === k} onClick={() => patchBg({ pattern: k })}>{t}</Chip>)}
+          {([[undefined, 'Liso'], ...(withTexture({ ...slide.bg, kind: 'color', pattern: undefined }, theTopic).pattern === 'grid' ? [] : [[TOPICS[theTopic].tex, TOPICS[theTopic].label]]), ['grid', 'Cuadrícula'], ['lines', 'Rayas'], ['dots', 'Puntos'], ['paper', 'Papel arrugado']] as [Bg['pattern'], string][]).map(([k, t]) => <Chip key={t} on={slide.bg.pattern === k} onClick={() => patchBg({ pattern: k })}>{t}</Chip>)}
         </Chips>
         {doc.slides.length > 1 && (
           <Chips>

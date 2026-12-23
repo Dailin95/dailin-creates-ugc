@@ -2,6 +2,8 @@
 import { CUSTOM_FONTS, fontOf, registerCustomFont } from './substyle';
 import { uid } from './mediastore';
 import { fetchFile } from './cloudfiles';
+import { isTexture, texture } from './textures';
+import type { Texture } from './topics';
 import { firstChars, inLen, poseAt, seedOf, styleFx, type Fx, type FxStyle } from './fx';
 
 export type TextRole = 'title' | 'body' | 'small' | 'number' | 'handle' | 'label' | 'deco';
@@ -46,7 +48,7 @@ export type Layer = TextL | ImgL | ShapeL;
 export const isSticker = (id: string) => id.startsWith('stk:');
 /** Papel o textura de tu colección: es fondo, no una foto tuya. Las casas sí son fotos. */
 export const isPaper = (bg: Bg) => bg.kind === 'img' && bg.fileId.startsWith('fdo:') && !bg.fileId.startsWith('fdo:casa-');
-export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** Luz, contraste y color de la foto de fondo. */ adj?: Adj; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' | /** Papel arrugado. */ 'paper' };
+export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** Luz, contraste y color de la foto de fondo. */ adj?: Adj; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' | /** Papel arrugado. */ 'paper' | /** Dibujo de un tema. */ Exclude<Texture, 'cuadros'> };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string; /** Cuánto dura como video. */ secs?: number };
 export type SizeKey = '916' | '45' | '11';
@@ -1132,8 +1134,9 @@ function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getIm
     g.fillStyle = `rgba(8,18,32,${Math.min(80, bg.dim) / 100})`;
     g.fillRect(0, 0, W, H);
   }
-  if (bg.pattern === 'paper') {
-    const tx = paperTex();
+  const drawn = isTexture(bg.pattern) ? bg.pattern : null;
+  if (bg.pattern === 'paper' || drawn) {
+    const tx = drawn ? texture(drawn, bg.color, bg.color2) : paperTex();
     g.save();
     g.imageSmoothingQuality = 'high';
     // En vertical el papel se repite en espejo para que no se note la unión.

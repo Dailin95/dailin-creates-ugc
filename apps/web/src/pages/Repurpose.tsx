@@ -5,7 +5,7 @@ import { TypeTag } from '../components/TypeTag';
 import { useToast } from '../lib/toast';
 import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, shareFiles, swapPhoto, loadDocAll, renderSlideOf, type DesignMode, type Doc, type ImgCache } from '../lib/design';
 import { grabFrames, type Pieces, type Source } from '../lib/repurpose';
-import { fetchFile, fitImage, listStickers } from '../lib/cloudfiles';
+import { fetchFile, fitImage } from '../lib/cloudfiles';
 import { putFile } from '../lib/mediastore';
 import { connectDrive, driveConnected } from '../lib/drive';
 import { brandSet, isPub } from '../lib/brandphotos';
@@ -13,8 +13,8 @@ import { BgPicker } from '../components/BgPicker';
 import { ReelPlan } from '../components/ReelPlan';
 import type { Scene, Who } from '../lib/reel';
 import { MANO, dropWeek, weekEdits } from '../lib/bundle';
-import { autoCarousel, maneraOf, syncManera } from '../lib/manera';
-import { addPhotos, brandOfPack, early, renderClips, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
+import { maneraOf } from '../lib/manera';
+import { addPhotos, syncArt, backsOf, weekDoc, brandOfPack, early, renderClips, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
 
 type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
 type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
@@ -147,9 +147,9 @@ export function Repurpose() {
   // Los que ya cambiaste en el editor se muestran como los dejaste.
   const [week, setWeek] = useState<Record<string, Doc>>({});
   useEffect(() => {
-    void Promise.allSettled([listStickers(), syncManera('carousel'), syncManera('cover')]).then(() => setKit((n) => n + 1));
+    void syncArt().then(() => setKit((n) => n + 1));
   }, []);
-  const draftDocs = useMemo(() => drafts.map((d) => week[d.id] ?? autoCarousel(d.script, brand)), [drafts, brand, kit, week]); // eslint-disable-line react-hooks/exhaustive-deps
+  const draftDocs = useMemo(() => drafts.map((d) => week[d.id] ?? weekDoc(d.script, brand)), [drafts, brand, kit, week]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void supabase
@@ -389,7 +389,7 @@ export function Repurpose() {
     setPieces((p) => (p ? { ...p, [part]: { ...p[part], touched: true, slides: p[part].slides.map((s, j) => (j === i ? swapPhoto(s, fileId, brand) : s)) } } : p));
   }
   const bgBtn = (part: Exclude<Part, 'clips'>) => <button type="button" className="btn ghost small" aria-expanded={bgOf === part} onClick={() => setBgOf(bgOf === part ? '' : part)}>{bgOf === part ? 'Cerrar fondos' : 'Cambiar fondo'}</button>;
-  const bgBox = (part: Exclude<Part, 'clips'>) => pieces && bgOf === part && <BgPicker doc={pieces[part]} frames={frames} onPick={(i, id) => setBg(part, i, id)} onError={(t) => toast(t, 'error')} />;
+  const bgBox = (part: Exclude<Part, 'clips'>) => pieces && bgOf === part && <BgPicker doc={pieces[part]} frames={[...frames, ...(brandSet(src.title).length ? [] : backsOf(src, []))]} onPick={(i, id) => setBg(part, i, id)} onError={(t) => toast(t, 'error')} />;
   /** Lo que falta para poder crear el paquete, ahí mismo. */
   const need = (x: PackRow) =>
     x.state === 'espacios' ? (
@@ -452,7 +452,7 @@ export function Repurpose() {
             {frameUrls.map((u, i) => (
               <img key={u} src={u} alt={`Cuadro ${i + 1}`} style={{ width: 64, height: 96, objectFit: 'cover', borderRadius: 8 }} />
             ))}
-            <button className="btn ghost small" onClick={() => { if (okToRebuild()) { setFrames([]); setPieces((p) => ({ ...buildMine(src, brand, []), clips: p?.clips })); } }}>Sin fondos</button>
+            <button className="btn ghost small" onClick={() => { if (okToRebuild()) { setFrames([]); setPieces((p) => ({ ...buildMine(src, brand, [], 'es', false, false), clips: p?.clips })); } }}>Sin fondos</button>
           </div>
         )}
         <p className="muted">Estilo</p>
@@ -487,7 +487,7 @@ export function Repurpose() {
           {row && need(row)}
           {inPack && (
             <>
-              <p className="muted">{busy || (!frames.length ? 'Todavía sin fotos de fondo.' : frames.every(isPub) ? 'Con las fotos de esta marca, una distinta en cada pieza.' : 'Con fotos de tu video.')} Lo que edites se guarda aquí.</p>
+              <p className="muted">{busy || (!frames.length ? 'Con fondos de su tema. Si pones fotos de tu video, van primero.' : frames.every(isPub) ? 'Con las fotos de esta marca, una distinta en cada pieza.' : 'Con fotos de tu video.')} Lo que edites se guarda aquí.</p>
               {!src.side && <p className="muted" role="note">Este post y su carrusel todavía salen del guion. Para que cuenten otra cosa, escribe sus textos en el guion, en las partes POST y CARRUSEL. {row?.scriptId && <Link to={`/centro/guiones?g=${row.scriptId}`}>Abrir el guion</Link>}</p>}
               <div className="actions">
                 {!frames.length && <button type="button" className="btn pink small" disabled={!!busy} onClick={() => void photos()}>{brandSet(src.title).length ? 'Poner fotos de la marca' : 'Poner fotos de mi video'}</button>}

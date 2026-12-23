@@ -2,9 +2,8 @@
  *  Id de una pieza: paquete del video. `mano`: el que armas en 1 video → 6 piezas. `semana:<id>`: carrusel de la semana. */
 import { supabase } from './supabase';
 import { loadBrand, type Doc } from './design';
-import { buildMine, changePack, firstPhotos, pushImages, readPack, settle, sourceOf, withReel, writePack, type Part } from './paquete';
-import { downCloud, dropCloud, listCloud, listStickers, upCloud } from './cloudfiles';
-import { syncManera } from './manera';
+import { syncArt, buildMine, changePack, firstPhotos, pushImages, readPack, settle, sourceOf, withReel, writePack, type Part } from './paquete';
+import { downCloud, dropCloud, listCloud, upCloud } from './cloudfiles';
 import { findSlots } from './slots';
 import type { Pieces } from './repurpose';
 
@@ -109,11 +108,11 @@ export async function bundleOf(piece: { id: string; title: string; hook: string 
   const sc = (data ?? [])[0] as { hook: string | null; body: string; cta: string | null; language: string | null } | undefined;
   const src = sourceOf(piece.title, sc?.hook ?? piece.hook, sc?.body ?? piece.script ?? '', sc?.cta ?? null);
   if (src.body.length < 40 || findSlots([src.hook, src.body, src.cta, src.caption].join('\n')).length) return null;
-  await Promise.allSettled([listStickers(), syncManera('carousel'), syncManera('cover')]);
+  await syncArt();
   const make = (hook: string) => buildMine({ ...src, hook }, loadBrand(), [], sc?.language ?? 'es');
   const pieces = make(src.hook);
   if (coverText) pieces.reel = make(coverText).reel;
-  const pack = await firstPhotos(withReel({ id: piece.id, title: piece.title, at: Date.now(), src: coverText ? { ...src, hook: coverText } : src, frames: [], pieces, opened: true, touched: false, files: [] }, sc?.body ?? piece.script ?? ''), sc?.language ?? 'es');
+  const pack = await firstPhotos(withReel({ id: piece.id, title: piece.title, at: Date.now(), src: coverText ? { ...src, hook: coverText } : src, frames: [], theme: true, pieces, opened: true, touched: false, files: [] }, sc?.body ?? piece.script ?? ''), sc?.language ?? 'es');
   const made = await writePack({ ...pack, src, touched: Boolean(coverText) });
   return { id: piece.id, title: piece.title, parts: { reel: made.pieces.reel, post: made.pieces.post, carousel: made.pieces.carousel, stories: made.pieces.stories, clips: made.pieces.clips }, captions: made.pieces.captions, frames: made.frames };
 }

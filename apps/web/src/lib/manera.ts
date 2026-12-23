@@ -2,6 +2,7 @@
 // Copia lugares, letras, colores, formas y stickers; solo cambia el texto (que sale de su guion) y las fotos.
 import { DEFAULT_BRAND, SIZES, boundsOf, brandText, isPaper, isSticker, layoutText, measureCtx, roleOf, stack, fixOrder, type Brand, type DesignMode, type Doc, type ImgL, type Layer, type Slide, type TextL } from './design';
 import { downCloud, fetchFile, fitImage, isFondo, upCloud, knownStickers, type Sticker } from './cloudfiles';
+import { artTopics, seedOf, shuffled, topicList, topicsOf, withTexture, type Topic } from './topics';
 import { uid } from './mediastore';
 import { isPub } from './brandphotos';
 import { buildCarousel } from './repurpose';
@@ -85,34 +86,48 @@ export async function syncManera(mode: DesignMode): Promise<Manera | null> {
 }
 
 // ---------- Stickers según el tema ----------
-const TOPIC: [RegExp, string[]][] = [
-  [/luz|light|aro|ventana/i, ['luz__aro-de-luz-y-cafe', 'luz__camara-escritorio']],
-  [/portafolio|portfolio|laptop|computador|web|p[aá]gina|link|editar|edit/i, ['luz__laptop-pastel', 'rosa__laptop', 'luz__laptop-rosa']],
-  [/canva|dise[ñn]|ipad|tableta|herramienta|tool|\bia\b|\bai\b|inteligencia/i, ['luz__tableta-creativa', 'icono__idea']],
-  [/plan|organiz|calendario|agenda|semana|contrato|derecho|acuerdo|permiso/i, ['luz__agenda-rosa', 'icono__plan-de-contenido', 'icono__lista']],
-  [/idea|tip|truco|consejo|c[oó]mo/i, ['icono__idea']],
-  [/meta|objetivo|goal|marca|cliente|brand/i, ['icono__objetivo', 'icono__megafono']],
-  [/voz|micr[oó]fono|audio|podcast|hablar/i, ['luz__podcast-pastel', 'icono__microfono']],
-  [/(empez|comenz)\S* (en|desde|de) |desde cero|\bstart(ing)? (out|from|with)/i, ['icono__cohete', 'creadora__lapiz-rosa']],
-  [/lista|paso|check|step/i, ['icono__lista']],
-  [/publicidad|anuncio|\bads?\b|pagad/i, ['icono__megafono']],
-  [/app|tel[eé]fono|celular|phone|reel|tiktok|instagram|redes|social/i, ['luz__telefono-redes', 'icono__telefono-reels']],
-  [/c[aá]mara|grab|foto|toma|film|record|video/i, ['luz__camara-pastel', 'rosa__camara', 'luz__camara-escritorio']]
-];
 const SHINY = ['brillo__corazon-rosa', 'brillo__mariposa', 'brillo__flor-durazno', 'rosa__lazo', 'brillo__corazon-con-lazo'];
-/** Elige un sticker de la colección que vaya con el texto. Vacío si nada va con el tema. */
-export function stickerFor(text: string, list: Sticker[], used: Set<string>, shiny = false): string {
-  const has = (n: string) => list.find((s) => s.id.startsWith(`stk:${n}.`) && !used.has(s.id))?.id;
-  if (!shiny) for (const [re, names] of TOPIC) if (re.test(text)) for (const n of names) if (has(n)) return has(n)!;
-  if (shiny) for (const n of SHINY) if (has(n)) return has(n)!;
-  return '';
+/** Estos van con cualquier tema cuando nada más le va. */
+const CALM: Topic[] = ['a', 'h', 'c'];
+/** De una estación o una fiesta: solo salen si el post habla de eso. */
+const SEASONAL: Topic[] = ['n', 'o', 'r'];
+/** Cuando se acaban los de un tema, estos son los más parecidos. */
+const KIN: Partial<Record<Topic, Topic[]>> = { f: ['b', 'a'], b: ['h'], d: ['p', 't'], p: ['t'], t: ['p'], g: ['t'], m: ['b'], e: ['h'], v: ['g'], h: ['c'], c: ['h'], a: ['h'] };
+/** Cuántas veces es más alto que ancho; las hojas lo dejan escrito en el nombre. */
+const tall = (id: string) => Number(/-r(\d+)/.exec(id)?.[1] ?? 100) / 100;
+const HALF = /-(corte|bajo)\./;
+/** Stickers que van con esos temas, en orden. Sin personas (no puede parecer que es ella) ni los cortados por un lado. */
+export function poolFor(topics: Topic[], list: Sticker[], used: Set<string>, seed: number, ok: (s: Sticker, tags: string) => boolean = (s, t) => !HALF.test(s.id) && !t.includes('y')): string[] {
+  const tags = artTopics(list);
+  const out: string[] = [];
+  const off = SEASONAL.filter((k) => !topics.includes(k));
+  for (const k of [...new Set([...topics.slice(0, 1), ...(KIN[topics[0]] ?? []), ...topics.slice(1)])].slice(0, 5)) {
+    const fit = list.filter((s) => {
+      const t = tags.get(s.id) ?? '';
+      return t.includes(k) && !t.includes('x') && !used.has(s.id) && !out.includes(s.id) && !off.some((x) => t.includes(x)) && ok(s, t);
+    });
+    // Los que solo son de ese tema van primero.
+    out.push(...shuffled(fit, (s) => s.id, seed).sort((a, b) => topicList(tags.get(a.id)).length - topicList(tags.get(b.id)).length).map((s) => s.id));
+  }
+  return out;
+}
+/** Lo que dice una lámina solo cuenta si va con el tema del post: una palabra suelta («descansa») no trae una vela a un post de tu app. */
+const within = (text: string, mood: Topic[]): Topic[] => {
+  const ok = [...mood, ...(KIN[mood[0]] ?? [])];
+  return topicsOf(text).filter((k) => !ok.length || ok.includes(k));
+};
+/** Elige un sticker de la colección que vaya con el texto (o con el tema del post). Vacío si nada le va. */
+export function stickerFor(text: string, list: Sticker[], used: Set<string>, shiny = false, mood: Topic[] = []): string {
+  if (shiny) return SHINY.map((n) => list.find((s) => s.id.startsWith(`stk:${n}.`) && !used.has(s.id))?.id).find(Boolean) ?? '';
+  const seed = seedOf(text);
+  return poolFor(within(text, mood), list, used, seed)[0] ?? poolFor(mood, list, used, seed)[0] ?? '';
 }
 export const stickerLayer = (fileId: string, at: Partial<ImgL> = {}): ImgL => ({ id: uid(), type: 'img', fileId, origId: fileId, x: 50, y: 50, w: 26, rot: 0, opacity: 1, flip: false, cut: false, z: 900, ...at });
 
 /** Pone un sticker solo donde no tape texto ni fotos con marco. */
-export function oneSticker(s: Slide, size: Doc['size'], list: Sticker[], used: Set<string>, text: string): Slide {
+export function oneSticker(s: Slide, size: Doc['size'], list: Sticker[], used: Set<string>, text: string, mood: Topic[] = []): Slide {
   if (s.layers.some((l) => l.type === 'img' && isSticker(l.fileId))) return s;
-  const id = stickerFor(text, list, used) || stickerFor('', list, used, true);
+  const id = stickerFor(text, list, used, false, mood) || stickerFor('', list, used, true);
   if (!id) return s;
   const { w: W, h: H } = SIZES[size];
   const g = measureCtx();
@@ -120,14 +135,15 @@ export function oneSticker(s: Slide, size: Doc['size'], list: Sticker[], used: S
     const b = boundsOf(g, l, W, () => undefined);
     return { x: (l.x / 100) * W, y: (l.y / 100) * H, w: b.w, h: b.h };
   });
+  const q = tall(id);
   for (const [x, y] of [[80, 80], [20, 80], [80, 14], [20, 14], [50, 80], [50, 16], [80, 30], [20, 30]] as const) {
     for (const w of [30, 24, 18]) {
-      const px = (w / 100) * W;
+      const px = (w / 100) * W * Math.min(1.1, Math.sqrt(1 / q));
       const cx = (x / 100) * W;
       const cy = (y / 100) * H;
-      if (boxes.every((b) => Math.abs(b.x - cx) > (b.w + px) / 2 + 12 || Math.abs(b.y - cy) > (b.h + px) / 2 + 12)) {
+      if (boxes.every((b) => Math.abs(b.x - cx) > (b.w + px) / 2 + 12 || Math.abs(b.y - cy) > (b.h + px * q) / 2 + 12) && cy - (px * q) / 2 > -H * 0.02 && cy + (px * q) / 2 < H * 1.02) {
         used.add(id);
-        return { ...s, layers: [...s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco')), stickerLayer(id, { x, y, w, rot: x > 50 ? 6 : -6 })] };
+        return { ...s, layers: [...s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco')), stickerLayer(id, { x, y, w: (px / W) * 100, rot: x > 50 ? 6 : -6 })] };
       }
     }
   }
@@ -137,18 +153,16 @@ export function oneSticker(s: Slide, size: Doc['size'], list: Sticker[], used: S
 const RECORTE = /^stk:recortes__/;
 export const isCollage = (d: Doc) => d.slides.some((s) => s.bg.pattern === 'paper');
 /** Collage: un sticker grande cruza cada corte y otro más pequeño vive en una esquina. Nunca tapan texto ni fotos. */
-export function dressCollage(d: Doc, list: Sticker[] = knownStickers()): Doc {
+export function dressCollage(d: Doc, list: Sticker[] = knownStickers(), mood?: Topic[]): Doc {
   if (!list.length || d.slides.some((s) => s.layers.some((l) => l.type === 'img' && isSticker(l.fileId)))) return d;
   const { w: W, h: H } = SIZES[d.size];
   const g = measureCtx();
   const say = (s: Slide) => s.script ?? s.layers.map((l) => (l.type === 'text' ? l.text : '')).join(' ');
   // Cada post empieza en otro sticker, pero el mismo post siempre sale igual.
-  let seed = 7;
-  for (const c of d.slides.map(say).join('|')) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
-  const mix = (id: string) => { let h = seed; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
-  // Los que la hoja traía cortados por un lado se verían mochos en el medio: esos se ponen a mano.
-  const mine = list.filter((s) => RECORTE.test(s.id) && !/-(corte|bajo)\./.test(s.id)).sort((a, b) => mix(a.id) - mix(b.id));
-  const low = list.filter((s) => RECORTE.test(s.id) && /-bajo\./.test(s.id)).sort((a, b) => mix(a.id) - mix(b.id));
+  const words = d.slides.map(say).join('\n');
+  const seed = seedOf(words);
+  const topics = mood?.length ? mood : topicsOf(say(d.slides[0]), words);
+  const cut = (s: Sticker) => RECORTE.test(s.id);
   const used = new Set<string>();
   const extra: Layer[][] = d.slides.map(() => []);
   type Box = { x: number; y: number; w: number; h: number };
@@ -158,10 +172,13 @@ export function dressCollage(d: Doc, list: Sticker[] = knownStickers()): Doc {
   }));
   const free = (b: Box) => taken.every((t) => Math.abs(t.x - b.x) > (t.w + b.w) / 2 + 8 || Math.abs(t.y - b.y) > (t.h + b.h) / 2 + 8);
   const put = (j: number, spots: [number, number][], sizes: number[], text: string, floor = false) => {
-    const pool = floor ? low : mine;
-    const id = pool.find((s) => !used.has(s.id))?.id ?? (floor ? '' : stickerFor(text, list, used) || stickerFor('', list, used, true));
+    const here = [...new Set([...within(text, topics), ...topics])];
+    // Primero los recortados de tus hojas que van con lo que dice la diapositiva; luego cualquier otro del tema.
+    // Abajo sí puede salir una persona: es parte del collage. Los cortados por un lado se ponen a mano.
+    const id = floor ? poolFor(here, list, used, seed, (s) => cut(s) && /-bajo\./.test(s.id))[0]
+      : poolFor(here, list, used, seed, (s, t) => cut(s) && !HALF.test(s.id) && !t.includes('y'))[0] ?? (stickerFor(text, list, used, false, topics) || poolFor(CALM, list, used, seed)[0] || stickerFor('', list, used, true));
     if (!id) return false;
-    const q = Number(/-r(\d+)/.exec(id)?.[1] ?? 100) / 100;
+    const q = tall(id);
     for (const w of sizes) for (const [x, y] of spots) {
       const pw = (w / 100) * W * Math.min(1.1, Math.sqrt(1 / q));
       const ph = pw * q;
@@ -189,12 +206,13 @@ export function dressCollage(d: Doc, list: Sticker[] = knownStickers()): Doc {
   return { ...d, slides: d.slides.map((s, j) => ({ ...s, layers: [...s.layers, ...extra[j]] })) };
 }
 /** Suma pocos stickers y con motivo: portada, uno que cruza a la segunda, y donde el tema lo pide. */
-export function dressUp(d: Doc, list: Sticker[] = knownStickers()): Doc {
+export function dressUp(d: Doc, list: Sticker[] = knownStickers(), about?: Topic[]): Doc {
   if (!list.length) return d;
-  if (isCollage(d)) return dressCollage(d, list);
+  if (isCollage(d)) return dressCollage(d, list, about);
   const used = new Set<string>();
   const say = (s: Slide) => s.script ?? s.layers.map((l) => (l.type === 'text' ? l.text : '')).join(' ');
   const n = d.slides.length;
+  const mood = about?.length ? about : topicsOf(say(d.slides[0]), d.slides.map(say).join('\n'));
   return {
     ...d,
     slides: d.slides.map((s0, i) => {
@@ -205,20 +223,26 @@ export function dressUp(d: Doc, list: Sticker[] = knownStickers()): Doc {
       };
       const add: Layer[] = [];
       if (i === 0) {
-        s = oneSticker(s, d.size, list, used, say(s));
+        s = oneSticker(s, d.size, list, used, say(s), mood);
         const sh = n > 1 ? stickerFor('', list, used, true) : '';
         if (sh) put(sh, { x: 100, y: 22, w: 20, rot: -10 });
       } else if (i === n - 1) {
         const id = stickerFor('', list, used, true);
         if (id) put(id, { x: 50, y: 20, w: 26, rot: -6 });
       } else {
-        const id = stickerFor(say(s), list, used);
-        if (id) put(id, { x: 80, y: 18, w: 24, rot: i % 2 ? 6 : -6 });
+        const id = stickerFor(say(s), list, used, false, mood);
+        if (id) put(id, { x: 81, y: 18, w: 22 * Math.min(1.1, Math.sqrt(1 / tall(id))), rot: i % 2 ? 6 : -6 });
       }
       const keep = add.length ? s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco')) : s.layers;
       return { ...s, layers: [...keep, ...add] };
     })
   };
+}
+
+/** Los fondos lisos llevan el dibujo de su tema. Un diseño que ya trae su papel se queda como está. */
+export function textured(d: Doc, topics: Topic[]): Doc {
+  if (!topics.length || d.slides.some((s) => s.bg.pattern)) return d;
+  return { ...d, slides: d.slides.map((s) => ({ ...s, bg: withTexture(s.bg, topics[0]) })) };
 }
 
 // ---------- Poner texto nuevo en tu molde ----------
@@ -259,7 +283,7 @@ function split(block: string): [string, string] {
   return m ? [m[1].replace(/[:=]$/, '').trim(), m[2].trim()] : ['', block];
 }
 
-function fillSlide(tpl: Slide, block: string, i: number, n: number, from: number, W: number, H: number, frame: string, list: Sticker[], used: Set<string>): Slide {
+function fillSlide(tpl: Slide, block: string, i: number, n: number, from: number, W: number, H: number, frame: string, list: Sticker[], used: Set<string>, mood: Topic[]): Slide {
   const isTxt = (l: Layer): l is TextL => l.type === 'text';
   const texts = tpl.layers.filter(isTxt).filter((l) => l.text.trim());
   const flat = (l: TextL) => l.text.trim();
@@ -299,7 +323,7 @@ function fillSlide(tpl: Slide, block: string, i: number, n: number, from: number
     }
     if (l.type === 'shape') return [{ ...l, id }];
     if (isSticker(l.fileId)) {
-      const s = stickerFor(block, list, used);
+      const s = stickerFor(block, list, used, false, mood);
       if (s) used.add(s);
       return [{ ...l, id, ...(s ? { fileId: s, origId: s } : {}) }];
     }
@@ -318,9 +342,10 @@ export function fromManera(m: Doc, blocks: string[], frames: string[] = [], list
   const n = blocks.length;
   const mids = src.length > 2 ? src.slice(1, -1) : [src[Math.min(1, src.length - 1)]];
   const used = new Set<string>();
+  const mood = topicsOf(blocks[0], blocks.join('\n'));
   const slides = blocks.map((b, i) => {
     const k = i === 0 ? 0 : i === n - 1 && src.length > 1 ? src.length - 1 : src.indexOf(mids[(i - 1) % mids.length]);
-    return fillSlide(src[k], b, i, n, k, W, H, frames.length ? frames[i % frames.length] : '', list, used);
+    return fillSlide(src[k], b, i, n, k, W, H, frames.length ? frames[i % frames.length] : '', list, used, mood);
   });
   // Una foto o banda que cruzaba todo el carrusel se estira al largo nuevo.
   const N = src.length;
