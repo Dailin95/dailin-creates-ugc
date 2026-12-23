@@ -25,7 +25,13 @@
 - **Centro** (`pages/Avisos.tsx`): Ahora, Más tarde hoy, Se quedó pendiente (14 días), Novedades y Para mañana. Cada aviso dice qué pasa y qué hacer, abre la tarea y se marca ahí mismo, con «Deshacer».
 - **Reglas** (`lib/notices.ts`): calendario sin marcar + solicitudes, oportunidades, marcas, paquetes, equipo y facturas. Una tarea avisa dos veces: el día y al llegar su hora (10 minutos antes). Revisa la hora cada 30 segundos y los datos cada 5 minutos. Sin IA ni costo.
 - **Vistos:** `localStorage` y `assets/<uid>/avisos/vistos.json`. En los otros dispositivos se leen al abrir la app.
-- Con la app cerrada solo llega el push de las 8 a. m., que ahora abre `/centro/avisos`. No hay push a la hora exacta de cada tarea.
+- Con la app cerrada llegan el push de las 8 a. m. y el de la hora de cada tarea; los dos abren `/centro/avisos`.
+
+## Aviso a la hora de cada tarea
+- Job `aviso-a-la-hora` (pg_cron, cada 5 minutos, migración `0032`): mira dentro de la base si hay tareas sin marcar que ya empezaron y solo entonces llama a la Edge Function `remind` (`verify_jwt` apagado, token de `app_tokens`).
+- `claim_reminders()` (solo service role) aparta cada tarea antes de enviar para no avisar dos veces. `calendar_items.reminded_for` guarda la hora avisada: mover la tarea vuelve a avisar. Si no llegó a ningún dispositivo, lo reintenta hasta 30 minutos después.
+- Una tarea a una hora que no sea múltiplo de 5 puede avisar hasta 5 minutos tarde. Sin señal, el aviso se guarda 2 horas.
+- Prueba: `action: test` con el mismo token.
 
 ## Web Push
 - Implementado con WebCrypto (`supabase/functions/inquiry/webpush.ts`, RFC 8291 aes128gcm + VAPID). Sin servicios de terceros ni costo.
