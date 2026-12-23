@@ -62,7 +62,7 @@ Enseña cómo graba algo y después cómo quedó.
 ## Movimiento (Biblioteca de Motion)
 Montaje también tiene transiciones entre tomas, texturas, cierre con tu usuario y efectos de texto. Cada tipo trae los suyos:
 - Hablando a cámara: corte directo (los saltos de plano ya dan ritmo).
-- Tutorial: deslizar. Lugar: fundido con desenfoque, rayos de luz y texto que aparece desde borroso.
+- Tutorial: deslizar. Lugar: corte limpio (solo el cierre entra con fundido), sin textura, frases completas en blanco con sombra suave y luz corregida. Producto: corte limpio y luces desenfocadas.
 - Diario: cortina y grano de película. Producto: zoom hacia adentro, luces desenfocadas y texto que sube.
 - Lista: persianas entre puntos. Los números del guion cuentan desde cero al aparecer: escríbelos en cifras («3 errores»).
 Nova puede pedir otra transición o textura en el plan de edición con su nombre exacto.

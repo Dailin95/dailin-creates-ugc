@@ -1,6 +1,7 @@
 import type { Transcript } from './transcribe';
 import type { SubStyle } from './substyle';
 import type { Transition } from './vmotion';
+import type { Tone } from './tone';
 
 /** Movimiento de cámara elegido para una sola toma. */
 export type ShotFx = 'none' | 'in' | 'out' | 'left' | 'right' | 'punch';
@@ -22,6 +23,10 @@ export type Seg = {
   /** Segundos mínimos de cada grupo de palabras. */
   hold?: number;
   capOff?: boolean;
+  /** Sin texto propio: sigue escrita la frase de la toma anterior. */
+  cont?: boolean;
+  /** Corrección de luz y color medida en esta toma. */
+  tone?: Tone;
   /** Volumen de esta toma (1 = igual que el clip, 0 = sin sonido). */
   vol?: number;
 };
@@ -34,6 +39,20 @@ export const readSecs = (text: string) => {
   const n = text.split(/\s+/).filter(Boolean).length;
   return n ? Math.max(2.2, n / 2.6 + 0.5) : 0;
 };
+
+/** La frase que se ve en una toma, contando las siguientes que la continúan: cuándo empezó y cuánto dura en total. */
+export function captionSpan(all: Seg[], s: Seg): { seg: Seg; before: number; len: number } | null {
+  const list = all.filter((x) => x.keep);
+  let i = list.indexOf(s);
+  if (i < 0) return null;
+  let before = 0;
+  while (i > 0 && list[i].cont && !list[i].text.trim()) before += segLen(list[--i]);
+  const seg = list[i];
+  if (!seg.text.trim() || seg.capOff) return null;
+  let len = segLen(seg);
+  for (let j = i + 1; j < list.length && list[j].cont && !list[j].text.trim(); j++) len += segLen(list[j]);
+  return { seg, before, len };
+}
 
 /** Alarga la toma con más clip para que dure `want` segundos. Nunca la pone en cámara lenta: eso lo decide Dailin. */
 export function giveTime(s: Seg, want: number, min: number, max: number): Seg {

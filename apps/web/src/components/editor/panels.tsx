@@ -248,7 +248,7 @@ export function CoverPanel({ frames, pick, text, busy, disabled, preview, onFind
 }
 
 /** Música, silencios y volumen. */
-export function SoundPanel({ music, musicVol, disabled, busy, onMusic, onVol, onOff, onSilence }: { music: string | null; musicVol: number; disabled: boolean; busy: string; onMusic: (f: File) => void; onVol: (v: number) => void; onOff: () => void; onSilence: () => void }) {
+export function SoundPanel({ music, musicVol, disabled, busy, onMusic, onVol, onOff, onSilence, onBeat }: { onBeat: () => void; music: string | null; musicVol: number; disabled: boolean; busy: string; onMusic: (f: File) => void; onVol: (v: number) => void; onOff: () => void; onSilence: () => void }) {
   return (
     <div className="card form">
       <h2>Cortes de audio y música</h2>
@@ -266,6 +266,12 @@ export function SoundPanel({ music, musicVol, disabled, busy, onMusic, onVol, on
           {music}: {Math.round(musicVol * 100)}%
           <input type="range" min={0} max={1} step={0.05} value={musicVol} disabled={disabled} onChange={(e) => onVol(Number(e.target.value))} />
         </label>
+      )}
+      {music && (
+        <>
+          <button type="button" className="btn dark small" disabled={disabled || Boolean(busy)} onClick={onBeat}>Cortar al ritmo de la música</button>
+          <p className="muted">Mueve los cortes de tus tomas sin voz para que cambien con el golpe de la canción. Se puede deshacer.</p>
+        </>
       )}
       <p className="muted">Baja sola cuando hablas. Usa solo música que tengas permiso de usar; para sonidos en tendencia, súbelo sin música y agrégalo en Instagram o TikTok.</p>
     </div>
