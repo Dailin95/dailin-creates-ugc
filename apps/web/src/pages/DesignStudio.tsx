@@ -178,6 +178,8 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   useEffect(() => saveDoc(mode, doc), [mode, doc]);
   // El post entero: lo que cambies en cualquier parte se guarda solo en su post, sin esperar a que lo descargues.
   const [post, setPost] = useState<Bundle | null>(null);
+  // Sin más partes (carrusel de la semana, post ya usado o sin señal): quedan Portada y Carrusel para poder salir de ahí.
+  const [alone, setAlone] = useState(false);
   const opened = useRef(doc);
   const owed = useRef<Doc | null>(null);
   const owedCap = useRef<[string, Cap, string] | null>(null);
@@ -222,7 +224,8 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   useEffect(() => {
     let on = true;
     setPost(null);
-    if (postId) void readBundle(postId).then((x) => on && setPost(x)).catch(() => undefined);
+    setAlone(postId.startsWith('semana:'));
+    if (postId) void readBundle(postId).then((x) => on && (setPost(x), setAlone(!x))).catch(() => on && setAlone(true));
     return () => {
       on = false;
     };
@@ -1126,6 +1129,16 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
 
   // Con el teclado abierto, el editor se encoge al espacio que queda a la vista.
   const shell = useRef<HTMLDivElement>(null);
+  // Solo se desliza la fila de números: `scrollIntoView` también movía la pantalla entera en el iPad.
+  const nums = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = nums.current;
+    const b = box?.children[cur] as HTMLElement | undefined;
+    if (!box || !b) return;
+    const x = b.offsetLeft - box.offsetLeft;
+    if (x < box.scrollLeft) box.scrollLeft = x;
+    else if (x + b.offsetWidth > box.scrollLeft + box.clientWidth) box.scrollLeft = x + b.offsetWidth - box.clientWidth;
+  }, [cur, doc.slides.length, mode]);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return undefined;
@@ -1145,18 +1158,21 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   }, []);
 
   const tabs = [...TOOLS.filter((t) => !t.only || t.only === mode), ...(post && capKey ? [{ id: 'caption' as Tool, label: 'Caption', icon: '¶' }] : [])];
+  const modeTabs = (cls: string) => (
+    <div className={cls} role="tablist" aria-label="Qué quieres editar">
+      <button type="button" role="tab" aria-selected={mode === 'cover'} onClick={() => setMode('cover')}>Portada</button>
+      <button type="button" role="tab" aria-selected={mode === 'carousel'} onClick={() => setMode('carousel')}>Carrusel</button>
+    </div>
+  );
   const empty = !doc.from && doc.slides.every((s) => !s.layers.length && s.bg.kind !== 'img');
   return (
     <div ref={shell} className="ds" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(Array.from(e.dataTransfer.files)); }}>
       <div className="ds-top">
         <Link className="ds-i ds-exit" to={doc.from ? backTo(doc.from.pack) : '/centro'} aria-label="Salir del editor">‹</Link>
         {doc.from ? (
-          <span className="ds-name"><b>{post?.title || 'Tu post'}</b><small role="status">{saved || 'Se guarda solo'}</small></span>
+          <span className="ds-name"><b>{post?.title || (postId.startsWith('semana:') ? 'Carrusel de la semana' : 'Tu post')}</b><small role="status">{saved || 'Se guarda solo'}</small></span>
         ) : (
-          <div className="ds-seg" role="tablist">
-            <button type="button" role="tab" aria-selected={mode === 'cover'} onClick={() => setMode('cover')}>Portada</button>
-            <button type="button" role="tab" aria-selected={mode === 'carousel'} onClick={() => setMode('carousel')}>Carrusel</button>
-          </div>
+          modeTabs('ds-seg')
         )}
         <button type="button" className="ds-i" aria-label="Deshacer" onClick={undo}>↶</button>
         <button type="button" className="ds-i" aria-label="Rehacer" onClick={redo}>↷</button>
@@ -1167,6 +1183,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           </span>
         <button type="button" className="btn pink small" onClick={() => { setPlay(null); setSelId(null); setSaving(doc); }}>Guardar</button>
       </div>
+      {alone && !post && doc.from && modeTabs('ds-seg ds-parts')}
       {post && (
         <div className="ds-seg ds-parts" role="tablist" aria-label="Partes de tu post">
           {PARTS.filter(([k]) => post.parts[k]).map(([k, t]) => <button key={k} type="button" role="tab" aria-selected={doc.from?.part === k} disabled={going} onClick={() => void goPart(k)}>{t}</button>)}
@@ -1197,7 +1214,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           {mode === 'carousel' && (
             <>
               <button type="button" className="step" aria-label="Diapositiva a la izquierda" disabled={cur === 0} onClick={() => goTo(cur - 1)}>‹</button>
-              <div className="nums">{doc.slides.map((s, i) => <button key={s.id} type="button" ref={i === cur ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined} className={i === cur ? 'on' : ''} aria-label={`Diapositiva ${i + 1}`} onClick={() => goTo(i)}>{i + 1}</button>)}</div>
+              <div className="nums" ref={nums}>{doc.slides.map((s, i) => <button key={s.id} type="button" className={i === cur ? 'on' : ''} aria-label={`Diapositiva ${i + 1}`} onClick={() => goTo(i)}>{i + 1}</button>)}</div>
               <button type="button" className="step" aria-label="Diapositiva a la derecha" disabled={cur === doc.slides.length - 1} onClick={() => goTo(cur + 1)}>›</button>
               <button type="button" className="plus" onClick={() => addSlide()}>+ Nueva</button>
               <details className="ds-more">
