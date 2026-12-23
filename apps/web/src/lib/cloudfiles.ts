@@ -4,6 +4,7 @@ import { sortArt } from './pack';
 import { splitSheet } from './sheet';
 import { deleteFile, getFile, listFiles, putFile, type StoredFile } from './mediastore';
 import { isPub, pubName, pubUrl } from './brandphotos';
+import { handTopics, keepHand } from './topics';
 
 const BUCKET = 'assets';
 let uidP: Promise<string> | null = null;
@@ -162,7 +163,38 @@ const fondoOf = (file: string): Sticker => {
   const named = file.replace(/^(casa-(?:primavera|verano|otono|invierno))-/, '$1__');
   return { ...stickerOf(named.includes('__') ? named : `fondo__${file}`), id: `fdo:${file}` };
 };
-export const listFondos = async (): Promise<Sticker[]> => (await listArt('fondos')).map(fondoOf);
+const FLIST = 'dc_fondos_v1';
+export async function listFondos(): Promise<Sticker[]> {
+  const files = await listArt('fondos');
+  try {
+    localStorage.setItem(FLIST, JSON.stringify(files));
+  } catch { /* sin almacenamiento */ }
+  return files.map(fondoOf);
+}
+/** Los que ya se conocen en este dispositivo, sin esperar a la nube. */
+export function knownFondos(): Sticker[] {
+  try {
+    return (JSON.parse(localStorage.getItem(FLIST) ?? '[]') as string[]).map(fondoOf);
+  } catch {
+    return [];
+  }
+}
+
+// ---------- Temas puestos a mano ----------
+const TEMAS = 'estilo/temas.json';
+/** Trae los temas que pusiste desde otro dispositivo. */
+export async function syncTopics(): Promise<void> {
+  const b = await downCloud(TEMAS);
+  if (b) keepHand(JSON.parse(await b.text()) as Record<string, string>);
+}
+/** Pone el tema de esos stickers o fondos en todos tus dispositivos. */
+export async function setTopicOf(ids: string[], letter: string): Promise<void> {
+  // Primero lo de la nube: otro dispositivo pudo haber puesto otros.
+  await syncTopics();
+  const next = { ...handTopics(), ...Object.fromEntries(ids.map((id) => [id, letter])) };
+  await upCloud(TEMAS, new Blob([JSON.stringify(next)], { type: 'application/json' }));
+  keepHand(next);
+}
 /** Dónde vive en la nube un sticker o un fondo. */
 export const artPath = (id: string) => `${isFondo(id) ? 'fondos' : 'stickers'}/${id.slice(4)}`;
 
