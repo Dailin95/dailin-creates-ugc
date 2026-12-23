@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { TypeTag } from '../components/TypeTag';
 import { useToast } from '../lib/toast';
 import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, shareFiles, swapPhoto, loadDocAll, renderSlideOf, type DesignMode, type Doc, type ImgCache } from '../lib/design';
 import { grabFrames, type Pieces, type Source } from '../lib/repurpose';
@@ -507,7 +508,7 @@ export function Repurpose() {
               <h3 style={{ margin: '16px 0 4px' }}>{g ? `Por grabar (${group.length})` : `Ya grabados o terminados (${group.length})`}</h3>
               {group.map((x) => (
             <div className="pk-row" key={x.id}>
-              <div><b>{x.title}</b>{x.fresh && <span className="pk-new">Nuevo</span>}<small>{x.state === 'listo' ? `Todo preparado${x.photos ? ' · con fotos' : ''}` : x.state === 'creando' ? 'Creándose…' : x.state === 'guion' ? 'Falta lo que dices en el video' : 'El guion tiene espacios sin llenar'}</small></div>
+              <div><TypeTag id={x.id} title={x.title} /><b>{x.title}</b>{x.fresh && <span className="pk-new">Nuevo</span>}<small>{x.state === 'listo' ? `Todo preparado${x.photos ? ' · con fotos' : ''}` : x.state === 'creando' ? 'Creándose…' : x.state === 'guion' ? 'Falta lo que dices en el video' : 'El guion tiene espacios sin llenar'}</small></div>
               {x.state === 'listo' ? <button type="button" className="btn pink small" onClick={() => setParams({ p: x.id })}>Ver</button> : need(x)}
             </div>
               ))}

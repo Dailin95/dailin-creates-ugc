@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PostFeed } from '../components/PostFeed';
 import { supabase } from '../lib/supabase';
+import { TypeTag } from '../components/TypeTag';
 import { pieceToScript } from '../lib/pieceScript';
 
 type Pub = {
@@ -167,7 +168,7 @@ export function Publicaciones() {
       {list.map((r) => (
         <div key={r.id} className="card" style={{ padding: 14 }}>
           <div className="row" style={{ cursor: 'pointer' }} onClick={() => openRow(r)}>
-            <b>{r.title}</b>
+            <b><TypeTag id={r.id} title={r.title} />{r.title}</b>
             <small>{withScript.includes(r.title) ? 'con guion · ' : ''}{r.cover_done ? 'portada lista' : r.cover_text ? 'portada por hacer' : 'sin portada'}</small>
           </div>
           {open === r.id && (

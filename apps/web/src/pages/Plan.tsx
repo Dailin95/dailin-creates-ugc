@@ -4,6 +4,8 @@ import { EventSheet } from '../components/EventSheet';
 import { recorded } from '../lib/paquete';
 import { platformName, useAccounts } from '../lib/accounts';
 import { supabase } from '../lib/supabase';
+import { TypeTag } from '../components/TypeTag';
+import { usePieceType } from '../lib/piecetype';
 import { outfitFor } from '../lib/outfit';
 import { localDay } from '../lib/record';
 import { addDays, DEFAULT_RHYTHM, fillPlan, loadRhythm, schedulePieces, WEEKS, withTime, type Rhythm } from '../lib/schedule';
@@ -25,6 +27,7 @@ const hour = (iso: string) => new Date(iso).toLocaleTimeString('es', { hour: 'nu
 const clean = (t: string) => t.replace(/^(Grabar|Editar|Publicar|Grabación):\s*/i, '');
 
 export function Plan() {
+  const kindOf = usePieceType();
   const toast = useToast();
   const [evs, setEvs] = useState<Ev[] | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -147,12 +150,13 @@ export function Plan() {
         <input type="checkbox" checked={e.done} disabled={busy} aria-label={`Marcar como hecho: ${clean(e.title)}`} onChange={() => void toggle(e)} />
         <span>
           <button type="button" className="open-ev" onClick={() => (e.kind === 'post' ? setSheet(e) : setOpenEv(e.id))}>
+            <TypeTag id={e.piece_id} title={e.title} />
             <b>{clean(e.title)}</b>
             {e.kind !== 'post' && <em>{e.kind === 'shoot' ? 'Ver guion y tomas' : e.kind === 'edit' ? 'Ver cómo se edita' : 'Abrir'} ›</em>}
           </button>
           {e.kind === 'post' && <small className="pl-net">{accountOf(e) ?? 'Instagram y TikTok'} · {hour(e.starts_at)}</small>}
           {e.kind !== 'post' && accountOf(e) && <small className="pl-net">{accountOf(e)}</small>}
-          {e.kind === 'post' && <small className="pl-net">{e.caption ? 'Texto listo' : 'Falta el texto'} · {e.video_url ? 'video listo' : 'falta el video'}</small>}
+          {e.kind === 'post' && <small className="pl-net">{e.caption ? 'Texto listo' : 'Falta el texto'} · {(kindOf({ id: e.piece_id, title: e.title }) ?? 'reel') === 'reel' ? (e.video_url ? 'video listo' : 'falta el video') : e.cover_path ? 'imagen lista' : 'falta la imagen'}</small>}
         </span>
       </div>
       {clash(e) && <p className="pl-warn">Se publica antes de grabarse o editarse. Mueve una de las dos fechas.</p>}

@@ -1,4 +1,5 @@
 import { useDragBoard } from '../lib/dragboard';
+import { TypeTag } from './TypeTag';
 import '../pages/brands.css';
 
 type P = { id: string; title: string; status: string; series_id: string | null };
@@ -29,6 +30,7 @@ export function PieceBoard<T extends P>({ list, stages, names, onMove, onOpen }:
                     <div className="bk-top">
                       <button type="button" className="bk-grip" aria-label={`Arrastrar ${p.title}`}>⠿</button>
                       {p.series_id && <small>{names.get(p.series_id)}</small>}
+                      <TypeTag id={p.id} title={p.title} />
                     </div>
                     <button type="button" className="pzb-t" onClick={() => onOpen(p)}>{p.title}</button>
                     {next && <button type="button" className="pzb-next" onClick={() => move(p.id, next[0])}>Pasar a {next[1]} ›</button>}

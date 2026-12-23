@@ -1,8 +1,11 @@
 import { shrinkImage } from '../lib/shrink';
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { usePieceType } from '../lib/piecetype';
 import { createPortal } from 'react-dom';
 import { mediaUrl, webUrl } from '../lib/portfolio';
 import { supabase } from '../lib/supabase';
+import { TypeTag } from './TypeTag';
 import { useToast } from '../lib/toast';
 import { useAccounts } from '../lib/accounts';
 import { AccountPick } from './AccountPick';
@@ -10,6 +13,7 @@ import '../pages/calendar.css';
 
 export type PostItem = {
   id: string;
+  piece_id?: string | null;
   title: string;
   kind: string;
   starts_at: string;
@@ -111,6 +115,7 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
     }
   }
 
+  const type = usePieceType()({ id: item.piece_id, title: item.title });
   const vUrl = video.trim();
   // Solo se abre un enlace web de verdad (https), nunca otro texto escrito en la casilla.
   const go = webUrl(vUrl);
@@ -121,6 +126,7 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
         <div className="ps-top">
           <div>
             <small className="ps-when">{when}</small>
+            <TypeTag id={item.piece_id} title={item.title} />
             <h2>{item.title}</h2>
           </div>
           <button type="button" className="btn ghost small" onClick={onClose}>Cerrar</button>
@@ -137,6 +143,7 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
           </div>
 
           <div className="ps-info">
+            {item.piece_id && type === 'reel' && <div className="ps-row"><Link className="btn pink small" to={`/centro/reutilizar?p=${item.piece_id}`} onClick={onClose}>Ver su post y su carrusel</Link></div>}
             <AccountPick accounts={accounts} value={item.account_id ?? ''} onChange={(id) => void patch({ account_id: id || null })} />
             <label>
               Texto de la publicación
