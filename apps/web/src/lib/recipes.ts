@@ -24,6 +24,8 @@ export type Recipe = {
   texture: Texture;
   /** Estilo de tus referencias que le va mejor; si no hay, se queda el tuyo. */
   look?: Look;
+  /** Ajustes de los subtítulos propios de esta receta. */
+  caption?: Partial<SubStyle>;
   /** El titular se queda pequeño arriba todo el video, como en sus referencias. */
   hold?: boolean;
   /** Lo que el Centro hace con esta receta. */
@@ -63,12 +65,13 @@ export const RECIPES: Recipe[] = [
     hint: 'Tomas sin voz de un sitio: calles, murales, un viaje.',
     skills: ['dc-frontend-design', 'dc-theme-factory', 'dc-animate-edit'],
     fx: 'auto',
-    effect: 'blur',
+    effect: 'rise',
     layout: 'full',
-    transition: 'fade',
-    texture: 'beams',
+    transition: 'none',
+    texture: 'none',
+    caption: { bgMode: 'none', bgOp: 0, shadow: true, size: 6.4, y: 70, color: '#FFFFFF' },
     look: 'editorial',
-    does: ['Cada toma en su mejor parte, unos 3 segundos', 'Zoom lento y continuo, fundido suave entre tomas y rayos de luz', 'Tu guion como texto en pantalla, que aparece desde borroso', 'Titular editorial al inicio']
+    does: ['Abre tu toma más llamativa y las parecidas no van seguidas', 'Corte limpio con ritmo variado; solo el cierre entra con fundido', 'Cada frase completa en pantalla, aunque cambie la imagen debajo', 'Luz y color corregidos en cada toma', 'Titular editorial al inicio y cierre sin texto encima']
   },
   {
     id: 'diario',
@@ -91,10 +94,10 @@ export const RECIPES: Recipe[] = [
     fx: 'auto',
     effect: 'rise',
     layout: 'product',
-    transition: 'fade',
+    transition: 'none',
     texture: 'bokeh',
     look: 'pop',
-    does: ['Tomas cortas con acercamiento lento al producto', 'Subtítulos que suben palabra por palabra, fundido entre tomas y luces desenfocadas', 'El producto en una tarjeta animada sobre fondo en movimiento, con la palabra clave en etiqueta (Motion Studio)']
+    does: ['Tomas cortas con acercamiento lento al producto', 'Abre tu toma más llamativa, corte limpio, subtítulos que suben palabra por palabra y luces desenfocadas', 'El producto en una tarjeta animada sobre fondo en movimiento, con la palabra clave en etiqueta (Motion Studio)']
   },
   {
     id: 'lista',

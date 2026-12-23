@@ -5,7 +5,7 @@ import { TRANSITIONS, type Transition } from '../lib/vmotion';
 import './shoteditor.css';
 
 export type ShotRef = { i: number; k: number };
-export type ShotRow = ShotRef & { seg: Seg; name: string; thumb: string | null; voice: boolean; low: boolean; min: number; max: number; sharp: number };
+export type ShotRow = ShotRef & { seg: Seg; name: string; thumb: string | null; voice: boolean; low: boolean; min: number; max: number; sharp: number; /** Cuánto se ve su frase, contando las tomas que la continúan. */ span?: number };
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const FX: { id: ShotFx; label: string }[] = [
@@ -210,11 +210,11 @@ export function ShotEditor(p: Props) {
           {p.hasVoice && <p className="muted">Tienes tu voz encima: el texto en pantalla sale de esa voz, no de aquí.</p>}
           <label>
             Texto
-            <textarea rows={2} value={s.text} disabled={p.disabled} placeholder="Sin texto en esta toma" onChange={(e) => set({ text: e.target.value }, 'text')} />
+            <textarea rows={2} value={s.text} disabled={p.disabled} placeholder={s.cont ? 'Sigue la frase de la toma anterior' : 'Sin texto en esta toma'} onChange={(e) => set({ text: e.target.value }, 'text')} />
           </label>
-          {!row.voice && !p.hasVoice && !s.capOff && need > len + 0.15 && (
+          {!row.voice && !p.hasVoice && !s.capOff && need > Math.max(len, row.span ?? 0) + 0.15 && (
             <div className="shot-warn" role="note">
-              <p>Este texto necesita unos {secs(need)} para leerse y la toma dura {secs(len)}.</p>
+              <p>Este texto necesita unos {secs(need)} para leerse y se ve {secs(Math.max(len, row.span ?? 0))}.</p>
               <button type="button" className="btn dark small" disabled={p.disabled} onClick={() => p.onFitText(row)}>Darle más tiempo</button>
             </div>
           )}

@@ -30,7 +30,7 @@ export function lookCaptionPresets(b: Brand): { name: string; style: SubStyle }[
   return (Object.keys(LOOKS) as Look[]).map((k) => ({ name: LOOKS[k].label, style: captionForLook(withLook(b, k)) }));
 }
 
-const LABEL: Record<Look, string> = { mia: 'Mira esto', pop: '[ mira esto ]', editorial: 'mira esto', scrapbook: 'nota para ti', butter: 'mira esto', truck: 'mira esto' };
+const LABEL = { pop: '[ mira esto ]', scrapbook: 'nota para ti' };
 
 /** Capas del titular: etiqueta arriba, gancho grande y estrellitas, dentro de la zona segura. */
 export function headlineLayers(b: Brand, text: string): Layer[] {
@@ -39,10 +39,11 @@ export function headlineLayers(b: Brand, text: string): Layer[] {
   if (b.look === 'truck') return truckHeadline(b, t);
   const size = Math.max(8, Math.min(b.look === 'pop' ? 12 : 10.5, 12 - (t.length - 24) * 0.09));
   const layers: Layer[] = [
-    brandText(b, 'label', LABEL[b.look] ?? 'Mira esto', { y: 19 }, true),
     brandText(b, 'title', t, { y: 31, size }, true)
   ];
-  if (b.look === 'scrapbook') layers[1] = brandText(b, 'body', t, { y: 31, size: 7, rot: -2 }, true);
+  if (b.look === 'scrapbook') layers[0] = brandText(b, 'body', t, { y: 31, size: 7, rot: -2 }, true);
+  // La etiqueta es parte del estilo solo en estos; en los demás el gancho va solo.
+  if (b.look === 'pop' || b.look === 'scrapbook') layers.unshift(brandText(b, 'label', LABEL[b.look], { y: 19 }, true));
   if (b.look === 'pop' || b.look === 'scrapbook' || b.look === 'butter') {
     layers.push(brandText(b, 'deco', b.look === 'butter' ? '✦' : '★', { x: 84, y: 16, size: 6.5 }));
     layers.push(brandText(b, 'deco', b.look === 'butter' ? '✦' : '★', { x: 14, y: 42, size: 4.5 }));
@@ -82,7 +83,12 @@ export function drawLookHeadline(g: CanvasRenderingContext2D, text: string, t: n
   const fadeOut = Math.min(1, Math.max(0, (HEADLINE_SECS - t) / 0.35));
   const k = 0.9 + 0.1 * (1 - Math.pow(1 - fadeIn, 3));
   g.save();
-  g.globalAlpha = Math.min(fadeIn, fadeOut);
+  g.globalAlpha *= Math.min(fadeIn, fadeOut);
+  // Sombra ancha detrás del gancho: se lee aunque la toma sea clara.
+  const s = g.createLinearGradient(0, H * 0.08, 0, H * 0.56);
+  [[0, 0], [0.22, 0.25], [0.48, 0.42], [0.74, 0.25], [1, 0]].forEach(([p, a]) => s.addColorStop(p, `rgba(0,0,0,${a})`));
+  g.fillStyle = s;
+  g.fillRect(0, H * 0.08, W, H * 0.48);
   g.translate(W / 2, H * 0.3);
   g.scale(k, k);
   g.translate(-W / 2, -H * 0.3);

@@ -60,3 +60,12 @@ Cada efecto tiene un motivo; si no lo tiene, sobra.
 - **Nova:** en la shot list y la estructura de edición pone duración por toma, plano (abierto, cerca o detalle), efecto de pantalla y dónde va cada palabra clave.
 
 En el Centro, «Editar por mí» en Montaje ya aplica esto: ajusta cortes al sonido, quita tomas repetidas, acorta las tomas sin voz, pone efectos por tipo de toma y subtítulos que destacan la palabra clave.
+
+## Videos sin voz: cómo los arma el Centro
+Desde el 2026-12-23, si ninguna toma tiene voz, «Editar por mí» sigue un plan de cortes:
+- **Abre la toma más llamativa** en Lugar y Producto. En Diario, Tutorial, Lista y Detrás de cámaras se respeta el orden.
+- **Frases completas.** Una frase sigue escrita aunque cambie la imagen. Maya: máximo 10 palabras por idea, o una coma antes de «pero», «porque», «hasta».
+- **El titular va solo** los primeros 3 s y el cierre va sin texto.
+- **Se quitan las tomas fuera de foco** y las repetidas. Las parecidas no van seguidas.
+- **Cuántas tomas pedir (Nova):** una por frase, más una para abrir y otra para cerrar. Con menos, faltan frases al final. Grabar 4 a 5 s de cada una.
+- **Con música:** «Cortar al ritmo de la música» en Sonido.

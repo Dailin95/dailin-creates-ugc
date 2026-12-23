@@ -185,6 +185,25 @@ export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg,
     cur.width = x + ww;
   });
   lines.push(cur);
+  // Renglones parejos: que no quede una palabra sola abajo.
+  if (lines.length > 1) {
+    const fit = (max: number): Line[] | null => {
+      const out: Line[] = [{ words: [], width: 0 }];
+      for (const w of lines.flatMap((l) => l.words)) {
+        let l = out[out.length - 1];
+        if (l.words.length && l.width + space + w.w > max) out.push((l = { words: [], width: 0 }));
+        const x = l.words.length ? l.width + space : 0;
+        l.words.push({ ...w, x });
+        l.width = x + w.w;
+      }
+      return out.length === lines.length ? out : null;
+    };
+    for (let max = Math.max(...lines.map((l) => l.width)); max > 0; max -= fs * 0.25) {
+      const next = fit(max);
+      if (!next) break;
+      lines.splice(0, lines.length, ...next);
+    }
+  }
 
   const lh = fs * 1.32;
   const cy = (H * st.y) / 100;
@@ -195,8 +214,19 @@ export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg,
   const active = Math.min(words.length - 1, Math.floor(progress * words.length));
   const fadeK = st.effect === 'fade' ? Math.min(1, Math.max(0, (t - seg.start) / 0.3)) : 1;
 
+  const wordAt = (i: number) => seg.start + Math.min(i * 0.07, dur * 0.5);
+  const enters = st.effect === 'rise' || st.effect === 'blur' || st.effect === 'scramble';
   g.save();
   g.globalAlpha = fadeK;
+  // Sin caja, una sombra ancha y suave detrás separa el texto de una imagen cargada.
+  if (enters && st.shadow && st.bgMode === 'none' && st.layer === 'front') {
+    const h = lines.length * lh + fs * 6;
+    const a = 0.42 * easeOut3((t - seg.start) / 0.35) * Math.min(1, Math.max(0, (seg.end - t) / 0.2));
+    const s = g.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);
+    [[0, 0], [0.2, 0.3], [0.38, 0.88], [0.5, 1], [0.62, 0.88], [0.8, 0.3], [1, 0]].forEach(([p, k]) => s.addColorStop(p, `rgba(0,0,0,${(a * k).toFixed(3)})`));
+    g.fillStyle = s;
+    g.fillRect(0, cy - h / 2, W, h);
+  }
   if (st.effect === 'pop') {
     const k = Math.min(1, Math.max(0, (t - seg.start) / 0.18));
     const sc = 0.72 + 0.28 * (1 - Math.pow(1 - k, 3));
@@ -208,7 +238,8 @@ export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg,
     const y = top + (li + 0.5) * lh;
     const x0 = cx - ln.width / 2;
     if (st.bgMode !== 'none' && st.bgOp > 0) {
-      g.fillStyle = rgba(st.bgColor, st.bgOp);
+      // La caja entra con su primera palabra: nunca se ve vacía.
+      g.fillStyle = rgba(st.bgColor, st.bgOp * (enters ? easeOut3((t - wordAt(ln.words[0].i)) / 0.25) : 1));
       if (st.bgMode === 'pill') {
         const pad = fs * 0.42;
         g.beginPath();
@@ -234,9 +265,8 @@ export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg,
     ln.words.forEach((w) => {
       if (st.effect === 'type' && w.i > active) return;
       // Entrada palabra por palabra (Split chars rise, Blur in, Scramble decode).
-      const lt = t - (seg.start + Math.min(w.i * 0.07, dur * 0.5));
-      const staggered = st.effect === 'rise' || st.effect === 'blur' || st.effect === 'scramble';
-      if (staggered && lt < 0) return;
+      const lt = t - wordAt(w.i);
+      if (enters && lt < 0) return;
       let txt = countUp(w.t, t - seg.start);
       let dy = 0;
       g.save();

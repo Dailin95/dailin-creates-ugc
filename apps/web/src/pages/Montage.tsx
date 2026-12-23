@@ -8,12 +8,15 @@ import { NEEDS_DRIVE, ensureDrive, getClip, inPool, putClip } from '../lib/clipc
 import { FINAL_COLS, draftOf, editOfFinal, saveEdit, type Edit, type Final } from '../lib/edits';
 import { transcribeAudio, type Transcript } from '../lib/transcribe';
 import { fmtDur, isLowRes } from '../lib/clipmeta';
-import { autoSegments, giveTime, readSecs, segLen, speedOf, splitWords, stamp, wholeClip, type Seg } from '../lib/segments';
+import { autoSegments, captionSpan, giveTime, readSecs, segLen, speedOf, splitWords, stamp, wholeClip, type Seg } from '../lib/segments';
 import { ShotEditor, type ShotRef } from '../components/ShotEditor';
 import { sharpen } from '../lib/sharpen';
+import { toneOf, type Tone } from '../lib/tone';
+import { planCuts } from '../lib/cutplan';
+import { findBeat, nearBeat } from '../lib/beats';
 import { loadPrefs, pushPrefs } from '../lib/prefs';
 import { useToast } from '../lib/toast';
-import { autoEdit, drawHeadline, montageTime, type Check } from '../lib/autoedit';
+import { HEADLINE_SECS, autoEdit, drawHeadline, montageTime, type Check } from '../lib/autoedit';
 import { CUSTOM_FONTS, DEFAULT_STYLE, FONT_GROUPS, FONT_LABELS, FORMATS, HOLD, PACES, PRESETS, drawCaption, loadStyle, registerCustomFont, saveStyle, type SubStyle } from '../lib/substyle';
 import { DUCK, loadSound, renderMontage } from '../lib/render';
 import { fillThumbs, thumbOf } from '../lib/thumbs';
@@ -273,6 +276,13 @@ export function Montage() {
   transRef.current = trans;
   const texRef = useRef(tex);
   texRef.current = tex;
+  // Luz y color automáticos: cada toma trae su corrección (`Seg.tone`); esto la muestra o la quita en todo el video.
+  const [grade, setGrade] = useState(true);
+  const [toning, setToning] = useState('');
+  const gradeRef = useRef(grade);
+  gradeRef.current = grade;
+  /** Si el equipo no alcanza a corregir en vivo, se ve corregido en pausa y en el video final. */
+  const liveTone = useRef({ n: 0, ms: 0, off: false });
   const outroRef = useRef(withOutro);
   outroRef.current = withOutro;
   const viewMotion = useRef<MotionMem>(newMotionMem());
@@ -289,7 +299,7 @@ export function Montage() {
     viewMem.current = newMem();
     viewMotion.current = newMotionMem();
     setStyle((st) => {
-      return { ...st, ...(r.look ? pickLookStyle(captionForLook(withLook(brandRef.current, r.look))) : {}), effect: r.effect };
+      return { ...st, ...(r.look ? pickLookStyle(captionForLook(withLook(brandRef.current, r.look))) : {}), effect: r.effect, ...r.caption };
     });
     if (r.effect === 'pila') {
       setStyle(creator);
@@ -562,7 +572,7 @@ export function Montage() {
     }
     try {
       await ensureDrive();
-      const list: Item[] = [];
+      let list: Item[] = [];
       // Lo que guardaste con «Guardar» en este proyecto: recortes, frases quitadas y titular.
       const saved = auto ? null : (openedRef.current ?? (await draftOf(project))?.edit);
       if (saved?.headline) setHeadline(saved.headline);
@@ -643,7 +653,7 @@ export function Montage() {
               last = { look, all };
               await nap(25);
             }).catch(() => null);
-            segs = m ? [{ start: m.start, end: m.end, text: '', keep: true }] : trimBroll(d);
+            segs = m ? [{ start: m.start, end: m.end, text: '', keep: true, ...(m.tone ? { tone: m.tone } : {}) }] : trimBroll(d);
             if (m) moments.push({ i: list.length, n, m, name: nm });
             if (m) bestT = (m.start + m.end) / 2;
             const g = liveCanvas.current?.getContext('2d');
@@ -654,6 +664,12 @@ export function Montage() {
             }
             liveUp(n, { state: 'ok', note: m ? m.why : 'inicio de la toma', len: segs[0].end - segs[0].start });
           } else segs = wholeClip(d);
+        }
+        // Las tomas con voz también llevan su luz y su color.
+        if (auto && a.transcript) {
+          const kept = segs.filter((sg) => sg.keep);
+          const tone = kept.length ? await toneOf({ blob, url, name: a.filename ?? '' }, kept[0].start, kept[kept.length - 1].end).catch(() => undefined) : undefined;
+          if (tone) segs = segs.map((sg) => ({ ...sg, tone }));
         }
         list.push({ asset: a.duration_seconds ? a : { ...a, duration_seconds: await probeDuration(url) }, blob, url, segs, bestT });
       }
@@ -679,6 +695,8 @@ export function Montage() {
           moments.splice(moments.indexOf(x), 1);
         }
       }
+      // Todo sin voz: el plan de cortes decide orden, ritmo y frases (lib/cutplan.ts).
+      const planned = auto && moments.length >= 3 && list.every((it) => !it.asset.transcript && !madeAnim(it.asset));
       const spare: { i: number; n: number; note: string; msg: string }[] = [];
       if (auto && moments.length > 3) {
         const byQ = [...moments].sort((x, y) => x.m.quality - y.m.quality);
@@ -686,7 +704,7 @@ export function Montage() {
         let len = moments.reduce((a, x) => a + (x.m.end - x.m.start), 0);
         for (const x of byQ) {
           if (left <= 3) break;
-          const tooMuch = lines0.length > 0 && len - (x.m.end - x.m.start) >= voTotal + 1;
+          const tooMuch = !planned && lines0.length > 0 && len - (x.m.end - x.m.start) >= voTotal + 1;
           if (x.m.quality >= 0.3 && !tooMuch) continue;
           list[x.i].segs = list[x.i].segs.map((sg) => ({ ...sg, keep: false }));
           const msg = `${x.name} (${x.m.why})`;
@@ -704,6 +722,7 @@ export function Montage() {
         // Si el titular se queda fijo con esa misma frase, no se repite abajo.
         const fixed = fm?.title === 'fijo' ? (piece?.cover_text || piece?.hook || '') : '';
         const lines = scriptLines(piece).filter((l) => !fixed.includes(l));
+        let planNote = '';
         // Cada toma recibe solo el texto que se alcanza a leer mientras dura; lo que no cabe pasa a la siguiente.
         const fill = () => {
           const queue = [...lines];
@@ -724,7 +743,28 @@ export function Montage() {
           });
           return { out, left: queue.length };
         };
-        let filled = fill();
+        const kindTexts = `${piece?.title ?? ''} ${lines.join(' ')} ${project}`;
+        const r = recipeOf(vtype ?? fm?.type ?? detectType(list.map(kindOf), list.map((it) => it.asset.clip_type), kindTexts));
+        const head = fm?.title === 'no' ? '' : (piece?.cover_text || piece?.hook || '').trim();
+        let filled = { out: list.map((it) => it.segs), left: 0 };
+        if (planned) {
+          const live = moments.filter((x) => list[x.i].segs.some((sg) => sg.keep));
+          const plan = planCuts(
+            live.map((x) => ({ id: x.i, dur: list[x.i].asset.duration_seconds ?? x.m.end, m: x.m })),
+            lines,
+            { headline: head.replace(/\n/g, ' '), headSecs: head && fm?.title !== 'fijo' && !r.hold ? HEADLINE_SECS : 0, outro: OUTRO + 0.4, free: r.id === 'lugar' || r.id === 'producto' }
+          );
+          for (const id of plan.out) {
+            const x = live.find((y) => y.i === id)!;
+            dropped.push(`${x.name} (sobraba o se parecía a otra)`);
+            liveUp(x.n, { state: 'out', note: 'sobraba para el guion', len: 0 });
+          }
+          const gone = list.filter((_, i) => !plan.cuts.some((c) => c.id === i)).map((it) => ({ ...it, segs: it.segs.map((sg) => ({ ...sg, keep: false })) }));
+          list = [...plan.cuts.map((c) => ({ ...list[c.id], segs: [c.seg], bestT: (c.seg.start + c.seg.end) / 2 })), ...gone];
+          filled = { out: list.map((it) => it.segs), left: plan.left };
+          planNote = `Orden y ritmo: abre tu toma más llamativa, ${plan.cuts.length} cortes de distinto largo${plan.reused ? ` y ${plan.reused} salen de otra parte de un clip que ya tenías` : ''}`;
+          if (r.id !== 'lugar' && r.id !== 'producto') planNote = planNote.replace('abre tu toma más llamativa, ', 'tus tomas en su orden, ');
+        } else filled = fill();
         // Si faltó espacio para el guion, vuelven las tomas buenas que había dejado fuera por sobrar.
         while (filled.left && spare.length) {
           const x = spare.pop()!;
@@ -735,7 +775,7 @@ export function Montage() {
         list.forEach((it, i) => {
           it.segs = filled.out[i];
           const n = ids.indexOf(it.asset.id);
-          const kept = it.segs.filter((sg) => sg.keep);
+          const kept = list.filter((x) => x.asset.id === it.asset.id).flatMap((x) => x.segs).filter((sg) => sg.keep);
           if (!it.asset.transcript && kept.length) liveUp(n, { state: 'ok', note: 'elegida', len: kept.reduce((x, sg) => x + segLen(sg), 0) });
         });
         const res = autoEdit({ segs: list.map((it) => it.segs), durations: list.map((it) => it.asset.duration_seconds), fmt: FORMATS[0], skipped, base: captionForLook(brandRef.current) });
@@ -747,17 +787,18 @@ export function Montage() {
         if (dropped.length) res.checks.push({ ok: true, text: `Dejé fuera ${dropped.length} tomas: ${dropped.slice(0, 4).join('; ')}${dropped.length > 4 ? '…' : ''}. Puedes volver a ponerlas en «Toma por toma»` });
         res.checks.push({ ok: true, text: retakes ? `Quité ${retakes} tomas repetidas (dejé la última)` : 'Cortes ajustados al sonido, sin aire al inicio ni al final' });
         res.checks.push({ ok: len / Math.max(1, shots) <= 6, text: `Una toma nueva cada ${(len / Math.max(1, shots)).toFixed(1)} s${len / Math.max(1, shots) > 6 ? ': agrega más tomas para que no se caiga la atención' : ''}` });
+        if (planNote) res.checks.push({ ok: true, text: planNote });
+        if (list.some((it) => it.segs.some((sg) => sg.tone))) res.checks.push({ ok: true, text: 'Luz y color corregidos en cada toma para que todas se vean del mismo video' });
         res.checks.push({ ok: true, text: 'Efectos de pantalla según cada toma y subtítulos que destacan la palabra clave' });
         if (lines.length) res.checks.push(filled.left ? { ok: false, text: `Al guion de «${piece?.title}» le faltan ${filled.left} frases en pantalla: no hay tomas para leerlas con calma. Agrega más tomas o acorta el guion` } : { ok: true, text: `El guion de «${piece?.title}» va sobre las tomas sin voz, con tiempo para leerlo` });
         if (piece?.cover_text || piece?.hook) res.headline = fm?.title === 'no' ? '' : (piece.cover_text || piece.hook || '').trim();
-        const r = recipeOf(vtype ?? fm?.type ?? detectType(list.map(kindOf), list.map((it) => it.asset.clip_type), `${piece?.title ?? ''} ${lines.join(' ')} ${project}`));
         res.checks.push({ ok: true, text: `Tipo de video: ${r.label}. Seguí ${r.skills.join(', ')}` });
         if (r.look) {
           res.style = { ...res.style, ...pickLookStyle(captionForLook(withLook(brandRef.current, r.look))) };
           setBrandState((b) => withLook(b, r.look as Look));
           setHeadLook('look');
         }
-        res.style = { ...res.style, effect: r.effect };
+        res.style = { ...res.style, effect: r.effect, ...r.caption };
         // «Creadora» va arriba, sobre tu cabeza, y hace de titular.
         if (r.effect === 'pila') {
           res.style = creator(res.style);
@@ -770,6 +811,7 @@ export function Montage() {
         setTex(r.texture);
         setHeadHold(fm ? fm.title === 'fijo' : Boolean(r.hold));
         setWithOutro(true);
+        setGrade(true);
         viewMem.current = newMem();
         viewMotion.current = newMotionMem();
         list.forEach((it, i) => {
@@ -802,7 +844,7 @@ export function Montage() {
       project,
       items: itemsRef.current.map((it) => ({ asset_id: it.asset.id, segments: it.segs, bestT: it.bestT })),
       headline: verHook.current ?? headline,
-      style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, pace, script, talk, els, music, ref: refLens, brand, headLook, headHold, vtype, hooks,
+      style, fmtId, fit, fx, layout, trans, tex, withOutro, grade, clipVol, pace, script, talk, els, music, ref: refLens, brand, headLook, headHold, vtype, hooks,
       voice: voice && o?.voice && voiceSaved.current === voice.blob ? { ...o.voice, transcript: voice.transcript } : null,
       localVoice: Boolean(voice && voiceSaved.current !== voice.blob)
     };
@@ -873,6 +915,7 @@ export function Montage() {
     setTrans(edit.trans ?? 'none');
     setTex(edit.tex ?? 'none');
     setWithOutro(edit.withOutro ?? false);
+    setGrade(edit.grade ?? true);
     setVoice(v);
     setClipVol(edit.clipVol ?? (v ? 0 : 1));
     viewMem.current = newMem();
@@ -988,7 +1031,7 @@ export function Montage() {
     }, 2500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, project, exporting, headline, style, fmtId, fit, fx, layout, trans, tex, withOutro, clipVol, pace, script, talk, els, music, refLens, brand, headLook, headHold, vtype, hooks, voice]);
+  }, [items, project, exporting, headline, style, fmtId, fit, fx, layout, trans, tex, withOutro, grade, clipVol, pace, script, talk, els, music, refLens, brand, headLook, headHold, vtype, hooks, voice]);
 
   const total = items.reduce((a, it) => a + keptOf(it).reduce((x, s) => x + segLen(s), 0), 0);
   totalRef.current = total;
@@ -1370,6 +1413,8 @@ export function Montage() {
     const from = flat.findIndex((x) => x.me);
     const dest = Math.max(0, Math.min(flat.length - 1, to));
     if (from < 0 || dest === from) return;
+    // Fuera de su lugar ya no continúa la frase de la toma anterior.
+    flat[from] = { ...flat[from], seg: { ...flat[from].seg, cont: undefined } };
     flat.splice(dest, 0, ...flat.splice(from, 1));
     applyFlat(flat, `move-${Date.now()}`);
   }
@@ -1634,6 +1679,56 @@ export function Montage() {
     const msg = `Listo: quité ${cut.toFixed(1).replace('.', ',')} s de silencio.`;
     toast(msg);
     return msg;
+  }
+  /** Mide y corrige la luz y el color de todas las tomas, o muestra el video como se grabó. */
+  async function toneAll(on: boolean) {
+    setGrade(on);
+    if (!on || itemsRef.current.every((it) => madeAnim(it.asset) || it.segs.every((x) => !x.keep || x.tone))) return;
+    stopAll();
+    const done = new Map<Blob, Tone | undefined>();
+    const list = itemsRef.current.filter((it) => !madeAnim(it.asset) && keptOf(it).length);
+    for (const [n, it] of list.entries()) {
+      setToning(`Mirando la toma ${n + 1} de ${list.length}…`);
+      const k = keptOf(it);
+      if (!done.has(it.blob)) done.set(it.blob, await toneOf({ blob: it.blob, url: it.url, name: it.asset.filename ?? '' }, k[0].start, k[k.length - 1].end).catch(() => undefined));
+    }
+    setItems((its) => its.map((it) => ({ ...it, segs: it.segs.map((x) => (x.tone || !done.get(it.blob) ? x : { ...x, tone: done.get(it.blob) })) })));
+    setToning('');
+  }
+  /** Mueve los cortes de las tomas sin voz al golpe más cercano de la música. */
+  function cutToBeat() {
+    const buf = musicBuf.current;
+    if (!buf) return void toast('La música todavía se está abriendo. Inténtalo en un momento.');
+    if (voiceRef.current) return void toast('Tienes tu voz encima: si muevo los cortes, la voz se corre. Quita la voz o deja los cortes así.', 'error');
+    const beat = findBeat(buf);
+    if (!beat) return void toast('Esta canción no tiene un golpe claro para seguir. Dejé tus cortes como estaban.', 'error');
+    stopAll();
+    remember(`beat-${Date.now()}`);
+    let at = 0;
+    let moved = 0;
+    const next = itemsRef.current.map((it) => {
+      const segs = [...it.segs];
+      segs.forEach((x, k) => {
+        if (!x.keep) return;
+        const to = at + segLen(x);
+        if (kindOf(it) !== 'talk') {
+          const { max } = room({ ...it, segs }, k);
+          const least = Math.max(0.7, segLen(x) * 0.7);
+          const most = (max - x.start) / speedOf(x);
+          // El golpe más cercano que quepa en el clip y no deje la toma demasiado corta.
+          const near = nearBeat(beat, to, buf.duration);
+          const fit = [near, near + beat.every, near - beat.every].map((b) => b - at).find((len) => len >= least && len <= most + 0.001);
+          if (fit && Math.abs(fit - segLen(x)) > 0.02) {
+            segs[k] = { ...x, end: x.start + fit * speedOf(x) };
+            moved++;
+          }
+        }
+        at += segLen(segs[k]);
+      });
+      return { ...it, segs };
+    });
+    setItems(next);
+    toast(moved ? `Listo: ${moved} cortes van con la música (${beat.bpm} golpes por minuto).` : 'Tus cortes ya caían con la música.');
   }
   async function setSong(file: File) {
     stopAll();
@@ -1935,8 +2030,22 @@ export function Montage() {
     const c = ctxAt(i, t, W, H, render ? renderMem.current : viewMem.current);
     const it = itemsRef.current[i];
     const a = it?.asset;
-    // La nitidez se ve en pausa y en el video final; mientras corre se salta para no frenarlo.
-    if (it && (render || !playing.current)) src = sharpen(src, sharpOf(it, it.segs.find((s) => s.keep && t >= s.start - 0.001 && t < s.end)), a?.width && a.height ? Math.min(a.width, a.height) : 1080, Math.min(W, H) * (render ? 1.25 : 1));
+    // La nitidez se ve en pausa y en el video final; mientras corre se salta para no frenarlo. El color sí se ve corriendo.
+    const sg = it?.segs.find((s) => s.keep && t >= s.start - 0.001 && t < s.end);
+    const tone = gradeRef.current ? sg?.tone : undefined;
+    const clipW = a?.width && a.height ? Math.min(a.width, a.height) : 1080;
+    if (it && (render || !playing.current)) src = sharpen(src, sharpOf(it, sg), clipW, Math.min(W, H) * (render ? 1.25 : 1), tone);
+    else if (it && tone && !liveTone.current.off) {
+      const from = performance.now();
+      src = sharpen(src, 0, clipW, Math.min(W, H), tone);
+      const l = liveTone.current;
+      l.ms += performance.now() - from;
+      if (++l.n === 40) {
+        l.off = l.ms / l.n > 12;
+        l.n = 0;
+        l.ms = 0;
+      }
+    }
     placeFrame(g, src, rect, fxAt(i, t, W, H), c);
     transition(g, render ? renderMotion.current : viewMotion.current, c.shot, transRef.current, W, H);
     if (render) applyVariant(g, variant.current, W, H);
@@ -1982,7 +2091,9 @@ export function Montage() {
     const it = itemsRef.current[i];
     if (!it) return;
     const shot = it.segs.find((s) => s.keep && t >= s.start && t < s.end);
-    const seg = shot?.capOff ? undefined : shot;
+    // La frase puede venir de la toma anterior y seguir escrita mientras cambia la imagen.
+    const span = shot && captionSpan(itemsRef.current.flatMap((x) => x.segs), shot);
+    const seg = span?.seg;
     const said = vt == null ? undefined : voiceSegs.current.find((s) => vt >= s.start && vt < s.end);
     if (layoutRef.current !== 'full') {
       const text = (said && vt != null ? said.text : seg && !voiceRef.current ? seg.text : '') ?? '';
@@ -2000,7 +2111,7 @@ export function Montage() {
     else if (seg && !voiceRef.current) {
       // El texto corre en segundos del video final: si la toma va lenta, el subtítulo también.
       const st = capStyle(W, H);
-      drawCaption(g, seg.capFx ? { ...st, effect: seg.capFx } : st, { ...seg, start: 0, end: segLen(seg) }, (t - seg.start) / speedOf(seg), W, H, seg.hold ?? paceRef.current);
+      drawCaption(g, seg.capFx ? { ...st, effect: seg.capFx } : st, { ...seg, start: 0, end: span!.len }, span!.before + (t - shot!.start) / speedOf(shot!), W, H, seg.hold ?? paceRef.current);
     }
     if ((said || seg) && styleRef.current.layer === 'behind' && cutout.current && keepsPerson(layoutRef.current)) {
       const person = cutout.current.frame(src, W, H, vr.x, vr.y, vr.w, vr.h);
@@ -2457,11 +2568,12 @@ export function Montage() {
     let off = 0;
     let n = 0;
     const lines: string[] = [];
+    const all = items.flatMap((it) => it.segs);
     for (const it of items)
       for (const s of keptOf(it)) {
         const a = off;
         off += segLen(s);
-        if (s.text.trim() && !s.capOff) lines.push(`${++n}\n${stamp(a)} --> ${stamp(off)}\n${s.text}\n`);
+        if (s.text.trim() && !s.capOff) lines.push(`${++n}\n${stamp(a)} --> ${stamp(a + (captionSpan(all, s)?.len ?? segLen(s)))}\n${s.text}\n`);
       }
     return lines.join('\n');
   }
@@ -2488,7 +2600,8 @@ export function Montage() {
     }
   }
 
-  const shotRows = items.flatMap((it, i) => it.segs.map((seg, k) => ({ i, k, seg, name: it.asset.filename ?? `Clip ${i + 1}`, thumb: thumbFor(it), voice: kindOf(it) === 'talk', low: isLowRes(it.asset), sharp: sharpOf(it, seg), ...room(it, k) })));
+  const allSegs = items.flatMap((it) => it.segs);
+  const shotRows = items.flatMap((it, i) => it.segs.map((seg, k) => ({ i, k, seg, name: it.asset.filename ?? `Clip ${i + 1}`, thumb: thumbFor(it), voice: kindOf(it) === 'talk', low: isLowRes(it.asset), sharp: sharpOf(it, seg), span: seg.text.trim() ? captionSpan(allSegs, seg)?.len : undefined, ...room(it, k) })));
   const up = (p: Partial<SubStyle>) => setStyle((s) => ({ ...s, ...p }));
   // «Editar por mí» usa solo las tomas marcadas, y deja fuera las de baja calidad si hay por lo menos 3 buenas.
   const marked = order.length ? order.filter((id) => inProject.some((a) => a.id === id)) : inProject.map((a) => a.id);
@@ -2515,13 +2628,14 @@ export function Montage() {
   const shots: Block[] = [];
   {
     let at = 0;
+    const all = items.flatMap((it) => it.segs);
     items.forEach((it, i) =>
       it.segs.forEach((sg, k) => {
         if (!sg.keep) return;
         const to = at + segLen(sg);
         const on = sel?.i === i && sel.k === k;
         shots.push({ key: `${i}-${k}`, from: at, to, label: '', thumb: thumbFor(it), on, i, k });
-        if (sg.text.trim() && !sg.capOff) caps.push({ key: `${i}-${k}`, from: at, to, label: sg.text.trim(), on, i, k });
+        if (sg.text.trim() && !sg.capOff) caps.push({ key: `${i}-${k}`, from: at, to: at + (captionSpan(all, sg)?.len ?? segLen(sg)), label: sg.text.trim(), on, i, k });
         at = to;
       })
     );
@@ -3037,7 +3151,7 @@ export function Montage() {
                 )}
                 {tool === 'sonido' && (
                   <>
-                    <SoundPanel music={music?.media.name ?? null} musicVol={music?.vol ?? 0} disabled={exporting || recVoice} busy={soundBusy} onMusic={(x) => void setSong(x)} onVol={(vol) => setMusic((m) => m && { ...m, vol })} onOff={() => setMusic(null)} onSilence={() => void noSilence()} />
+                    <SoundPanel music={music?.media.name ?? null} musicVol={music?.vol ?? 0} disabled={exporting || recVoice} busy={soundBusy} onMusic={(x) => void setSong(x)} onVol={(vol) => setMusic((m) => m && { ...m, vol })} onOff={() => setMusic(null)} onSilence={() => void noSilence()} onBeat={cutToBeat} />
           <div className="card form">
             <h2>Tu voz encima</h2>
             <p className="muted">Graba con el teleprompter: ves tu video, las palabras se pintan cuando toca decirlas y te marca las pausas. O sube un audio que ya tengas.</p>
@@ -3139,6 +3253,10 @@ export function Montage() {
             <label className="row" style={{ alignItems: 'center', gap: 10 }}>
               <input type="checkbox" checked={withOutro} onChange={(e) => setWithOutro(e.target.checked)} style={{ width: 24, height: 24 }} />
               Cierre con tu usuario (últimos {OUTRO} s)
+            </label>
+            <label className="row" style={{ alignItems: 'center', gap: 10 }}>
+              <input type="checkbox" checked={grade && items.some((it) => it.segs.some((x) => x.tone))} disabled={exporting || Boolean(toning)} onChange={(e) => void toneAll(e.target.checked)} style={{ width: 24, height: 24 }} />
+              {toning || 'Luz y color automáticos en cada toma'}
             </label>
             <p className="muted">Transiciones, texturas, efectos de texto y cierre sacados de tu Biblioteca de Motion.</p>
             {!keepsPerson(layout) && style.layer === 'behind' && <p className="muted">Con este diseño el texto va delante de ti.</p>}

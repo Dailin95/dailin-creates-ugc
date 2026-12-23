@@ -23,6 +23,8 @@ export type Edit = {
   trans?: Transition;
   tex?: Texture;
   withOutro?: boolean;
+  /** Luz y color automáticos en cada toma. */
+  grade?: boolean;
   clipVol?: number;
   /** Ritmo de los subtítulos (segundos por grupo de palabras). */
   pace?: number;
