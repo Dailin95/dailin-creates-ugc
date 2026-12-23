@@ -133,9 +133,65 @@ export function oneSticker(s: Slide, size: Doc['size'], list: Sticker[], used: S
   }
   return s;
 }
+/** Stickers cortados de una hoja: `recortes__hoja-ab12-7-r180-bajo.webp` (r180: es 1,8 veces más alto que ancho). */
+const RECORTE = /^stk:recortes__/;
+export const isCollage = (d: Doc) => d.slides.some((s) => s.bg.pattern === 'paper');
+/** Collage: un sticker grande cruza cada corte y otro más pequeño vive en una esquina. Nunca tapan texto ni fotos. */
+export function dressCollage(d: Doc, list: Sticker[] = knownStickers()): Doc {
+  if (!list.length || d.slides.some((s) => s.layers.some((l) => l.type === 'img' && isSticker(l.fileId)))) return d;
+  const { w: W, h: H } = SIZES[d.size];
+  const g = measureCtx();
+  const say = (s: Slide) => s.script ?? s.layers.map((l) => (l.type === 'text' ? l.text : '')).join(' ');
+  // Cada post empieza en otro sticker, pero el mismo post siempre sale igual.
+  let seed = 7;
+  for (const c of d.slides.map(say).join('|')) seed = (seed * 31 + c.charCodeAt(0)) >>> 0;
+  const mix = (id: string) => { let h = seed; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
+  // Los que la hoja traía cortados por un lado se verían mochos en el medio: esos se ponen a mano.
+  const mine = list.filter((s) => RECORTE.test(s.id) && !/-(corte|bajo)\./.test(s.id)).sort((a, b) => mix(a.id) - mix(b.id));
+  const low = list.filter((s) => RECORTE.test(s.id) && /-bajo\./.test(s.id)).sort((a, b) => mix(a.id) - mix(b.id));
+  const used = new Set<string>();
+  const extra: Layer[][] = d.slides.map(() => []);
+  type Box = { x: number; y: number; w: number; h: number };
+  const taken: Box[] = d.slides.flatMap((s, j) => s.layers.filter((l) => l.type === 'text' || l.type === 'img' || (l.type === 'shape' && (l.kind === 'curl' || l.panel || (l.kind === 'roto' && l.w < 95)))).map((l) => {
+    const b = boundsOf(g, l, W, () => undefined);
+    return { x: j * W + (l.x / 100) * W, y: (l.y / 100) * H, w: b.w, h: b.h };
+  }));
+  const free = (b: Box) => taken.every((t) => Math.abs(t.x - b.x) > (t.w + b.w) / 2 + 8 || Math.abs(t.y - b.y) > (t.h + b.h) / 2 + 8);
+  const put = (j: number, spots: [number, number][], sizes: number[], text: string, floor = false) => {
+    const pool = floor ? low : mine;
+    const id = pool.find((s) => !used.has(s.id))?.id ?? (floor ? '' : stickerFor(text, list, used) || stickerFor('', list, used, true));
+    if (!id) return false;
+    const q = Number(/-r(\d+)/.exec(id)?.[1] ?? 100) / 100;
+    for (const w of sizes) for (const [x, y] of spots) {
+      const pw = (w / 100) * W * Math.min(1.1, Math.sqrt(1 / q));
+      const ph = pw * q;
+      const cy = floor ? H - ph / 2 : (y / 100) * H;
+      const box = { x: j * W + (x / 100) * W, y: cy, w: pw * 0.92, h: ph * 0.92 };
+      if (!free(box)) continue;
+      used.add(id);
+      taken.push(box);
+      extra[j].push(stickerLayer(id, { x, y: (cy / H) * 100, w: (pw / W) * 100, rot: floor ? 0 : x > 50 ? 7 : -7, shadow: true }));
+      return true;
+    }
+    return false;
+  };
+  const n = d.slides.length;
+  d.slides.forEach((s, j) => {
+    const t = say(s);
+    // En el corte: arriba y abajo se turnan para que el ojo siga hacia la próxima.
+    if (j < n - 1) {
+      const at: [number, number][] = j % 2 ? [[100, 14], [100, 32], [100, 86]] : [[100, 88], [100, 84], [100, 55], [100, 14]];
+      put(j, at, [38, 32, 27, 22], t);
+    }
+    put(j, j % 2 ? [[8, 88], [92, 88], [10, 12], [90, 12]] : [[8, 14], [90, 12], [9, 88], [91, 88]], [30, 25, 20], t);
+    if (j === 0 || j === n - 1) put(j, [[20, 90], [80, 90]], [34, 28, 22], t, true);
+  });
+  return { ...d, slides: d.slides.map((s, j) => ({ ...s, layers: [...s.layers, ...extra[j]] })) };
+}
 /** Suma pocos stickers y con motivo: portada, uno que cruza a la segunda, y donde el tema lo pide. */
 export function dressUp(d: Doc, list: Sticker[] = knownStickers()): Doc {
   if (!list.length) return d;
+  if (isCollage(d)) return dressCollage(d, list);
   const used = new Set<string>();
   const say = (s: Slide) => s.script ?? s.layers.map((l) => (l.type === 'text' ? l.text : '')).join(' ');
   const n = d.slides.length;
