@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { mediaUrl, webUrl } from '../lib/portfolio';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { useAccounts } from '../lib/accounts';
+import { AccountPick } from './AccountPick';
 import '../pages/calendar.css';
 
 export type PostItem = {
@@ -16,6 +18,7 @@ export type PostItem = {
   cover_path: string | null;
   video_url: string | null;
   caption: string | null;
+  account_id: string | null;
 };
 
 /** `site/…` es una imagen que viene con la app; lo demás vive en tu espacio de la nube. */
@@ -62,6 +65,7 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
   const [caption, setCaption] = useState(item.caption ?? '');
   const [video, setVideo] = useState(item.video_url ?? '');
   const [busy, setBusy] = useState(false);
+  const accounts = useAccounts();
   const cover = coverUrl(item.cover_path);
   const when = new Date(item.starts_at).toLocaleString('es', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
 
@@ -133,6 +137,7 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
           </div>
 
           <div className="ps-info">
+            <AccountPick accounts={accounts} value={item.account_id ?? ''} onChange={(id) => void patch({ account_id: id || null })} />
             <label>
               Texto de la publicación
               <textarea rows={8} value={caption} placeholder="Escribe aquí el texto que vas a publicar" onChange={(e) => setCaption(e.target.value)} onBlur={() => caption !== (item.caption ?? '') && void patch({ caption })} />

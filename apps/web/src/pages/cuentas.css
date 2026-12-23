@@ -1,0 +1,12 @@
+.cu-group{margin:26px 0 10px;font-size:20px}
+.cu-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:14px}
+.cu-card{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
+.cu-card h3{margin:0;font-size:19px;overflow-wrap:anywhere}
+.cu-card p{margin:0;overflow-wrap:anywhere}
+.cu-card .cu-net{font-size:13px;font-weight:700}
+.cu-card .cu-next{padding:10px 12px;border-radius:14px;background:var(--pink-soft);font-size:14px}
+.cu-card label{font-size:13px;font-weight:600}
+.cu-card label select{width:100%;margin:4px 0 0}
+.cu-card .actions{margin-top:auto}
+.cu-filter{margin:0 0 14px}
+.cu-tag{overflow-wrap:anywhere;font-weight:700}

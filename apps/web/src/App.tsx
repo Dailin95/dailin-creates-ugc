@@ -9,6 +9,7 @@ import { Legal } from './pages/Legal';
 import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
 import { Brands } from './pages/Brands';
+import { Cuentas } from './pages/Cuentas';
 import { Teleprompter } from './pages/Teleprompter';
 import { Develop } from './pages/Develop';
 import { Board } from './pages/Board';
@@ -87,6 +88,7 @@ export function App() {
           >
             <Route index element={<Overview />} />
             <Route path="marcas" element={<Brands />} />
+            <Route path="cuentas" element={<Cuentas />} />
             <Route path="oportunidades" element={<Opportunities />} />
             <Route path="campanas" element={<Campaigns />} />
             <Route path="ideas" element={<Ideas />} />

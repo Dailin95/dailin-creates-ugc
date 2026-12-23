@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EventSheet } from '../components/EventSheet';
 import { recorded } from '../lib/paquete';
+import { platformName, useAccounts } from '../lib/accounts';
 import { supabase } from '../lib/supabase';
 import { outfitFor } from '../lib/outfit';
 import { localDay } from '../lib/record';
@@ -13,7 +14,7 @@ import './plan.css';
 type Ev = PostItem & { piece_id: string | null };
 type Task = { id: string; day: string; title: string; done: boolean };
 
-const COLS = 'id,piece_id,title,kind,starts_at,done,notes,cover_path,video_url,caption';
+const COLS = 'id,piece_id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id';
 const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const NAME: Record<string, string> = { shoot: 'Grabar', edit: 'Editar', post: 'Publicar', deadline: 'Entrega', follow_up: 'Seguimiento', other: 'Otro' };
 const ORDER = ['shoot', 'edit', 'post', 'deadline', 'follow_up', 'other'];
@@ -34,6 +35,9 @@ export function Plan() {
   const [openEv, setOpenEv] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const accounts = useAccounts();
+  const accountOf = (e: Ev) => { const a = accounts.find((x) => x.id === e.account_id); return a ? `@${a.handle} · ${platformName(a.platform)}` : null; };
 
   const today = localDay();
   const monday = useMemo(() => {
@@ -146,7 +150,8 @@ export function Plan() {
             <b>{clean(e.title)}</b>
             {e.kind !== 'post' && <em>{e.kind === 'shoot' ? 'Ver guion y tomas' : e.kind === 'edit' ? 'Ver cómo se edita' : 'Abrir'} ›</em>}
           </button>
-          {e.kind === 'post' && <small className="pl-net">Instagram y TikTok · {hour(e.starts_at)}</small>}
+          {e.kind === 'post' && <small className="pl-net">{accountOf(e) ?? 'Instagram y TikTok'} · {hour(e.starts_at)}</small>}
+          {e.kind !== 'post' && accountOf(e) && <small className="pl-net">{accountOf(e)}</small>}
           {e.kind === 'post' && <small className="pl-net">{e.caption ? 'Texto listo' : 'Falta el texto'} · {e.video_url ? 'video listo' : 'falta el video'}</small>}
         </span>
       </div>
