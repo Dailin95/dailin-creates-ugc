@@ -48,7 +48,7 @@ export type Layer = TextL | ImgL | ShapeL;
 export const isSticker = (id: string) => id.startsWith('stk:');
 /** Papel o textura de tu colección: es fondo, no una foto tuya. Las casas sí son fotos. */
 export const isPaper = (bg: Bg) => bg.kind === 'img' && bg.fileId.startsWith('fdo:') && !bg.fileId.startsWith('fdo:casa-');
-export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** Luz, contraste y color de la foto de fondo. */ adj?: Adj; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' | /** Papel arrugado. */ 'paper' | /** Dibujo de un tema. */ Exclude<Texture, 'cuadros'> };
+export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** Luz, contraste y color de la foto de fondo. */ adj?: Adj; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' | /** Papel arrugado. */ 'paper' | /** Mesa de trabajo, color difuminado y burbujas. */ 'tapete' | 'aurora' | 'burbujas' | /** Dibujo de un tema. */ Exclude<Texture, 'cuadros'> };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string; /** Cuánto dura como video. */ secs?: number };
 export type SizeKey = '916' | '45' | '11';
@@ -63,7 +63,7 @@ export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {
 };
 
 // ---------- Mi estilo ----------
-export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck' | 'recortes';
+export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck' | 'recortes' | 'marcador' | 'degradado' | 'guia';
 export type Brand = {
   look: Look;
   script: string; // letra de acentos a mano
@@ -94,6 +94,9 @@ export const DEFAULT_BRAND: Brand = {
 };
 /** Estilos sacados de tus referencias de Pinterest. Elegir uno rellena letras y colores; luego puedes ajustarlos. */
 export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Brand, 'handle' | 'look'> }> = {
+  marcador: { label: 'Marcador', note: 'Mesa de trabajo, hoja blanca y resaltador amarillo', brand: { script: 'caveat', star: '#FFE66B', titleFont: 'intertight', bodyFont: 'dmsans', bg: '#3B73BD', bg2: '#FFC9E0', ink: '#14110E', accent: '#E0247A', upper: false, textBg: 'none' } },
+  degradado: { label: 'Degradado', note: 'Color difuminado, palabra grande en cursiva y ventana', brand: { script: 'caveat', star: '#FFD84D', titleFont: 'dmserif', bodyFont: 'poppins', bg: '#FFF6EC', bg2: '#FFB9DA', ink: '#2A1420', accent: '#C4125F', upper: false, textBg: 'none' } },
+  guia: { label: 'Guía', note: 'Burbujas, título gordito y tarjetas para datos y consejos', brand: { script: 'dynapuff', star: '#FFFFFF', titleFont: 'dynapuff', bodyFont: 'dmsans', bg: '#FFD9E8', bg2: '#FF9CC4', ink: '#7A1744', accent: '#E8397F', upper: false, textBg: 'none' } },
   mia: { label: 'Mi marca', note: 'Crema, rosa y Fraunces', brand: { script: 'caveat', star: '#F6D66B', titleFont: 'fraunces', bodyFont: 'dmsans', bg: '#FAF3E3', bg2: '#F4B6D2', ink: '#14110E', accent: '#FF3E8A', upper: false, textBg: 'none' } },
   pop: { label: 'Rosa pop', note: 'Foto, letra gruesa, etiquetas rosas y estrellitas', brand: { script: 'caveat', star: '#F7C531', titleFont: 'montserrat', bodyFont: 'poppins', bg: '#EFEAE4', bg2: '#F7D6E4', ink: '#1A1A1A', accent: '#EC4C8F', upper: false, textBg: 'none' } },
   editorial: { label: 'Editorial burdeos', note: 'Burdeos, azul cielo y letra a mano', brand: { script: 'dancing', star: '#E9C46A', titleFont: 'poppins', bodyFont: 'dmsans', bg: '#F6EFE2', bg2: '#CFE0F2', ink: '#6B1E2A', accent: '#6B1E2A', upper: false, textBg: 'none' } },
@@ -164,6 +167,21 @@ function styleFor(b: Brand, role: TextRole, onPhoto: boolean): Partial<TextL> {
     if (role === 'number') return { font: b.titleFont, size: 13, color: b.ink, upper: false, bg: 'cut' };
     if (role === 'body') return onPhoto ? { font: b.bodyFont, size: 5.8, color: b.ink, bg: 'box', bgColor: '#FFFFFF' } : { font: b.bodyFont, size: 5.8, color: b.ink, bg: 'none' };
     if (role === 'handle') return { font: b.bodyFont, size: 3.9, color: light, upper: false, bg: 'none', shadow: onPhoto };
+  }
+  if (lk === 'marcador') {
+    if (role === 'title') return onPhoto ? { font: b.titleFont, size: 10, color: b.ink, upper: false, bg: 'box', bgColor: '#FFE66B', shadow: false, lh: 1.02 } : { font: b.titleFont, size: 10, color: b.ink, upper: false, bg: 'none', shadow: false, lh: 1.02 };
+    if (role === 'label') return { font: b.titleFont, size: 5.2, color: b.accent, upper: false, bg: 'box', bgColor: b.bg2, shadow: false };
+    if (role === 'handle') return { font: b.bodyFont, size: 3, color: light, upper: false, bg: 'none', shadow: onPhoto };
+  }
+  if (lk === 'degradado') {
+    if (role === 'title') return { font: b.titleFont, size: 14, color: onPhoto ? '#FFFFFF' : b.accent, upper: false, bg: 'none', shadow: onPhoto, lh: 0.98 };
+    if (role === 'label') return { font: b.script, size: 7, color: onPhoto ? '#FFFFFF' : b.accent, upper: false, bg: 'none', shadow: onPhoto };
+    if (role === 'body' && !onPhoto) return { font: 'dmsans', size: 5.4, color: b.ink, bg: 'none' };
+    if (role === 'handle') return { font: 'dmsans', size: 3, color: light, upper: false, bg: 'none', shadow: onPhoto };
+  }
+  if (lk === 'guia') {
+    if (role === 'title') return { font: b.titleFont, size: 12, color: '#FFFFFF', upper: false, bg: 'none', shadow: false, outline: true, outColor: b.accent, lh: 1.04 };
+    if (role === 'label') return { font: b.titleFont, size: 5, color: '#FFFFFF', upper: false, bg: 'pill', bgColor: b.accent, shadow: false };
   }
   if (role === 'deco') return { font: 'dmsans', size: 6, color: b.star, bg: 'none', upper: false, shadow: false };
   if (role === 'label') {
@@ -1123,6 +1141,64 @@ export function refitSlide(s: Slide, from: SizeKey, to: SizeKey, getImg: GetImg)
   return out;
 }
 
+/** Fondos de los estilos Marcador, Degradado y Guía. A lo ancho empatan: el carrusel sigue sin cortes. */
+function drawScene(g: CanvasRenderingContext2D, kind: 'tapete' | 'aurora' | 'burbujas', bg: Bg, W: number, H: number) {
+  g.save();
+  if (kind === 'tapete') {
+    // Mesa de corte: rayas finas cada 54 y gruesas cada 216 (5 y 20 veces justas en 1080).
+    for (const [n, w, a] of [[54, 1.6, 0.16], [216, 3.4, 0.42]]) {
+      g.strokeStyle = `rgba(255,255,255,${a})`;
+      g.lineWidth = w;
+      g.beginPath();
+      for (let x = 0; x <= W; x += n) { g.moveTo(x, 0); g.lineTo(x, H); }
+      for (let y = n / 2; y < H; y += n) { g.moveTo(0, y); g.lineTo(W, y); }
+      g.stroke();
+    }
+    g.restore();
+    return;
+  }
+  const blob = (x: number, y: number, r: number, color: string, a: number) => {
+    for (const k of [-1, 0, 1]) {
+      const cx = (x + k) * W;
+      if (cx + r * W < 0 || cx - r * W > W) continue;
+      const q = g.createRadialGradient(cx, y * H, 0, cx, y * H, r * W);
+      // Varias paradas: así el borde se difumina sin que se note el círculo.
+      for (const [s, m] of [[0, 1], [0.25, 0.86], [0.5, 0.5], [0.75, 0.16], [1, 0]]) q.addColorStop(s, rgba(color, a * m));
+      g.fillStyle = q;
+      g.fillRect(cx - r * W, y * H - r * W, r * W * 2, r * W * 2);
+    }
+  };
+  if (kind === 'aurora') {
+    blob(0.06, 0.1, 0.62, bg.color2, 0.95);
+    blob(0.86, 0.22, 0.52, '#FFE58A', 0.85);
+    blob(0.12, 0.8, 0.5, '#CDF0A6', 0.85);
+    blob(0.84, 0.92, 0.6, bg.color2, 0.9);
+    g.restore();
+    return;
+  }
+  blob(0.5, 0.42, 0.75, '#FFFFFF', 0.75);
+  blob(0.02, 0.02, 0.5, bg.color2, 0.7);
+  blob(0.5, 1.02, 0.7, bg.color2, 0.8);
+  for (const [x, y, r] of [[0.0, 0.3, 0.085], [0.93, 0.08, 0.06], [0.07, 0.74, 0.05], [0.95, 0.6, 0.045], [0.9, 0.93, 0.095], [0.1, 0.95, 0.07], [0.09, 0.09, 0.035], [0.97, 0.42, 0.028], [0.05, 0.56, 0.024]]) for (const k of [-1, 0, 1]) {
+    const [cx, cy, R] = [(x + k) * W, y * H, r * W];
+    if (cx + R < 0 || cx - R > W) continue;
+    const q = g.createRadialGradient(cx - R * 0.3, cy - R * 0.35, R * 0.1, cx, cy, R);
+    q.addColorStop(0, 'rgba(255,255,255,.75)');
+    q.addColorStop(0.55, rgba(bg.color2, 0.16));
+    q.addColorStop(0.88, rgba(bg.color2, 0.5));
+    q.addColorStop(1, 'rgba(255,255,255,.9)');
+    g.fillStyle = q;
+    g.beginPath();
+    g.arc(cx, cy, R, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = 'rgba(255,255,255,.92)';
+    g.beginPath();
+    g.ellipse(cx - R * 0.38, cy - R * 0.45, R * 0.24, R * 0.13, -0.7, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+}
+
 function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getImg: GetImg, clock?: Clock, edit = false) {
   g.fillStyle = bg.color;
   if (bg.kind === 'grad') {
@@ -1149,7 +1225,8 @@ function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getIm
     g.fillRect(0, 0, W, H);
   }
   const drawn = isTexture(bg.pattern) ? bg.pattern : null;
-  if (bg.pattern === 'paper' || drawn) {
+  if (bg.pattern === 'tapete' || bg.pattern === 'aurora' || bg.pattern === 'burbujas') drawScene(g, bg.pattern, bg, W, H);
+  else if (bg.pattern === 'paper' || drawn) {
     const tx = drawn ? texture(drawn, bg.color, bg.color2) : paperTex();
     g.save();
     g.imageSmoothingQuality = 'high';

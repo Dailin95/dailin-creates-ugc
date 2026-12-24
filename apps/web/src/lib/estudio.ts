@@ -1,0 +1,288 @@
+/**
+ * Tres estilos de carrusel sacados de las referencias que eligió Dailin el 2026-12-24:
+ * «Marcador» (mesa de trabajo, hoja y resaltador), «Degradado» (color difuminado, palabra grande en cursiva y ventana)
+ * y «Guía» (burbujas, título gordito y tarjetas). Se tomó la manera de diseñar; textos, colores y dibujos son suyos.
+ */
+import { SIZES, brandText, layoutText, measureCtx, newSlide, type Bg, type Brand, type ImgL, type Layer, type Look, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL } from './design';
+import { uid } from './mediastore';
+import { seedOf, topicsOf } from './topics';
+
+const WHITE = '#FFFFFF';
+const shape = (kind: ShapeKind, color: string, at: Partial<ShapeL>): ShapeL => ({ id: uid(), type: 'shape', kind, color, x: 50, y: 50, w: 40, r: 1, rot: 0, opacity: 1, stroke: 0, ...at });
+const pic = (fileId: string, at: Partial<ImgL>): ImgL => ({ id: uid(), type: 'img', fileId, origId: fileId, x: 50, y: 50, w: 50, rot: 0, opacity: 1, flip: false, cut: false, ...at });
+
+// ---------- Medir ----------
+const sizeOf = (l: TextL, W: number, H: number) => {
+  const t = layoutText(measureCtx(), l, W);
+  return { w: (t.w / W) * 100, h: (t.h / H) * 100 };
+};
+/** La letra más grande que cabe en ese alto (en %), sin partir palabras ni dejar una sola palabra corta al final. */
+export function fill(l: TextL, size: SizeKey, max: number, room: number): TextL {
+  const { w: W, h: H } = SIZES[size];
+  const wrap = l.wrap ?? 84;
+  let o = { ...l, size: max };
+  for (; o.size > 3.4; o = { ...o, size: Math.round((o.size - 0.2) * 10) / 10 }) {
+    const t = sizeOf(o, W, H);
+    if (t.h <= room && t.w <= wrap + 0.1) break;
+  }
+  const lines = layoutText(measureCtx(), o, W).lines;
+  // Una palabra sola en la última línea se ve olvidada: se estrecha un poco el renglón para repartir.
+  if (lines.length > 1 && !lines[lines.length - 1].includes(' ') && lines[lines.length - 1].length < 9) {
+    for (let w = wrap - 4; w > wrap * 0.6; w -= 4) {
+      const n = layoutText(measureCtx(), { ...o, wrap: w }, W).lines;
+      if (n.length > lines.length) break;
+      if (n[n.length - 1].includes(' ')) return { ...o, wrap: w };
+    }
+  }
+  return o;
+}
+/** Reparte varios textos de arriba a abajo dentro de una franja y los centra. */
+export function column(ls: TextL[], size: SizeKey, top: number, bottom: number, gap: number): TextL[] {
+  const { w: W, h: H } = SIZES[size];
+  const hs = ls.map((l) => sizeOf(l, W, H).h);
+  let y = (top + bottom - hs.reduce((a, b) => a + b, 0) - gap * (ls.length - 1)) / 2;
+  return ls.map((l, i) => {
+    const o = { ...l, y: y + hs[i] / 2 };
+    y += hs[i] + gap;
+    return o;
+  });
+}
+/** Alinea a la izquierda desde el borde `at` (en %). */
+const left = (l: TextL, size: SizeKey, at: number): TextL => ({ ...l, align: 'left', x: at + sizeOf(l, SIZES[size].w, SIZES[size].h).w / 2 });
+
+const RATIO = { square: 1, tall: 1.25, wide: 0.66 } as const;
+/** La foto más grande que cabe en esa franja, con su forma. Nunca tapa el texto ni se sale. */
+function photoIn(fileId: string, size: SizeKey, y0: number, y1: number, maxW: number, at: Partial<ImgL> = {}, shape: keyof typeof RATIO = 'square'): ImgL {
+  const w = Math.min(maxW, ((y1 - y0) * SIZES[size].h) / (SIZES[size].w * RATIO[shape]));
+  return pic(fileId, { shape, w, y: (y0 + y1) / 2, shadow: true, border: 2, borderColor: WHITE, z: 60, ...at });
+}
+
+// ---------- Leer el texto ----------
+/** Separa la idea principal de su explicación. No inventa: si no hay dos partes, todo es la idea. */
+export function ideaOf(text: string): { head: string; rest: string; list: string[] } {
+  const rows = text.split('\n').map((x) => x.replace(/^[\s•\-–\[]+|[\s\]]+$/g, '').trim()).filter(Boolean);
+  if (rows.length > 2) return { head: rows[0].replace(/:$/, ''), rest: '', list: rows.slice(1, 6) };
+  if (rows.length === 2 && rows[0].length < 70) return { head: rows[0], rest: rows[1], list: [] };
+  const s = rows.join(' ').replace(/\s+/g, ' ');
+  // Una pregunta se corta en su cierre, nunca en los dos puntos de adentro.
+  const m = (s.startsWith('¿') ? /^(¿[^?]{3,80}\?)\s+(.{8,})$/ : /^(.{3,56}?(?:[.?!…]|:| =))\s+(.{8,})$/).exec(s);
+  return m ? { head: m[1].replace(/\s*[.:=]$/, ''), rest: m[2], list: [] } : { head: s, rest: '', list: [] };
+}
+const phrases = (t: string) => (t.match(/[^.!?…]+[.!?…]*/g) ?? []).map((x) => x.trim()).filter(Boolean);
+/** «Antes de ponerte un parche en | un granito»: la parte final, que es la que se agranda. */
+export function lastBig(text: string): [string, string] {
+  const s = text.replace(/\s+/g, ' ').trim();
+  const words = s.split(' ');
+  if (words.length < 3) return ['', s];
+  let i = words.length - 1;
+  // Una palabra muy corta sola no luce grande: toma también la anterior.
+  if (words[i].length < 5 && i > 1) i--;
+  return [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+}
+
+type Kit = {
+  cover: (b: Brand, title: string, sub: string, frame: string, size: SizeKey) => Slide;
+  point: (b: Brand, i: number, n: number, text: string, frame: string, size?: SizeKey) => Slide;
+  end: (b: Brand, cta: string, size?: SizeKey) => Slide;
+  post: (b: Brand, quote: string, frame: string) => Slide;
+};
+const base = (b: Brand, bg: Partial<Bg>, layers: Layer[], script: string): Slide => {
+  const s = newSlide(b);
+  return { ...s, bg: { ...s.bg, kind: 'color', ...bg }, layers, script };
+};
+const foot = (b: Brand, at: Partial<TextL> = {}) => brandText(b, 'handle', b.handle, { y: 95.5, size: 3, z: 600, ...at });
+const curl = (color: string, at: Partial<ShapeL>) => shape('curl', color, { w: 15, r: 0.55, stroke: 0.5, dash: true, z: 470, ...at });
+
+// ---------- Marcador ----------
+const YELLOW = '#FFE66B';
+const mBg: Partial<Bg> = { pattern: 'tapete' };
+const sheet = (size: SizeKey, y: number, h: number, rot: number, at: Partial<ShapeL> = {}) => shape('rect', WHITE, { panel: 'claro', tint: 100, soft: 0, round: 1, w: 87, r: ((h / 100) * SIZES[size].h) / (SIZES[size].w * 0.87), y, rot, shadow: true, z: 5, ...at });
+const tape = (color: string, at: Partial<ShapeL>) => shape('tape', color, { w: 24, r: 0.24, z: 40, opacity: 0.86, ...at });
+const mark = (b: Brand, t: string, at: Partial<TextL> = {}) => brandText(b, 'title', t, { bg: 'box', bgColor: YELLOW, color: b.ink, align: 'left', wrap: 74, lh: 1.02, z: 500, ...at });
+const tag = (b: Brand, t: string, at: Partial<TextL> = {}) => brandText(b, 'label', `[${t}]`, { z: 510, ...at });
+const marcador: Kit = {
+  cover(b, title, sub, frame, size) {
+    const tall = size === '916';
+    const [y0, y1] = tall ? [14, 82] : [7, 91];
+    const cut = frame ? y0 + (y1 - y0) * 0.5 : y1 - 13;
+    const t = left(fill(mark(b, title, { wrap: 76 }), size, 16, cut - y0 - 7), size, 12);
+    const h = sizeOf(t, SIZES[size].w, SIZES[size].h).h;
+    const y = frame ? y0 + 6 + h / 2 : (y0 + y1) / 2 - 3;
+    const below = y + h / 2;
+    const extra: Layer[] = [];
+    if (frame) {
+      const p = photoIn(frame, size, below + 3.5, y1 - 4, 54, { rot: -2 }, tall ? 'tall' : 'square');
+      const from = 12 + p.w + 4;
+      extra.push({ ...p, x: 12 + p.w / 2 }, { ...left(fill(tag(b, sub, { wrap: 88 - from, lh: 1.16 }), size, 5.4, 16), size, from), y: p.y - 3 }, curl(b.ink, { x: from + 9, y: p.y + 9 }));
+    } else extra.push({ ...left(tag(b, sub), size, 12), y: Math.min(y1 - 5, below + 6) }, curl(b.ink, { x: 76, y: Math.min(y1 - 5, below + 6.5) }));
+    return base(b, mBg, [sheet(size, (y0 + y1) / 2, y1 - y0, -1.2), tape(b.bg2, { x: 80, y: y0 + 0.5, rot: 8 }), { ...t, y }, ...extra, foot(b, { color: WHITE })], title);
+  },
+  point(b, i, n, text, frame, size = '45') {
+    const tall = size === '916';
+    const [y0, y1] = tall ? [16, 80] : [8, 90];
+    const { head, rest, list } = ideaOf(text);
+    const photo = frame && i % 2 === 0 && !list.length ? frame : '';
+    const y2 = photo ? y0 + (y1 - y0) * 0.56 : y1 - 6;
+    const top = y0 + 13;
+    const big = left(fill(mark(b, head, rest || list.length ? { wrap: 74 } : { bgColor: i % 2 ? b.bg2 : YELLOW, wrap: 74 }), size, rest || list.length ? 11.5 : 14.5, (y2 - top) * (rest || list.length ? 0.5 : 0.92)), size, 12);
+    const more = list.length
+      ? list.map((x) => left(fill(brandText(b, 'body', x, { wrap: 60, align: 'left', lh: 1.15, z: 500 }), size, 6, 7.5), size, 22))
+      : rest ? [left(fill(brandText(b, 'body', rest, { wrap: 72, align: 'left', lh: 1.26, z: 500 }), size, 7.8, (y2 - top) * 0.46), size, 12)] : [];
+    const texts = column([big, ...more], size, top, y2, list.length ? 3 : 4);
+    const checks = list.length ? texts.slice(1).flatMap((t): Layer[] => [shape('rect', b.accent, { w: 5.4, r: 1, x: 15.5, y: t.y, stroke: 0.6, z: 500 }), shape('underline', b.accent, { w: 5.6, r: 0.7, x: 16.4, y: t.y - 0.6, rot: -36, stroke: 0.8, z: 501 })]) : [];
+    return base(b, mBg, [
+      sheet(size, (y0 + y1) / 2, y1 - y0, i % 2 ? 1 : -1),
+      tape(i % 2 ? YELLOW : b.bg2, { x: i % 2 ? 78 : 24, y: y0 + 0.4, rot: i % 2 ? 7 : -7 }),
+      ...(n > 1 ? [{ ...left(tag(b, `${i + 1} de ${n}`, { size: 4 }), size, 12), y: y0 + 7.5 }] : []),
+      ...texts, ...checks,
+      ...(photo ? [photoIn(photo, size, y2 + 1, y1 - 3.5, 74, { rot: 1 }, 'wide')] : i < n - 1 ? [curl(b.ink, { x: 80, y: y1 - 5 })] : []),
+      foot(b, { color: WHITE })
+    ], text);
+  },
+  end(b, cta, size = '45') {
+    const tall = size === '916';
+    const [y0, y1] = tall ? [24, 74] : [13, 86];
+    const t = left(fill(mark(b, cta, { bgColor: b.bg2 }), size, 14, 34), size, 12);
+    const [a, c] = column([t, left(tag(b, 'sígueme para más', { size: 5 }), size, 12)], size, y0 + 5, y1 - 5, 5);
+    return base(b, mBg, [sheet(size, (y0 + y1) / 2, y1 - y0, 1.4), tape(YELLOW, { x: 50, y: y0 + 0.4, rot: -3 }), a, c, shape('heart', b.accent, { w: 8, r: 0.92, x: 80, y: c.y, rot: 12, z: 520 }), foot(b, { color: WHITE, size: 3.8 })], cta);
+  },
+  post(b, quote, frame) {
+    const s = marcador.cover(b, quote, 'guárdalo', frame, '45');
+    return { ...s, layers: s.layers.filter((l) => !(l.type === 'shape' && l.kind === 'curl')) };
+  }
+};
+
+// ---------- Degradado ----------
+const aBg: Partial<Bg> = { pattern: 'aurora' };
+const ital = (b: Brand, t: string, at: Partial<TextL> = {}) => brandText(b, 'title', t, { wrap: 88, lh: 0.98, z: 500, ...at });
+const plain = (b: Brand, t: string, at: Partial<TextL> = {}) => brandText(b, 'title', t, { font: b.bodyFont, color: b.ink, wrap: 80, lh: 1.08, z: 500, ...at });
+/** Primera parte derecha y el final grande en cursiva. */
+function duo(b: Brand, text: string, size: SizeKey, top: number, bottom: number, max = 21): TextL[] {
+  const [a, z] = lastBig(text);
+  const room = bottom - top;
+  const share = a.length > 34 ? 0.56 : a.length > 16 ? 0.46 : 0.34;
+  const small = a ? fill(plain(b, a), size, Math.min(10, max * 0.5), room * share) : null;
+  const big = fill(ital(b, z), size, max, room * (a ? 1 - share - 0.04 : 0.95));
+  return column(small ? [small, big] : [big], size, top, bottom, 0.6);
+}
+const badge = (b: Brand, t: string, at: Partial<TextL>) => brandText(b, 'small', t, { font: b.bodyFont, size: 4, bg: 'pill', bgColor: b.accent, color: WHITE, upper: false, shadow: false, z: 520, rot: -4, ...at });
+const windowOf = (size: SizeKey, y0: number, y1: number) => shape('rect', WHITE, { panel: 'ventana', tint: 94, soft: 0, round: 5, edge: true, w: 84, r: (((y1 - y0) / 100) * SIZES[size].h) / (SIZES[size].w * 0.84), y: (y0 + y1) / 2, shadow: true, z: 10 });
+const degradado: Kit = {
+  cover(b, title, sub, frame, size) {
+    const tall = size === '916';
+    const texts = duo(b, title, size, tall ? 14 : 7, frame ? (tall ? 42 : 43) : tall ? 72 : 76, 27);
+    const y = tall ? 79 : frame ? 88.5 : 85;
+    const say = fill(brandText(b, 'label', sub, { rot: -3, z: 520, wrap: 60 }), size, 7, 6);
+    const sw = sizeOf(say, SIZES[size].w, SIZES[size].h).w;
+    return base(b, aBg, [
+      ...texts,
+      ...(frame ? [photoIn(frame, size, tall ? 45 : 46, tall ? 74 : 84, 84, {}, tall ? 'square' : 'wide')] : []),
+      { ...say, x: 42, y }, curl(b.accent, { x: 42 + sw / 2 + 12, y: y + 0.4 }),
+      foot(b)
+    ], title);
+  },
+  point(b, i, n, text, frame, size = '45') {
+    const tall = size === '916';
+    const { head, rest, list } = ideaOf(text);
+    const [t0, end] = tall ? [14, 80] : [6, 91];
+    const alone = !rest && !list.length;
+    const photo = frame && (alone || i % 2 === 1) && !list.length ? frame : '';
+    // Una idea sola va grande y sin ventana vacía; con explicación, la explicación va en la ventana.
+    if (alone && !photo) return base(b, aBg, [
+      ...duo(b, head, size, t0 + 10, end - 8, 25),
+      ...(n > 1 ? [badge(b, `${i + 1}/${n}`, { x: 50, y: t0 + 4, size: 5.8 })] : []),
+      shape('underline', b.accent, { y: end - 4, w: 34, r: 0.16, stroke: 0.9, z: 400 }), foot(b)
+    ], text);
+    const mid = t0 + (end - t0) * (head.length > 44 ? 0.46 : 0.38);
+    const inner = mid + 8;
+    const body: TextL[] = list.length
+      ? column(list.map((x) => fill(brandText(b, 'body', x, { wrap: 66, bg: 'pill', bgColor: b.bg2, color: b.ink, lh: 1.2, z: 500 }), size, 6, 6.4)), size, inner, end - 3, 3)
+      : rest ? column([fill(brandText(b, 'body', rest, { wrap: 70, lh: 1.26, z: 500 }), size, 8.4, photo ? (end - inner) * 0.36 : end - inner - 5)], size, photo ? end - (end - inner) * 0.4 : inner, end - 2, 0) : [];
+    return base(b, aBg, [
+      ...duo(b, head, size, t0, mid - 3, 19),
+      windowOf(size, mid + 1, end),
+      ...(photo ? [photoIn(photo, size, inner - 0.6, rest ? end - (end - inner) * 0.4 : end - 2.5, 76, { shadow: false, border: 0 }, 'wide')] : []),
+      ...body,
+      ...(n > 1 ? [badge(b, `${i + 1}/${n}`, { x: 87, y: mid + 1, size: 5.4, rot: 6 })] : []),
+      foot(b)
+    ], text);
+  },
+  end(b, cta, size = '45') {
+    const tall = size === '916';
+    return base(b, aBg, [
+      ...duo(b, cta, size, tall ? 24 : 14, tall ? 62 : 66, 25),
+      brandText(b, 'label', 'sígueme para más', { y: tall ? 68 : 76, rot: -3, z: 520 }),
+      badge(b, b.handle, { y: tall ? 75 : 86, rot: 0, size: 4.4 })
+    ], cta);
+  },
+  post(b, quote, frame) {
+    const s = degradado.cover(b, quote, 'guárdalo', frame, '45');
+    return { ...s, layers: s.layers.filter((l) => !(l.type === 'shape' && l.kind === 'curl')).map((l) => (l.type === 'text' && l.role === 'label' ? { ...l, x: 50 } : l)) };
+  }
+};
+
+// ---------- Guía ----------
+const gBg: Partial<Bg> = { pattern: 'burbujas' };
+const puff = (b: Brand, t: string, at: Partial<TextL> = {}) => brandText(b, 'title', t, { wrap: 82, lh: 1.12, z: 500, ...at });
+const pill = (b: Brand, t: string, at: Partial<TextL> = {}) => brandText(b, 'label', t, { z: 520, ...at });
+const card = (size: SizeKey, x: number, y0: number, y1: number, w: number, rot = 0) => shape('rect', WHITE, { panel: 'claro', tint: 94, soft: 0, round: 14, x, w, r: (((y1 - y0) / 100) * SIZES[size].h) / ((SIZES[size].w * w) / 100), y: (y0 + y1) / 2, rot, shadow: true, z: 20 });
+const guia: Kit = {
+  cover(b, title, sub, frame, size) {
+    const tall = size === '916';
+    const [y0, y1] = frame ? (tall ? [13, 42] : [6, 44]) : tall ? [20, 66] : [10, 74];
+    const [t] = column([fill(puff(b, title, { wrap: 86 }), size, 17, y1 - y0)], size, y0, y1, 0);
+    return base(b, gBg, [
+      t,
+      ...(frame ? [photoIn(frame, size, tall ? 45 : 46.5, tall ? 77 : 86, 70, { border: 3 }, tall ? 'tall' : 'square')] : []),
+      pill(b, sub, frame && !tall ? { y: 87.5, size: 5 } : { y: tall ? 81 : 82 }), foot(b)
+    ], title);
+  },
+  point(b, i, n, text, frame, size = '45') {
+    const tall = size === '916';
+    const { head, rest, list } = ideaOf(text);
+    const [t0, end] = tall ? [15, 79] : [6, 91];
+    const alone = !rest && !list.length;
+    const photo = frame && !list.length && (alone || i % 2 === 0) ? frame : '';
+    const num = n > 1 ? [pill(b, String(i + 1), { x: 50, y: t0 + 2.8, size: 6.4 })] : [];
+    const from = n > 1 ? t0 + 8 : t0;
+    if (alone) {
+      const cut = photo ? from + (end - from) * 0.44 : end - 4;
+      const [t] = column([fill(puff(b, head), size, 15, cut - from)], size, from, cut, 0);
+      return base(b, gBg, [...num, t, ...(photo ? [photoIn(photo, size, cut + 2.5, end - 0.5, 70, { border: 3 }, tall ? 'tall' : 'square')] : []), foot(b)], text);
+    }
+    const mid = from + (end - from) * (head.length > 40 ? 0.42 : 0.33);
+    const [t] = column([fill(puff(b, head), size, 13, mid - from - 1)], size, from, mid - 1, 0);
+    const two = phrases(rest);
+    const T = (x: string, wrap: number, max: number, room: number) => fill(brandText(b, 'body', x, { wrap, lh: 1.24, z: 500 }), size, max, room);
+    const layers: Layer[] = [];
+    if (list.length) {
+      const each = (end - mid - 1) / list.length;
+      list.forEach((x, k) => { const y = mid + 1 + each * k; layers.push(card(size, 50, y + 0.8, y + each - 0.8, 80, k % 2 ? 0.6 : -0.6), { ...T(x, 70, 6, each - 4), y: y + each / 2 }); });
+    } else if (photo) {
+      layers.push(photoIn(photo, size, mid + 3, end - 1, 42, { x: 26.5, border: 3, rot: -2 }, 'tall'), card(size, 72, mid + 3, end - 1, 45, 1), { ...T(rest, 37, 6, end - mid - 10), x: 72, y: (mid + end) / 2 + 1, rot: 1 });
+    } else if (two.length === 2 && two.every((x) => x.length > 14 && x.length < 90)) {
+      // Dos frases: dos tarjetas, una al lado de la otra en 4:5 y una encima de la otra en vertical.
+      two.forEach((x, k) => {
+        if (tall) { const h = (end - mid - 3) / 2; const y = mid + 2 + (h + 1.5) * k; layers.push(card(size, 50, y, y + h, 82), { ...T(x, 70, 7.4, h - 5), y: y + h / 2 }); }
+        else layers.push(card(size, k ? 73 : 27, mid + (k ? 6 : 2), end - (k ? 1 : 5), 43, k ? 1.4 : -1.4), { ...T(x, 35, 6.8, end - mid - 14), x: k ? 73 : 27, y: (mid + end) / 2 + (k ? 2.5 : -1.5), rot: k ? 1.4 : -1.4 });
+      });
+    } else layers.push(card(size, 50, mid + 2, end - 1, 82, -0.8), { ...T(rest, 68, 9.4, end - mid - 10), y: (mid + end) / 2 + 0.5, rot: -0.8 });
+    return base(b, gBg, [...num, t, ...layers, foot(b)], text);
+  },
+  end(b, cta, size = '45') {
+    const tall = size === '916';
+    const [t] = column([fill(puff(b, cta, { wrap: 84 }), size, 17, tall ? 34 : 50)], size, tall ? 26 : 14, tall ? 62 : 66, 0);
+    return base(b, gBg, [t, pill(b, 'sígueme para más', { y: tall ? 68 : 75 }), shape('heart', b.accent, { w: 8, r: 0.92, x: 80, y: tall ? 73 : 82, rot: 14, z: 520 }), foot(b, { y: tall ? 76 : 86, size: 4.2 })], cta);
+  },
+  post: (b, quote, frame) => guia.cover(b, quote, 'guárdalo', frame, '45')
+};
+
+/** El estilo que mejor le va a un carrusel según su tema: belleza y productos, Guía; apps y tecnología, Degradado; lo demás se turna. */
+export function bestLook(head: string, body = ''): Look {
+  const top = topicsOf(head, body)[0];
+  if (top && 'bfcm'.includes(top)) return 'guia';
+  if (top === 't') return 'degradado';
+  return (['marcador', 'degradado', 'guia'] as const)[seedOf(head) % 3];
+}
+const KITS: Partial<Record<Look, Kit>> = { marcador, degradado, guia };
+export const kitOf = (look: Look): Kit | undefined => KITS[look];

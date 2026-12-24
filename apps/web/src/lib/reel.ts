@@ -1,5 +1,6 @@
 /** Un guion convertido en reel, toma por toma: cuándo sales tú, qué grabas sin salir y qué animaciones se hacen solas.
  *  Reglas fijas sobre tu guion y tus TOMAS, sin IA ni costo. Las animaciones son diapositivas 9:16: se editan en el lienzo. */
+import { kitOf } from './estudio';
 import { SIZES, animate, brandText, newSlide, photoBg, type Brand, type Doc, type Layer, type ShapeL, type Slide } from './design';
 import { parseScript, spokenText } from './scriptSections';
 import { recCover, recEnd, recPoint } from './recortes';
@@ -160,6 +161,7 @@ export function animSlide(b: Brand, say: string, n: number, frame: string, end: 
     s = { ...s, layers: s.layers.map((l, k): Layer => { const i = Math.floor((k - (list.head ? 1 : 0)) / 2); return { ...l, fx: i < 0 ? { in: 'pop', at: 0.1 } : { in: i % 2 ? 'right' : 'left', at: Math.round((0.35 + i * each) * 100) / 100 } } as Layer; }) };
   } else {
     if (truck) s = end ? truckEnd(b, text, '916') : frame && n % 2 === 0 ? truckCover(b, text, '', frame, '916') : truckPoint(b, n % 3 === 0 ? 2 : n % 3, 0, text, frame, '916');
+    else if (kitOf(b.look)) s = end ? kitOf(b.look)!.end(b, text, '916') : kitOf(b.look)!.point(b, n, 1, text, frame, '916');
     else if (b.look === 'recortes') s = end ? recEnd(b, text, '916') : text.length < 70 ? recCover(b, text, '', frame && n % 2 === 0 ? frame : '', '916') : recPoint(b, n, n + 1, text, frame, '916');
     else {
       s = newSlide(b);

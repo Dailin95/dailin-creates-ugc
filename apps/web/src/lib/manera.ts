@@ -131,7 +131,8 @@ export function oneSticker(s: Slide, size: Doc['size'], list: Sticker[], used: S
   if (!id) return s;
   const { w: W, h: H } = SIZES[size];
   const g = measureCtx();
-  const boxes = s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco')).map((l) => {
+  // La hoja de Marcador (z 5) es fondo: encima sí puede ir un sticker.
+  const boxes = s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco') && !(l.type === 'shape' && l.panel && l.z === 5)).map((l) => {
     const b = boundsOf(g, l, W, () => undefined);
     return { x: (l.x / 100) * W, y: (l.y / 100) * H, w: b.w, h: b.h };
   });
@@ -211,6 +212,11 @@ export function dressUp(d: Doc, list: Sticker[] = knownStickers(), about?: Topic
   if (isCollage(d)) return dressCollage(d, list, about);
   const used = new Set<string>();
   const say = (s: Slide) => s.script ?? s.layers.map((l) => (l.type === 'text' ? l.text : '')).join(' ');
+  // Marcador, Degradado y Guía ya vienen compuestos: un sticker por lámina y solo donde queda libre.
+  if (d.slides.some((s) => ['tapete', 'aurora', 'burbujas'].includes(s.bg.pattern ?? ''))) {
+    const about2 = about?.length ? about : topicsOf(say(d.slides[0]), d.slides.map(say).join('\n'));
+    return { ...d, slides: d.slides.map((s) => oneSticker(s, d.size, list, used, say(s), about2)) };
+  }
   const n = d.slides.length;
   const mood = about?.length ? about : topicsOf(say(d.slides[0]), d.slides.map(say).join('\n'));
   return {
