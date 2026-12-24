@@ -1,6 +1,7 @@
 import { BLOCK_TEXTS, L } from '../lib/portfolioText';
 import { EMPTY_SITE, contrast, type Block, type SiteCfg, type Two } from '../lib/site';
-import { Colors, TypePicker } from './HeroEditor';
+import { Colors } from '../components/TagPanel';
+import { TypePicker } from './HeroEditor';
 
 /** Orden, visibilidad, títulos y colores de las secciones del portafolio. */
 export function SectionsEditor({ site, onChange }: { site: SiteCfg; onChange: (s: SiteCfg) => void }) {

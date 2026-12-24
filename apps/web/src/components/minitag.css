@@ -1,0 +1,9 @@
+/* Mini tags: cursor con etiqueta, pastilla o cajita. */
+.pfx-tag{position:absolute;z-index:4;left:clamp(var(--half),var(--x),calc(100% - var(--half)));width:max-content;font-family:'Inter Tight','DM Sans',system-ui,sans-serif;font-size:calc(clamp(12.5px,calc(1.45*var(--u,1vw)),20px)*var(--ts,1));line-height:1.1;font-weight:700;letter-spacing:-.005em;white-space:nowrap;pointer-events:none}
+.pfx-tag span{display:block;padding:.5em .85em .54em;border-radius:.62em;background:var(--tb);box-shadow:0 .35em .9em rgba(16,34,74,.24)}
+.pfx-tag.s-pildora span{border-radius:99em}
+.pfx-tag.s-caja span{border-radius:.22em}
+.pfx-tag svg{position:absolute;top:-1.15em;left:-.75em;width:1.7em;height:1.7em;filter:drop-shadow(0 .12em .2em rgba(16,34,74,.3))}
+.pfx-tag.s-cursor2 svg{left:auto;right:-.75em;transform:scaleX(-1)}
+/* Suelto, como muestra en una lista. */
+.pfx-tag.still{position:relative;left:auto;display:inline-block;font-size:15px}

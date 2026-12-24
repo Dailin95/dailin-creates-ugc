@@ -9,7 +9,7 @@ import { deleteFile, listFiles, putFile, uid, type StoredFile } from '../lib/med
 import { addArt, addSheet, artLinks, artPath, dropCloud, eraseGone, fetchFile, fitImage, isFondo, knownStickers, lastBatch, listFondos, listGone, listStickers, putBack, setTopicOf, syncTopics, takeOut, type Added, type Sticker } from '../lib/cloudfiles';
 import {
   LOOKS, SIZES, animate, applyBrand, brandFromText, brandText, fitPhoto, fixOrder, inkAt, isLine, isSticker, loadBrand, loadDoc, loadDocAll, makeImgCache, moves, newSlide, peekOpen,
-  refitSlide, renderBlob, renderSlideOf, roleOf, saveBrand, saveDoc, secsOf, slideImgIds, stack, swatchesFor, waiting, clearOpen, queueOpen, withLook,
+  refitSlide, renderBlob, renderSlideOf, roleOf, tagLayer, tagOf, saveBrand, saveDoc, secsOf, slideImgIds, stack, swatchesFor, waiting, clearOpen, queueOpen, withLook,
   type Adj, type Bg, type Brand, type DesignMode, type Doc, type Frame, type ImgL, type Layer, type Look, type PanelLook, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL
 } from '../lib/design';
 import { KITS, PANELS, acrossWidth, flowBg, makeKit, panelLayer, photoLayer, shapeLayer, type Kit } from '../lib/kits';
@@ -22,6 +22,8 @@ import { MANO, backTo, readBundle, saveCaption, savePart, type Bundle, type Cap 
 import { Stage, twinsOf } from '../components/design/Stage';
 import { ColorPick, paletteOf } from '../components/design/ColorPick';
 import { ExportSheet } from '../components/design/ExportSheet';
+import { MyTags, SaveTag } from '../components/MyTags';
+import { TAG_SHAPES, type TagShape } from '../lib/site';
 import './design.css';
 
 type Tool = 'caption' | 'fotos' | 'paneles' | 'texto' | 'stickers' | 'formas' | 'fondo' | 'plantillas' | 'guion' | 'capas' | 'animar' | 'estilo' | 'disenos' | 'ajustes';
@@ -136,7 +138,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
   const cache = useMemo(() => makeImgCache(), []);
   const [tick, setTick] = useState(0);
   const [selId, setSelId] = useState<string | null>(null);
-  const [tool, setTool] = useState<Tool>('fotos');
+  const [tool, setTool] = useState<Tool>(() => (new URLSearchParams(window.location.search).get('t') === 'texto' ? 'texto' : 'fotos'));
   const [zoom, setZoom] = useState(1);
   const [drop, setDrop] = useState<((hex: string) => void) | null>(null);
   const [files, setFiles] = useState<StoredFile[]>([]);
@@ -1007,6 +1009,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           <button type="button" onClick={() => add(brandText(brand, 'body', 'Escribe tu nota', { bg: 'card', bgColor: '#FFFFFF', color: '#14110E' }))}>Nota</button>
           <button type="button" onClick={() => add(brandText(brand, 'handle', brand.handle, { y: 93 }))}>{brand.handle}</button>
         </div>
+        <MyTags onPick={(t) => add(tagLayer(brand, t))} />
         <p className="muted">Arrástralo a donde quieras. Con las esquinas lo agrandas y con ⟳ lo giras.</p>
       </>
     ),
@@ -1309,8 +1312,15 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         }}>Detrás de mí</Chip>
       </Chips>
       <p className="ds-sub">Fondo del texto</p>
-      <Chips>{([['none', 'Sin fondo'], ['pill', 'Burbuja'], ['box', 'Caja'], ['card', 'Nota'], ['cut', 'Recortada']] as [TextL['bg'], string][]).map(([k, t]) => <Chip key={k} on={l.bg === k} onClick={() => patch({ bg: k })}>{t}</Chip>)}</Chips>
+      <Chips>{([['none', 'Sin fondo'], ['pill', 'Burbuja'], ['box', 'Caja'], ['card', 'Nota'], ['cut', 'Recortada'], ['tag', 'Mini tag']] as [TextL['bg'], string][]).map(([k, t]) => <Chip key={k} on={l.bg === k} onClick={() => patch({ bg: k })}>{t}</Chip>)}</Chips>
+      {l.bg === 'tag' && (
+        <>
+          <p className="ds-sub">Forma del tag</p>
+          <Chips>{(Object.keys(TAG_SHAPES) as TagShape[]).map((k) => <Chip key={k} on={(l.tag ?? 'pildora') === k} onClick={() => patch({ tag: k })}>{TAG_SHAPES[k]}</Chip>)}</Chips>
+        </>
+      )}
       {l.bg !== 'none' && color('Color del fondo', l.bgColor, (c) => patch({ bgColor: c }))}
+      {l.bg === 'tag' && <SaveTag tag={tagOf(l)} />}
       <details>
         <summary>Más ajustes</summary>
         <Chips>

@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { mediaUrl } from '../lib/portfolio';
 import { FONTS, SHAPES, onColor, type HeroCfg, type HeroEl, type HeroPart, type HeroTag, type ShelfItem } from '../lib/site';
+import { MiniTag } from './MiniTag';
 import type { Lang } from '../lib/portfolioText';
 
 const Z: Record<HeroEl['layer'], number> = { back: 0, mid: 1, front: 3 };
@@ -26,22 +27,6 @@ function El({ e, lang }: { e: HeroEl; lang: Lang }) {
         <svg viewBox="0 0 100 100"><path d={sh.d} fill={sh.line ? 'none' : 'currentColor'} stroke={sh.line ? 'currentColor' : 'none'} strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" /></svg>
       )}
       {!wide && <span style={e.kind === 'texto' ? undefined : { background: e.bg }}>{text}</span>}
-    </div>
-  );
-}
-
-const ARROW = 'M3 2.5 21 10.4 12.9 13 9.8 21Z';
-/** Mini tag. El color de la letra sale solo del fondo, salvo que ella elija otro. */
-function MiniTag({ t, lang }: { t: HeroTag; lang: Lang }) {
-  const text = ((lang === 'en' && t.en.trim()) || t.es).trim();
-  if (!text) return null;
-  const arrow = t.shape === 'cursor' || t.shape === 'cursor2';
-  // Mitad del ancho aproximado: así nunca se corta en el borde de la pantalla.
-  const vars = { '--x': `${t.x}%`, '--half': `${(text.length * 0.3 + (arrow ? 1.5 : 1)).toFixed(2)}em`, '--ts': t.size / 100, '--tb': t.bg } as CSSProperties;
-  return (
-    <div className={`pfx-tag s-${t.shape}`} data-el={t.id} style={{ ...vars, top: `${t.y}%`, transform: `translate(-50%,-50%) rotate(${t.rot}deg)`, color: t.color || onColor(t.bg) }}>
-      {arrow && <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ARROW} fill={t.bg} stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" /></svg>}
-      <span>{text}</span>
     </div>
   );
 }
@@ -78,7 +63,7 @@ function Shelf({ list, tags, lang, user }: { list: ShelfItem[]; tags: HeroTag[];
           </div>
         </div>
         <div className="pfx-side r">{list.slice(half).map((x, i) => item(x, i))}</div>
-        {tags.map((t) => <MiniTag key={t.id} t={t} lang={lang} />)}
+        {tags.map((t) => <MiniTag key={t.id} t={t} at={t} lang={lang} />)}
       </div>
       <p className="pfx-tap">{lang === 'en' ? 'Tap a product to see what I created' : 'Toca un producto y mira lo que creé'}</p>
     </>
