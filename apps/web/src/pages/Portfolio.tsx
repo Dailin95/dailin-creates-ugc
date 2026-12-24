@@ -263,7 +263,10 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       </div>
     </Reveal>
   );
-  /** Portadas de los capítulos de una serie que aún no salen: número, nombre y «Próximamente». */
+  /** El video de un capítulo se llama igual que su portada. */
+  const chapter = (i: Item) => aiVids.find((v) => v.title === i.title);
+  const looseAi = aiVids.filter((v) => !aiPhotos.some((p) => p.title === v.title));
+  /** Capítulos de una serie: portada, número y nombre. Con video se abre al tocar; sin video dice «Próximamente». */
   const series = (g: { name: string; items: Item[] }) => (
     <Reveal key={g.name} className="pfx-col">
       <div className="pfx-col-h">
@@ -271,13 +274,17 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         <p>{[catName(g.items[0].category ?? ''), g.items.every((i) => i.description === AI_TAG) ? t.ai : ''].filter(Boolean).join(' · ')}</p>
       </div>
       <ol className="pfx-eps" tabIndex={0} aria-label={g.name}>
-        {g.items.map((it, i) => (
+        {g.items.map((it, i) => {
+          const video = chapter(it);
+          return (
           <li key={it.id}>
             <img src={mediaUrl(it.media_path as string)} alt="" width={900} height={1600} loading="lazy" />
-            <em>{t.epSoon}</em>
+            <em>{video ? t.epSee : t.epSoon}</em>
+            {video && <button type="button" className="pfx-ep-go" aria-label={`${t.play} ${titleFor(it)}`} onClick={() => setClip(video)}><span className="pfx-play" aria-hidden="true" /></button>}
             <div><small>{t.ep} {i + 1}</small><b>{(lang === 'en' && it.title_en?.trim()) || shotOf(it)}</b></div>
           </li>
-        ))}
+          );
+        })}
       </ol>
     </Reveal>
   );
@@ -388,7 +395,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         <section id="ia" className="pfx-sec">
           <Head kicker={t.aiK} sub={t.aiS}>{t.aiH1} <i>{t.aiH2}</i></Head>
           {byCol(aiPhotos).map((g) => series(g))}
-          {aiVids.length > 0 && phones(aiVids)}
+          {looseAi.length > 0 && phones(looseAi)}
         </section>
       )
     ),
