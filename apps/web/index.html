@@ -12,7 +12,14 @@
     <script>
       // El Centro lleva su propio ícono desde el primer momento (también al agregarlo a la pantalla de inicio).
       if (/\/centro(\/|$)/.test(location.pathname)) document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function (l) { l.href = l.href.replace('portafolio-', 'studio-'); });
+      // El portafolio abre con el color de su portada (el último visto o el de FIRST_LOOK en lib/site.ts), no en blanco.
+      else if (!/\/legal(\/|$)/.test(location.pathname)) {
+        var c = '#3B73BD';
+        try { var b = JSON.parse(localStorage.getItem('pf-look')).bg; if (/^#[0-9a-f]{6}$/i.test(b)) c = b; } catch (e) { /* primera visita */ }
+        document.documentElement.style.setProperty('--wait', c);
+      }
     </script>
+    <style>#root:empty{min-height:100vh;background:var(--wait,transparent)}</style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,500&family=Anton&family=Bebas+Neue&family=Oswald:wght@700&family=Montserrat:wght@800&family=Poppins:wght@700&family=Playfair+Display:wght@400;700&family=Abril+Fatface&family=Pacifico&family=Permanent+Marker&family=Bangers&family=Archivo+Black&family=Dancing+Script:wght@700&family=Caveat:wght@700&family=Homemade+Apple&family=Lobster&display=swap" rel="stylesheet" />

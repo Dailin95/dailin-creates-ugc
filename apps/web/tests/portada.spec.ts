@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEFAULT_SHELF, EMPTY_HERO, HERO_LOOK, PAGE_LOOK, accentFor, readHero } from '../src/lib/site';
+import { DEFAULT_SHELF, EMPTY_HERO, FIRST_LOOK, HERO_LOOK, PAGE_LOOK, accentFor, readHero } from '../src/lib/site';
 import { fake, watch, type Tables } from './fake';
 
 const hero = { ...EMPTY_HERO, ...HERO_LOOK.estante, style: 'estante', shelf: DEFAULT_SHELF };
@@ -49,4 +49,26 @@ test('el color de la página acompaña a la portada, sin pisar uno propio', () =
 test('un producto guardado antes con «ai» conserva su aviso de IA', () => {
   const old = { style: 'estante', shelf: [{ id: 'a', path: 'site/x.webp', media: 'site/y.webp', es: 'A', en: 'A', ai: true, size: 50 }] };
   expect(readHero(old).shelf[0].tag).toBe('ia');
+});
+
+test('mientras carga, la página sale con el color de la portada y sin textos de relleno', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fake(context, DATA);
+  const errs = watch(page);
+  let go = () => {};
+  const gate = new Promise<void>((r) => { go = r; });
+  await context.route('**/rest/v1/portfolio_settings*', async (r) => { await gate; await r.fallback(); });
+  await page.goto('/?lang=es');
+  const wait = page.locator('.pfx-wait');
+  await expect(wait).toBeVisible();
+  expect(await wait.evaluate((e) => getComputedStyle(e).backgroundImage)).toContain('59, 115, 189');
+  expect(await page.locator('body').innerText()).toBe('');
+  go();
+  await expect(page.locator('.pfx-dev')).toBeVisible();
+  await expect(wait).toHaveCount(0);
+  expect(errs).toEqual([]);
+});
+
+test('los colores que esperan son los de la portada publicada', () => {
+  expect(FIRST_LOOK).toEqual({ bg: HERO_LOOK.estante.bg, accent: PAGE_LOOK.estante.accent, foot: PAGE_LOOK.estante.foot, shelf: true });
 });
