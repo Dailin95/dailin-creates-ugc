@@ -1,8 +1,11 @@
-.pfx{--dis:'DM Sans',system-ui,sans-serif;--acc:'DM Serif Display',Georgia,serif;--u:1vw;--on-g:#F9F7F2;--g:#33452F;--g2:#4C6046;--cream:#F9F7F2;--sand:#EFE8DC;--pl:#DCD5C5;--ink:#1B1B17;--soft:color-mix(in srgb,var(--ink) 76%,var(--cream));position:relative;min-height:100vh;background:var(--cream);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;overflow-x:hidden}
+/* Las dos letras de la portada van en el sitio: si Google no carga, el nombre no cambia de ancho. Licencia OFL en assets/fonts. */
+@font-face{font-family:'Barlow Condensed';font-weight:900;font-style:normal;font-display:swap;src:url('../assets/fonts/barlow-condensed-900.woff2') format('woff2')}
+@font-face{font-family:'Instrument Serif';font-weight:400;font-style:italic;font-display:swap;src:url('../assets/fonts/instrument-serif-italic.woff2') format('woff2')}
+.pfx{--txt:'Inter Tight','DM Sans',system-ui,sans-serif;--dis:'Barlow Condensed','Oswald',sans-serif;--acc:'Instrument Serif',Georgia,serif;--dw:900;--dls:-.005em;--dtt:uppercase;--nk:1.36;--u:1vw;--on-g:#F9F7F2;--g:#33452F;--g2:#4C6046;--cream:#F9F7F2;--sand:#EFE8DC;--pl:#DCD5C5;--ink:#1B1B17;--soft:color-mix(in srgb,var(--ink) 76%,var(--cream));position:relative;min-height:100vh;background:var(--cream);color:var(--ink);font-family:var(--txt);overflow-x:hidden}
 .pfx *{box-sizing:border-box}
 .pfx a{color:inherit;text-decoration:none}
-.pfx i{font-family:var(--acc);font-style:italic;font-weight:400;letter-spacing:-.01em;color:var(--g)}
-.pfx h1,.pfx h2,.pfx h3{font-family:var(--dis);font-weight:700;margin:0;letter-spacing:-.035em;color:var(--ink)}
+.pfx i{font-family:var(--acc);font-style:italic;font-weight:400;letter-spacing:-.02em;text-transform:none;color:var(--g)}
+.pfx h1,.pfx h2,.pfx h3{font-family:var(--dis);font-weight:var(--dw);margin:0;letter-spacing:var(--dls);text-transform:var(--dtt);color:var(--ink)}
 .pfx-prev{position:sticky;top:0;z-index:40;background:#FF3E8A;color:#14110E;text-align:center;font-weight:700;padding:9px;font-size:13px}
 .pfx-prev a{text-decoration:underline}
 .pfx-soon{min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px}
@@ -64,8 +67,8 @@
 .pfx-tags{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
 .pfx-tags span{padding:11px 18px;border-radius:999px;border:1px solid var(--pl);background:#fff;font-weight:600;font-size:15px}
 .pfx-services{list-style:none;margin:28px 0 0;padding:0;border-top:1px solid var(--ink)}
-.pfx-services li{display:flex;gap:18px;align-items:baseline;padding:20px 4px;border-bottom:1px solid var(--pl);font-family:var(--dis);font-weight:600;font-size:clamp(21px,2.8vw,28px);line-height:1.3;letter-spacing:-.01em}
-.pfx-services em{font-size:16px;color:var(--g);font-family:'DM Sans',sans-serif;font-style:normal;font-weight:700;min-width:28px}
+.pfx-services li{display:flex;gap:18px;align-items:baseline;padding:20px 4px;border-bottom:1px solid var(--pl);font-family:var(--txt);font-weight:600;font-size:clamp(21px,2.8vw,28px);line-height:1.3;letter-spacing:-.01em}
+.pfx-services em{font-size:16px;color:var(--g);font-family:var(--txt);font-style:normal;font-weight:700;min-width:28px}
 .pfx-packs{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-top:30px}
 .pfx-pack{height:100%;display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:26px;border-radius:28px;background:var(--sand);border:1px solid var(--pl)}
 .pfx-pack h3{font-size:28px}
@@ -78,7 +81,7 @@
 .pfx-areas a{display:flex;align-items:center;gap:16px;padding:14px 2px}
 .pfx-areas img{flex:none;width:60px;height:75px;object-fit:cover;border-radius:14px;background:var(--sand)}
 .pfx-areas span{flex:1;min-width:0}
-.pfx-areas b{display:block;font-family:var(--dis);font-weight:700;font-size:clamp(23px,3.6vw,36px);line-height:1.08;letter-spacing:-.025em}
+.pfx-areas b{display:block;font-family:var(--dis);font-weight:var(--dw);text-transform:var(--dtt);font-size:clamp(23px,3.6vw,36px);line-height:1.08;letter-spacing:var(--dls)}
 .pfx-areas small{display:block;margin-top:5px;font-size:16px;line-height:1.35;color:var(--soft)}
 .pfx-areas i{flex:none;font-style:normal;font-size:20px}
 .pfx-areas a:focus-visible{outline:3px solid var(--g);outline-offset:3px;border-radius:14px}
@@ -90,7 +93,7 @@
 .pfx-eps em{position:absolute;z-index:1;top:16px;left:16px;padding:8px 14px;border-radius:99px;background:#F9F7F2;color:var(--g);font-style:normal;font-size:13px;font-weight:700}
 .pfx-eps div{position:absolute;z-index:1;left:20px;right:20px;bottom:24px}
 .pfx-eps small{display:block;font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
-.pfx-eps b{display:block;margin-top:8px;font-family:var(--dis);font-weight:700;font-size:clamp(27px,2.8vw,34px);line-height:1.05;letter-spacing:-.025em;text-wrap:balance}
+.pfx-eps b{display:block;margin-top:8px;font-family:var(--dis);font-weight:var(--dw);text-transform:var(--dtt);font-size:clamp(27px,2.8vw,34px);line-height:1.05;letter-spacing:var(--dls);text-wrap:balance}
 .pfx-eps:focus-visible{outline:3px solid var(--g);outline-offset:2px}
 @media (min-width:1000px){.pfx-eps li{flex:1;width:auto}}
 #trabajo{scroll-margin-top:40px}
@@ -150,7 +153,7 @@
 .pfx-glance dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
 .pfx-glance dl>div{position:relative;display:flex;flex-direction:column;gap:3px;min-height:148px;padding:18px 16px;border-radius:24px;background:var(--foot,#E3E6DA)}
 .pfx-glance dt{margin:0 0 auto;padding-bottom:16px;font-size:14px;font-weight:700;color:var(--g)}
-.pfx-glance dd{margin:0;font-family:var(--dis);font-weight:600;font-size:clamp(19px,2vw,25px);line-height:1.16;letter-spacing:-.02em;text-wrap:balance}
+.pfx-glance dd{margin:0;font-family:var(--txt);font-weight:600;font-size:clamp(19px,2vw,25px);line-height:1.16;letter-spacing:-.02em;text-wrap:balance}
 .pfx-glance dd.s{margin-top:5px;font-family:inherit;font-size:14.5px;line-height:1.35;letter-spacing:0;color:var(--soft)}
 .pfx-glance dl>.go{background:var(--g);color:var(--on-g)}
 .pfx-glance .go dt{color:inherit}
@@ -186,15 +189,15 @@
 .pfx-footer .in{display:grid;grid-template-columns:1fr 1fr;gap:34px 20px;max-width:1120px;margin:0 auto;padding:30px clamp(18px,4vw,40px) 34px}
 .pfx-footer .who{grid-column:1/-1}
 .pfx-footer .who p{margin:0;max-width:34ch;font-size:17px;line-height:1.5}
-.pfx-footer .pfx-fname{margin-bottom:10px!important;font-family:var(--dis);font-weight:600;font-size:36px!important;line-height:1.1!important;letter-spacing:-.03em}
+.pfx-footer .pfx-fname{margin-bottom:10px!important;font-family:var(--dis);font-weight:var(--dw);text-transform:var(--dtt);font-size:36px!important;line-height:1.1!important;letter-spacing:var(--dls)}
 .pfx-footer .pfx-fname i{color:inherit}
-.pfx-footer h2{margin:0 0 6px;font:700 16px 'DM Sans',system-ui,sans-serif;letter-spacing:0;color:#1B1B17}
+.pfx-footer h2{margin:0 0 6px;font:700 16px var(--txt);letter-spacing:0;color:#1B1B17}
 .pfx-footer .in a{display:flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
 .pfx-footer .in a:hover,.pfx-footer .end button:hover{text-decoration:underline;text-underline-offset:4px}
 .pfx-footer .end{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 24px;max-width:1120px;margin:0 auto;padding:16px clamp(18px,4vw,40px) calc(env(safe-area-inset-bottom) + 26px)}
 .pfx-footer .end::before{content:'';flex:0 0 100%;margin-bottom:12px;border-top:1px solid rgba(27,27,23,.24)}
 .pfx-footer .end p{flex:1 1 280px;margin:0;font-size:15px;line-height:1.5}
-.pfx-footer .end button{min-height:44px;padding:0;border:0;background:none;color:inherit;font:600 16px 'DM Sans',system-ui,sans-serif;cursor:pointer}
+.pfx-footer .end button{min-height:44px;padding:0;border:0;background:none;color:inherit;font:600 16px var(--txt);cursor:pointer}
 @media (max-width:819px){.pfx-footer .how{grid-column:1/-1;order:-1}.pfx-footer .who{order:-2}}
 @media (min-width:820px){.pfx-footer .in{grid-template-columns:1.7fr 1fr 1.5fr 1fr;gap:40px}.pfx-footer .who{grid-column:auto}}
 .pfx-back{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-size:16px;font-weight:600}
@@ -251,7 +254,7 @@
 .pfx-talk{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border:1.5px solid var(--ink);border-radius:10px;font-weight:700;font-size:15px;white-space:nowrap}
 .pfx-hero{position:relative;text-align:center;background:var(--hb,#E3E6DA);padding:clamp(40px,calc(8*var(--u)),72px) 0 0;overflow:hidden}
 .pfx-hero .pfx-kick{color:#2F3A2C;font-weight:600;letter-spacing:.26em;font-size:clamp(12px,calc(1.6*var(--u)),15px);margin:0 0 6px}
-.pfx-hero h1{position:relative;z-index:1;font-size:calc(clamp(84px,calc(24*var(--u)),190px)*var(--ns,1));line-height:.84;font-weight:700;letter-spacing:-.055em;color:var(--nc,#33452F);display:flex;flex-direction:column;align-items:center;margin:0}
+.pfx-hero h1{position:relative;z-index:1;font-size:calc(clamp(84px,calc(24*var(--u)),190px)*var(--ns,1)*var(--nk,1));line-height:.84;font-weight:var(--dw);letter-spacing:var(--dls);color:var(--nc,#33452F);display:flex;flex-direction:column;align-items:center;margin:0}
 .pfx-hero h1 span{display:block;color:inherit}
 /* La caja de la foto es la referencia: los elementos van en % de ella y no cambian de lugar entre pantallas. */
 .pfx-portrait{--w:min(calc(80*var(--u)),470px);position:relative;margin:-.4em auto 0;font-size:clamp(84px,calc(24*var(--u)),190px);width:var(--w);aspect-ratio:3/4}
@@ -269,7 +272,7 @@
 .pfx-explore{display:flex;align-items:center;justify-content:center;gap:10px;width:min(78%,420px);min-height:60px;margin:20px auto 0;border-radius:999px;background:var(--hbt,#34432F);color:var(--hbc,#F9F7F2)!important;font-weight:700;font-size:17px;letter-spacing:.01em;transition:transform .2s ease,background .2s ease}
 .pfx-explore:active{transform:scale(.97)}
 .pfx-explore:hover{filter:brightness(.88)}
-.pfx-lead{max-width:620px;margin:24px auto 0;padding:0 24px;font-family:var(--dis);font-weight:600;font-size:clamp(23px,calc(5.4*var(--u)),34px);line-height:1.18;letter-spacing:-.02em;color:#1B1B17}
+.pfx-lead{max-width:620px;margin:24px auto 0;padding:0 24px;font-family:var(--txt);font-weight:600;font-size:clamp(23px,calc(5.4*var(--u)),34px);line-height:1.18;letter-spacing:-.02em;color:#1B1B17}
 .pfx-ainote{margin:14px 0 -12px;font-size:12.5px;color:#4A5444}
 .pfx-more{display:flex;justify-content:center;margin-top:30px}
 .pfx-pick,.pfx-sec{scroll-margin-top:84px}
@@ -283,7 +286,7 @@
 .pfx-hero{container:portada/inline-size}
 @container portada (max-width:599px){
 .pfx-hero .pfx-kick{margin:-18px 0 6px;font-size:11.5px;letter-spacing:.2em}
-.pfx-hero h1{font-size:calc(19.5*var(--u)*var(--ns,1))}
+.pfx-hero h1{font-size:calc(19.5*var(--u)*var(--ns,1)*var(--nk,1))}
 .pfx-portrait{--w:calc(59*var(--u));font-size:calc(19.5*var(--u))}
 .pfx-portrait.bare{--w:calc(80*var(--u))}
 /* Las etiquetas y notas nunca se cortan en el borde de la pantalla. */
@@ -301,8 +304,8 @@
 .pfx-hero.shelf{padding-top:clamp(20px,calc(2.6*var(--u)),34px);background:linear-gradient(var(--hb) 46%,color-mix(in srgb,var(--hb) 56%,#fff) 78%,color-mix(in srgb,var(--hb) 40%,#fff))}
 .shelf .pfx-kick,.shelf .pfx-lead{color:var(--nc)}
 .shelf .pfx-lead{margin:4px auto 0;max-width:none;font-size:clamp(20px,calc(2.2*var(--u)),30px)}
-.pfx-hero.shelf h1{flex-direction:row;justify-content:center;gap:.2em;margin-top:8px;font-size:calc(clamp(60px,calc(13.4*var(--u)),196px)*var(--ns,1));line-height:.98}
-.pfx-shelf{--dh:clamp(330px,min(calc(35*var(--u)),52vh),500px);position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:center;gap:clamp(6px,calc(2*var(--u)),30px);margin-top:calc(clamp(60px,calc(13.4*var(--u)),196px)*var(--ns,1)*-.27)}
+.pfx-hero.shelf h1{flex-direction:row;justify-content:center;gap:.2em;margin-top:8px;font-size:calc(clamp(60px,calc(13.4*var(--u)),196px)*var(--ns,1)*var(--nk,1));line-height:.98}
+.pfx-shelf{--dh:clamp(330px,min(calc(35*var(--u)),52vh),500px);position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:center;gap:clamp(6px,calc(2*var(--u)),30px);margin-top:calc(clamp(60px,calc(13.4*var(--u)),196px)*var(--ns,1)*var(--nk,1)*-.27)}
 .pfx-dev{flex:none;position:relative;height:var(--dh);aspect-ratio:9/18.6;padding:clamp(5px,calc(.6*var(--u)),8px);border-radius:clamp(26px,calc(3*var(--u)),42px);background:#14110E;box-shadow:0 0 0 1.5px rgba(255,255,255,.28),0 26px 50px rgba(16,34,74,.38)}
 .pfx-dev::before{content:'';position:absolute;z-index:2;top:clamp(12px,calc(1.3*var(--u)),18px);left:50%;width:30%;height:clamp(12px,calc(1.4*var(--u)),18px);transform:translateX(-50%);border-radius:99px;background:#14110E}
 .pfx-dev-in{position:relative;height:100%;overflow:hidden;border-radius:clamp(21px,calc(2.5*var(--u)),35px);background:#2A2621;animation:pfx-in .45s ease both}
@@ -327,8 +330,8 @@
 @container portada (max-width:599px){
 .pfx-hero.shelf .pfx-kick{margin-top:-2px}
 .shelf .pfx-lead{font-size:clamp(17px,calc(4.7*var(--u)),23px);padding:0 18px;text-wrap:balance}
-.pfx-hero.shelf h1{flex-direction:column;align-items:center;gap:0;margin-top:10px;font-size:calc(21*var(--u)*var(--ns,1));line-height:.84}
-.pfx-shelf{--dh:calc(82*var(--u));gap:calc(1.6*var(--u));margin-top:calc(21*var(--u)*var(--ns,1)*-.13)}
+.pfx-hero.shelf h1{flex-direction:column;align-items:center;gap:0;margin-top:10px;font-size:calc(21*var(--u)*var(--ns,1)*var(--nk,1));line-height:.84}
+.pfx-shelf{--dh:calc(82*var(--u));gap:calc(1.6*var(--u));margin-top:calc(21*var(--u)*var(--ns,1)*var(--nk,1)*-.13)}
 .pfx-side{gap:0;justify-content:space-around!important;padding-bottom:calc(5*var(--u))}
 .pfx-prod img{height:calc(var(--dh)*var(--ph)*.76);max-width:calc(14*var(--u))}
 .pfx-prod.far{display:none}
@@ -373,5 +376,15 @@
 /* Espera: el color de la portada llena la pantalla hasta que llega lo publicado. */
 .pfx-hero.pfx-wait{min-height:100vh;padding:0}
 
-/* Letra del portafolio: títulos en DM Sans gruesa y el acento en DM Serif cursiva. «Creates» también va en cursiva. */
-.pfx-hero h1 span+span{font-family:var(--acc);font-style:italic;font-weight:400;letter-spacing:-.03em}
+/* Letra del portafolio (`TYPES` en lib/site.ts): por defecto, título gigante en mayúsculas y el remate en cursiva fina. */
+.pfx-hero h1 span+span{font-family:var(--acc);font-style:italic;font-weight:400;letter-spacing:-.03em;text-transform:none}
+.pfx h2 i{font-size:1.1em;line-height:.8}
+
+/* Mini tags: cursor con etiqueta, pastilla o cajita. */
+.pfx-tag{position:absolute;z-index:4;left:clamp(var(--half),var(--x),calc(100% - var(--half)));width:max-content;font-size:calc(clamp(12.5px,calc(1.45*var(--u)),20px)*var(--ts,1));line-height:1.1;font-weight:700;letter-spacing:-.005em;white-space:nowrap;pointer-events:none}
+.pfx-tag span{display:block;padding:.5em .85em .54em;border-radius:.62em;background:var(--tb);box-shadow:0 .35em .9em rgba(16,34,74,.24)}
+.pfx-tag.s-pildora span{border-radius:99em}
+.pfx-tag.s-caja span{border-radius:.22em}
+.pfx-tag svg{position:absolute;top:-1.15em;left:-.75em;width:1.7em;height:1.7em;filter:drop-shadow(0 .12em .2em rgba(16,34,74,.3))}
+.pfx-tag.s-cursor2 svg{left:auto;right:-.75em;transform:scaleX(-1)}
+.he-stage .pfx-tag{pointer-events:auto}
