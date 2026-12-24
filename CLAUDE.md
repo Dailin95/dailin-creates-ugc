@@ -195,6 +195,7 @@ Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skil
 - [ ] Make nuevo.
 - [x] Supabase Auth (registro público y plantilla del correo): verificado por Dailin el 2026-12-20.
 - CI: instala con `npm ci` (lockfile real en `apps/web/package-lock.json`) y corre typecheck, pruebas de pantallas, build y `npm audit` bloqueante.
+- [x] Visitas del portafolio (`/centro/visitas`, migración `0036`, `lib/visitas.ts`): conteo propio sin cookies ni IP; Dailin no cuenta (sesión iniciada, navegador donde entró al Centro o `?yo=1`). El público solo inserta; se borra a los 13 meses. Si cambia qué se guarda, actualizar `lib/legal.ts`. Sin probar en iPhone/iPad.
 
 ## 9. Forma de trabajar
 Comunicación breve y directa, en español. Entregables terminados, no instrucciones. Tomar decisiones de diseño y copy sin presentar opciones abiertas. Uso principal desde iPhone/iPad.

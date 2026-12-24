@@ -12,6 +12,7 @@ import { editTags } from '../lib/tagdrag';
 import { PfFooter } from '../components/PfFooter';
 import { OrbitIcons } from '../components/OrbitIcons';
 import { magnetize } from '../lib/magnet';
+import { startVisit, track, watchPage } from '../lib/visitas';
 import { fullDraft, formToRow, type DraftForm } from '../lib/draft';
 import './portfolio.css';
 
@@ -147,6 +148,28 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     if (editing) page.current?.querySelectorAll<HTMLElement>('.pfx-band .pfx-tag').forEach((e) => { e.style.translate = ''; });
   }, [editing, settings]);
   useEffect(() => (live && !tagging && page.current ? magnetize(page.current) : undefined), [live, tagging]);
+  // Visitas: solo la página pública, nunca la vista previa. Ver lib/visitas.ts.
+  const counting = live && !wantsPreview;
+  const firstLang = useRef(lang);
+  useEffect(() => {
+    if (!counting) return;
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void startVisit(firstLang.current).then((ok) => {
+      if (ok && !gone && page.current) stop = watchPage(page.current);
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, [counting]);
+  useEffect(() => {
+    if (clip) track('video', clip.title);
+  }, [clip]);
+  useEffect(() => {
+    const it = box && allItems.find((i) => i.media_path && mediaUrl(i.media_path) === box);
+    if (it) track('foto', it.title);
+  }, [box, allItems]);
   // Un enlace a una sección (desde el pie o desde Legal) espera a que la página tenga su contenido.
   const { hash } = useLocation();
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { track } from '../lib/visitas';
 
 const TX = {
   es: {
@@ -40,6 +41,7 @@ export function InquiryForm({ lang = 'es' }: { lang?: 'es' | 'en' }) {
       setState('idle');
       return;
     }
+    track('solicitud');
     setState('done');
   }
 
