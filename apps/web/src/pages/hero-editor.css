@@ -68,3 +68,9 @@
 .he-prod-h button{flex:none;width:44px;height:44px;border-radius:14px;border:1.5px solid var(--line);background:rgba(255,255,255,.8);font:inherit;font-size:17px;cursor:pointer}
 .he-prod-h button:disabled{opacity:.35}
 .he-prod summary{min-height:44px;display:flex;align-items:center;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.he-types{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.he-types button{min-width:0;min-height:72px;padding:8px 6px;border:1.5px solid rgba(18,26,62,.22);border-radius:16px;background:#fff;color:#121A3E;cursor:pointer}
+.he-types button.on{outline:3px solid #121A3E;outline-offset:1px}
+.he-types span{display:block;font-size:22px;line-height:1.1;white-space:nowrap}
+.he-types em{font-style:italic;font-weight:400;text-transform:none}
+.he-types small{display:block;margin-top:4px;font-size:13px}

@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { mediaUrl } from '../lib/portfolio';
-import { FONTS, SHAPES, onColor, type HeroCfg, type HeroEl, type HeroPart, type ShelfItem } from '../lib/site';
+import { FONTS, SHAPES, onColor, type HeroCfg, type HeroEl, type HeroPart, type HeroTag, type ShelfItem } from '../lib/site';
 import type { Lang } from '../lib/portfolioText';
 
 const Z: Record<HeroEl['layer'], number> = { back: 0, mid: 1, front: 3 };
@@ -30,13 +30,29 @@ function El({ e, lang }: { e: HeroEl; lang: Lang }) {
   );
 }
 
+const ARROW = 'M3 2.5 21 10.4 12.9 13 9.8 21Z';
+/** Mini tag. El color de la letra sale solo del fondo, salvo que ella elija otro. */
+function MiniTag({ t, lang }: { t: HeroTag; lang: Lang }) {
+  const text = ((lang === 'en' && t.en.trim()) || t.es).trim();
+  if (!text) return null;
+  const arrow = t.shape === 'cursor' || t.shape === 'cursor2';
+  // Mitad del ancho aproximado: así nunca se corta en el borde de la pantalla.
+  const vars = { '--x': `${t.x}%`, '--half': `${(text.length * 0.3 + (arrow ? 1.5 : 1)).toFixed(2)}em`, '--ts': t.size / 100, '--tb': t.bg } as CSSProperties;
+  return (
+    <div className={`pfx-tag s-${t.shape}`} data-el={t.id} style={{ ...vars, top: `${t.y}%`, transform: `translate(-50%,-50%) rotate(${t.rot}deg)`, color: t.color || onColor(t.bg) }}>
+      {arrow && <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ARROW} fill={t.bg} stroke="#fff" strokeWidth="1.8" strokeLinejoin="round" /></svg>}
+      <span>{text}</span>
+    </div>
+  );
+}
+
 const isVideo = (p: string) => /\.(mp4|mov|webm|m4v)$/i.test(p);
 const posterOf = (p: string) => (p.startsWith('site/') ? mediaUrl(p.replace(/\.\w+$/, '.webp')) : undefined);
 const TAG = { ia: { es: 'Concepto creado con IA', en: 'AI-created concept' }, propia: { es: 'Muestra propia, no pagada', en: 'Self-made sample, not sponsored' } };
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /** Portada «Estante»: productos a los lados y un teléfono que enseña la muestra del que se toca. */
-function Shelf({ list, lang, user }: { list: ShelfItem[]; lang: Lang; user: string }) {
+function Shelf({ list, tags, lang, user }: { list: ShelfItem[]; tags: HeroTag[]; lang: Lang; user: string }) {
   // Abre con el primer video, si hay: es lo primero que busca una marca.
   const [id, setId] = useState('');
   const on = list.find((x) => x.id === id) ?? list.find((x) => isVideo(x.media)) ?? list[0];
@@ -51,7 +67,7 @@ function Shelf({ list, lang, user }: { list: ShelfItem[]; lang: Lang; user: stri
   );
   return (
     <>
-      <div className="pfx-shelf">
+      <div className="pfx-shelf" data-stage="">
         <div className="pfx-side l">{list.slice(0, half).map((x, i) => item(x, half - 1 - i))}</div>
         <div className="pfx-dev" aria-live="polite">
           <div className="pfx-dev-in" key={on.id}>
@@ -62,6 +78,7 @@ function Shelf({ list, lang, user }: { list: ShelfItem[]; lang: Lang; user: stri
           </div>
         </div>
         <div className="pfx-side r">{list.slice(half).map((x, i) => item(x, i))}</div>
+        {tags.map((t) => <MiniTag key={t.id} t={t} lang={lang} />)}
       </div>
       <p className="pfx-tap">{lang === 'en' ? 'Tap a product to see what I created' : 'Toca un producto y mira lo que creé'}</p>
     </>
@@ -86,7 +103,7 @@ export function PfHero({ cfg, lang, kicker, first, second, headline, aiNote, por
         <span>{first}</span>
         <span>{second}</span>
       </h1>
-      {shelf && <Shelf list={cfg.shelf} lang={lang} user={ig || tt || 'dailincreatesugc'} />}
+      {shelf && <Shelf list={cfg.shelf} tags={cfg.tags} lang={lang} user={ig || tt || 'dailincreatesugc'} />}
       {!shelf && (portrait || cfg.els.length > 0) && (
         <div className={`pfx-portrait${portrait ? '' : ' bare'}`} data-stage="">
           {portrait && (

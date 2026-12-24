@@ -4,10 +4,11 @@ import { PfHero } from '../components/PfHero';
 import { L, type Lang } from '../lib/portfolioText';
 import { handle, mediaUrl } from '../lib/portfolio';
 import type { DraftForm } from '../lib/draft';
-import { DEFAULT_SHELF, FONTS, HERO_LOOK, KIND_NAME, LIMITS, SHAPES, contrast, newEl, type ElKind, type HeroCfg, type HeroEl, type HeroPart, type Layer, type ShelfItem } from '../lib/site';
+import { DEFAULT_SHELF, FONTS, MAX_TAGS, TAG_SHAPES, TYPES, newTag, typeVars, onColor, HERO_LOOK, KIND_NAME, LIMITS, SHAPES, contrast, newEl, type ElKind, type HeroCfg, type HeroEl, type HeroPart, type HeroTag, type Layer, type ShelfItem, type TagShape, type TypeKey } from '../lib/site';
 import './hero-editor.css';
 
 const SWATCHES = ['#F9F7F2', '#E3E6DA', '#EFE9DD', '#F4D9DF', '#E9C46A', '#C9A24B', '#C5667A', '#33452F', '#2F030D', '#1B1B17'];
+const TAG_COLORS = ['#FF7DB8', '#FF4FA3', '#FF8A5C', '#C2572F', '#F6D66B', '#C8E66E', '#9CC9FF', '#1F4379', '#CDB4F6', '#F9F7F2', '#1B1B17'];
 const LAYERS: [Layer, string][] = [['back', 'Detrás del nombre'], ['mid', 'Detrás de la foto'], ['front', 'Adelante']];
 const PARTS: [HeroPart, string][] = [['kicker', 'Línea pequeña sobre el nombre'], ['chips', 'Botones pequeños'], ['headline', 'Frase principal (qué haces)'], ['button', 'Botón grande'], ['socials', 'Íconos de redes'], ['email', 'Correo']];
 const ADD: [string, () => HeroEl][] = [
@@ -16,6 +17,8 @@ const ADD: [string, () => HeroEl][] = [
   ['Etiqueta', () => newEl('etiqueta')],
   ...Object.entries(SHAPES).map(([k, s]): [string, () => HeroEl] => [s.name, () => newEl('forma', { shape: k })])
 ];
+type TagTab = 'texto' | 'color' | 'forma' | 'tamano' | 'girar';
+const TAG_TABS: [TagTab, string][] = [['texto', 'Texto'], ['color', 'Color'], ['forma', 'Forma'], ['tamano', 'Tamaño'], ['girar', 'Girar']];
 type Tab = 'texto' | 'tamano' | 'transparencia' | 'girar' | 'color' | 'fondo' | 'letra' | 'capa';
 const TAB: Record<Tab, string> = { texto: 'Texto', tamano: 'Tamaño', transparencia: 'Transparencia', girar: 'Girar', color: 'Color', fondo: 'Fondo', letra: 'Letra', capa: 'Capa' };
 const tabsFor = (k: ElKind): Tab[] =>
@@ -29,18 +32,32 @@ function Slide({ label, value, min, max, step = 1, unit = '%', onChange }: { lab
     </label>
   );
 }
-export function Colors({ value, onChange, label }: { value: string; onChange: (c: string) => void; label: string }) {
+export function Colors({ value, onChange, label, list = SWATCHES }: { list?: string[]; value: string; onChange: (c: string) => void; label: string }) {
   return (
     <div className="he-colors" role="group" aria-label={label}>
-      {SWATCHES.map((c) => <button key={c} type="button" style={{ background: c }} className={c.toLowerCase() === value.toLowerCase() ? 'on' : ''} aria-label={`Color ${c}`} aria-pressed={c.toLowerCase() === value.toLowerCase()} onClick={() => onChange(c)} />)}
+      {list.map((c) => <button key={c} type="button" style={{ background: c }} className={c.toLowerCase() === value.toLowerCase() ? 'on' : ''} aria-label={`Color ${c}`} aria-pressed={c.toLowerCase() === value.toLowerCase()} onClick={() => onChange(c)} />)}
       <label className="he-any" style={{ background: value }}><span>Otro color</span><input type="color" value={value} onChange={(e) => onChange(e.target.value)} /></label>
     </div>
   );
 }
 
-type Props = { f: DraftForm; onChange: (h: HeroCfg) => void; onUpload: (file: File) => Promise<string | null>; uploading: boolean; /** Muestras publicadas que puede enseñar el teléfono del estante. */ works: { path: string; name: string; ai: boolean }[] };
+/** Las letras del portafolio, cada una con su muestra. */
+export function TypePicker({ value, onChange }: { value: TypeKey; onChange: (k: TypeKey) => void }) {
+  return (
+    <div className="he-types" role="group" aria-label="Letra del portafolio">
+      {(Object.keys(TYPES) as TypeKey[]).map((k) => (
+        <button key={k} type="button" className={k === value ? 'on' : ''} aria-pressed={k === value} aria-label={`Letra ${TYPES[k].name}`} onClick={() => onChange(k)}>
+          <span style={{ fontFamily: TYPES[k].dis, fontWeight: TYPES[k].weight, textTransform: TYPES[k].up ? 'uppercase' : 'none' }}>Dailin <em style={{ fontFamily: TYPES[k].acc }}>Creates</em></span>
+          <small>{TYPES[k].name}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
 
-export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
+type Props = { onType: (k: TypeKey) => void; f: DraftForm; onChange: (h: HeroCfg) => void; onUpload: (file: File) => Promise<string | null>; uploading: boolean; /** Muestras publicadas que puede enseñar el teléfono del estante. */ works: { path: string; name: string; ai: boolean }[] };
+
+export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: Props) {
   const h = f.hero;
   const [sel, setSelRaw] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('tamano');
@@ -56,6 +73,8 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
   const scale = box.w / design;
   const cur = live ?? h;
   const el = cur.els.find((e) => e.id === sel);
+  const tag = h.style === 'estante' ? cur.tags.find((x) => x.id === sel) : undefined;
+  const [tagTab, setTagTab] = useState<TagTab>('texto');
   const name = f.display_name.replace(/\s+UGC$/i, '').trim();
   const [first, ...rest] = name.split(' ');
 
@@ -64,13 +83,27 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
     const e = h.els.find((x) => x.id === id);
     if (e && !tabsFor(e.kind).includes(tab)) setTab('tamano');
   };
+  // Los mini tags están más abajo en la portada: se sube hasta el teléfono para que el panel no los tape.
+  // Se mueve la ventana, no la portada: `scrollIntoView` corre también la caja de adentro y descuadra todo.
+  const show = (low: boolean) => {
+    const w = wrap.current;
+    const to = (low && w?.querySelector('.pfx-shelf')) || w;
+    if (to) window.scrollBy({ top: to.getBoundingClientRect().top - (low ? 96 : 66), behavior: 'smooth' });
+  };
   // Al elegir desde la lista de abajo, sube a la portada para ver el cambio.
   const fromList = (id: string) => {
     setSel(sel === id ? null : id);
-    if (sel !== id) wrap.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (sel !== id) show(h.style === 'estante' && h.tags.some((x) => x.id === id));
   };
   const up = (p: Partial<HeroCfg>) => onChange({ ...h, ...p });
   const upEl = (id: string, p: Partial<HeroEl>) => up({ els: h.els.map((e) => (e.id === id ? { ...e, ...p } : e)) });
+  const upTag = (id: string, p: Partial<HeroTag>) => up({ tags: h.tags.map((x) => (x.id === id ? { ...x, ...p } : x)) });
+  function addTag(x: HeroTag) {
+    up({ tags: [...h.tags, x] });
+    setSelRaw(x.id);
+    setTagTab('texto');
+    show(true);
+  }
   const label = (e: HeroEl) => (e.kind === 'forma' ? SHAPES[e.shape].name : e.kind === 'imagen' ? 'Imagen' : e.es.replace(/\s+/g, ' ').trim().slice(0, 18) || KIND_NAME[e.kind]);
 
   // Ajusta la vista al ancho disponible y a la altura real de la portada.
@@ -104,7 +137,7 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
     place();
     const t = window.setTimeout(place, 350);
     return () => window.clearTimeout(t);
-  }, [sel, cur, lang, box, wide, f.portrait]);
+  }, [sel, cur, lang, box, wide, f.portrait, f.site.type]);
 
   // Un toque elige; con algo elegido, arrastrar en cualquier parte de la portada lo mueve.
   function down(e: RPointerEvent<HTMLDivElement>) {
@@ -118,7 +151,7 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
     if (target === 'nombre' || (e.pointerType === 'touch' && !already)) return;
     const st = wrap.current?.querySelector('[data-stage]')?.getBoundingClientRect();
     if (!st) return;
-    const it = h.els.find((x) => x.id === target);
+    const it = shelf ? h.tags.find((x) => x.id === target) : h.els.find((x) => x.id === target);
     drag.current = { id: target, sx: e.clientX, sy: e.clientY, x: it ? it.x : h.photoX, y: it ? it.y : h.photoY, w: st.width, h: st.height, moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
@@ -132,6 +165,7 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
     const nx = d.x + (dx / d.w) * 100;
     const ny = d.y + (dy / d.h) * 100;
     const r1 = (n: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, n)) * 10) / 10;
+    if (shelf) return setLive({ ...h, tags: h.tags.map((x) => (x.id === d.id ? { ...x, x: r1(nx, 0, 100), y: r1(ny, -45, 100) } : x)) });
     setLive(d.id === 'foto' ? { ...h, photoX: r1(nx, -60, 60), photoY: r1(ny, -40, 60) } : { ...h, els: h.els.map((x) => (x.id === d.id ? { ...x, x: r1(nx, -15, 115), y: r1(ny, -45, 110) } : x)) });
   }
   function end() {
@@ -140,14 +174,15 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
     setLive(null);
   }
   function nudge(dx: number, dy: number) {
-    if (sel === 'foto') up({ photoX: Math.max(-60, Math.min(60, h.photoX + dx)), photoY: Math.max(-40, Math.min(60, h.photoY + dy)) });
+    if (tag) upTag(tag.id, { x: Math.max(0, Math.min(100, tag.x + dx)), y: Math.max(-45, Math.min(100, tag.y + dy)) });
+    else if (sel === 'foto') up({ photoX: Math.max(-60, Math.min(60, h.photoX + dx)), photoY: Math.max(-40, Math.min(60, h.photoY + dy)) });
     else if (el) upEl(el.id, { x: Math.max(-15, Math.min(115, el.x + dx)), y: Math.max(-45, Math.min(110, el.y + dy)) });
   }
   function add(e: HeroEl) {
     up({ els: [...h.els, e] });
     setSelRaw(e.id);
     setTab(e.kind === 'forma' || e.kind === 'imagen' ? 'tamano' : 'texto');
-    wrap.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    show(false);
   }
   async function image(file: File | undefined, id?: string) {
     if (!file) return;
@@ -177,7 +212,7 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
   const tabs = el ? tabsFor(el.kind) : [];
   const t = el && tabs.includes(tab) ? tab : tabs[0];
   const portrait = f.portrait ? mediaUrl(f.portrait) : '';
-  const look = { '--u': `${design / 100}px`, '--cream': f.site.paper, '--ink': f.site.ink, '--g': f.site.accent, width: design, minHeight: 0, transform: `scale(${scale})`, transformOrigin: '0 0' } as CSSProperties;
+  const look = { ...typeVars(f.site.type), '--u': `${design / 100}px`, '--cream': f.site.paper, '--ink': f.site.ink, '--g': f.site.accent, width: design, minHeight: 0, transform: `scale(${scale})`, transformOrigin: '0 0' } as CSSProperties;
 
   const arrows = (
     <div className="he-nudge" role="group" aria-label="Mover poco a poco">
@@ -191,12 +226,13 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
   const panel = sel && (
     <div className="he-panel" role="region" aria-label="Ajustes del elemento">
       <div className="he-panel-h">
-        <b>{sel === 'foto' ? 'Tu foto' : sel === 'nombre' ? 'Tu nombre' : sel === 'fondo' ? 'Fondo de la portada' : el ? label(el) : ''}</b>
+        <b>{sel === 'foto' ? 'Tu foto' : sel === 'nombre' ? 'Tu nombre' : sel === 'fondo' ? 'Fondo de la portada' : tag ? tag.es || 'Mini tag' : el ? label(el) : ''}</b>
         <button type="button" onClick={() => setSel(null)}>Listo</button>
       </div>
       {sel === 'fondo' && <Colors label="Fondo" value={h.bg} onChange={(bg) => up({ bg })} />}
       {sel === 'nombre' && (
         <>
+          <TypePicker value={f.site.type} onChange={onType} />
           <Slide label="Tamaño" value={h.nameSize} min={40} max={125} onChange={(nameSize) => up({ nameSize })} />
           <Slide label="Transparencia" value={100 - h.nameOp} min={0} max={100} onChange={(n) => up({ nameOp: 100 - n })} />
           <Colors label="Color del nombre" value={h.nameColor} onChange={(nameColor) => up({ nameColor })} />
@@ -216,7 +252,40 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
           </div>
         </>
       )}
-      {el && (
+      {tag && (
+        <>
+          <div className="he-tabs" role="group" aria-label="Qué ajustar">
+            {TAG_TABS.map(([k, n]) => <button key={k} type="button" className={k === tagTab ? 'on' : ''} aria-pressed={k === tagTab} onClick={() => setTagTab(k)}>{n}</button>)}
+          </div>
+          <div className="he-body">
+            {tagTab === 'texto' && (
+              <div className="he-two">
+                <label>Español<input maxLength={40} value={tag.es} onChange={(e) => upTag(tag.id, { es: e.target.value })} /></label>
+                <label>English<input maxLength={40} value={tag.en} placeholder={tag.es} onChange={(e) => upTag(tag.id, { en: e.target.value })} /></label>
+              </div>
+            )}
+            {tagTab === 'color' && (
+              <>
+                <span className="he-cap">Color del tag</span>
+                <Colors label="Color del tag" list={TAG_COLORS} value={tag.bg} onChange={(bg) => upTag(tag.id, { bg })} />
+                <span className="he-cap">Color de la letra</span>
+                <Colors label="Color de la letra" list={['#1B1B17', '#F9F7F2']} value={tag.color || onColor(tag.bg)} onChange={(color) => upTag(tag.id, { color })} />
+                {tag.color && <button type="button" className="he-link" onClick={() => upTag(tag.id, { color: '' })}>Letra automática</button>}
+                {contrast(tag.color || onColor(tag.bg), tag.bg) < 3 && <p className="he-warn">Esa letra casi no se lee sobre ese color.</p>}
+              </>
+            )}
+            {tagTab === 'forma' && <div className="he-seg">{(Object.keys(TAG_SHAPES) as TagShape[]).map((k) => <button key={k} type="button" className={tag.shape === k ? 'on' : ''} aria-pressed={tag.shape === k} onClick={() => upTag(tag.id, { shape: k })}>{TAG_SHAPES[k]}</button>)}</div>}
+            {tagTab === 'tamano' && <Slide label="Tamaño" value={tag.size} min={60} max={260} step={5} onChange={(size) => upTag(tag.id, { size })} />}
+            {tagTab === 'girar' && <Slide label="Girar" value={tag.rot} min={-180} max={180} unit="°" onChange={(rot) => upTag(tag.id, { rot })} />}
+          </div>
+          <div className="he-row">
+            {arrows}
+            {h.tags.length < MAX_TAGS && <button type="button" className="he-link" onClick={() => addTag({ ...tag, id: newTag(tag.shape).id, y: Math.min(100, tag.y + 9) })}>Duplicar</button>}
+            <button type="button" className="he-link" onClick={() => { up({ tags: h.tags.filter((x) => x.id !== tag.id) }); setSelRaw(null); }}>Quitar</button>
+          </div>
+        </>
+      )}
+      {el && !shelf && (
         <>
           <div className="he-tabs" role="group" aria-label="Qué ajustar">
             {tabs.map((x) => <button key={x} type="button" className={x === t ? 'on' : ''} aria-pressed={x === t} onClick={() => setTab(x)}>{TAB[x]}</button>)}
@@ -276,9 +345,19 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
         {([['nombre', 'Nombre'], ...(portrait && !shelf ? [['foto', 'Foto']] : []), ['fondo', 'Fondo']] as [string, string][]).map(([k, n]) => (
           <button key={k} type="button" className={`chip-btn${sel === k ? ' on' : ''}`} aria-pressed={sel === k} onClick={() => fromList(k)}>{n}</button>
         ))}
+        {shelf && h.tags.map((x) => <button key={x.id} type="button" className={`chip-btn${sel === x.id ? ' on' : ''}`} aria-pressed={sel === x.id} onClick={() => fromList(x.id)}>{x.es || 'Mini tag'}</button>)}
         {!shelf && h.els.map((e) => <button key={e.id} type="button" className={`chip-btn${sel === e.id ? ' on' : ''}`} aria-pressed={sel === e.id} onClick={() => fromList(e.id)}>{label(e)}</button>)}
       </div>
 
+      {shelf && (
+        <section className="card form">
+          <h2>Mini tags</h2>
+          <p className="muted">{h.tags.length < MAX_TAGS ? 'Agrega uno, escribe lo que quieras y arrástralo a su lugar.' : `Ya tienes ${MAX_TAGS}, el máximo. Quita uno para agregar otro.`}</p>
+          <div className="he-add">
+            {(Object.keys(TAG_SHAPES) as TagShape[]).map((k) => <button key={k} type="button" className="btn ghost small" disabled={h.tags.length >= MAX_TAGS} onClick={() => addTag(newTag(k))}>+ {TAG_SHAPES[k]}</button>)}
+          </div>
+        </section>
+      )}
       {shelf ? (
         <section className="card form">
           <h2>Productos</h2>

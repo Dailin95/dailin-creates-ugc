@@ -27,10 +27,24 @@ export type HeroPart = (typeof HERO_PARTS)[number];
 export type ShelfTag = 'ia' | 'propia' | '';
 /** Un producto de la portada «Estante»: al tocarlo, el teléfono enseña `media` (foto o video de una muestra). */
 export type ShelfItem = { id: string; path: string; media: string; es: string; en: string; /** Aviso que sale en el teléfono: hecho con IA, muestra propia sin pago de la marca, o ninguno. */ tag: ShelfTag; /** Alto, en % del teléfono. */ size: number };
+/** Mini tag de la portada: un cursor con su etiqueta, una pastilla o una cajita. */
+export const TAG_SHAPES = { cursor: 'Flechita izquierda', cursor2: 'Flechita derecha', pildora: 'Pastilla', caja: 'Cajita' } as const;
+export type TagShape = keyof typeof TAG_SHAPES;
+export type HeroTag = { id: string; es: string; en: string; shape: TagShape; bg: string; /** Vacío = claro u oscuro, el que se lea sobre su fondo. */ color: string; /** Centro, en % de la caja del teléfono y los productos. */ x: number; y: number; /** 100 = tamaño normal. */ size: number; rot: number };
+export const MAX_TAGS = 10;
+/** Van en el hueco entre el nombre y los productos, sin tapar ninguno. */
+export const DEFAULT_TAGS: HeroTag[] = [
+  { id: 'tag-skin', es: 'Skincare', en: 'Skincare', shape: 'cursor2', bg: '#FF7DB8', color: '', x: 13, y: 24, size: 100, rot: -6 },
+  { id: 'tag-tech', es: 'Tech y apps', en: 'Tech & apps', shape: 'cursor', bg: '#F6D66B', color: '', x: 87, y: 20, size: 100, rot: 5 },
+  { id: 'tag-lang', es: 'ES + EN', en: 'ES + EN', shape: 'pildora', bg: '#F9F7F2', color: '', x: 85, y: 35, size: 90, rot: -4 }
+];
+export const newTag = (shape: TagShape): HeroTag => ({ id: Math.random().toString(36).slice(2, 10), es: 'Escribe aquí', en: '', shape, bg: '#FF8A5C', color: '', x: 18, y: 32, size: 100, rot: 0 });
 export type HeroCfg = {
   /** clasica = nombre y foto recortada; estante = teléfono al centro con productos que se tocan. */
   style: 'clasica' | 'estante';
   shelf: ShelfItem[];
+  /** Mini tags de la portada «Estante». */
+  tags: HeroTag[];
   bg: string;
   nameColor: string;
   nameSize: number;
@@ -81,7 +95,7 @@ export function keepLook(l: WaitLook) {
 /** Al cambiar de portada cambia el acento, salvo que Dailin haya elegido uno propio. */
 export const accentFor = (from: HeroCfg['style'], to: HeroCfg['style'], now: string): string => (from !== to && now.toLowerCase() === PAGE_LOOK[from].accent.toLowerCase() ? PAGE_LOOK[to].accent : now);
 export const EMPTY_HERO: HeroCfg = {
-  style: 'clasica', shelf: [],
+  style: 'clasica', shelf: [], tags: DEFAULT_TAGS,
   bg: '#E3E6DA', nameColor: '#33452F', nameSize: 100, nameOp: 100, photoSize: 100, photoX: 0, photoY: 0, photoOp: 100, photoBack: false, btnColor: '#34432F', hide: [],
   chips: [{ es: 'UGC', en: 'UGC' }, { es: 'Contenido', en: 'Content Creation' }, { es: 'Storytelling', en: 'Brand Storytelling' }],
   button: { es: 'Mira mi trabajo', en: 'Explore my work' },
@@ -90,8 +104,21 @@ export const EMPTY_HERO: HeroCfg = {
 
 export const BLOCKS = ['marquee', 'areas', 'work', 'tech', 'photos', 'web', 'ai', 'create', 'services', 'process', 'about', 'picks', 'contact'] as const;
 export type Block = (typeof BLOCKS)[number];
-export type SiteCfg = { paper: string; ink: string; accent: string; hide: Block[]; order: Block[]; texts: Record<string, Two> };
-export const EMPTY_SITE: SiteCfg = { paper: '#F9F7F2', ink: '#1B1B17', accent: '#33452F', hide: ['picks'], order: [...BLOCKS], texts: {} };
+/** Letra del portafolio: `dis` = títulos, `acc` = remate en cursiva. `cartel` es el estilo de Dailin: título gigante en mayúsculas con el remate en cursiva fina. */
+export const TYPES = {
+  cartel: { name: 'Cartel', dis: "'Barlow Condensed','Oswald',sans-serif", acc: "'Instrument Serif',Georgia,serif", up: true, weight: 900, space: '-.005em', hero: 1.36 },
+  recta: { name: 'Recta', dis: "'Inter Tight','DM Sans',sans-serif", acc: "'Instrument Serif',Georgia,serif", up: false, weight: 700, space: '-.045em', hero: 1 },
+  spartan: { name: 'Redonda', dis: "'League Spartan','DM Sans',sans-serif", acc: "'Instrument Serif',Georgia,serif", up: false, weight: 700, space: '-.045em', hero: 1.06 },
+  editorial: { name: 'Editorial', dis: 'Fraunces,Georgia,serif', acc: 'Fraunces,Georgia,serif', up: false, weight: 500, space: '-.03em', hero: 1 }
+} as const;
+export type TypeKey = keyof typeof TYPES;
+/** Variables de letra para el contenedor `.pfx`. */
+export const typeVars = (k: TypeKey): Record<string, string | number> => {
+  const t = TYPES[k];
+  return { '--dis': t.dis, '--acc': t.acc, '--dw': t.weight, '--dls': t.space, '--dtt': t.up ? 'uppercase' : 'none', '--nk': t.hero };
+};
+export type SiteCfg = { type: TypeKey; paper: string; ink: string; accent: string; hide: Block[]; order: Block[]; texts: Record<string, Two> };
+export const EMPTY_SITE: SiteCfg = { type: 'cartel', paper: '#F9F7F2', ink: '#1B1B17', accent: '#33452F', hide: ['picks'], order: [...BLOCKS], texts: {} };
 
 export const FONTS: Record<string, { name: string; css: string }> = {
   mano: { name: 'A mano', css: "'Homemade Apple','Caveat',cursive" },
@@ -149,6 +176,8 @@ export function readHero(v: unknown): HeroCfg {
   return {
     style: pick(o.style, ['clasica', 'estante'] as const, 'clasica'),
     shelf: (Array.isArray(o.shelf) ? o.shelf : []).slice(0, 8).map(obj).filter((r) => str(r.path) && str(r.media)).map((r, i) => ({ id: str(r.id, `p${i}`), path: str(r.path), media: str(r.media), es: str(r.es), en: str(r.en), tag: r.ai === true ? 'ia' as const : pick(r.tag, ['ia', 'propia', ''] as const, ''), size: num(r.size, 50, 15, 95) })),
+    // Sin guardar todavía, salen los de inicio; una lista vacía es que Dailin los quitó.
+    tags: Array.isArray(o.tags) ? o.tags.slice(0, MAX_TAGS).map(obj).map((r, i) => ({ id: str(r.id, `t${i}`), es: str(r.es).slice(0, 40), en: str(r.en).slice(0, 40), shape: pick(r.shape, Object.keys(TAG_SHAPES) as TagShape[], 'pildora'), bg: hex(r.bg, '#F9F7F2'), color: hex(r.color, ''), x: num(r.x, 50, 0, 100), y: num(r.y, 30, -45, 100), size: num(r.size, 100, 60, 260), rot: num(r.rot, 0, -180, 180) })) : DEFAULT_TAGS,
     bg: hex(o.bg, e.bg),
     nameColor: hex(o.nameColor, e.nameColor),
     nameSize: num(o.nameSize, 100, 40, 125),
@@ -191,6 +220,7 @@ export function readSite(v: unknown): SiteCfg {
     if (x.es || x.en) texts[k] = x;
   }
   return {
+    type: pick(o.type, Object.keys(TYPES) as TypeKey[], 'cartel'),
     paper: hex(o.paper, EMPTY_SITE.paper), ink: hex(o.ink, EMPTY_SITE.ink), accent: hex(o.accent, EMPTY_SITE.accent),
     hide: Array.isArray(o.hide) ? BLOCKS.filter((b) => (o.hide as unknown[]).includes(b)) : [],
     order: [...order.slice(0, at), ...missing, ...order.slice(at)],
