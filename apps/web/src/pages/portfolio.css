@@ -85,7 +85,7 @@
 .pfx-eps li{position:relative;flex:none;width:min(68vw,300px);aspect-ratio:9/16;border-radius:26px;overflow:hidden;background:#1B1B17;color:#F9F7F2;scroll-snap-align:start}
 .pfx-eps img{display:block;width:100%;height:100%;object-fit:cover}
 .pfx-eps li::after{content:'';position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgba(20,24,18,.72) 48%,rgba(20,24,18,.94))}
-.pfx-eps em{position:absolute;z-index:1;top:16px;left:16px;padding:8px 14px;border-radius:99px;background:#F9F7F2;color:#33452F;font-style:normal;font-size:13px;font-weight:700}
+.pfx-eps em{position:absolute;z-index:1;top:16px;left:16px;padding:8px 14px;border-radius:99px;background:#F9F7F2;color:var(--g);font-style:normal;font-size:13px;font-weight:700}
 .pfx-eps div{position:absolute;z-index:1;left:20px;right:20px;bottom:24px}
 .pfx-eps small{display:block;font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 .pfx-eps b{display:block;margin-top:8px;font-family:Fraunces,Georgia,serif;font-weight:400;font-size:clamp(27px,2.8vw,34px);line-height:1.05;letter-spacing:-.025em;text-wrap:balance}

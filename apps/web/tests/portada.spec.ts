@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { DEFAULT_SHELF, EMPTY_HERO, HERO_LOOK } from '../src/lib/site';
+import { DEFAULT_SHELF, EMPTY_HERO, HERO_LOOK, PAGE_LOOK, accentFor } from '../src/lib/site';
 import { fake, watch, type Tables } from './fake';
 
 const hero = { ...EMPTY_HERO, ...HERO_LOOK.estante, style: 'estante', shelf: DEFAULT_SHELF };
@@ -38,4 +38,10 @@ test('en el editor se cambia de estilo de portada y vuelve', async ({ page, cont
   await page.getByRole('button', { name: 'Quitar' }).first().click();
   await expect(page.locator('.he-stage .pfx-prod')).toHaveCount(DEFAULT_SHELF.length - 1);
   expect(errs).toEqual([]);
+});
+
+test('el color de la página acompaña a la portada, sin pisar uno propio', () => {
+  expect(accentFor('clasica', 'estante', PAGE_LOOK.clasica.accent)).toBe(PAGE_LOOK.estante.accent);
+  expect(accentFor('estante', 'clasica', PAGE_LOOK.estante.accent)).toBe(PAGE_LOOK.clasica.accent);
+  expect(accentFor('clasica', 'estante', '#8A1230')).toBe('#8A1230');
 });
