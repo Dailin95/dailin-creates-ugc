@@ -16,7 +16,10 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     await page.goto('/?lang=es');
     await expect(page.locator('.pfx-pack').first()).toContainText('$10 USD');
     await expect(page.locator('.pfx-price')).toHaveCount(2);
-    if (process.env.SHOT) { await page.locator('.pfx-packs').scrollIntoViewIfNeeded(); await page.waitForTimeout(500); await page.locator('.pfx-packs').screenshot({ path: `${process.env.SHOT}/pk-${width}.png` }); }
+    await expect(page.locator('.pfx-packnote')).toHaveText('El uso en anuncios pagados se cobra aparte.');
+    await page.getByRole('button', { name: 'EN', exact: true }).click();
+    await expect(page.locator('.pfx-packnote')).toHaveText('Paid ad usage is priced separately.');
+    if (process.env.SHOT) { await page.locator('.pfx-packs').scrollIntoViewIfNeeded(); await page.waitForTimeout(500); await page.locator('#servicios').screenshot({ path: `${process.env.SHOT}/pk-${width}.png` }); }
     expect(errs).toEqual([]);
   });
 }
