@@ -16,7 +16,7 @@ const GROUPS: { label: string; of: string[] }[] = [{ label: 'Por contestar', of:
 const STEPS: [string, string][] = [['todo', 'Por hacer'], ['scripting', 'Guion'], ['filming', 'Grabación'], ['editing', 'Edición'], ['review', 'En revisión'], ['approved', 'Aprobado'], ['delivered', 'Entregado']];
 const KIND: Record<string, string> = { quote: 'Cotización', invoice: 'Factura', contract: 'Contrato' };
 const DOCST: Record<string, string> = { draft: 'Borrador', sent: 'Enviado', paid: 'Pagada', signed: 'Firmado', accepted: 'Aceptada', cancelled: 'Cancelado' };
-const MAILST: Record<string, string> = { draft: 'Borrador', pending_review: 'Por revisar', approved: 'Aprobado', sent: 'Enviado' };
+const MAILST: Record<string, string> = { draft: 'Borrador', pending_review: 'Por revisar', approved: 'Aprobado', scheduled: 'Programado', sent: 'Enviado', delivered: 'Entregado', opened: 'Abierto', replied: 'Respondido', bounced: 'Rebotó', failed: 'Falló', archived: 'Archivado' };
 type Tab = 'oferta' | 'brief' | 'trabajo' | 'correos';
 const TABS: [Tab, string][] = [['oferta', 'Oferta'], ['brief', 'Brief'], ['trabajo', 'Trabajo'], ['correos', 'Correos']];
 const askable = (cs: Check[]) => cs.filter((c) => c.ask);
