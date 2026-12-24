@@ -126,6 +126,9 @@ export function Library() {
 
   const projects = Array.from(new Set((clips ?? []).map((c) => c.project_name).filter((p): p is string => Boolean(p))));
 
+  const more = useRef<File[]>([]);
+  const [waiting, setWaiting] = useState(0);
+
   async function connect() {
     setError('');
     try {
@@ -137,7 +140,13 @@ export function Library() {
   }
 
   async function onFiles(list: File[]) {
-    if (list.length === 0 || uploading) return;
+    if (list.length === 0) return setUpError('No llegó ningún archivo. Si están en iCloud, ábrelos primero en Fotos para que bajen y elígelos otra vez.');
+    // Mientras sube algo, lo nuevo espera su turno: antes no hacía nada.
+    if (uploading) {
+      more.current.push(...list);
+      setWaiting(more.current.length);
+      return;
+    }
     // Sin nombre también se suben: nunca se pierde lo que ya elegiste.
     const name = project.trim() || defaultName();
     setProject(name);
@@ -146,6 +155,11 @@ export function Library() {
     setUploading(true);
     try {
       await send(list, name);
+      while (more.current.length) {
+        const next = more.current.splice(0);
+        setWaiting(0);
+        await send(next, name);
+      }
     } finally {
       setUploading(false);
     }
@@ -436,13 +450,12 @@ export function Library() {
                 ))}
               </datalist>
             </label>
-            <label className="btn pink" style={{ cursor: 'pointer', width: '100%', opacity: uploading ? 0.6 : 1 }}>
-              {uploading ? 'Subiendo…' : 'Elegir videos o fotos'}
+            <label className="btn pink" style={{ cursor: 'pointer', width: '100%' }}>
+              {uploading ? 'Sumar más' : 'Elegir videos o fotos'}
               <input
                 type="file"
                 accept="video/*,image/*"
                 multiple
-                disabled={uploading}
                 style={{ display: 'none' }}
                 onChange={(e) => {
                   const picked = Array.from(e.target.files ?? []);
@@ -459,6 +472,7 @@ export function Library() {
             <p className="muted">Al elegirlos, el iPhone puede tardar en prepararlos. Mantén esta pantalla abierta hasta ver ✓ en cada uno.</p>
           </>
         )}
+        {waiting > 0 && <p className="muted" role="status">{waiting === 1 ? '1 archivo más espera' : `${waiting} archivos más esperan`} su turno.</p>}
         {upError && <div className="error" role="alert" style={{ marginTop: 12 }}>{upError}</div>}
         {failed.length > 0 && !uploading && (
           <button type="button" className="btn dark" onClick={() => void onFiles(failed)}>Reintentar ({failed.length})</button>
