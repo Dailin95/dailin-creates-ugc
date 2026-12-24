@@ -438,8 +438,8 @@ export function PortfolioAdmin() {
           <textarea rows={4} value={f.services} onChange={set('services')} />
         </label>
         <label>
-          Paquetes (uno por línea: Nombre | descripción). Sin precios si no quieres
-          <textarea rows={4} value={f.packages} onChange={set('packages')} placeholder="Nombre | qué incluye" />
+          Paquetes (uno por línea: Nombre | descripción | precio). El precio es opcional
+          <textarea rows={4} value={f.packages} onChange={set('packages')} placeholder="Nombre | qué incluye | $100 USD" />
         </label>
         <label>
           Proceso (un paso por línea, en orden)
@@ -472,7 +472,7 @@ export function PortfolioAdmin() {
           <label>Specialties (one per line, same order as Spanish)<textarea rows={3} value={f.en_specialties} onChange={set('en_specialties')} /></label>
           <label>What I create (one per line)<textarea rows={4} value={f.en_formats} onChange={set('en_formats')} /></label>
           <label>What I do (one per line)<textarea rows={4} value={f.en_services} onChange={set('en_services')} /></label>
-          <label>Packages (Name | what's included)<textarea rows={4} value={f.en_packages} onChange={set('en_packages')} /></label>
+          <label>Packages (Name | what's included | price)<textarea rows={4} value={f.en_packages} onChange={set('en_packages')} /></label>
           <label>Process (one step per line)<textarea rows={4} value={f.en_process} onChange={set('en_process')} /></label>
           <label>About me<textarea rows={4} value={f.en_bio} onChange={set('en_bio')} /></label>
           <label>FAQ (question, answer below, blank line between)<textarea rows={6} value={f.en_faq} onChange={set('en_faq')} /></label>

@@ -491,6 +491,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
                 <Reveal key={p.name}>
                   <article className="pfx-pack">
                     <h3>{p.name}</h3>
+                    {p.price && <strong className="pfx-price">{p.price}</strong>}
                     {p.text && <p>{p.text}</p>}
                     {email && <a className="pfx-pill ghost" data-mag="" href={mail(`${t.quoteSubj}: ${p.name}`)}><span data-mag-in="">{t.quote}</span></a>}
                   </article>
