@@ -142,19 +142,21 @@
 .rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
 .rv.in{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}}
-/* Cinta de especialidades */
+/* De un vistazo: nicho, idiomas, qué reciben y cómo empezar */
 .pfx-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.pfx-ribbon{position:relative;margin-top:clamp(26px,4vw,44px);padding:clamp(16px,2.4vw,26px) 0;overflow:hidden;background:var(--g);color:var(--on-g)}
-.pfx-ribbon .track{display:flex;width:max-content;animation:pfxr linear infinite;will-change:transform}
-.pfx-ribbon .track span{display:flex;flex:none;align-items:center;white-space:nowrap}
-.pfx-ribbon.still .track{animation-play-state:paused}
-.pfx-ribbon b,.pfx-ribbon i{font-family:Fraunces,Georgia,serif;font-weight:400;font-size:clamp(32px,5vw,58px);line-height:1.15;letter-spacing:-.025em;color:var(--on-g);padding:0 clamp(18px,2.6vw,32px) 0 clamp(12px,1.6vw,20px)}
-.pfx-ribbon img{flex:none;width:clamp(76px,9vw,112px);height:clamp(46px,5.4vw,66px);object-fit:cover;object-position:50% 28%;border-radius:999px}
-.pfx-ribbon .track svg{flex:none;width:clamp(22px,3vw,34px);fill:currentColor}
-.pfx-ribbon button{position:absolute;inset:0 0 0 auto;display:grid;place-items:center end;width:92px;padding:0 14px 0 0;border:0;color:var(--on-g);cursor:pointer;background:linear-gradient(90deg,transparent,var(--g) 62%)}
-.pfx-ribbon button:focus-visible{outline:3px solid var(--on-g);outline-offset:-5px}
-@keyframes pfxr{to{transform:translateX(-12.5%)}}
-@media (prefers-reduced-motion:reduce){.pfx-ribbon .track{animation:none}.pfx-ribbon button{display:none}}
+.pfx-glance{padding-top:clamp(10px,2vw,24px)!important}
+.pfx-glance dl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}
+.pfx-glance dl>div{position:relative;display:flex;flex-direction:column;gap:3px;min-height:148px;padding:18px 16px;border-radius:24px;background:var(--foot,#E3E6DA)}
+.pfx-glance dt{margin:0 0 auto;padding-bottom:16px;font-size:14px;font-weight:700;color:var(--g)}
+.pfx-glance dd{margin:0;font-family:Fraunces,Georgia,serif;font-size:clamp(19px,2vw,25px);line-height:1.16;letter-spacing:-.02em;text-wrap:balance}
+.pfx-glance dd.s{margin-top:5px;font-family:inherit;font-size:14.5px;line-height:1.35;letter-spacing:0;color:var(--soft)}
+.pfx-glance dl>.go{background:var(--g);color:var(--on-g)}
+.pfx-glance .go dt{color:inherit}
+.pfx-glance .go a{color:inherit;font-size:1.12em}
+.pfx-glance .go a::after{content:'';position:absolute;inset:0;border-radius:24px}
+.pfx-glance .go a:focus-visible{outline:none}
+.pfx-glance .go a:focus-visible::after{outline:3px solid var(--g);outline-offset:3px}
+@media (min-width:900px){.pfx-glance dl{grid-template-columns:1.15fr .85fr 1.2fr 1fr;gap:14px}.pfx-glance dl>div{min-height:196px;padding:24px}}
 /* De la idea a la entrega: pasos en orden y los íconos girando al lado. Banda de color para separar la sección. */
 #proceso{padding-bottom:clamp(48px,7vw,80px);margin-top:clamp(54px,9vw,96px);background:var(--sand);box-shadow:0 0 0 100vmax var(--sand);clip-path:inset(0 -100vmax)}
 .pfx-flow{display:grid;gap:26px;align-items:center}

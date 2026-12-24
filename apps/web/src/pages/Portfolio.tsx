@@ -9,7 +9,6 @@ import { setIcon } from '../lib/favicon';
 import { PfHero } from '../components/PfHero';
 import { PfFooter } from '../components/PfFooter';
 import { OrbitIcons } from '../components/OrbitIcons';
-import { Ribbon } from '../components/Ribbon';
 import { magnetize } from '../lib/magnet';
 import { fullDraft, formToRow, type DraftForm } from '../lib/draft';
 import './portfolio.css';
@@ -301,9 +300,21 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       )
     ),
     marquee: (
-      c.specialties.length > 1 && (
-        <Ribbon words={c.specialties.map((s) => ({ text: s, img: cover(items.find((i) => i.category && catName(i.category) === s && i.media_kind === 'image' && i.media_path && areaOf(i) === 'campaigns')) }))} label={t.specs} pause={t.pauseR} play={t.playR} />
-      )
+      <section className="pfx-sec pfx-glance">
+        <Reveal>
+          <dl>
+            {c.specialties.length > 0 && (
+              <div>
+                <dt>{t.glNiche}</dt>
+                {c.specialties.slice(0, 4).map((s) => <dd key={s}>{s}</dd>)}
+              </div>
+            )}
+            <div><dt>{t.glLangK}</dt>{t.glLang.split('+').map((x) => x.trim()).filter(Boolean).map((x) => <dd key={x}>{x}</dd>)}</div>
+            <div><dt>{t.glGetK}</dt><dd>{t.glGet}</dd>{t.glGetS && <dd className="s">{t.glGetS}</dd>}</div>
+            {!c.site.hide.includes('contact') && <div className="go"><dt>{t.glGoK}</dt><dd><a href="#contacto">{t.glGo} <span aria-hidden="true">→</span></a></dd></div>}
+          </dl>
+        </Reveal>
+      </section>
     ),
     areas: (
       areas.length > 1 ? (
