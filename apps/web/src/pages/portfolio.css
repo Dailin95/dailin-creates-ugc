@@ -94,6 +94,8 @@
 .pfx-eps div{position:absolute;z-index:1;left:20px;right:20px;bottom:24px}
 .pfx-eps small{display:block;font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
 .pfx-eps b{display:block;margin-top:8px;font-family:var(--dis);font-weight:var(--dw);text-transform:var(--dtt);font-size:clamp(27px,2.8vw,34px);line-height:1.05;letter-spacing:var(--dls);text-wrap:balance}
+.pfx-ep-go{position:absolute;inset:0;z-index:2;width:100%;padding:0;border:0;border-radius:inherit;background:none;cursor:pointer}
+.pfx-ep-go:focus-visible{outline:3px solid #fff;outline-offset:-6px}
 .pfx-eps:focus-visible{outline:3px solid var(--g);outline-offset:2px}
 @media (min-width:1000px){.pfx-eps li{flex:1;width:auto}}
 #trabajo{scroll-margin-top:40px}
