@@ -1,6 +1,7 @@
 // «1 video → 6 piezas»: del guion de un video salen reel, post, carrusel y 3 historias con tu estilo.
 // Todo el texto sale de tu guion; no se inventan cifras ni experiencias.
 import { brandText, newSlide, photoBg, type Brand, type Doc, type ImgL, type SizeKey, type Slide, type TextL } from './design';
+import { column, fill, ideaOf, kitOf } from './estudio';
 import { recCover, recEnd, recPoint, recPost } from './recortes';
 import { truckCover, truckEnd, truckPoint, truckPost } from './truck';
 import { MAX_SLIDES, spokenText, type Side } from './scriptSections';
@@ -57,17 +58,31 @@ function polaroid(fileId: string, x = 50, y = 60, rot = -4, w = 60): ImgL {
   return { id: uid(), type: 'img', fileId, origId: fileId, x, y, w, rot, opacity: 1, flip: false, cut: false, frame: 'polaroid' };
 }
 /** Portada según tu estilo: foto de fondo (Rosa pop, Editorial, Mi marca) o polaroid (Libreta, Mantequilla). */
+/** Título grande y su etiqueta debajo, medidos: nunca se tapan. */
+function headline(b: Brand, title: string, sub: string, on: boolean, tall: boolean, from: number, to: number): TextL[] {
+  const size: SizeKey = tall ? '916' : '45';
+  const t = fill(brandText(b, 'title', title, { wrap: 84, lh: 1.06 }, on), size, b.look === 'pop' ? 15 : 14, (to - from) * 0.8);
+  return column([t, brandText(b, 'label', lab(b, sub), { size: b.look === 'mia' || b.look === 'pop' ? 4.6 : 7 }, on)], size, from, to, 4);
+}
+/** Una idea por lámina: la idea grande y su explicación debajo. */
+function idea(b: Brand, text: string, from: number, to: number, on = false): TextL[] {
+  const { head, rest, list } = ideaOf(text);
+  const more = list.length ? list.join('\n') : rest;
+  const t = fill(brandText(b, 'title', head, { wrap: 82, lh: 1.08, align: 'center' }, on), '45', more ? 11 : 13.5, (to - from) * (more ? 0.5 : 0.9));
+  return column(more ? [t, fill(brandText(b, 'body', more, { wrap: 78, lh: 1.28, bg: 'none', ...(on ? { color: '#FFFFFF', shadow: true } : {}) }, on), '45', b.bodyFont === 'caveat' ? 8.6 : 6.6, (to - from) * 0.42)] : [t], '45', from, to, 5);
+}
 function coverSlide(b: Brand, title: string, sub: string, frame: string, tall: boolean): Slide {
+  const kit = kitOf(b.look);
+  if (kit) return kit.cover(b, title, sub.replace(/\s*[→↓]$/, '').toLowerCase(), frame, tall ? '916' : '45');
   if (b.look === 'truck') return truckCover(b, title, sub.replace(/\s*[→↓]$/, '').toLowerCase(), frame, tall ? '916' : '45');
   if (b.look === 'recortes') return recCover(b, title, sub.replace(/\s*[→↓]$/, '').toLowerCase(), frame, tall ? '916' : '45');
   const s = newSlide(b);
   const polar = b.look === 'butter' || b.look === 'scrapbook';
   if (frame && !polar) {
-    s.bg = { ...photoBg(frame, b), dim: 28 };
+    s.bg = { ...photoBg(frame, b), dim: 46 };
     const pop = b.look === 'pop';
     s.layers = [
-      brandText(b, 'title', title, { y: pop ? (tall ? 44 : 50) : 42, size: fit(title, pop ? 12 : 10) }, true),
-      brandText(b, 'label', lab(b, sub), { y: pop ? (tall ? 20 : 16) : 64 }, true),
+      ...headline(b, title, sub, true, tall, tall ? 22 : 18, tall ? 74 : 84),
       brandText(b, 'handle', b.handle, pop ? { y: 4, x: 20 } : { y: 93 }, true),
       ...stars(b, [[84, tall ? 24 : 18], [16, tall ? 60 : 74], [88, tall ? 70 : 80]])
     ];
@@ -81,8 +96,7 @@ function coverSlide(b: Brand, title: string, sub: string, frame: string, tall: b
     s.bg = { ...s.bg, kind: b.look === 'butter' ? 'grad' : 'color' };
   } else {
     s.layers = [
-      brandText(b, 'title', title, { y: 42, size: fit(title, b.look === 'pop' ? 12 : 10) }),
-      brandText(b, 'label', lab(b, sub), { y: 64 }),
+      ...headline(b, title, sub, false, tall, tall ? 22 : 14, tall ? 74 : 84),
       brandText(b, 'handle', b.handle, { y: 92 }),
       ...stars(b, [[84, 18], [14, 76], [86, 82]])
     ];
@@ -90,16 +104,18 @@ function coverSlide(b: Brand, title: string, sub: string, frame: string, tall: b
   return s;
 }
 function pointSlide(b: Brand, i: number, n: number, text: string, frame: string): Slide {
+  const kit = kitOf(b.look);
+  if (kit) return kit.point(b, i, n, text, frame);
   if (b.look === 'truck') return truckPoint(b, i, n, text, frame);
   if (b.look === 'recortes') return recPoint(b, i, n, text, frame);
   const s = newSlide(b);
   const num = String(i + 1).padStart(2, '0');
   // Una sí y una no con foto: se ven fondos distintos y el texto descansa.
   if (frame && b.look !== 'pop' && i % 2 === 0) {
-    s.bg = { ...photoBg(frame, b), dim: 40 };
+    s.bg = { ...photoBg(frame, b), dim: 58 };
     s.layers = [
-      brandText(b, 'number', num, { y: 18, color: '#FFFFFF', shadow: true }, true),
-      brandText(b, 'body', text, { y: 54, ...(b.look === 'scrapbook' ? { rot: -2 } : {}) }, true),
+      brandText(b, 'number', num, { y: 13, size: 11, color: '#FFFFFF', shadow: true }, true),
+      ...idea(b, text, 22, 86, true),
       brandText(b, 'handle', b.handle, { y: 91, x: 22 }, true)
     ];
     s.script = text;
@@ -109,16 +125,15 @@ function pointSlide(b: Brand, i: number, n: number, text: string, frame: string)
     s.bg = { ...photoBg(frame, b), zoom: 1.15 };
     s.layers = [
       brandText(b, 'title', num, { y: 20, size: 14 }, true),
-      brandText(b, 'body', text, { y: 58 }, true),
+      fill(brandText(b, 'body', text, { y: 62, wrap: 70 }, true), '45', 6.4, 30),
       brandText(b, 'handle', b.handle, { y: 4, x: 20 }, true),
       ...stars(b, [[86, 16], [14, 86]])
     ];
   } else {
     if (b.look === 'editorial' && i % 2 === 0) s.bg = { ...s.bg, color: b.bg2 };
-    const card = b.look === 'scrapbook' || b.look === 'pop';
     s.layers = [
-      brandText(b, 'number', num, { y: 18 }),
-      brandText(b, 'body', text, card ? { y: 52, rot: b.look === 'scrapbook' ? -2 : 0 } : { y: 52, size: text.length > 120 ? 5 : 6 }),
+      brandText(b, 'number', num, { y: 13, size: 11 }),
+      ...idea(b, text, 22, 86),
       brandText(b, 'small', `${i + 1}/${n}`, { y: 91, x: 84 }),
       brandText(b, 'handle', b.handle, { y: 91, x: 22 }),
       ...stars(b, [[84, 16]])
@@ -128,14 +143,15 @@ function pointSlide(b: Brand, i: number, n: number, text: string, frame: string)
   return s;
 }
 function endSlide(b: Brand, cta: string): Slide {
+  const kit = kitOf(b.look);
+  if (kit) return kit.end(b, cta);
   if (b.look === 'truck') return truckEnd(b, cta);
   if (b.look === 'recortes') return recEnd(b, cta);
   const s = newSlide(b);
   s.bg = { ...s.bg, kind: 'grad' };
   s.layers = [
-    brandText(b, 'title', cta, { y: 44, size: 8.5, align: 'center' }),
-    brandText(b, 'label', lab(b, 'Sígueme para más'), { y: 66 }),
-    brandText(b, 'handle', b.handle, { y: 78 }),
+    ...headline(b, cta, 'Sígueme para más', false, false, 18, 78).map((l) => ({ ...l, align: 'center' as const })),
+    brandText(b, 'handle', b.handle, { y: 86, size: 3.8 }),
     ...stars(b, [[16, 18], [84, 26], [80, 88]])
   ];
   s.script = cta;
@@ -151,6 +167,8 @@ export function buildReelCover(p: Parts, b: Brand, frame = ''): Doc {
 
 /** Post 4:5 con la frase más fuerte del video. */
 export function buildPost(p: Parts, b: Brand, frame = ''): Doc {
+  const kit = kitOf(b.look);
+  if (kit) return doc('45', [{ ...kit.post(b, p.quote, frame), script: p.quote }]);
   if (b.look === 'truck') return doc('45', [truckPost(b, p.quote, frame)]);
   if (b.look === 'recortes') return doc('45', [recPost(b, p.quote, frame)]);
   const s = newSlide(b);
@@ -192,11 +210,12 @@ export function buildStories(p: Parts, b: Brand, frames: string[]): Doc {
   const f3 = at(2);
   const a = coverSlide(b, p.hook, 'Video nuevo', f1, true);
   // Estos dos estilos ya traen sus láminas completas.
-  const own = b.look === 'truck' || b.look === 'recortes';
+  const kit = kitOf(b.look);
+  const own = Boolean(kit) || b.look === 'truck' || b.look === 'recortes';
   if (!own) a.layers.push(brandText(b, 'small', 'Míralo en mi perfil ↓', { y: 82 }, Boolean(f1) && b.look !== 'butter' && b.look !== 'scrapbook'));
   a.script = 'Avance: sube esta historia cuando publiques el reel y añade el sticker de enlace al reel.';
   const tip = p.points[0] ?? p.quote;
-  const t = b.look === 'truck' ? truckPoint(b, 0, 1, tip, f2, '916') : own ? recPoint(b, 1, 2, tip, f2, '916') : newSlide(b);
+  const t = kit ? kit.point(b, 0, 1, tip, f2, '916') : b.look === 'truck' ? truckPoint(b, 0, 1, tip, f2, '916') : own ? recPoint(b, 1, 2, tip, f2, '916') : newSlide(b);
   const on = Boolean(f2);
   if (!own) t.bg = on ? { ...photoBg(f2, b), dim: 45 } : { ...t.bg, kind: 'grad' };
   if (!own) t.layers = [brandText(b, 'label', lab(b, 'Tip rápido'), { y: 26 }, on), brandText(b, 'body', tip, { y: 50, size: b.look === 'scrapbook' || b.look === 'pop' ? 5.4 : 6.5 }, on), brandText(b, 'handle', b.handle, { y: 90 }, on), ...stars(b, [[84, 20], [16, 70]])];

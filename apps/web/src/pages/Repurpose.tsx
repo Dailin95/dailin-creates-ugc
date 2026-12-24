@@ -3,23 +3,28 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { TypeTag } from '../components/TypeTag';
 import { useToast } from '../lib/toast';
-import { LOOKS, SIZES, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, shareFiles, swapPhoto, loadDocAll, renderSlideOf, type DesignMode, type Doc, type ImgCache } from '../lib/design';
+import { LOOKS, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, shareFiles, swapPhoto, type DesignMode, type Doc, type ImgCache } from '../lib/design';
 import { grabFrames, type Pieces, type Source } from '../lib/repurpose';
 import { fetchFile, fitImage } from '../lib/cloudfiles';
 import { putFile } from '../lib/mediastore';
 import { connectDrive, driveConnected } from '../lib/drive';
 import { brandSet, isPub } from '../lib/brandphotos';
 import { BgPicker } from '../components/BgPicker';
+import { CarouselStudio, SlideView, type Version } from '../components/CarouselStudio';
+import { preloadFonts } from '../lib/substyle';
 import { ReelPlan } from '../components/ReelPlan';
 import type { Scene, Who } from '../lib/reel';
-import { MANO, dropWeek, weekEdits } from '../lib/bundle';
+import { MANO, dropWeek, savePart, weekEdits } from '../lib/bundle';
 import { maneraOf } from '../lib/manera';
-import { addPhotos, syncArt, backsOf, weekDoc, brandOfPack, early, renderClips, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
+import { bestLook } from '../lib/estudio';
+import { addPhotos, carLook, carouselIn, syncArt, backsOf, weekDoc, brandOfPack, early, renderClips, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
 
 type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
 type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
-type Saved = { src: Source; frames: string[]; pieces: Pieces | null };
+type Saved = { car?: Look; src: Source; frames: string[]; pieces: Pieces | null };
 const KEY = 'dc_repurpose_v1';
+/** Las versiones que se ofrecen de cada carrusel, las nuevas primero. */
+const CARS: Look[] = ['marcador', 'degradado', 'guia', 'recortes', 'editorial', 'pop'];
 
 function loadSaved(): Saved {
   try {
@@ -29,30 +34,6 @@ function loadSaved(): Saved {
     /* sin almacenamiento */
   }
   return { src: { title: '', hook: '', body: '', cta: '' }, frames: [], pieces: null };
-}
-
-function Thumb({ doc, i, cache, w = 120 }: { doc: Doc; i: number; cache: ImgCache; w?: number }) {
-  const size = doc.size;
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    let live = true;
-    const { w: W, h: H } = SIZES[size];
-    const k = (w * 2) / W;
-    void loadDocAll(doc, cache).then(() => {
-      const c = ref.current;
-      if (!live || !c) return;
-      c.width = Math.round(W * k);
-      c.height = Math.round(H * k);
-      const g = c.getContext('2d');
-      if (!g) return;
-      g.setTransform(k, 0, 0, k, 0, 0);
-      renderSlideOf(g, doc, i, cache.get);
-    });
-    return () => {
-      live = false;
-    };
-  }, [doc, i, size, cache, w]);
-  return <canvas ref={ref} style={{ width: w, borderRadius: 10, boxShadow: '0 2px 10px rgba(0,0,0,.12)', background: '#fff', flex: '0 0 auto' }} />;
 }
 
 export function Repurpose() {
@@ -88,6 +69,7 @@ export function Repurpose() {
         setSrc(old.src);
         setFrames(old.frames);
         setPieces(old.pieces);
+        setCar(old.car);
       }
       return undefined;
     }
@@ -101,6 +83,7 @@ export function Repurpose() {
       setScenes(p.scenes ?? []);
       setFrames(p.frames);
       setPieces(p.pieces);
+      setCar(p.car);
       setMine(p.id);
       if (!p.opened) void changePack(p.id, (x) => ({ ...x, opened: true })).catch(() => undefined);
     });
@@ -114,6 +97,8 @@ export function Repurpose() {
   const [frames, setFrames] = useState<string[]>(init.frames);
   const [frameUrls, setFrameUrls] = useState<string[]>([]);
   const [pieces, setPieces] = useState<Pieces | null>(init.pieces);
+  // El estilo del carrusel de este post; sin elegir, el que va con su tema.
+  const [car, setCar] = useState<Look | undefined>((init as Saved).car);
   const [scripts, setScripts] = useState<Script[]>([]);
   const [busy, setBusy] = useState('');
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -133,23 +118,29 @@ export function Repurpose() {
     if (packId) {
       // El estilo es de este post: los demás no cambian.
       if (!okToRebuild()) return;
+      setCar(k);
       setBrandState(b);
-      setPieces((p) => ({ ...buildMine(src, b, frames), clips: p?.clips, ...(p ? { captions: p.captions } : {}) }));
-      void changePack(packId, (x) => ({ ...x, look: k })).catch(() => undefined);
+      setPieces((p) => ({ ...buildMine(src, b, frames, 'es', false, true, k), clips: p?.clips, ...(p ? { captions: p.captions } : {}) }));
+      void changePack(packId, (x) => ({ ...x, look: k, car: k })).catch(() => undefined);
       return;
     }
     setBrandState(b);
     saveBrand(b);
-    if (pieces && okToRebuild()) setPieces(buildMine(src, b, frames));
+    if (pieces && okToRebuild()) {
+      setCar(k);
+      setPieces(buildMine(src, b, frames, 'es', false, true, k));
+    }
   }
   // Stickers y manera guardados en otro dispositivo: al llegar, los carruseles se vuelven a armar.
   const [kit, setKit] = useState(0);
   // Los que ya cambiaste en el editor se muestran como los dejaste.
   const [week, setWeek] = useState<Record<string, Doc>>({});
   useEffect(() => {
-    void syncArt().then(() => setKit((n) => n + 1));
+    void Promise.all([syncArt(), preloadFonts()]).then(() => setKit((n) => n + 1));
   }, []);
-  const draftDocs = useMemo(() => drafts.map((d) => week[d.id] ?? weekDoc(d.script, brand)), [drafts, brand, kit, week]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [weekCar, setWeekCar] = useState<Record<string, Look>>({});
+  const weekLook = (d: Draft): Look | undefined => weekCar[d.id] ?? (maneraOf('carousel') ? undefined : bestLook(d.script.split(/\n\s*\n/)[0], d.script));
+  const draftDocs = useMemo(() => drafts.map((d) => week[d.id] ?? weekDoc(d.script, brand, [], undefined, weekLook(d))), [drafts, brand, kit, week, weekCar]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void supabase
@@ -167,6 +158,37 @@ export function Repurpose() {
         }
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const [openWeek, setOpenWeek] = useState('');
+  const weekVersions = (d: Draft): Version[] => CARS.flatMap((k) => { const x = weekDoc(d.script, brand, [], undefined, k); return x ? [{ key: k, doc: x }] : []; });
+  function pickWeek(d: Draft, v: Version) {
+    if (v.key === 'manera') return;
+    if (week[d.id]?.touched && !window.confirm('Ya editaste este carrusel a mano. Si cambias de versión, se pierden esos cambios. ¿Cambiar?')) return;
+    const look = v.key;
+    setWeekCar((x) => ({ ...x, [d.id]: look }));
+    setWeek((x) => ({ ...x, [d.id]: { ...v.doc, touched: false } }));
+    // Queda guardado como el carrusel de ese tema en todos tus dispositivos.
+    void savePart(`semana:${d.id}`, 'carousel', v.doc, false).catch(() => toast('No pude guardar el cambio. Revisa tu conexión.', 'error'));
+  }
+  // Las versiones del carrusel que está abierto: el mismo texto en cada estilo.
+  const versions = useMemo<Version[]>(() => {
+    if (!pieces || brandSet(src.title).length) return [];
+    const looks = [...new Set<Look>([...CARS, ...(brand.look === 'truck' ? [] : [brand.look])])];
+    return looks.map((k) => ({ key: k, doc: carouselIn(src, brand, k, frames) }));
+  }, [src, brand, frames, kit, Boolean(pieces)]); // eslint-disable-line react-hooks/exhaustive-deps
+  function pickVersion(v: Version) {
+    if (!pieces || v.key === 'manera') return;
+    if (pieces.carousel.touched && !window.confirm('Ya editaste este carrusel a mano. Si cambias de versión, se pierden esos cambios. ¿Cambiar?')) return;
+    const look = v.key;
+    const next = { ...pieces, carousel: v.doc };
+    setCar(look);
+    if (inPack) {
+      // Elegir un estilo no cuenta como edición a mano: si cambia el guion, se sigue armando solo.
+      calm.current = next;
+      void changePack(packId, (x) => ({ ...x, car: look, pieces: { ...x.pieces, carousel: v.doc } })).catch(() => toast('No pude guardar el cambio. Revisa tu conexión.', 'error'));
+    }
+    setPieces(next);
+  }
 
   async function closeDraft(d: Draft, status: 'done' | 'discarded') {
     const { error } = await supabase.from('carousel_drafts').update({ status, updated_at: new Date().toISOString() }).eq('id', d.id);
@@ -202,12 +224,12 @@ export function Repurpose() {
       return () => clearTimeout(t);
     }
     try {
-      localStorage.setItem(KEY, JSON.stringify({ src, frames, pieces }));
+      localStorage.setItem(KEY, JSON.stringify({ src, frames, pieces, car }));
     } catch {
       /* ignorar */
     }
     return undefined;
-  }, [src, frames, pieces, packId, mine, inPack]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [src, frames, pieces, car, packId, mine, inPack]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // miniaturas de los cuadros del video
   useEffect(() => {
@@ -228,6 +250,7 @@ export function Repurpose() {
     const s = scripts.find((x) => x.id === id);
     if (!s) return;
     setSrc(sourceOf(s.title, s.hook, s.body, s.cta));
+    setCar(undefined);
     setPieces(null);
   }
 
@@ -251,7 +274,7 @@ export function Repurpose() {
       setFrames(ids);
       setPieces((p) => {
         if (!p) return p;
-        const now = buildMine(src, brand, ids);
+        const now = buildMine(src, brand, ids, 'es', false, true, car ?? carLook(src));
         const keep = (a: Doc, b: Doc) => (a.touched ? a : b);
         return { clips: p.clips, reel: keep(p.reel, now.reel), post: keep(p.post, now.post), carousel: keep(p.carousel, now.carousel), stories: keep(p.stories, now.stories), captions: p.captions };
       });
@@ -266,7 +289,7 @@ export function Repurpose() {
     const c = readCta(src.cta);
     const clean = c.caption ? { ...src, cta: c.cta, caption: c.caption } : src;
     setSrc(clean);
-    setPieces((p) => ({ ...buildMine(clean, brand, frames), clips: p?.clips }));
+    setPieces((p) => ({ ...buildMine(clean, brand, frames, 'es', false, true, car ?? carLook(clean)), clips: p?.clips }));
     toast('Tus 6 piezas están listas abajo.');
   }
 
@@ -410,7 +433,7 @@ export function Repurpose() {
   const strip = (d: Doc, open: (i: number) => void, w = 120) => (
     <div className="pz-strip">
       {d.slides.map((s, i) => (
-        <button key={s.id} type="button" aria-label={d.slides.length > 1 ? `Editar la ${i + 1} en el lienzo` : 'Editar en el lienzo'} onClick={() => open(i)}><Thumb doc={d} i={i} cache={cache} w={w} /></button>
+        <button key={s.id} type="button" aria-label={d.slides.length > 1 ? `Editar la ${i + 1} en el lienzo` : 'Editar en el lienzo'} onClick={() => open(i)}><SlideView doc={d} i={i} cache={cache} w={w} /></button>
       ))}
     </div>
   );
@@ -452,7 +475,7 @@ export function Repurpose() {
             {frameUrls.map((u, i) => (
               <img key={u} src={u} alt={`Cuadro ${i + 1}`} style={{ width: 64, height: 96, objectFit: 'cover', borderRadius: 8 }} />
             ))}
-            <button className="btn ghost small" onClick={() => { if (okToRebuild()) { setFrames([]); setPieces((p) => ({ ...buildMine(src, brand, [], 'es', false, false), clips: p?.clips })); } }}>Sin fondos</button>
+            <button className="btn ghost small" onClick={() => { if (okToRebuild()) { setFrames([]); setPieces((p) => ({ ...buildMine(src, brand, [], 'es', false, false, car ?? carLook(src)), clips: p?.clips })); } }}>Sin fondos</button>
           </div>
         )}
         <p className="muted">Estilo</p>
@@ -528,10 +551,8 @@ export function Repurpose() {
               <div key={d.id} style={{ borderTop: i ? '1px solid var(--line)' : 'none', paddingTop: i ? 12 : 0, marginTop: i ? 12 : 0 }}>
                 <b>{d.title}</b>
                 {d.topic && <p className="muted" style={{ marginTop: 2 }}>{d.topic}</p>}
-                {strip(doc, (i) => openDraft(d, { ...doc, cur: i }), 96)}
+                <CarouselStudio doc={doc} cache={cache} name={d.title} busy={!!busy} versions={openWeek === d.id ? weekVersions(d) : []} now={week[d.id]?.touched ? '' : weekLook(d) ?? 'manera'} onVersion={(v) => pickWeek(d, v)} onEdit={(i) => openDraft(d, { ...doc, cur: i })} onSave={(only) => void save(doc, 'carrusel', only)} side={openWeek !== d.id && <button type="button" className="btn ghost small" onClick={() => setOpenWeek(d.id)}>Ver otras versiones</button>} />
                 <div className="actions" style={{ flexWrap: 'wrap' }}>
-                  <button className="btn pink small" onClick={() => openDraft(d, doc)}>Abrir y ajustar</button>
-                  <button className="btn dark small" disabled={!!busy} onClick={() => void save(doc, 'carrusel')}>Guardar las {doc.slides.length}</button>
                   {d.caption && <button className="btn ghost small" onClick={() => void copy(d.caption ?? '')}>Copiar caption</button>}
                   <button className="btn ghost small" onClick={() => void closeDraft(d, 'done')}>Hecho</button>
                   <button className="btn ghost small" onClick={() => void closeDraft(d, 'discarded')}>Descartar</button>
@@ -557,7 +578,7 @@ export function Repurpose() {
             <p className="muted" style={{ marginTop: 0 }}>Toca cualquiera para abrirla en el lienzo y editarla. Todo se guarda solo.</p>
             <div className="pz-all">
               {([['reel', 'cover', 'Portada'], ['post', 'cover', 'Post'], ['carousel', 'carousel', 'Carrusel'], ['stories', 'carousel', 'Historias']] as [Exclude<Part, 'clips'>, DesignMode, string][]).map(([k, m, t]) => (
-                <button key={k} type="button" aria-label={`Editar ${t} en el lienzo`} onClick={() => edit(m, pieces[k], k)}><Thumb doc={pieces[k]} i={0} cache={cache} w={130} />{t}</button>
+                <button key={k} type="button" aria-label={`Editar ${t} en el lienzo`} onClick={() => edit(m, pieces[k], k)}><SlideView doc={pieces[k]} i={0} cache={cache} w={130} />{t}</button>
               ))}
             </div>
             <button className="btn pink" onClick={() => edit('cover', pieces.reel, 'reel')}>Editar el post entero</button>
@@ -597,7 +618,8 @@ export function Repurpose() {
 
           <div className="card" style={{ padding: 14 }}>
             <h2>3 · Carrusel ({pieces.carousel.slides.length} diapositivas)</h2>
-            {strip(pieces.carousel, (i) => edit('carousel', pieces.carousel, 'carousel', i), 150)}
+            {versions.length > 0 && <p className="muted" style={{ marginTop: 0 }}>El mismo texto en varios estilos. Toca el que más te guste.</p>}
+            <CarouselStudio doc={pieces.carousel} cache={cache} name="Carrusel" busy={!!busy} versions={versions} now={pieces.carousel.touched ? '' : (inPack ? car : car ?? carLook(src)) ?? ''} onVersion={pickVersion} onEdit={(i) => edit('carousel', pieces.carousel, 'carousel', i)} onSave={(only) => void save(pieces.carousel, 'carrusel', only)} side={capBox('carousel')} />
             <details>
               <summary style={{ minHeight: 44, display: 'flex', alignItems: 'center', cursor: 'pointer' }}>Ver el guion de cada diapositiva</summary>
               <ol style={{ paddingLeft: 20 }}>
@@ -607,19 +629,16 @@ export function Repurpose() {
               </ol>
             </details>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
-              <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.carousel, 'carrusel')}>Guardar las {pieces.carousel.slides.length}</button>
-              <button className="btn dark small" onClick={() => edit('carousel', pieces.carousel, 'carousel')}>Editar en el lienzo</button>
               {bgBtn('carousel')}
             </div>
             {bgBox('carousel')}
-            {capBox('carousel')}
           </div>
 
           {pieces.stories.slides.map((s, i) => (
             <div key={s.id} className="card" style={{ padding: 14 }}>
               <h2>{4 + i} · Historia {i + 1}: {['avance', 'tip', 'pregunta'][i]}</h2>
               <div style={{ display: 'flex', gap: 12, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                <div className="pz-strip"><button type="button" aria-label={`Editar la historia ${i + 1} en el lienzo`} onClick={() => edit('carousel', pieces.stories, 'stories', i)}><Thumb doc={pieces.stories} i={i} cache={cache} w={130} /></button></div>
+                <div className="pz-strip"><button type="button" aria-label={`Editar la historia ${i + 1} en el lienzo`} onClick={() => edit('carousel', pieces.stories, 'stories', i)}><SlideView doc={pieces.stories} i={i} cache={cache} w={130} /></button></div>
                 <p className="muted" style={{ flex: '1 1 160px' }}>{s.script}</p>
               </div>
               <div className="actions" style={{ flexWrap: 'wrap' }}>

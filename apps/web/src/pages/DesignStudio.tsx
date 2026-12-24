@@ -1137,7 +1137,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
         )}
         <p className="ds-sub">Papel</p>
         <Chips>
-          {([[undefined, 'Liso'], ...(withTexture({ ...slide.bg, kind: 'color', pattern: undefined }, theTopic).pattern === 'grid' ? [] : [[TOPICS[theTopic].tex, TOPICS[theTopic].label]]), ['grid', 'Cuadrícula'], ['lines', 'Rayas'], ['dots', 'Puntos'], ['paper', 'Papel arrugado']] as [Bg['pattern'], string][]).map(([k, t]) => <Chip key={t} on={slide.bg.pattern === k} onClick={() => patchBg({ pattern: k })}>{t}</Chip>)}
+          {([[undefined, 'Liso'], ...(withTexture({ ...slide.bg, kind: 'color', pattern: undefined }, theTopic).pattern === 'grid' ? [] : [[TOPICS[theTopic].tex, TOPICS[theTopic].label]]), ['grid', 'Cuadrícula'], ['lines', 'Rayas'], ['dots', 'Puntos'], ['paper', 'Papel arrugado'], ['tapete', 'Mesa de trabajo'], ['aurora', 'Difuminado'], ['burbujas', 'Burbujas']] as [Bg['pattern'], string][]).map(([k, t]) => <Chip key={t} on={slide.bg.pattern === k} onClick={() => patchBg({ pattern: k })}>{t}</Chip>)}
         </Chips>
         {doc.slides.length > 1 && (
           <Chips>
