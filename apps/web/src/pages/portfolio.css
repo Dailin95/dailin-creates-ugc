@@ -380,11 +380,16 @@
 .pfx-hero h1 span+span{font-family:var(--acc);font-style:italic;font-weight:400;letter-spacing:-.03em;text-transform:none}
 .pfx h2 i{font-size:1.1em;line-height:.8}
 
-/* Mini tags: cursor con etiqueta, pastilla o cajita. */
-.pfx-tag{position:absolute;z-index:4;left:clamp(var(--half),var(--x),calc(100% - var(--half)));width:max-content;font-size:calc(clamp(12.5px,calc(1.45*var(--u)),20px)*var(--ts,1));line-height:1.1;font-weight:700;letter-spacing:-.005em;white-space:nowrap;pointer-events:none}
-.pfx-tag span{display:block;padding:.5em .85em .54em;border-radius:.62em;background:var(--tb);box-shadow:0 .35em .9em rgba(16,34,74,.24)}
-.pfx-tag.s-pildora span{border-radius:99em}
-.pfx-tag.s-caja span{border-radius:.22em}
-.pfx-tag svg{position:absolute;top:-1.15em;left:-.75em;width:1.7em;height:1.7em;filter:drop-shadow(0 .12em .2em rgba(16,34,74,.3))}
-.pfx-tag.s-cursor2 svg{left:auto;right:-.75em;transform:scaleX(-1)}
 .he-stage .pfx-tag{pointer-events:auto}
+
+/* Mini tags en las secciones: una capa del ancho del contenido, encima de todo y sin estorbar al tocar. */
+.pfx-band{position:relative}
+.pfx-band-in{position:absolute;inset:0;max-width:1120px;margin:0 auto;pointer-events:none}
+@media (min-width:700px){.pfx-tag.only-p{display:none}}
+@media (max-width:699px){.pfx-tag.only-w{display:none}}
+.pfx.tagging{-webkit-user-select:none;user-select:none}
+.pfx.tagging .rv{opacity:1;transform:none}
+.pfx.tagging .pfx-band .pfx-tag{pointer-events:auto;touch-action:none;cursor:grab}
+.pfx.tagging .pfx-band .pfx-tag::before{content:'';position:absolute;inset:-12px}
+.pfx.tagging .pfx-tag.sel{outline:2px solid #FF3E8A;outline-offset:6px;border-radius:.5em}
+.pfx.tagging .pfx-tag.drag{z-index:9;cursor:grabbing;opacity:.9}

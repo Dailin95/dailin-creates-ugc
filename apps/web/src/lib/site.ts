@@ -30,7 +30,16 @@ export type ShelfItem = { id: string; path: string; media: string; es: string; e
 /** Mini tag de la portada: un cursor con su etiqueta, una pastilla o una cajita. */
 export const TAG_SHAPES = { cursor: 'Flechita izquierda', cursor2: 'Flechita derecha', pildora: 'Pastilla', caja: 'Cajita' } as const;
 export type TagShape = keyof typeof TAG_SHAPES;
-export type HeroTag = { id: string; es: string; en: string; shape: TagShape; bg: string; /** Vacío = claro u oscuro, el que se lea sobre su fondo. */ color: string; /** Centro, en % de la caja del teléfono y los productos. */ x: number; y: number; /** 100 = tamaño normal. */ size: number; rot: number };
+/** Un mini tag, sin lugar todavía: así vive en «Mis tags». */
+export type Tag = { id: string; es: string; en: string; shape: TagShape; bg: string; /** Vacío = claro u oscuro, el que se lea sobre su fondo. */ color: string; /** 100 = tamaño normal. */ size: number; rot: number };
+/** En la portada: centro, en % de la caja del teléfono y los productos. */
+export type HeroTag = Tag & { x: number; y: number };
+/** En una sección: centro, en % de esa sección. */
+export type Spot = { at: Block; x: number; y: number };
+/** `p` es su lugar en el teléfono; `w`, el de iPad y computadora, si se movió allí. */
+export type SiteTag = Tag & { p: Spot; w?: Spot };
+export const MAX_SITE_TAGS = 30;
+export const TAG_ARROW = 'M3 2.5 21 10.4 12.9 13 9.8 21Z';
 export const MAX_TAGS = 10;
 /** Van en el hueco entre el nombre y los productos, sin tapar ninguno. */
 export const DEFAULT_TAGS: HeroTag[] = [
@@ -117,8 +126,8 @@ export const typeVars = (k: TypeKey): Record<string, string | number> => {
   const t = TYPES[k];
   return { '--dis': t.dis, '--acc': t.acc, '--dw': t.weight, '--dls': t.space, '--dtt': t.up ? 'uppercase' : 'none', '--nk': t.hero };
 };
-export type SiteCfg = { type: TypeKey; paper: string; ink: string; accent: string; hide: Block[]; order: Block[]; texts: Record<string, Two> };
-export const EMPTY_SITE: SiteCfg = { type: 'cartel', paper: '#F9F7F2', ink: '#1B1B17', accent: '#33452F', hide: ['picks'], order: [...BLOCKS], texts: {} };
+export type SiteCfg = { /** Mini tags puestos en las secciones. */ tags: SiteTag[]; type: TypeKey; paper: string; ink: string; accent: string; hide: Block[]; order: Block[]; texts: Record<string, Two> };
+export const EMPTY_SITE: SiteCfg = { tags: [], type: 'cartel', paper: '#F9F7F2', ink: '#1B1B17', accent: '#33452F', hide: ['picks'], order: [...BLOCKS], texts: {} };
 
 export const FONTS: Record<string, { name: string; css: string }> = {
   mano: { name: 'A mano', css: "'Homemade Apple','Caveat',cursive" },
@@ -177,7 +186,7 @@ export function readHero(v: unknown): HeroCfg {
     style: pick(o.style, ['clasica', 'estante'] as const, 'clasica'),
     shelf: (Array.isArray(o.shelf) ? o.shelf : []).slice(0, 8).map(obj).filter((r) => str(r.path) && str(r.media)).map((r, i) => ({ id: str(r.id, `p${i}`), path: str(r.path), media: str(r.media), es: str(r.es), en: str(r.en), tag: r.ai === true ? 'ia' as const : pick(r.tag, ['ia', 'propia', ''] as const, ''), size: num(r.size, 50, 15, 95) })),
     // Sin guardar todavía, salen los de inicio; una lista vacía es que Dailin los quitó.
-    tags: Array.isArray(o.tags) ? o.tags.slice(0, MAX_TAGS).map(obj).map((r, i) => ({ id: str(r.id, `t${i}`), es: str(r.es).slice(0, 40), en: str(r.en).slice(0, 40), shape: pick(r.shape, Object.keys(TAG_SHAPES) as TagShape[], 'pildora'), bg: hex(r.bg, '#F9F7F2'), color: hex(r.color, ''), x: num(r.x, 50, 0, 100), y: num(r.y, 30, -45, 100), size: num(r.size, 100, 60, 260), rot: num(r.rot, 0, -180, 180) })) : DEFAULT_TAGS,
+    tags: Array.isArray(o.tags) ? o.tags.slice(0, MAX_TAGS).map((t, i) => ({ ...readTag(t, i), x: num(obj(t).x, 50, 0, 100), y: num(obj(t).y, 30, -45, 100) })) : DEFAULT_TAGS,
     bg: hex(o.bg, e.bg),
     nameColor: hex(o.nameColor, e.nameColor),
     nameSize: num(o.nameSize, 100, 40, 125),
@@ -208,6 +217,22 @@ export function readHero(v: unknown): HeroCfg {
   };
 }
 
+export function readTag(v: unknown, i = 0): Tag {
+  const r = obj(v);
+  return { id: str(r.id, `t${i}`), es: str(r.es).slice(0, 40), en: str(r.en).slice(0, 40), shape: pick(r.shape, Object.keys(TAG_SHAPES) as TagShape[], 'pildora'), bg: hex(r.bg, '#F9F7F2'), color: hex(r.color, ''), size: num(r.size, 100, 60, 260), rot: num(r.rot, 0, -180, 180) };
+}
+function readSpot(v: unknown): Spot | undefined {
+  const r = obj(v);
+  return BLOCKS.includes(r.at as Block) ? { at: r.at as Block, x: num(r.x, 50, 0, 100), y: num(r.y, 50, 0, 100) } : undefined;
+}
+function readSiteTags(v: unknown): SiteTag[] {
+  return (Array.isArray(v) ? v : []).slice(0, MAX_SITE_TAGS).flatMap((t, i) => {
+    const p = readSpot(obj(t).p);
+    const w = readSpot(obj(t).w);
+    return p ? [{ ...readTag(t, i), p, ...(w ? { w } : {}) }] : [];
+  });
+}
+
 export function readSite(v: unknown): SiteCfg {
   const o = obj(v);
   const order = (Array.isArray(o.order) ? o.order : []).filter((b, i, a): b is Block => BLOCKS.includes(b as Block) && a.indexOf(b) === i);
@@ -222,6 +247,7 @@ export function readSite(v: unknown): SiteCfg {
   return {
     type: pick(o.type, Object.keys(TYPES) as TypeKey[], 'cartel'),
     paper: hex(o.paper, EMPTY_SITE.paper), ink: hex(o.ink, EMPTY_SITE.ink), accent: hex(o.accent, EMPTY_SITE.accent),
+    tags: readSiteTags(o.tags),
     hide: Array.isArray(o.hide) ? BLOCKS.filter((b) => (o.hide as unknown[]).includes(b)) : [],
     order: [...order.slice(0, at), ...missing, ...order.slice(at)],
     texts

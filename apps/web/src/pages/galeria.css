@@ -6,7 +6,7 @@
 .gal-file input{position:absolute;width:1px;height:1px;opacity:0;min-height:0;margin:0;padding:0}
 .gal-drive{border-top:1px solid var(--line);margin-top:4px}
 .gal-drive ol{margin:4px 0 14px;padding-left:20px;display:grid;gap:8px;line-height:1.45}
-.gal-jobs{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.gal-jobs{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}
 .gal-jobs li{display:flex;justify-content:space-between;gap:12px;font-size:14px}
 .gal-jobs span{min-width:0;overflow-wrap:anywhere}
 .gal-more a{color:var(--ink);display:inline-flex;min-height:44px;align-items:center}

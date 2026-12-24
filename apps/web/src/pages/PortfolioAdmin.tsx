@@ -6,6 +6,7 @@ import { useToast } from '../lib/toast';
 import { AI_TAG, aboutPhotoUrl, mediaUrl, titleOf } from '../lib/portfolio';
 import { Muestras, type Into, type Item } from './Muestras';
 import { HeroEditor } from './HeroEditor';
+import { TagStage } from '../components/TagStage';
 import { SectionsEditor } from './SectionsEditor';
 import { ProjectsEditor } from './ProjectsEditor';
 import { EMPTY_FORM, fullDraft, formToRow, rowToForm, sig, type DraftForm, type SettingsRow } from '../lib/draft';
@@ -42,6 +43,9 @@ export function PortfolioAdmin() {
     }
   };
   const toast = useToast();
+  const [stage, setStage] = useState(() => new URLSearchParams(window.location.search).get('tags') === '1');
+  /** El borrador ya llegó: antes de eso no se puede cambiar nada. */
+  const [open, setOpen] = useState(false);
   const [f, setFRaw] = useState<Form>(EMPTY);
   const fRef = useRef<Form>(EMPTY);
   const [pub, setPub] = useState<Form>(EMPTY);
@@ -193,6 +197,7 @@ export function PortfolioAdmin() {
       fRef.current = cur;
       setFRaw(cur);
       setState('idle');
+      setOpen(true);
     })();
   }, [loadItems]);
 
@@ -391,6 +396,14 @@ export function PortfolioAdmin() {
       </div>
 
       {view === 'portada' && <HeroEditor f={f} onType={(type) => setF((x) => ({ ...x, site: { ...x.site, type } }))} onChange={(hero) => setF((x) => ({ ...x, hero, site: { ...x.site, accent: accentFor(x.hero.style, hero.style, x.site.accent) } }))} onUpload={uploadHero} uploading={!!up} works={(items ?? []).filter((i) => i.is_published && i.media_path).sort((a, b) => Number(b.media_kind === 'video') - Number(a.media_kind === 'video')).map((i) => ({ path: i.media_path as string, name: `${i.media_kind === 'video' ? 'Video · ' : ''}${i.title}`, ai: i.description === AI_TAG }))} />}
+      {view === 'secciones' && (
+        <section className="card form">
+          <h2>Mini tags en tu página</h2>
+          <p className="muted">Ponlos en cualquier sección, encima de tu página de verdad. En el teléfono y en la computadora pueden ir en lugares distintos.</p>
+          <button type="button" className="btn pink" disabled={!open} onClick={() => setStage(true)}>{f.site.tags.length ? `Mover mis tags (${f.site.tags.length})` : 'Poner mini tags'}</button>
+        </section>
+      )}
+      {stage && open && <TagStage f={f} onChange={(fn) => setF((x) => ({ ...x, site: fn(x.site) }))} onClose={() => { setStage(false); setView('secciones'); }} />}
       {view === 'secciones' && <SectionsEditor site={f.site} onChange={(site) => setF((x) => ({ ...x, site }))} />}
       {view === 'fotos' && <>
 

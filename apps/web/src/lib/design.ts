@@ -1,4 +1,5 @@
 // Motor de diseño compartido por Portadas/Carruseles y «1 video → 6 piezas».
+import { TAG_ARROW, onColor, type Tag, type TagShape } from './site';
 import { CUSTOM_FONTS, fontOf, registerCustomFont } from './substyle';
 import { uid } from './mediastore';
 import { fetchFile } from './cloudfiles';
@@ -21,7 +22,8 @@ export type TextL = Common & {
   upper: boolean;
   outline: boolean;
   shadow: boolean;
-  bg: 'none' | 'pill' | 'box' | 'card' | /** Cada letra en su papelito de color. */ 'cut';
+  bg: 'none' | 'pill' | 'box' | 'card' | /** Cada letra en su papelito de color. */ 'cut' | /** Mini tag: flechita, pastilla o cajita. */ 'tag';
+  tag?: TagShape;
   bgColor: string;
   behind: boolean;
   role?: TextRole;
@@ -221,6 +223,8 @@ export function applyBrand(d: Doc, b: Brand): Doc {
       const bg: Bg = s.bg.kind === 'img' ? s.bg : { ...s.bg, color: b.bg, color2: b.bg2 };
       const layers = s.layers.map((l) => {
         if (l.type !== 'text') return l;
+        // Un mini tag conserva su color y su letra al cambiar de estilo.
+        if (l.bg === 'tag') return l;
         const role = roleOf(l);
         const st = styleFor(b, role, onPhoto && !l.behind);
         const keep = l.behind ? { color: l.color, bg: l.bg } : {};
@@ -245,6 +249,7 @@ export function swapPhoto(s: Slide, fileId: string, b: Brand): Slide {
 }
 /** Toma tu estilo de lo que ya diseñaste: letra y colores del texto elegido y el fondo de la diapositiva. */
 export function brandFromText(b: Brand, l: TextL, s: Slide): Brand {
+  if (l.bg === 'tag') return b;
   const role = roleOf(l);
   const next: Brand = { ...b };
   if (role === 'title' || role === 'number') {
@@ -360,12 +365,45 @@ export function layoutText(g: CanvasRenderingContext2D, l: TextL, W: number): La
   return { lines, fs, lh, w, h: lines.length * lh };
 }
 
+/** La caja de un mini tag alrededor de su texto. */
+const tagBox = (t: Lay) => ({ w: t.w + t.fs * 1.7, h: t.h + t.fs * 0.86 });
+let arrowPath: Path2D | null = null;
+function drawTag(g: CanvasRenderingContext2D, l: TextL, t: Lay) {
+  const { w, h } = tagBox(t);
+  const k = l.tag ?? 'pildora';
+  g.save();
+  shade(g, 'rgba(16,34,74,.26)', t.fs * 0.8, t.fs * 0.3);
+  g.fillStyle = l.bgColor;
+  g.beginPath();
+  g.roundRect(-w / 2, -h / 2, w, h, k === 'pildora' ? h / 2 : t.fs * (k === 'caja' ? 0.22 : 0.62));
+  g.fill();
+  if (k === 'cursor' || k === 'cursor2') {
+    arrowPath ??= new Path2D(TAG_ARROW);
+    const s = (t.fs * 1.7) / 24;
+    g.translate((k === 'cursor' ? -1 : 1) * (w / 2 + t.fs * 0.75), -h / 2 - t.fs * 1.15);
+    g.scale(k === 'cursor' ? s : -s, s);
+    g.fill(arrowPath);
+    g.shadowColor = 'transparent';
+    g.lineWidth = 1.8;
+    g.lineJoin = 'round';
+    g.strokeStyle = '#FFFFFF';
+    g.stroke(arrowPath);
+  }
+  g.restore();
+}
+/** Un mini tag guardado, como texto del diseño. */
+export function tagLayer(b: Brand, t: Tag, at: Partial<TextL> = {}): TextL {
+  return brandText(b, 'label', t.es, { font: 'intertight', size: (5.6 * t.size) / 100, color: t.color || onColor(t.bg), bg: 'tag', tag: t.shape, bgColor: t.bg, rot: t.rot, upper: false, outline: false, shadow: false, align: 'center', wrap: 90, lh: 1.14, ...at });
+}
+export const tagOf = (l: TextL): Tag => ({ id: l.id, es: l.text.replace(/\s+/g, ' ').trim().slice(0, 40), en: '', shape: l.tag ?? 'pildora', bg: l.bgColor, color: l.color, size: Math.max(60, Math.min(260, Math.round((l.size / 5.6) * 100))), rot: Math.round(l.rot) });
+
 export type GetImg = (id: string) => HTMLImageElement | undefined;
 
 export function boundsOf(g: CanvasRenderingContext2D, l: Layer, W: number, getImg: GetImg): { w: number; h: number } {
   if (l.type === 'text') {
     const t = layoutText(g, l, W);
     if (l.bg === 'card') return { w: Math.max(t.w, W * 0.62) + t.fs * 2.4, h: t.h + t.fs * 3 };
+    if (l.bg === 'tag') return tagBox(t);
     return { w: t.w + t.fs * 0.6, h: t.h + t.fs * 0.3 };
   }
   const w = (l.w * W) / 100;
@@ -985,6 +1023,7 @@ function drawText(g: CanvasRenderingContext2D, l: TextL, W: number, chars = 1) {
       g.fill();
     });
   }
+  if (l.bg === 'tag') drawTag(g, l, t);
   // Primero todos los fondos y después las letras: así una línea no tapa a la otra.
   if (l.bg === 'pill' || l.bg === 'box')
     t.lines.forEach((ln, i) => {

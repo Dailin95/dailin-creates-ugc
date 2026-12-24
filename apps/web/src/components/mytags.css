@@ -1,0 +1,31 @@
+.mt-box{margin-top:14px}
+.mt-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mt-h a{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:700;text-underline-offset:3px}
+.mt-list{display:flex;flex-wrap:wrap;gap:6px 10px}
+.mt-list button{min-height:56px;padding:16px 12px 8px;border:0;background:none;font:inherit;cursor:pointer;border-radius:14px}
+/* Pantalla «Mini tags» */
+.mt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.mt-grid>button{display:grid;place-items:center;min-height:104px;padding:18px 10px 10px;border:1.5px solid rgba(18,26,62,.12);border-radius:20px;background:#CFE0F7;cursor:pointer;overflow:hidden}
+.mt-grid>button.on{outline:3px solid #121A3E;outline-offset:2px}
+.mt-grid .pfx-tag{max-width:100%}
+.mt-grid .pfx-tag span{overflow:hidden;text-overflow:ellipsis}
+.mt-see{display:grid;place-items:center;min-height:130px;margin-bottom:12px;border-radius:20px;background:#CFE0F7;overflow:hidden}
+.mt-new{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+/* Colocar tags sobre la página real */
+.ts{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;height:100dvh;background:#E9EEF8;color:#121A3E}
+.ts-top{flex:none;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:#fff}
+.ts-top .he-seg{flex:1;flex-wrap:nowrap}
+.ts-top .he-seg button{padding:0 13px}
+.ts-top>button{flex:none;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:#FF7DB8;color:#121A3E;font:inherit;font-weight:700;cursor:pointer}
+.ts-stage{flex:1;min-height:0;position:relative;overflow:hidden}
+.ts-stage iframe{position:absolute;top:0;border:0;background:#fff;transform-origin:0 0}
+.ts-stage .ts-wait{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-weight:700}
+.ts-low{flex:none;max-height:44dvh;overflow:auto;padding:8px 16px calc(env(safe-area-inset-bottom) + 10px);background:#fff;box-shadow:0 -10px 30px rgba(12,18,50,.16)}
+.ts-low .he-tabs{margin-bottom:8px}
+.ts-low .mt-list{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:0 10px;scrollbar-width:none}
+.ts-low .mt-list button{flex:none}
+.ts-low .mt-box{margin-top:0}
+.ts-low label{font-size:13px;font-weight:700}
+.ts-add{display:flex;gap:8px;overflow-x:auto;margin:4px -16px 0;padding:2px 16px;scrollbar-width:none}
+.ts-add button{flex:none}
+@media (min-width:900px){.ts-low>*{max-width:900px;margin-inline:auto}.ts-low .mt-list,.ts-add{margin-inline:auto}}

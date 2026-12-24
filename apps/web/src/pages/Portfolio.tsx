@@ -1,5 +1,5 @@
 import { InquiryForm } from '../components/InquiryForm';
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { AI_TAG, areaOf, shotOf, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
@@ -7,6 +7,8 @@ import { saveLang, startLang, textsFor, type Lang } from '../lib/portfolioText';
 import { PAGE_LOOK, keepLook, lastLook, onColor, type Block, typeVars } from '../lib/site';
 import { setIcon } from '../lib/favicon';
 import { PfHero } from '../components/PfHero';
+import { Band } from '../components/Band';
+import { editTags } from '../lib/tagdrag';
 import { PfFooter } from '../components/PfFooter';
 import { OrbitIcons } from '../components/OrbitIcons';
 import { magnetize } from '../lib/magnet';
@@ -81,6 +83,9 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const [params] = useSearchParams();
   const wantsPreview = forcePreview || params.get('preview') === '1';
   const [settings, setSettings] = useState<Settings | null>(null);
+  // Abierta desde el editor para poner mini tags (un marco del mismo sitio, con su sesión).
+  const tagging = params.get('edit') === 'tags' && window.parent !== window;
+  const [sel, setSel] = useState('');
   const [allItems, setItems] = useState<Item[]>([]);
   const [ready, setReady] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -132,7 +137,16 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   }, [wantsPreview]);
 
   const live = ready && !!settings;
-  useEffect(() => (live && page.current ? magnetize(page.current) : undefined), [live]);
+  const editing = live && preview && tagging;
+  useEffect(() => (editing && page.current ? editTags(page.current, (form, id) => {
+    setSettings((st) => ({ ...(st ?? { is_published: false }), ...formToRow(fullDraft(form)) }) as Settings);
+    setSel(id);
+  }) : undefined), [editing]);
+  // Ya en su lugar nuevo: se quita el empujón del arrastre.
+  useLayoutEffect(() => {
+    if (editing) page.current?.querySelectorAll<HTMLElement>('.pfx-band .pfx-tag').forEach((e) => { e.style.translate = ''; });
+  }, [editing, settings]);
+  useEffect(() => (live && !tagging && page.current ? magnetize(page.current) : undefined), [live, tagging]);
   // Un enlace a una sección (desde el pie o desde Legal) espera a que la página tenga su contenido.
   const { hash } = useLocation();
   useEffect(() => {
@@ -582,8 +596,8 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   ].filter((x): x is { id: string; name: string } => !!x);
 
   return (
-    <div className="pfx" id="inicio" style={look} ref={page}>
-      {preview && (
+    <div className={`pfx${editing ? ' tagging' : ''}`} id="inicio" style={look} ref={page}>
+      {preview && !tagging && (
         <div className="pfx-prev">
           {t.prev}: {settings?.is_published ? t.pub : t.unpub}
           {forcePreview && <> · <Link to="/centro/portafolio">{t.back}</Link></>}
@@ -613,7 +627,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
       <PfHero cfg={c.hero} lang={lang} kicker={c.kicker || t.kickerDefault} first={first || 'Dailin'} second={rest.length > 0 ? rest.join(' ') : 'Creates'} headline={c.headline} aiNote={t.heroAi} portrait={portrait} alt={`${t.portrait} ${first || 'Dailin'}`} specs={t.specs} email={email} mail={mail(t.talk)} ig={ig} tt={tt} />
 
-      {order.map((b) => <Fragment key={b}>{b === firstWork && <div id="trabajo" />}{blocks[b]}</Fragment>)}
+      {order.map((b) => <Fragment key={b}>{b === firstWork && <div id="trabajo" />}<Band at={b} tags={c.site.tags} lang={lang} sel={sel}>{blocks[b]}</Band></Fragment>)}
 
       <PfFooter lang={lang} line={c.headline} links={sections} email={email} ig={ig} tt={tt} role={t.footRole} form={shows('contact')} />
 

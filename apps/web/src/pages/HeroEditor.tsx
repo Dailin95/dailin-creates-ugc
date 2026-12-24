@@ -5,10 +5,10 @@ import { L, type Lang } from '../lib/portfolioText';
 import { handle, mediaUrl } from '../lib/portfolio';
 import type { DraftForm } from '../lib/draft';
 import { DEFAULT_SHELF, FONTS, MAX_TAGS, TAG_SHAPES, TYPES, newTag, typeVars, onColor, HERO_LOOK, KIND_NAME, LIMITS, SHAPES, contrast, newEl, type ElKind, type HeroCfg, type HeroEl, type HeroPart, type HeroTag, type Layer, type ShelfItem, type TagShape, type TypeKey } from '../lib/site';
+import { Colors, Slide, TagPanel } from '../components/TagPanel';
+import { MyTags, SaveTag } from '../components/MyTags';
 import './hero-editor.css';
 
-const SWATCHES = ['#F9F7F2', '#E3E6DA', '#EFE9DD', '#F4D9DF', '#E9C46A', '#C9A24B', '#C5667A', '#33452F', '#2F030D', '#1B1B17'];
-const TAG_COLORS = ['#FF7DB8', '#FF4FA3', '#FF8A5C', '#C2572F', '#F6D66B', '#C8E66E', '#9CC9FF', '#1F4379', '#CDB4F6', '#F9F7F2', '#1B1B17'];
 const LAYERS: [Layer, string][] = [['back', 'Detrás del nombre'], ['mid', 'Detrás de la foto'], ['front', 'Adelante']];
 const PARTS: [HeroPart, string][] = [['kicker', 'Línea pequeña sobre el nombre'], ['chips', 'Botones pequeños'], ['headline', 'Frase principal (qué haces)'], ['button', 'Botón grande'], ['socials', 'Íconos de redes'], ['email', 'Correo']];
 const ADD: [string, () => HeroEl][] = [
@@ -17,29 +17,10 @@ const ADD: [string, () => HeroEl][] = [
   ['Etiqueta', () => newEl('etiqueta')],
   ...Object.entries(SHAPES).map(([k, s]): [string, () => HeroEl] => [s.name, () => newEl('forma', { shape: k })])
 ];
-type TagTab = 'texto' | 'color' | 'forma' | 'tamano' | 'girar';
-const TAG_TABS: [TagTab, string][] = [['texto', 'Texto'], ['color', 'Color'], ['forma', 'Forma'], ['tamano', 'Tamaño'], ['girar', 'Girar']];
 type Tab = 'texto' | 'tamano' | 'transparencia' | 'girar' | 'color' | 'fondo' | 'letra' | 'capa';
 const TAB: Record<Tab, string> = { texto: 'Texto', tamano: 'Tamaño', transparencia: 'Transparencia', girar: 'Girar', color: 'Color', fondo: 'Fondo', letra: 'Letra', capa: 'Capa' };
 const tabsFor = (k: ElKind): Tab[] =>
   k === 'imagen' ? ['tamano', 'transparencia', 'girar', 'capa'] : k === 'forma' ? ['tamano', 'transparencia', 'girar', 'color', 'capa'] : ['texto', 'tamano', 'transparencia', 'girar', 'letra', 'color', ...(k === 'texto' ? [] : ['fondo' as const]), 'capa'];
-
-function Slide({ label, value, min, max, step = 1, unit = '%', onChange }: { label: string; value: number; min: number; max: number; step?: number; unit?: string; onChange: (n: number) => void }) {
-  return (
-    <label className="he-slide">
-      <span>{label}<b>{Math.round(value * 10) / 10}{unit}</b></span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
-    </label>
-  );
-}
-export function Colors({ value, onChange, label, list = SWATCHES }: { list?: string[]; value: string; onChange: (c: string) => void; label: string }) {
-  return (
-    <div className="he-colors" role="group" aria-label={label}>
-      {list.map((c) => <button key={c} type="button" style={{ background: c }} className={c.toLowerCase() === value.toLowerCase() ? 'on' : ''} aria-label={`Color ${c}`} aria-pressed={c.toLowerCase() === value.toLowerCase()} onClick={() => onChange(c)} />)}
-      <label className="he-any" style={{ background: value }}><span>Otro color</span><input type="color" value={value} onChange={(e) => onChange(e.target.value)} /></label>
-    </div>
-  );
-}
 
 /** Las letras del portafolio, cada una con su muestra. */
 export function TypePicker({ value, onChange }: { value: TypeKey; onChange: (k: TypeKey) => void }) {
@@ -74,7 +55,6 @@ export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: 
   const cur = live ?? h;
   const el = cur.els.find((e) => e.id === sel);
   const tag = h.style === 'estante' ? cur.tags.find((x) => x.id === sel) : undefined;
-  const [tagTab, setTagTab] = useState<TagTab>('texto');
   const name = f.display_name.replace(/\s+UGC$/i, '').trim();
   const [first, ...rest] = name.split(' ');
 
@@ -101,7 +81,6 @@ export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: 
   function addTag(x: HeroTag) {
     up({ tags: [...h.tags, x] });
     setSelRaw(x.id);
-    setTagTab('texto');
     show(true);
   }
   const label = (e: HeroEl) => (e.kind === 'forma' ? SHAPES[e.shape].name : e.kind === 'imagen' ? 'Imagen' : e.es.replace(/\s+/g, ' ').trim().slice(0, 18) || KIND_NAME[e.kind]);
@@ -254,33 +233,11 @@ export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: 
       )}
       {tag && (
         <>
-          <div className="he-tabs" role="group" aria-label="Qué ajustar">
-            {TAG_TABS.map(([k, n]) => <button key={k} type="button" className={k === tagTab ? 'on' : ''} aria-pressed={k === tagTab} onClick={() => setTagTab(k)}>{n}</button>)}
-          </div>
-          <div className="he-body">
-            {tagTab === 'texto' && (
-              <div className="he-two">
-                <label>Español<input maxLength={40} value={tag.es} onChange={(e) => upTag(tag.id, { es: e.target.value })} /></label>
-                <label>English<input maxLength={40} value={tag.en} placeholder={tag.es} onChange={(e) => upTag(tag.id, { en: e.target.value })} /></label>
-              </div>
-            )}
-            {tagTab === 'color' && (
-              <>
-                <span className="he-cap">Color del tag</span>
-                <Colors label="Color del tag" list={TAG_COLORS} value={tag.bg} onChange={(bg) => upTag(tag.id, { bg })} />
-                <span className="he-cap">Color de la letra</span>
-                <Colors label="Color de la letra" list={['#1B1B17', '#F9F7F2']} value={tag.color || onColor(tag.bg)} onChange={(color) => upTag(tag.id, { color })} />
-                {tag.color && <button type="button" className="he-link" onClick={() => upTag(tag.id, { color: '' })}>Letra automática</button>}
-                {contrast(tag.color || onColor(tag.bg), tag.bg) < 3 && <p className="he-warn">Esa letra casi no se lee sobre ese color.</p>}
-              </>
-            )}
-            {tagTab === 'forma' && <div className="he-seg">{(Object.keys(TAG_SHAPES) as TagShape[]).map((k) => <button key={k} type="button" className={tag.shape === k ? 'on' : ''} aria-pressed={tag.shape === k} onClick={() => upTag(tag.id, { shape: k })}>{TAG_SHAPES[k]}</button>)}</div>}
-            {tagTab === 'tamano' && <Slide label="Tamaño" value={tag.size} min={60} max={260} step={5} onChange={(size) => upTag(tag.id, { size })} />}
-            {tagTab === 'girar' && <Slide label="Girar" value={tag.rot} min={-180} max={180} unit="°" onChange={(rot) => upTag(tag.id, { rot })} />}
-          </div>
+          <TagPanel key={tag.id} tag={tag} onChange={(p) => upTag(tag.id, p)} />
           <div className="he-row">
             {arrows}
             {h.tags.length < MAX_TAGS && <button type="button" className="he-link" onClick={() => addTag({ ...tag, id: newTag(tag.shape).id, y: Math.min(100, tag.y + 9) })}>Duplicar</button>}
+            <SaveTag tag={tag} />
             <button type="button" className="he-link" onClick={() => { up({ tags: h.tags.filter((x) => x.id !== tag.id) }); setSelRaw(null); }}>Quitar</button>
           </div>
         </>
@@ -356,6 +313,7 @@ export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: 
           <div className="he-add">
             {(Object.keys(TAG_SHAPES) as TagShape[]).map((k) => <button key={k} type="button" className="btn ghost small" disabled={h.tags.length >= MAX_TAGS} onClick={() => addTag(newTag(k))}>+ {TAG_SHAPES[k]}</button>)}
           </div>
+          {h.tags.length < MAX_TAGS && <MyTags onPick={(t) => addTag({ ...t, id: newTag(t.shape).id, x: 18, y: 32 })} />}
         </section>
       )}
       {shelf ? (
