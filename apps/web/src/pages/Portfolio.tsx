@@ -4,7 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { AI_TAG, areaOf, shotOf, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
 import { saveLang, startLang, textsFor, type Lang } from '../lib/portfolioText';
-import { onColor, type Block } from '../lib/site';
+import { HERO_LOOK, onColor, type Block } from '../lib/site';
 import { setIcon } from '../lib/favicon';
 import { PfHero } from '../components/PfHero';
 import { PfFooter } from '../components/PfFooter';
@@ -544,7 +544,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       </Reveal>
     )
   };
-  const look = { '--cream': c.site.paper, '--ink': c.site.ink, '--g': c.site.accent, '--on-g': onColor(c.site.accent), '--foot': c.hero.bg } as CSSProperties;
+  const look = { '--cream': c.site.paper, '--ink': c.site.ink, '--g': c.site.accent, '--on-g': onColor(c.site.accent), '--foot': c.hero.style === 'estante' ? HERO_LOOK.clasica.bg : c.hero.bg } as CSSProperties;
   const shows = (b: Block) => !c.site.hide.includes(b);
   const sections = [
     !!firstWork && { id: 'trabajo', name: t.work },

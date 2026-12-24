@@ -24,7 +24,12 @@ export type HeroEl = {
 export type Two = { es: string; en: string };
 export const HERO_PARTS = ['kicker', 'chips', 'headline', 'button', 'socials', 'email'] as const;
 export type HeroPart = (typeof HERO_PARTS)[number];
+/** Un producto de la portada «Estante»: al tocarlo, el teléfono enseña `media` (foto o video de una muestra). */
+export type ShelfItem = { id: string; path: string; media: string; es: string; en: string; /** Muestra hecha con IA: el teléfono lo dice. */ ai: boolean; /** Alto, en % del teléfono. */ size: number };
 export type HeroCfg = {
+  /** clasica = nombre y foto recortada; estante = teléfono al centro con productos que se tocan. */
+  style: 'clasica' | 'estante';
+  shelf: ShelfItem[];
   bg: string;
   nameColor: string;
   nameSize: number;
@@ -40,7 +45,21 @@ export type HeroCfg = {
   button: Two;
   els: HeroEl[];
 };
+const col = (n: string) => `site/colecciones/${n}`;
+export const DEFAULT_SHELF: ShelfItem[] = [
+  { id: 'nuvelle', path: 'site/estante/nuvelle.webp', media: col('glow-3.webp'), es: 'Nuvelle · Cica Serum', en: 'Nuvelle · Cica Serum', ai: true, size: 46 },
+  { id: 'alpine', path: 'site/estante/alpine.webp', media: col('video-serum.mp4'), es: 'Alpine Botanics · Vitamina C', en: 'Alpine Botanics · Vitamin C', ai: true, size: 52 },
+  { id: 'velune', path: 'site/estante/velune.webp', media: col('velune-2.webp'), es: 'Velune · Mousse de baño', en: 'Velune · Shower Mousse', ai: true, size: 70 },
+  { id: 'lumera', path: 'site/estante/lumera.webp', media: col('glow-1.webp'), es: 'Luméra · Ácido hialurónico', en: 'Luméra · Hyaluronic Acid', ai: true, size: 56 },
+  { id: 'audifonos', path: 'site/estante/audifonos.webp', media: col('tech-1.webp'), es: 'Tech · Audífonos', en: 'Tech · Headphones', ai: true, size: 26 }
+];
+/** Colores de cada estilo: al cambiar de estilo se ponen los suyos para que todo se lea. */
+export const HERO_LOOK = {
+  clasica: { bg: '#E3E6DA', nameColor: '#33452F', btnColor: '#34432F', nameSize: 100 },
+  estante: { bg: '#3B73BD', nameColor: '#FFFFFF', btnColor: '#1B1B17', nameSize: 100 }
+} as const;
 export const EMPTY_HERO: HeroCfg = {
+  style: 'clasica', shelf: [],
   bg: '#E3E6DA', nameColor: '#33452F', nameSize: 100, nameOp: 100, photoSize: 100, photoX: 0, photoY: 0, photoOp: 100, photoBack: false, btnColor: '#34432F', hide: [],
   chips: [{ es: 'UGC', en: 'UGC' }, { es: 'Contenido', en: 'Content Creation' }, { es: 'Storytelling', en: 'Brand Storytelling' }],
   button: { es: 'Mira mi trabajo', en: 'Explore my work' },
@@ -106,6 +125,8 @@ export function readHero(v: unknown): HeroCfg {
   const o = obj(v);
   const e = EMPTY_HERO;
   return {
+    style: pick(o.style, ['clasica', 'estante'] as const, 'clasica'),
+    shelf: (Array.isArray(o.shelf) ? o.shelf : []).slice(0, 8).map(obj).filter((r) => str(r.path) && str(r.media)).map((r, i) => ({ id: str(r.id, `p${i}`), path: str(r.path), media: str(r.media), es: str(r.es), en: str(r.en), ai: r.ai === true, size: num(r.size, 50, 15, 95) })),
     bg: hex(o.bg, e.bg),
     nameColor: hex(o.nameColor, e.nameColor),
     nameSize: num(o.nameSize, 100, 40, 125),

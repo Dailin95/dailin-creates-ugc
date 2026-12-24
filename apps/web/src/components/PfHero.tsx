@@ -1,6 +1,6 @@
-import { type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { mediaUrl } from '../lib/portfolio';
-import { FONTS, SHAPES, onColor, type HeroCfg, type HeroEl, type HeroPart } from '../lib/site';
+import { FONTS, SHAPES, onColor, type HeroCfg, type HeroEl, type HeroPart, type ShelfItem } from '../lib/site';
 import type { Lang } from '../lib/portfolioText';
 
 const Z: Record<HeroEl['layer'], number> = { back: 0, mid: 1, front: 3 };
@@ -30,6 +30,43 @@ function El({ e, lang }: { e: HeroEl; lang: Lang }) {
   );
 }
 
+const isVideo = (p: string) => /\.(mp4|mov|webm|m4v)$/i.test(p);
+const posterOf = (p: string) => (p.startsWith('site/') ? mediaUrl(p.replace(/\.\w+$/, '.webp')) : undefined);
+const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
+/** Portada «Estante»: productos a los lados y un teléfono que enseña la muestra del que se toca. */
+function Shelf({ list, lang, user }: { list: ShelfItem[]; lang: Lang; user: string }) {
+  // Abre con el primer video, si hay: es lo primero que busca una marca.
+  const [id, setId] = useState('');
+  const on = list.find((x) => x.id === id) ?? list.find((x) => isVideo(x.media)) ?? list[0];
+  const name = (x: ShelfItem) => (lang === 'en' ? x.en.trim() || x.es : x.es);
+  const half = Math.ceil(list.length / 2);
+  // En el teléfono caben dos por lado: quedan los más cercanos al centro.
+  const item = (x: ShelfItem, far: number) => (
+    <button key={x.id} type="button" className={`pfx-prod${x.id === on.id ? ' on' : ''}${far > 1 ? ' far' : ''}`} style={{ '--ph': x.size / 100 } as CSSProperties} aria-pressed={x.id === on.id} aria-label={`${lang === 'en' ? 'See' : 'Ver'} ${name(x)}`} onClick={() => setId(x.id)}>
+      <img src={mediaUrl(x.path)} alt="" draggable={false} />
+      {isVideo(x.media) && <span className="pfx-tri" aria-hidden="true" />}
+    </button>
+  );
+  return (
+    <>
+      <div className="pfx-shelf">
+        <div className="pfx-side l">{list.slice(0, half).map((x, i) => item(x, half - 1 - i))}</div>
+        <div className="pfx-dev" aria-live="polite">
+          <div className="pfx-dev-in" key={on.id}>
+            {isVideo(on.media)
+              ? <video src={mediaUrl(on.media)} poster={posterOf(on.media)} muted loop playsInline autoPlay={!calm()} controls={calm()} aria-label={name(on)} />
+              : <img src={mediaUrl(on.media)} alt={name(on)} />}
+            <p><b>@{user}</b><span>{name(on)}</span>{on.ai && <small>{lang === 'en' ? 'AI-created concept' : 'Concepto creado con IA'}</small>}</p>
+          </div>
+        </div>
+        <div className="pfx-side r">{list.slice(half).map((x, i) => item(x, i))}</div>
+      </div>
+      <p className="pfx-tap">{lang === 'en' ? 'Tap a product to see what I created' : 'Toca un producto y mira lo que creé'}</p>
+    </>
+  );
+}
+
 type Props = { cfg: HeroCfg; lang: Lang; kicker: string; first: string; second: string; headline: string; aiNote: string; portrait: string; alt: string; specs: string; email: string; mail: string; ig: string; tt: string };
 
 /** Portada del portafolio. La usan la página pública y el editor, para que lo que ajustas sea lo que sale. */
@@ -38,14 +75,18 @@ export function PfHero({ cfg, lang, kicker, first, second, headline, aiNote, por
   const say = (x: { es: string; en: string }) => (lang === 'en' ? x.en.trim() || x.es : x.es);
   const chips = cfg.chips.map(say).filter((x) => x.trim());
   const vars = { '--hb': cfg.bg, '--nc': cfg.nameColor, '--ns': cfg.nameSize / 100, '--hbt': cfg.btnColor, '--hbc': onColor(cfg.btnColor) } as CSSProperties;
+  const shelf = cfg.style === 'estante' && cfg.shelf.length > 0;
+  const lead = show('headline') && headline.trim() ? <p className="pfx-lead">{headline}</p> : null;
   return (
-    <section className={`pfx-hero${portrait ? ' has-photo' : ''}`} style={vars}>
+    <section className={`pfx-hero${shelf ? ' shelf' : ''}${portrait ? ' has-photo' : ''}`} style={vars}>
       {show('kicker') && <p className="pfx-kick">{kicker}</p>}
+      {shelf && lead}
       <h1 data-el="nombre" style={{ opacity: cfg.nameOp / 100 }}>
         <span>{first}</span>
         <span>{second}</span>
       </h1>
-      {(portrait || cfg.els.length > 0) && (
+      {shelf && <Shelf list={cfg.shelf} lang={lang} user={ig || tt || 'dailincreatesugc'} />}
+      {!shelf && (portrait || cfg.els.length > 0) && (
         <div className={`pfx-portrait${portrait ? '' : ' bare'}`} data-stage="">
           {portrait && (
             <img
@@ -60,14 +101,14 @@ export function PfHero({ cfg, lang, kicker, first, second, headline, aiNote, por
           {cfg.els.map((e) => <El key={e.id} e={e} lang={lang} />)}
         </div>
       )}
-      {show('chips') && chips.length > 0 && (
+      {!shelf && show('chips') && chips.length > 0 && (
         <div className="pfx-chips" aria-label={specs}>
           {chips.map((c, i) => (
             <a key={i} className="pfx-chip" href={i === 2 ? '#servicios' : '#trabajo'}><b aria-hidden="true">{['▣', '✦', '≋'][i]}</b>{c}</a>
           ))}
         </div>
       )}
-      {show('headline') && headline.trim() && <p className="pfx-lead">{headline}</p>}
+      {!shelf && lead}
       {show('button') && say(cfg.button).trim() && <a className="pfx-explore" href="#trabajo" data-mag=""><span data-mag-in="">{say(cfg.button)} <span aria-hidden="true">↓</span></span></a>}
       {show('socials') && (ig || tt) && (
         <div className="pfx-socials">
@@ -84,7 +125,7 @@ export function PfHero({ cfg, lang, kicker, first, second, headline, aiNote, por
         </div>
       )}
       {show('email') && email && <a className="pfx-hmail" href={mail}>{email}</a>}
-      {portrait && <p className="pfx-ainote">{aiNote}</p>}
+      {!shelf && portrait && <p className="pfx-ainote">{aiNote}</p>}
       <svg className="pfx-torn" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
         <path d="M0 26 C 60 10, 110 34, 170 22 S 280 6, 340 24 S 440 40, 520 22 S 640 8, 700 26 S 820 42, 900 24 S 1020 6, 1080 24 S 1160 36, 1200 20 L1200 60 L0 60 Z" fill="var(--cream)" />
       </svg>
