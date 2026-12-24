@@ -499,6 +499,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
               ))}
             </div>
           )}
+          {c.packages.some((p) => p.price) && <p className="pfx-packnote">{t.packNote}</p>}
         </section>
       )
     ),
