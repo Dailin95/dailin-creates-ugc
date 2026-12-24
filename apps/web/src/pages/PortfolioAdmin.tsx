@@ -386,7 +386,7 @@ export function PortfolioAdmin() {
               <button type="button" className="btn ghost small" disabled={future.current.length === 0} onClick={redo}>Rehacer</button>
               <button type="button" className="btn ghost small" disabled={!changed} onClick={discard}>Descartar cambios</button>
               <Link className="btn ghost small" to="/centro/portafolio/vista">Vista previa</Link>
-              <a className="btn ghost small" href="/" target="_blank" rel="noreferrer">Página pública</a>
+              <a className="btn ghost small" href="/?yo=1" target="_blank" rel="noreferrer">Página pública</a>
               {live && <button type="button" className="btn ghost small" onClick={() => void unpublish()}>Ocultar página</button>}
             </div>
           </details>

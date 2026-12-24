@@ -39,6 +39,7 @@ export const MODULES: Module[] = [
   { group: 'Negocio', label: 'Servicios y precios', to: '/centro/tarifas', icon: 'M5 2h14v20H5zM8 6h8M8 11h2M14 11h2M8 15h2M14 15h2' },
   { group: 'Negocio', label: 'Ingresos y gastos', to: '/centro/finanzas', icon: 'M3 7h18v13H3zM3 7l2-4h14l2 4M16 13h2' },
   { group: 'Mi vitrina', label: 'Portafolio', to: '/centro/portafolio', icon: 'M3 3h18v18H3zM3 9h18M9 21V9' },
+  { group: 'Mi vitrina', label: 'Visitas del portafolio', to: '/centro/visitas', icon: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z' },
   { group: 'Mi vitrina', label: 'Media Kit', to: '/centro/media-kit', icon: 'M3 5h18v14H3zM7 10h4M7 14h10' },
   { group: 'Mi vitrina', label: 'Series y piezas', to: '/centro/studio', icon: 'M4 4h16v6H4zM4 14h7v6H4zM15 14h5v6h-5z' },
   { group: 'Mi vitrina', label: 'Series IA', to: '/centro/series-ia', icon: 'M12 3l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' },
@@ -67,7 +68,7 @@ export const HUBS: Hub[] = [
   { group: 'Mi equipo', label: 'Mi cerebro', hint: 'Lo que tu equipo sabe de ti', tabs: [c('mi-marca', 'Mi cerebro'), c('recursos', 'Recursos')] },
   { group: 'Negocio', label: 'Marcas', hint: 'Ofertas, solicitudes y correos', tabs: [c('marcas', 'Marcas'), c('ofertas', 'Ofertas'), c('solicitudes', 'Solicitudes'), c('oportunidades', 'Oportunidades'), c('campanas', 'Campañas'), c('email', 'Correos')] },
   { group: 'Negocio', label: 'Cobros', hint: 'Facturas, contratos y precios', tabs: [c('cobros', 'Cobros'), c('documentos', 'Documentos'), c('contratos', 'Contratos'), c('tarifas', 'Precios'), c('finanzas', 'Ingresos')] },
-  { group: 'Negocio', label: 'Portafolio', hint: 'Lo que ven las marcas', tabs: [c('portafolio', 'Portafolio'), c('media-kit', 'Media Kit')] },
+  { group: 'Negocio', label: 'Portafolio', hint: 'Lo que ven las marcas', tabs: [c('portafolio', 'Portafolio'), c('visitas', 'Visitas'), c('media-kit', 'Media Kit')] },
   { group: 'Negocio', label: 'Ajustes', hint: 'Tu cuenta y tu app', tabs: [c('ajustes', 'Ajustes')] }
 ];
 const inside = (path: string, to: string) => path === to || (to !== '/centro' && path.startsWith(`${to}/`));

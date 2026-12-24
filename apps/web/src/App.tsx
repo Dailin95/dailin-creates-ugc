@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useEffect, type ReactNode } from 'react';
 import { restoreDrive } from './lib/drive';
+import { markMine } from './lib/visitas';
 import { AuthProvider, useAuth } from './lib/auth';
 import { configured } from './lib/supabase';
 import { Shell } from './components/Shell';
@@ -30,6 +31,7 @@ import { MiMarca } from './pages/MiMarca';
 import { Estratega } from './pages/Estratega';
 import { Ganchos } from './pages/Ganchos';
 import { Resultados } from './pages/Resultados';
+import { Visitas } from './pages/Visitas';
 import { Solicitudes } from './pages/Solicitudes';
 import { Ofertas } from './pages/Ofertas';
 import { Cobros } from './pages/Cobros';
@@ -59,7 +61,9 @@ function Protected({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();
   const signedIn = Boolean(session);
   useEffect(() => {
-    if (signedIn) void restoreDrive();
+    if (!signedIn) return;
+    markMine();
+    void restoreDrive();
   }, [signedIn]);
   if (loading) return <div className="splash">Cargando…</div>;
   if (!session) return <Navigate to="/centro/login" replace />;
@@ -110,6 +114,7 @@ export function App() {
             <Route path="teleprompter" element={<Teleprompter />} />
             <Route path="portafolio" element={<PortfolioAdmin />} />
             <Route path="portafolio/vista" element={<Portfolio forcePreview />} />
+            <Route path="visitas" element={<Visitas />} />
             <Route path="biblioteca" element={<Library />} />
             <Route path="galeria" element={<Galeria />} />
             <Route path="tags" element={<Tags />} />
