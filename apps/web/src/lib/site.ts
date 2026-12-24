@@ -55,7 +55,7 @@ export const DEFAULT_SHELF: ShelfItem[] = [
 ];
 /** Colores de cada estilo: al cambiar de estilo se ponen los suyos para que todo se lea. */
 export const HERO_LOOK = {
-  clasica: { bg: '#E3E6DA', nameColor: '#33452F', btnColor: '#34432F', nameSize: 100 },
+  clasica: { bg: '#E3E6DA', nameColor: '#33452F', btnColor: '#34432F', nameSize: 87 },
   estante: { bg: '#3B73BD', nameColor: '#FFFFFF', btnColor: '#1B1B17', nameSize: 100 }
 } as const;
 export const EMPTY_HERO: HeroCfg = {
