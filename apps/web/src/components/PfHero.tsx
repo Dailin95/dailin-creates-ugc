@@ -32,6 +32,7 @@ function El({ e, lang }: { e: HeroEl; lang: Lang }) {
 
 const isVideo = (p: string) => /\.(mp4|mov|webm|m4v)$/i.test(p);
 const posterOf = (p: string) => (p.startsWith('site/') ? mediaUrl(p.replace(/\.\w+$/, '.webp')) : undefined);
+const TAG = { ia: { es: 'Concepto creado con IA', en: 'AI-created concept' }, propia: { es: 'Muestra propia, no pagada', en: 'Self-made sample, not sponsored' } };
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /** Portada «Estante»: productos a los lados y un teléfono que enseña la muestra del que se toca. */
@@ -57,7 +58,7 @@ function Shelf({ list, lang, user }: { list: ShelfItem[]; lang: Lang; user: stri
             {isVideo(on.media)
               ? <video src={mediaUrl(on.media)} poster={posterOf(on.media)} muted loop playsInline autoPlay={!calm()} controls={calm()} aria-label={name(on)} />
               : <img src={mediaUrl(on.media)} alt={name(on)} />}
-            <p><b>@{user}</b><span>{name(on)}</span>{on.ai && <small>{lang === 'en' ? 'AI-created concept' : 'Concepto creado con IA'}</small>}</p>
+            <p><b>@{user}</b><span>{name(on)}</span>{on.tag && <small>{TAG[on.tag][lang]}</small>}</p>
           </div>
         </div>
         <div className="pfx-side r">{list.slice(half).map((x, i) => item(x, i))}</div>

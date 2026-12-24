@@ -330,7 +330,7 @@
 .pfx-side{gap:0;justify-content:space-around!important;padding-bottom:calc(5*var(--u))}
 .pfx-prod img{height:calc(var(--dh)*var(--ph)*.76);max-width:calc(14*var(--u))}
 .pfx-prod.far{display:none}
-.pfx-tri{width:22px;height:22px;top:-8px;right:-6px}
+.pfx-tri{width:22px;height:22px;top:-9px;right:2px}
 .pfx-dev-in p{padding:44px 9px 13px;font-size:clamp(10.5px,calc(3*var(--u)),13px)}
 .pfx-dev-in b{overflow:hidden;text-overflow:ellipsis}
 .pfx-dev-in small{font-size:inherit}

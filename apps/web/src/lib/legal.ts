@@ -7,7 +7,7 @@ import type { Lang } from './portfolioText';
  */
 export type LegalId = 'privacidad' | 'terminos' | 'ia';
 export const LEGAL_IDS: LegalId[] = ['privacidad', 'terminos', 'ia'];
-export const UPDATED: Record<Lang, string> = { es: '22 de diciembre de 2026', en: 'December 22, 2026' };
+export const UPDATED: Record<Lang, string> = { es: '24 de diciembre de 2026', en: 'December 24, 2026' };
 export const LEGAL_NAV: Record<Lang, Record<LegalId, string>> = {
   es: { privacidad: 'Privacidad', terminos: 'Términos de uso', ia: 'Uso de IA' },
   en: { privacidad: 'Privacy', terminos: 'Terms of use', ia: 'AI disclosure' }
@@ -51,6 +51,7 @@ export const LEGAL: Record<Lang, Record<LegalId, Page>> = {
         ['Qué está hecho con IA', ['- El retrato de la portada.', '- Las fotos y los videos marcados como «Concepto creado con IA».', '- La serie animada.', '- Las imágenes de los demos web marcados como marcas ficticias.']],
         ['Cuál es mi parte', ['Yo decido la idea, la dirección creativa, la selección y el resultado final. La IA es una herramienta dentro del proceso.']],
         ['Marcas ficticias', ['Las marcas de los conceptos son inventadas. No son clientes ni colaboraciones pagadas, y sus resultados no son reales. Si alguna se parece a una marca existente, es coincidencia.']],
+        ['Productos reales', ['Los productos marcados como «Muestra propia» son míos y los grabé por mi cuenta. No son colaboraciones pagadas ni significan que la marca me respalde.']],
         ['En proyectos para marcas', ['Si un proyecto incluye IA, lo hablamos antes y queda por escrito qué se usa y cómo se identifica.']],
         ['¿Viste algo que debo corregir?', ['Escríbeme al correo de esta página y lo reviso.']]
       ]
@@ -92,6 +93,7 @@ export const LEGAL: Record<Lang, Record<LegalId, Page>> = {
         ['What is made with AI', ['- The portrait on the home page.', '- Photos and videos labeled “AI-created concept”.', '- The animated series.', '- The images in web demos labeled as fictional brands.']],
         ['What I do', ['I decide the idea, the creative direction, the selection and the final result. AI is one tool in the process.']],
         ['Fictional brands', ['The brands in these concepts are invented. They are not clients or paid partnerships, and any results shown are not real. Any resemblance to an existing brand is a coincidence.']],
+        ['Real products', ['Products labeled “Self-made sample” are my own and I filmed them on my own. They are not paid partnerships and don’t mean the brand endorses me.']],
         ['In brand projects', ['If a project involves AI, we discuss it first and put in writing what is used and how it is labeled.']],
         ['See something I should fix?', ['Write to the email on this page and I’ll review it.']]
       ]

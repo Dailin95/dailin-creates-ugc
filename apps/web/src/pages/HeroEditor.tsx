@@ -171,7 +171,7 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
     if (!path) return;
     if (id) return upShelf(id, { path });
     const w = works[0];
-    up({ shelf: [...h.shelf, { id: newEl('imagen').id, path, media: w?.path ?? path, ai: w?.ai ?? false, es: 'Producto', en: 'Product', size: 50 }] });
+    up({ shelf: [...h.shelf, { id: newEl('imagen').id, path, media: w?.path ?? path, tag: w?.ai ? 'ia' : '', es: 'Producto', en: 'Product', size: 50 }] });
   }
 
   const tabs = el ? tabsFor(el.kind) : [];
@@ -294,9 +294,16 @@ export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
               <details>
                 <summary>Cambiar</summary>
                 <label>Se ve en el teléfono
-                  <select value={x.media} onChange={(e) => upShelf(x.id, { media: e.target.value, ai: works.find((w) => w.path === e.target.value)?.ai ?? false })}>
+                  <select value={x.media} onChange={(e) => upShelf(x.id, { media: e.target.value, tag: works.find((w) => w.path === e.target.value)?.ai ? 'ia' : x.tag === 'ia' ? '' : x.tag })}>
                     {!works.some((w) => w.path === x.media) && <option value={x.media}>Muestra actual</option>}
                     {works.map((w) => <option key={w.path} value={w.path}>{w.name}</option>)}
+                  </select>
+                </label>
+                <label>Aviso en el teléfono
+                  <select value={x.tag} onChange={(e) => upShelf(x.id, { tag: e.target.value as ShelfItem['tag'] })}>
+                    <option value="propia">Muestra propia, no pagada</option>
+                    <option value="ia">Concepto creado con IA</option>
+                    <option value="">Sin aviso (trabajo para la marca)</option>
                   </select>
                 </label>
                 <div className="he-two">

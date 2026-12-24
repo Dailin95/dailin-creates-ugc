@@ -24,8 +24,9 @@ export type HeroEl = {
 export type Two = { es: string; en: string };
 export const HERO_PARTS = ['kicker', 'chips', 'headline', 'button', 'socials', 'email'] as const;
 export type HeroPart = (typeof HERO_PARTS)[number];
+export type ShelfTag = 'ia' | 'propia' | '';
 /** Un producto de la portada «Estante»: al tocarlo, el teléfono enseña `media` (foto o video de una muestra). */
-export type ShelfItem = { id: string; path: string; media: string; es: string; en: string; /** Muestra hecha con IA: el teléfono lo dice. */ ai: boolean; /** Alto, en % del teléfono. */ size: number };
+export type ShelfItem = { id: string; path: string; media: string; es: string; en: string; /** Aviso que sale en el teléfono: hecho con IA, muestra propia sin pago de la marca, o ninguno. */ tag: ShelfTag; /** Alto, en % del teléfono. */ size: number };
 export type HeroCfg = {
   /** clasica = nombre y foto recortada; estante = teléfono al centro con productos que se tocan. */
   style: 'clasica' | 'estante';
@@ -45,13 +46,14 @@ export type HeroCfg = {
   button: Two;
   els: HeroEl[];
 };
-const col = (n: string) => `site/colecciones/${n}`;
+const shelf = (n: string) => `site/estante/${n}`;
+/** Productos reales de Dailin, con sus propios clips y fotos. No son colaboraciones pagadas: el aviso «Muestra propia» no se quita. */
 export const DEFAULT_SHELF: ShelfItem[] = [
-  { id: 'nuvelle', path: 'site/estante/nuvelle.webp', media: col('glow-3.webp'), es: 'Nuvelle · Cica Serum', en: 'Nuvelle · Cica Serum', ai: true, size: 46 },
-  { id: 'alpine', path: 'site/estante/alpine.webp', media: col('video-serum.mp4'), es: 'Alpine Botanics · Vitamina C', en: 'Alpine Botanics · Vitamin C', ai: true, size: 52 },
-  { id: 'velune', path: 'site/estante/velune.webp', media: col('velune-2.webp'), es: 'Velune · Mousse de baño', en: 'Velune · Shower Mousse', ai: true, size: 70 },
-  { id: 'lumera', path: 'site/estante/lumera.webp', media: col('glow-1.webp'), es: 'Luméra · Ácido hialurónico', en: 'Luméra · Hyaluronic Acid', ai: true, size: 56 },
-  { id: 'audifonos', path: 'site/estante/audifonos.webp', media: col('tech-1.webp'), es: 'Tech · Audífonos', en: 'Tech · Headphones', ai: true, size: 26 }
+  { id: 'cerave', path: shelf('cerave.webp'), media: shelf('cerave-foto.webp'), es: 'CeraVe · Healing Ointment', en: 'CeraVe · Healing Ointment', tag: 'propia', size: 46 },
+  { id: 'gel', path: shelf('gel.webp'), media: shelf('gel-foto.webp'), es: 'Curology · Gel humectante', en: 'Curology · Gel Moisturizer', tag: 'propia', size: 62 },
+  { id: 'parches', path: shelf('parches.webp'), media: shelf('parches-foto.mp4'), es: 'Curology · Parches holográficos', en: 'Curology · Holographic Patches', tag: 'propia', size: 40 },
+  { id: 'sundae', path: shelf('sundae.webp'), media: shelf('sundae-foto.mp4'), es: 'Sundae · Espuma de ducha', en: 'Sundae · Whipped Shower Foam', tag: 'propia', size: 70 },
+  { id: 'daisy', path: shelf('daisy.webp'), media: shelf('daisy-foto.mp4'), es: 'Marc Jacobs · Daisy', en: 'Marc Jacobs · Daisy', tag: 'propia', size: 42 }
 ];
 /** Colores de cada estilo: al cambiar de estilo se ponen los suyos para que todo se lea. */
 export const HERO_LOOK = {
@@ -130,7 +132,7 @@ export function readHero(v: unknown): HeroCfg {
   const e = EMPTY_HERO;
   return {
     style: pick(o.style, ['clasica', 'estante'] as const, 'clasica'),
-    shelf: (Array.isArray(o.shelf) ? o.shelf : []).slice(0, 8).map(obj).filter((r) => str(r.path) && str(r.media)).map((r, i) => ({ id: str(r.id, `p${i}`), path: str(r.path), media: str(r.media), es: str(r.es), en: str(r.en), ai: r.ai === true, size: num(r.size, 50, 15, 95) })),
+    shelf: (Array.isArray(o.shelf) ? o.shelf : []).slice(0, 8).map(obj).filter((r) => str(r.path) && str(r.media)).map((r, i) => ({ id: str(r.id, `p${i}`), path: str(r.path), media: str(r.media), es: str(r.es), en: str(r.en), tag: r.ai === true ? 'ia' as const : pick(r.tag, ['ia', 'propia', ''] as const, ''), size: num(r.size, 50, 15, 95) })),
     bg: hex(o.bg, e.bg),
     nameColor: hex(o.nameColor, e.nameColor),
     nameSize: num(o.nameSize, 100, 40, 125),
