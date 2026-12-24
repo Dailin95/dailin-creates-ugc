@@ -367,3 +367,6 @@
 .ms .btn.wait{opacity:.5}
 /* Teléfonos angostos: el botón de contacto no se corta */
 @media (max-width:374px){.pfx-nav{gap:6px}.pfx-navr{gap:6px}.pfx-brand b{font-size:21px;padding-left:14px}.pfx-brand small{font-size:16px;white-space:nowrap}.pfx-lang{gap:2px}.pfx-lang button{min-width:30px;letter-spacing:.04em}.pfx-talk{padding:0 11px;font-size:14px}}
+
+/* Espera: el color de la portada llena la pantalla hasta que llega lo publicado. */
+.pfx-hero.pfx-wait{min-height:100vh;padding:0}

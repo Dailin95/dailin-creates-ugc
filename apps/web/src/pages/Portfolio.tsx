@@ -4,7 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { AI_TAG, areaOf, shotOf, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
 import { saveLang, startLang, textsFor, type Lang } from '../lib/portfolioText';
-import { PAGE_LOOK, onColor, type Block } from '../lib/site';
+import { PAGE_LOOK, keepLook, lastLook, onColor, type Block } from '../lib/site';
 import { setIcon } from '../lib/favicon';
 import { PfHero } from '../components/PfHero';
 import { PfFooter } from '../components/PfFooter';
@@ -148,6 +148,11 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
   const base: Content = useMemo(() => (settings ? readContent(settings.sections) : EMPTY_CONTENT), [settings]);
   const c = useMemo(() => localize(base, settings?.headline ?? null, settings?.bio ?? null, lang), [base, settings, lang]);
+  const foot = c.hero.style === 'estante' ? PAGE_LOOK.estante.foot : c.hero.bg;
+  // La próxima visita espera ya con los colores publicados (no con los del borrador).
+  useEffect(() => {
+    if (live && !preview) keepLook({ bg: c.hero.bg, accent: c.site.accent, foot, shelf: c.hero.style === 'estante' });
+  }, [live, preview, c, foot]);
   const t = useMemo(() => textsFor(base.site, lang), [base, lang]);
   const projects = useMemo(() => c.projects.filter((p) => !p.hidden && p.name.trim() && webUrl(p.url)), [c]);
   // Las fotos cuya colección se llama igual que un demo son sus posts: salen con los demos y no en las campañas.
@@ -202,7 +207,17 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     }
   }
 
-  if (ready && !settings) {
+  // Mientras llega lo publicado: solo el color de la portada, sin textos ni secciones de relleno que luego cambian.
+  if (!ready) {
+    const w = lastLook();
+    return (
+      <div className="pfx" aria-busy="true">
+        <div className={`pfx-hero pfx-wait${w.shelf ? ' shelf' : ''}`} style={{ '--hb': w.bg } as CSSProperties} />
+      </div>
+    );
+  }
+
+  if (!settings) {
     return (
       <div className="pfx">
         <div className="pfx-soon">
@@ -555,7 +570,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       </Reveal>
     )
   };
-  const look = { '--cream': c.site.paper, '--ink': c.site.ink, '--g': c.site.accent, '--on-g': onColor(c.site.accent), '--foot': c.hero.style === 'estante' ? PAGE_LOOK.estante.foot : c.hero.bg } as CSSProperties;
+  const look = { '--cream': c.site.paper, '--ink': c.site.ink, '--g': c.site.accent, '--on-g': onColor(c.site.accent), '--foot': foot } as CSSProperties;
   const shows = (b: Block) => !c.site.hide.includes(b);
   const sections = [
     !!firstWork && { id: 'trabajo', name: t.work },

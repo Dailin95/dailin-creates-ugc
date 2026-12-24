@@ -5,7 +5,7 @@ import { setIcon } from '../lib/favicon';
 import { LEGAL, LEGAL_IDS, LEGAL_NAV, UPDATED, type LegalId } from '../lib/legal';
 import { EMPTY_CONTENT, handle, localize, readContent, type Socials } from '../lib/portfolio';
 import { saveLang, startLang, textsFor, type Lang } from '../lib/portfolioText';
-import { PAGE_LOOK, onColor } from '../lib/site';
+import { PAGE_LOOK, lastLook, onColor } from '../lib/site';
 import { supabase } from '../lib/supabase';
 import './portfolio.css';
 
@@ -39,7 +39,9 @@ export function Legal() {
   const t = T[lang];
   const email = row?.contact_email ?? '';
   const setLang = (l: Lang) => { setLangRaw(l); saveLang(l); };
-  const look = { '--cream': c.site.paper, '--ink': c.site.ink, '--g': c.site.accent, '--on-g': onColor(c.site.accent), '--foot': c.hero.style === 'estante' ? PAGE_LOOK.estante.foot : c.hero.bg } as CSSProperties;
+  // Hasta que llegan los colores publicados usa los últimos vistos, para que no salga de un color y cambie a otro.
+  const w = row ? { accent: c.site.accent, foot: c.hero.style === 'estante' ? PAGE_LOOK.estante.foot : c.hero.bg } : lastLook();
+  const look = { '--cream': c.site.paper, '--ink': c.site.ink, '--g': w.accent, '--on-g': onColor(w.accent), '--foot': w.foot } as CSSProperties;
   return (
     <div className="pfx" style={look}>
       <header className="pfx-nav">

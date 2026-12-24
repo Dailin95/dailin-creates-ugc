@@ -62,6 +62,22 @@ export const HERO_LOOK = {
 } as const;
 /** El resto de la página acompaña a la portada: color de acento (cinta, títulos, contacto) y fondo del pie. */
 export const PAGE_LOOK = { clasica: { accent: '#33452F', foot: '#E3E6DA' }, estante: { accent: '#1F4379', foot: '#DCE8F6' } } as const;
+/** Colores con los que espera la página mientras llega lo publicado. */
+export type WaitLook = { bg: string; accent: string; foot: string; shelf: boolean };
+/** Para quien entra por primera vez: los de la portada publicada hoy. Si cambia de estilo, cambiar aquí y en `index.html`. */
+export const FIRST_LOOK: WaitLook = { bg: HERO_LOOK.estante.bg, ...PAGE_LOOK.estante, shelf: true };
+const LOOK_KEY = 'pf-look';
+const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+export function lastLook(): WaitLook {
+  try {
+    const o = JSON.parse(localStorage.getItem(LOOK_KEY) ?? '') as Partial<WaitLook>;
+    if (isHex(o.bg) && isHex(o.accent) && isHex(o.foot)) return { bg: o.bg, accent: o.accent, foot: o.foot, shelf: o.shelf === true };
+  } catch { /* primera visita o sin almacenamiento */ }
+  return FIRST_LOOK;
+}
+export function keepLook(l: WaitLook) {
+  try { localStorage.setItem(LOOK_KEY, JSON.stringify(l)); } catch { /* sin almacenamiento */ }
+}
 /** Al cambiar de portada cambia el acento, salvo que Dailin haya elegido uno propio. */
 export const accentFor = (from: HeroCfg['style'], to: HeroCfg['style'], now: string): string => (from !== to && now.toLowerCase() === PAGE_LOOK[from].accent.toLowerCase() ? PAGE_LOOK[to].accent : now);
 export const EMPTY_HERO: HeroCfg = {
