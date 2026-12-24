@@ -1,10 +1,12 @@
+import type { Pack } from './packs';
 import { supabase } from './supabase';
 import { EMPTY_HERO, EMPTY_SITE, readHero, readSite, type HeroCfg, type SiteCfg } from './site';
 
 export type Faq = { q: string; a: string };
 /** Proyecto web: se abre en su propia dirección, en otra pestaña. `type` = categoría. `ai` = las imágenes son de IA (muestra el aviso). `hidden` = guardado, pero no sale al público. */
 export type Project = { name: string; type: string; type_en: string; text: string; text_en: string; url: string; cover: string; button: string; ai: boolean; hidden: boolean };
-export type Pack = { name: string; text: string };
+export type { Pack } from './packs';
+export { packagesToText, textToPackages } from './packs';
 export type Content = {
   kicker: string;
   portrait: string;
@@ -43,7 +45,7 @@ export const lines = (s: string): string[] => s.split('\n').map((x) => x.trim())
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const packs = (v: unknown): Pack[] =>
-  Array.isArray(v) ? v.filter((x): x is Pack => !!x && typeof (x as Pack).name === 'string').map((x) => ({ name: x.name, text: typeof x.text === 'string' ? x.text : '' })) : [];
+  Array.isArray(v) ? v.filter((x): x is Pack => !!x && typeof (x as Pack).name === 'string').map((x) => ({ name: x.name, text: typeof x.text === 'string' ? x.text : '', ...(typeof x.price === 'string' && x.price ? { price: x.price } : {}) })) : [];
 const faqs = (v: unknown): Faq[] =>
   Array.isArray(v) ? v.filter((x): x is Faq => !!x && typeof (x as Faq).q === 'string' && typeof (x as Faq).a === 'string').map((x) => ({ q: x.q, a: x.a })) : [];
 
@@ -152,14 +154,6 @@ export function textToFaq(t: string): Faq[] {
     .filter((b) => b.length >= 2)
     .map((b) => ({ q: b[0], a: b.slice(1).join(' ') }));
 }
-
-export const packagesToText = (p: Pack[]): string => p.map((x) => (x.text ? `${x.name} | ${x.text}` : x.name)).join('\n');
-
-export const textToPackages = (t: string): Pack[] =>
-  lines(t).map((l) => {
-    const i = l.indexOf('|');
-    return i < 0 ? { name: l, text: '' } : { name: l.slice(0, i).trim(), text: l.slice(i + 1).trim() };
-  });
 
 export const handle = (s: string | undefined): string =>
   (s ?? '').trim().replace(/^https?:\/\/(www\.)?(instagram|tiktok)\.com\/@?/i, '').replace(/^@/, '').replace(/\/.*$/, '');
