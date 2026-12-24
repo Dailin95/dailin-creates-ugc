@@ -10,14 +10,15 @@ import { putFile } from '../lib/mediastore';
 import { connectDrive, driveConnected } from '../lib/drive';
 import { brandSet, isPub } from '../lib/brandphotos';
 import { BgPicker } from '../components/BgPicker';
-import { CarouselStudio, SlideView, type Version } from '../components/CarouselStudio';
+import { CarouselStudio, SlideView, VersionRow, type Version } from '../components/CarouselStudio';
 import { preloadFonts } from '../lib/substyle';
 import { ReelPlan } from '../components/ReelPlan';
 import type { Scene, Who } from '../lib/reel';
 import { MANO, dropWeek, savePart, weekEdits } from '../lib/bundle';
 import { maneraOf } from '../lib/manera';
 import { bestLook } from '../lib/estudio';
-import { addPhotos, carLook, carouselIn, syncArt, backsOf, weekDoc, brandOfPack, early, renderClips, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
+import { PieceTexts } from '../components/PieceTexts';
+import { addPhotos, coversIn, carLook, carouselIn, syncArt, backsOf, weekDoc, brandOfPack, early, renderClips, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
 
 type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
 type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
@@ -120,7 +121,7 @@ export function Repurpose() {
       if (!okToRebuild()) return;
       setCar(k);
       setBrandState(b);
-      setPieces((p) => ({ ...buildMine(src, b, frames, 'es', false, true, k), clips: p?.clips, ...(p ? { captions: p.captions } : {}) }));
+      setPieces((p) => ({ ...buildMine(src, b, frames, 'es', false, true, k), clips: p?.clips, texts: p?.texts, ...(p ? { captions: p.captions } : {}) }));
       void changePack(packId, (x) => ({ ...x, look: k, car: k })).catch(() => undefined);
       return;
     }
@@ -189,6 +190,21 @@ export function Repurpose() {
     }
     setPieces(next);
   }
+
+  // La portada y el post en varios estilos; cada versión enseña otra de tus fotos.
+  const covers = useMemo(() => {
+    if (!pieces || brandSet(src.title).length) return [];
+    const own = frames.length ? frames : backsOf(src, []);
+    const looks = [...new Set<Look>([...CARS, ...(brand.look === 'truck' ? [] : [brand.look])])];
+    return looks.map((k, i) => ({ key: k, ...coversIn(src, brand, k, own.map((_, j) => own[(i + j) % own.length])) }));
+  }, [src, brand, frames, kit, Boolean(pieces)]); // eslint-disable-line react-hooks/exhaustive-deps
+  function pickCover(part: 'reel' | 'post', v: Version) {
+    if (!pieces || v.key === 'manera') return;
+    const was = pieces[part];
+    if (was.touched && !was.ver && !window.confirm('Ya editaste esta imagen a mano. Si cambias de versión, se pierden esos cambios. ¿Cambiar?')) return;
+    setPieces({ ...pieces, [part]: { ...v.doc, touched: true, ver: v.key } });
+  }
+  const coverRow = (part: 'reel' | 'post', name: string) => pieces && covers.length > 1 && <VersionRow name={name} versions={covers.map((c) => ({ key: c.key, doc: c[part] }))} now={pieces[part].ver ?? (pieces[part].touched || (part === 'reel' && maneraOf('cover')) ? '' : brand.look)} cache={cache} busy={!!busy} onVersion={(v) => pickCover(part, v)} />;
 
   async function closeDraft(d: Draft, status: 'done' | 'discarded') {
     const { error } = await supabase.from('carousel_drafts').update({ status, updated_at: new Date().toISOString() }).eq('id', d.id);
@@ -276,7 +292,7 @@ export function Repurpose() {
         if (!p) return p;
         const now = buildMine(src, brand, ids, 'es', false, true, car ?? carLook(src));
         const keep = (a: Doc, b: Doc) => (a.touched ? a : b);
-        return { clips: p.clips, reel: keep(p.reel, now.reel), post: keep(p.post, now.post), carousel: keep(p.carousel, now.carousel), stories: keep(p.stories, now.stories), captions: p.captions };
+        return { clips: p.clips, texts: p.texts, reel: keep(p.reel, now.reel), post: keep(p.post, now.post), carousel: keep(p.carousel, now.carousel), stories: keep(p.stories, now.stories), captions: p.captions };
       });
     }
     if (bad || !ids.length) toast(bad || 'No pude sacar fotos de ese archivo.', 'error');
@@ -409,7 +425,7 @@ export function Repurpose() {
     setFilm('');
   }
   function setBg(part: Exclude<Part, 'clips'>, i: number, fileId: string) {
-    setPieces((p) => (p ? { ...p, [part]: { ...p[part], touched: true, slides: p[part].slides.map((s, j) => (j === i ? swapPhoto(s, fileId, brand) : s)) } } : p));
+    setPieces((p) => (p ? { ...p, [part]: { ...p[part], touched: true, ver: undefined, slides: p[part].slides.map((s, j) => (j === i ? swapPhoto(s, fileId, brand) : s)) } } : p));
   }
   const bgBtn = (part: Exclude<Part, 'clips'>) => <button type="button" className="btn ghost small" aria-expanded={bgOf === part} onClick={() => setBgOf(bgOf === part ? '' : part)}>{bgOf === part ? 'Cerrar fondos' : 'Cambiar fondo'}</button>;
   const bgBox = (part: Exclude<Part, 'clips'>) => pieces && bgOf === part && <BgPicker doc={pieces[part]} frames={[...frames, ...(brandSet(src.title).length ? [] : backsOf(src, []))]} onPick={(i, id) => setBg(part, i, id)} onError={(t) => toast(t, 'error')} />;
@@ -594,6 +610,7 @@ export function Repurpose() {
           )}
           <div className="card" style={{ padding: 14 }}>
             <h2>1 · Reel: portada</h2>
+            {coverRow('reel', 'Portada')}
             {strip(pieces.reel, () => edit('cover', pieces.reel, 'reel'), 170)}
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.reel, 'reel-portada')}>Guardar portada</button>
@@ -606,6 +623,7 @@ export function Repurpose() {
 
           <div className="card" style={{ padding: 14 }}>
             <h2>2 · Post</h2>
+            {coverRow('post', 'Post')}
             {strip(pieces.post, () => edit('cover', pieces.post, 'post'), 190)}
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className="btn pink small" disabled={!!busy} onClick={() => void save(pieces.post, 'post')}>Guardar post</button>
@@ -649,6 +667,7 @@ export function Repurpose() {
               {i === 0 && bgBox('stories')}
             </div>
           ))}
+          <PieceTexts src={src} pieces={pieces} onChange={(texts) => setPieces((p) => (p ? { ...p, texts } : p))} />
         </>
       )}
 

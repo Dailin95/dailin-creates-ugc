@@ -53,7 +53,7 @@ export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string; /** Cuánto dura como video. */ secs?: number };
 export type SizeKey = '916' | '45' | '11';
 /** `from`: paquete de video al que pertenece; lo que cambies en el editor vuelve ahí. */
-export type Doc = { size: SizeKey; slides: Slide[]; cur: number; script?: string; /** Lo cambiaste tú: no se vuelve a armar sin preguntar. */ touched?: boolean; from?: { pack: string; part: 'reel' | 'post' | 'carousel' | 'stories' | 'clips' } };
+export type Doc = { size: SizeKey; slides: Slide[]; cur: number; script?: string; /** Lo cambiaste tú: no se vuelve a armar sin preguntar. */ touched?: boolean; /** Versión elegida de una lista: se puede cambiar por otra sin preguntar. */ ver?: Look; from?: { pack: string; part: 'reel' | 'post' | 'carousel' | 'stories' | 'clips' } };
 export type DesignMode = 'cover' | 'carousel';
 
 export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {

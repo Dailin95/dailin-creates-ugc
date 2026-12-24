@@ -90,6 +90,12 @@ export function carouselIn(src: Source, b: Brand, look: Look, photos: string[], 
   const d = buildAll(src, look === b.look ? b : withLook(b, look), photos).carousel;
   return textured(dressUp(lang === 'en' ? toEnglish(d) : d, knownStickers(), topics), topics);
 }
+/** La portada del reel y el post en otro estilo, con otra foto en cada versión. */
+export function coversIn(src: Source, b: Brand, look: Look, photos: string[]): { reel: Doc; post: Doc } {
+  const topics = topicsOf(`${src.title} ${src.hook}`, src.body);
+  const p = buildAll(src, look === b.look ? b : withLook(b, look), photos);
+  return { reel: textured(p.reel, topics), post: textured(p.post, topics) };
+}
 /** El estilo del carrusel si no elegiste uno. Una marca con el suyo y tu propio molde mandan. */
 export const carLook = (src: Source, brandOwn = false): Look | undefined => (brandOwn || brandSet(src.title).length || maneraOf('carousel') ? undefined : bestLook(src.side?.carousel[0] ?? src.title, src.side?.carousel.join('\n') ?? src.body));
 /** Las 6 piezas con tu manera de editar: el carrusel siempre; la portada, si tu molde es del mismo tamaño. */

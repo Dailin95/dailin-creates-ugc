@@ -31,6 +31,7 @@ import { Estratega } from './pages/Estratega';
 import { Ganchos } from './pages/Ganchos';
 import { Resultados } from './pages/Resultados';
 import { Solicitudes } from './pages/Solicitudes';
+import { Ofertas } from './pages/Ofertas';
 import { Cobros } from './pages/Cobros';
 import { ContratoPublico } from './pages/ContratoPublico';
 import { Contratos } from './pages/Contratos';
@@ -92,6 +93,7 @@ export function App() {
             <Route index element={<Overview />} />
             <Route path="marcas" element={<Brands />} />
             <Route path="cuentas" element={<Cuentas />} />
+            <Route path="ofertas" element={<Ofertas />} />
             <Route path="oportunidades" element={<Opportunities />} />
             <Route path="campanas" element={<Campaigns />} />
             <Route path="ideas" element={<Ideas />} />
