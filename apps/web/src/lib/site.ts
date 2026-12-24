@@ -73,10 +73,10 @@ const shelf = (n: string) => `site/estante/${n}`;
 /** Productos reales de Dailin, con sus propios clips y fotos. No son colaboraciones pagadas: el aviso «Muestra propia» no se quita. */
 export const DEFAULT_SHELF: ShelfItem[] = [
   { id: 'cerave', path: shelf('cerave.webp'), media: shelf('cerave-foto.webp'), es: 'CeraVe · Healing Ointment', en: 'CeraVe · Healing Ointment', tag: 'propia', size: 46 },
-  { id: 'gel', path: shelf('gel.webp'), media: shelf('gel-foto.webp'), es: 'Curology · Gel humectante', en: 'Curology · Gel Moisturizer', tag: 'propia', size: 62 },
-  { id: 'parches', path: shelf('parches.webp'), media: shelf('parches-foto.mp4'), es: 'Curology · Parches holográficos', en: 'Curology · Holographic Patches', tag: 'propia', size: 40 },
+  { id: 'gel', path: shelf('gel.webp'), media: shelf('gel-reel.mp4'), es: 'Curology · Gel humectante', en: 'Curology · Gel Moisturizer', tag: 'propia', size: 62 },
+  { id: 'parches', path: shelf('parches-caja.webp'), media: shelf('parches-reel.mp4'), es: 'Curology · Parches holográficos', en: 'Curology · Holographic Patches', tag: 'propia', size: 48 },
   { id: 'sundae', path: shelf('sundae.webp'), media: shelf('sundae-foto.mp4'), es: 'Sundae · Espuma de ducha', en: 'Sundae · Whipped Shower Foam', tag: 'propia', size: 70 },
-  { id: 'daisy', path: shelf('daisy.webp'), media: shelf('daisy-foto.mp4'), es: 'Marc Jacobs · Daisy', en: 'Marc Jacobs · Daisy', tag: 'propia', size: 42 }
+  { id: 'daisy', path: shelf('daisy.webp'), media: shelf('daisy-reel.mp4'), es: 'Marc Jacobs · Daisy', en: 'Marc Jacobs · Daisy', tag: 'propia', size: 42 }
 ];
 /** Colores de cada estilo: al cambiar de estilo se ponen los suyos para que todo se lea. */
 export const HERO_LOOK = {

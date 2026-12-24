@@ -2,7 +2,7 @@ import { InquiryForm } from '../components/InquiryForm';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { AI_TAG, areaOf, shotOf, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
+import { AI_TAG, OWN_TAG, areaOf, shotOf, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
 import { saveLang, startLang, textsFor, type Lang } from '../lib/portfolioText';
 import { PAGE_LOOK, keepLook, lastLook, onColor, type Block, typeVars } from '../lib/site';
 import { setIcon } from '../lib/favicon';
@@ -256,7 +256,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
                 <span className="pfx-play" aria-hidden="true" />
               </span>
               <b>{titleFor(it)}</b>
-              {it.description && <small>{it.description === AI_TAG ? t.ai : it.description}</small>}
+              {it.description && <small>{it.description === AI_TAG ? t.ai : it.description === OWN_TAG && lang === 'en' ? 'Self-made sample, not sponsored' : it.description}</small>}
             </button>
           );
         })}

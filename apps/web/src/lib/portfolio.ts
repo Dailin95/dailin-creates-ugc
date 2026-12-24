@@ -160,6 +160,8 @@ export const handle = (s: string | undefined): string =>
 
 /** Descripción que marca una pieza como hecha con IA (el portafolio la muestra traducida). */
 export const AI_TAG = 'Concepto con IA';
+/** Video hecho con productos propios, sin pago de la marca. */
+export const OWN_TAG = 'Muestra propia, no pagada';
 /** Las áreas del trabajo. Se deducen de lo que ya tiene cada pieza: tipo, categoría y si está hecha con IA. */
 export type Area = 'ugc' | 'tech' | 'campaigns' | 'ai';
 export const AREA_NAME: Record<Area, string> = { ugc: 'UGC Content', tech: 'Tech UGC', campaigns: 'Creative Campaigns', ai: 'AI Content Creation' };

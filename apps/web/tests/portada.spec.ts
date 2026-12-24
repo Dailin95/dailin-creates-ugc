@@ -14,9 +14,9 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     const errs = watch(page);
     await page.goto('/?lang=es');
     const dev = page.locator('.pfx-dev');
-    await expect(dev.locator('video')).toHaveAttribute('src', /parches-foto\.mp4$/);
-    await page.getByRole('button', { name: /gel humectante/i }).click();
-    await expect(dev.locator('img')).toHaveAttribute('src', /gel-foto\.webp$/);
+    await expect(dev.locator('video')).toHaveAttribute('src', /gel-reel\.mp4$/);
+    await page.getByRole('button', { name: /daisy/i }).click();
+    await expect(dev.locator('video')).toHaveAttribute('src', /daisy-reel\.mp4$/);
     await expect(dev).toContainText('Muestra propia, no pagada');
     const out = await page.evaluate(() => [...document.querySelectorAll('.pfx-prod,.pfx-dev,.pfx-hero h1 span')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > window.innerWidth + 1); }).map((e) => e.className || e.textContent));
     expect(out).toEqual([]);
