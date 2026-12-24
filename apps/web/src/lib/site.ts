@@ -56,8 +56,12 @@ export const DEFAULT_SHELF: ShelfItem[] = [
 /** Colores de cada estilo: al cambiar de estilo se ponen los suyos para que todo se lea. */
 export const HERO_LOOK = {
   clasica: { bg: '#E3E6DA', nameColor: '#33452F', btnColor: '#34432F', nameSize: 87 },
-  estante: { bg: '#3B73BD', nameColor: '#FFFFFF', btnColor: '#1B1B17', nameSize: 100 }
+  estante: { bg: '#3B73BD', nameColor: '#FFFFFF', btnColor: '#1F4379', nameSize: 100 }
 } as const;
+/** El resto de la página acompaña a la portada: color de acento (cinta, títulos, contacto) y fondo del pie. */
+export const PAGE_LOOK = { clasica: { accent: '#33452F', foot: '#E3E6DA' }, estante: { accent: '#1F4379', foot: '#DCE8F6' } } as const;
+/** Al cambiar de portada cambia el acento, salvo que Dailin haya elegido uno propio. */
+export const accentFor = (from: HeroCfg['style'], to: HeroCfg['style'], now: string): string => (from !== to && now.toLowerCase() === PAGE_LOOK[from].accent.toLowerCase() ? PAGE_LOOK[to].accent : now);
 export const EMPTY_HERO: HeroCfg = {
   style: 'clasica', shelf: [],
   bg: '#E3E6DA', nameColor: '#33452F', nameSize: 100, nameOp: 100, photoSize: 100, photoX: 0, photoY: 0, photoOp: 100, photoBack: false, btnColor: '#34432F', hide: [],

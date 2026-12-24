@@ -9,6 +9,7 @@ import { HeroEditor } from './HeroEditor';
 import { SectionsEditor } from './SectionsEditor';
 import { ProjectsEditor } from './ProjectsEditor';
 import { EMPTY_FORM, fullDraft, formToRow, rowToForm, sig, type DraftForm, type SettingsRow } from '../lib/draft';
+import { accentFor } from '../lib/site';
 import './portfolio.css';
 
 const MAX_MB = 50;
@@ -389,7 +390,7 @@ export function PortfolioAdmin() {
         {TABS.map(([k, n]) => <button key={k} type="button" className={`chip-btn${view === k ? ' on' : ''}`} aria-pressed={view === k} onClick={() => setView(k)}>{n}</button>)}
       </div>
 
-      {view === 'portada' && <HeroEditor f={f} onChange={(hero) => setF((x) => ({ ...x, hero }))} onUpload={uploadHero} uploading={!!up} works={(items ?? []).filter((i) => i.is_published && i.media_path).sort((a, b) => Number(b.media_kind === 'video') - Number(a.media_kind === 'video')).map((i) => ({ path: i.media_path as string, name: `${i.media_kind === 'video' ? 'Video · ' : ''}${i.title}`, ai: i.description === AI_TAG }))} />}
+      {view === 'portada' && <HeroEditor f={f} onChange={(hero) => setF((x) => ({ ...x, hero, site: { ...x.site, accent: accentFor(x.hero.style, hero.style, x.site.accent) } }))} onUpload={uploadHero} uploading={!!up} works={(items ?? []).filter((i) => i.is_published && i.media_path).sort((a, b) => Number(b.media_kind === 'video') - Number(a.media_kind === 'video')).map((i) => ({ path: i.media_path as string, name: `${i.media_kind === 'video' ? 'Video · ' : ''}${i.title}`, ai: i.description === AI_TAG }))} />}
       {view === 'secciones' && <SectionsEditor site={f.site} onChange={(site) => setF((x) => ({ ...x, site }))} />}
       {view === 'fotos' && <>
 
