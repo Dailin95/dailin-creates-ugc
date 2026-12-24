@@ -5,7 +5,7 @@ import { setIcon } from '../lib/favicon';
 import { LEGAL, LEGAL_IDS, LEGAL_NAV, UPDATED, type LegalId } from '../lib/legal';
 import { EMPTY_CONTENT, handle, localize, readContent, type Socials } from '../lib/portfolio';
 import { saveLang, startLang, textsFor, type Lang } from '../lib/portfolioText';
-import { onColor } from '../lib/site';
+import { HERO_LOOK, onColor } from '../lib/site';
 import { supabase } from '../lib/supabase';
 import './portfolio.css';
 
@@ -39,7 +39,7 @@ export function Legal() {
   const t = T[lang];
   const email = row?.contact_email ?? '';
   const setLang = (l: Lang) => { setLangRaw(l); saveLang(l); };
-  const look = { '--cream': c.site.paper, '--ink': c.site.ink, '--g': c.site.accent, '--on-g': onColor(c.site.accent), '--foot': c.hero.bg } as CSSProperties;
+  const look = { '--cream': c.site.paper, '--ink': c.site.ink, '--g': c.site.accent, '--on-g': onColor(c.site.accent), '--foot': c.hero.style === 'estante' ? HERO_LOOK.clasica.bg : c.hero.bg } as CSSProperties;
   return (
     <div className="pfx" style={look}>
       <header className="pfx-nav">

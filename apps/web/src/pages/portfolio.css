@@ -293,6 +293,48 @@
 .pfx-hmail{margin-top:0;font-size:14px}
 .pfx-ainote{margin:8px 0 -14px;font-size:12px}
 }
+/* Portada «Estante»: cielo azul, nombre detrás de un teléfono y productos que se tocan. */
+.pfx-hero.shelf{padding-top:clamp(20px,calc(2.6*var(--u)),34px);background:linear-gradient(var(--hb) 46%,color-mix(in srgb,var(--hb) 56%,#fff) 78%,color-mix(in srgb,var(--hb) 40%,#fff))}
+.shelf .pfx-kick,.shelf .pfx-lead{color:var(--nc)}
+.shelf .pfx-lead{margin:4px auto 0;max-width:none;font-size:clamp(20px,calc(2.2*var(--u)),30px)}
+.pfx-hero.shelf h1{flex-direction:row;justify-content:center;gap:.2em;margin-top:8px;font-size:calc(clamp(60px,calc(13.4*var(--u)),196px)*var(--ns,1));line-height:.98}
+.pfx-shelf{--dh:clamp(330px,min(calc(35*var(--u)),52vh),500px);position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:center;gap:clamp(6px,calc(2*var(--u)),30px);margin-top:calc(clamp(60px,calc(13.4*var(--u)),196px)*var(--ns,1)*-.34)}
+.pfx-dev{flex:none;position:relative;height:var(--dh);aspect-ratio:9/18.6;padding:clamp(5px,calc(.6*var(--u)),8px);border-radius:clamp(26px,calc(3*var(--u)),42px);background:#14110E;box-shadow:0 0 0 1.5px rgba(255,255,255,.28),0 26px 50px rgba(16,34,74,.38)}
+.pfx-dev::before{content:'';position:absolute;z-index:2;top:clamp(12px,calc(1.3*var(--u)),18px);left:50%;width:30%;height:clamp(12px,calc(1.4*var(--u)),18px);transform:translateX(-50%);border-radius:99px;background:#14110E}
+.pfx-dev-in{position:relative;height:100%;overflow:hidden;border-radius:clamp(21px,calc(2.5*var(--u)),35px);background:#2A2621;animation:pfx-in .45s ease both}
+@keyframes pfx-in{from{opacity:0;transform:scale(1.05)}}
+.pfx-dev-in img,.pfx-dev-in video{display:block;width:100%;height:100%;object-fit:cover}
+.pfx-dev-in p{position:absolute;inset:auto 0 0;display:grid;gap:2px;margin:0;padding:54px 14px 16px;text-align:left;color:#fff;background:linear-gradient(transparent,rgba(12,10,8,.82) 62%);font-size:13px;line-height:1.3;text-wrap:balance;pointer-events:none}
+.pfx-dev-in small{font-size:12px}
+.pfx-side{flex:1 1 0;min-width:0;display:flex;align-items:flex-end;gap:clamp(4px,calc(1.8*var(--u)),28px);max-width:440px;padding-bottom:calc(var(--dh)*.05)}
+.pfx-side.l{justify-content:flex-end}
+.pfx-prod{position:relative;flex:none;display:flex;align-items:flex-end;justify-content:center;min-width:44px;min-height:44px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .3s cubic-bezier(.3,1.5,.5,1)}
+.pfx-prod img{display:block;height:calc(var(--dh)*var(--ph));width:auto;max-width:calc(12.5*var(--u));object-fit:contain;object-position:50% 100%;filter:drop-shadow(12px 7px 7px rgba(16,40,86,.34))}
+.pfx-prod.on{transform:translateY(-10px)}
+.pfx-prod:hover{transform:translateY(-6px)}
+.pfx-prod:active{transform:scale(.95)}
+.pfx-prod:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:12px}
+.pfx-tri{position:absolute;top:-6px;right:-10px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 4px 10px rgba(16,40,86,.3)}
+.pfx-tri::after{content:'';position:absolute;inset:0;margin:auto;transform:translateX(1px);width:9px;height:11px;background:#C5667A;clip-path:polygon(0 0,100% 50%,0 100%)}
+.pfx-tap{position:relative;z-index:2;margin:14px 0 0;padding:0 16px;font-size:15px;font-weight:600;color:#14233F}
+.shelf .pfx-explore{margin-top:14px;width:min(68%,340px);min-height:54px}
+.shelf .pfx-socials{margin-top:12px;color:#14233F}
+.shelf .pfx-hmail{margin-top:0;color:#14233F;border-color:rgba(20,35,63,.4)}
+@container portada (max-width:599px){
+.pfx-hero.shelf .pfx-kick{margin-top:-2px}
+.shelf .pfx-lead{font-size:clamp(17px,calc(4.7*var(--u)),23px);padding:0 18px;text-wrap:balance}
+.pfx-hero.shelf h1{flex-direction:column;align-items:center;gap:0;margin-top:10px;font-size:calc(21*var(--u)*var(--ns,1));line-height:.84}
+.pfx-shelf{--dh:calc(82*var(--u));gap:calc(1.6*var(--u));margin-top:calc(21*var(--u)*var(--ns,1)*-.3)}
+.pfx-side{gap:0;justify-content:space-around!important;padding-bottom:calc(5*var(--u))}
+.pfx-prod img{height:calc(var(--dh)*var(--ph)*.76);max-width:calc(14*var(--u))}
+.pfx-prod.far{display:none}
+.pfx-tri{width:22px;height:22px;top:-8px;right:-6px}
+.pfx-dev-in p{padding:44px 9px 13px;font-size:clamp(10.5px,calc(3*var(--u)),13px)}
+.pfx-dev-in b{overflow:hidden;text-overflow:ellipsis}
+.pfx-dev-in small{font-size:inherit}
+.pfx-tap{margin-top:10px;font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){.pfx-dev-in{animation:none}.pfx-prod{transition:none}}
 .pfx-form textarea::placeholder{color:rgba(249,247,242,.72);opacity:1}
 /* Editor: colecciones */
 .ms{display:grid;gap:12px;margin-top:14px}

@@ -4,7 +4,7 @@ import { PfHero } from '../components/PfHero';
 import { L, type Lang } from '../lib/portfolioText';
 import { handle, mediaUrl } from '../lib/portfolio';
 import type { DraftForm } from '../lib/draft';
-import { FONTS, KIND_NAME, LIMITS, SHAPES, contrast, newEl, type ElKind, type HeroCfg, type HeroEl, type HeroPart, type Layer } from '../lib/site';
+import { DEFAULT_SHELF, FONTS, HERO_LOOK, KIND_NAME, LIMITS, SHAPES, contrast, newEl, type ElKind, type HeroCfg, type HeroEl, type HeroPart, type Layer, type ShelfItem } from '../lib/site';
 import './hero-editor.css';
 
 const SWATCHES = ['#F9F7F2', '#E3E6DA', '#EFE9DD', '#F4D9DF', '#E9C46A', '#C9A24B', '#C5667A', '#33452F', '#2F030D', '#1B1B17'];
@@ -38,9 +38,9 @@ export function Colors({ value, onChange, label }: { value: string; onChange: (c
   );
 }
 
-type Props = { f: DraftForm; onChange: (h: HeroCfg) => void; onUpload: (file: File) => Promise<string | null>; uploading: boolean };
+type Props = { f: DraftForm; onChange: (h: HeroCfg) => void; onUpload: (file: File) => Promise<string | null>; uploading: boolean; /** Muestras publicadas que puede enseñar el teléfono del estante. */ works: { path: string; name: string; ai: boolean }[] };
 
-export function HeroEditor({ f, onChange, onUpload, uploading }: Props) {
+export function HeroEditor({ f, onChange, onUpload, uploading, works }: Props) {
   const h = f.hero;
   const [sel, setSelRaw] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('tamano');
@@ -157,6 +157,23 @@ export function HeroEditor({ f, onChange, onUpload, uploading }: Props) {
     else add(newEl('imagen', { path }));
   }
 
+  const shelf = h.style === 'estante';
+  const setStyle = (style: HeroCfg['style']) => {
+    if (style === h.style) return;
+    setSelRaw(null);
+    up({ style, ...HERO_LOOK[style], shelf: h.shelf.length ? h.shelf : DEFAULT_SHELF });
+  };
+  const upShelf = (id: string, p: Partial<ShelfItem>) => up({ shelf: h.shelf.map((x) => (x.id === id ? { ...x, ...p } : x)) });
+  const swap = (i: number, j: number) => up({ shelf: h.shelf.map((x, k) => (k === i ? h.shelf[j] : k === j ? h.shelf[i] : x)) });
+  async function product(file: File | undefined, id?: string) {
+    if (!file) return;
+    const path = await onUpload(file);
+    if (!path) return;
+    if (id) return upShelf(id, { path });
+    const w = works[0];
+    up({ shelf: [...h.shelf, { id: newEl('imagen').id, path, media: w?.path ?? path, ai: w?.ai ?? false, es: 'Producto', en: 'Product', size: 50 }] });
+  }
+
   const tabs = el ? tabsFor(el.kind) : [];
   const t = el && tabs.includes(tab) ? tab : tabs[0];
   const portrait = f.portrait ? mediaUrl(f.portrait) : '';
@@ -234,6 +251,9 @@ export function HeroEditor({ f, onChange, onUpload, uploading }: Props) {
   return (
     <section className={`he${sel ? ' has-panel' : ''}`} aria-label="Portada">
       <p className="muted">Toca algo en la portada para elegirlo. Después arrástralo o usa los controles.</p>
+      <div className="he-seg small" role="group" aria-label="Estilo de la portada">
+        {([['estante', 'Teléfono y productos'], ['clasica', 'Mi foto']] as const).map(([k, n]) => <button key={k} type="button" className={h.style === k ? 'on' : ''} aria-pressed={h.style === k} onClick={() => setStyle(k)}>{n}</button>)}
+      </div>
       <div className="pa-bar">
         <div className="he-seg small">
           <button type="button" className={!wide ? 'on' : ''} aria-pressed={!wide} onClick={() => setWide(false)}>Teléfono</button>
@@ -253,12 +273,51 @@ export function HeroEditor({ f, onChange, onUpload, uploading }: Props) {
       </div>
 
       <div className="he-list" role="group" aria-label="Elementos de la portada">
-        {([['nombre', 'Nombre'], ...(portrait ? [['foto', 'Foto']] : []), ['fondo', 'Fondo']] as [string, string][]).map(([k, n]) => (
+        {([['nombre', 'Nombre'], ...(portrait && !shelf ? [['foto', 'Foto']] : []), ['fondo', 'Fondo']] as [string, string][]).map(([k, n]) => (
           <button key={k} type="button" className={`chip-btn${sel === k ? ' on' : ''}`} aria-pressed={sel === k} onClick={() => fromList(k)}>{n}</button>
         ))}
-        {h.els.map((e) => <button key={e.id} type="button" className={`chip-btn${sel === e.id ? ' on' : ''}`} aria-pressed={sel === e.id} onClick={() => fromList(e.id)}>{label(e)}</button>)}
+        {!shelf && h.els.map((e) => <button key={e.id} type="button" className={`chip-btn${sel === e.id ? ' on' : ''}`} aria-pressed={sel === e.id} onClick={() => fromList(e.id)}>{label(e)}</button>)}
       </div>
 
+      {shelf ? (
+        <section className="card form">
+          <h2>Productos</h2>
+          <p className="muted">Cada producto abre una muestra en el teléfono. En pantallas pequeñas salen los cuatro del centro.</p>
+          {h.shelf.map((x, i) => (
+            <div key={x.id} className="he-prod">
+              <div className="he-prod-h">
+                <img src={mediaUrl(x.path)} alt="" />
+                <b>{x.es || `Producto ${i + 1}`}</b>
+                <button type="button" disabled={i === 0} aria-label="Mover a la izquierda" onClick={() => swap(i, i - 1)}>←</button>
+                <button type="button" disabled={i === h.shelf.length - 1} aria-label="Mover a la derecha" onClick={() => swap(i, i + 1)}>→</button>
+              </div>
+              <details>
+                <summary>Cambiar</summary>
+                <label>Se ve en el teléfono
+                  <select value={x.media} onChange={(e) => upShelf(x.id, { media: e.target.value, ai: works.find((w) => w.path === e.target.value)?.ai ?? false })}>
+                    {!works.some((w) => w.path === x.media) && <option value={x.media}>Muestra actual</option>}
+                    {works.map((w) => <option key={w.path} value={w.path}>{w.name}</option>)}
+                  </select>
+                </label>
+                <div className="he-two">
+                  <label>Nombre<input value={x.es} onChange={(e) => upShelf(x.id, { es: e.target.value })} /></label>
+                  <label>English<input value={x.en} placeholder={x.es} onChange={(e) => upShelf(x.id, { en: e.target.value })} /></label>
+                </div>
+                <Slide label="Tamaño" value={x.size} min={15} max={95} onChange={(size) => upShelf(x.id, { size })} />
+                <div className="he-add">
+                  <label className={`btn ghost small${uploading ? ' busy' : ''}`}>{uploading ? 'Subiendo…' : 'Cambiar PNG'}<input type="file" accept="image/*" disabled={uploading} onChange={(e) => { const y = e.target.files?.[0]; e.target.value = ''; void product(y, x.id); }} /></label>
+                  {h.shelf.length > 1 && <button type="button" className="he-link" onClick={() => up({ shelf: h.shelf.filter((y) => y.id !== x.id) })}>Quitar</button>}
+                </div>
+              </details>
+            </div>
+          ))}
+          {h.shelf.length < 8 && (
+            <div className="he-add">
+              <label className={`btn pink small${uploading ? ' busy' : ''}`}>{uploading ? 'Subiendo…' : 'Agregar producto (PNG)'}<input type="file" accept="image/*" disabled={uploading} onChange={(e) => { const y = e.target.files?.[0]; e.target.value = ''; void product(y); }} /></label>
+            </div>
+          )}
+        </section>
+      ) : (
       <section className="card">
         <h2>Agregar a la portada</h2>
         <div className="he-add">
@@ -269,15 +328,16 @@ export function HeroEditor({ f, onChange, onUpload, uploading }: Props) {
           {ADD.map(([n, make]) => <button key={n} type="button" className="btn ghost small" disabled={h.els.length >= 40} onClick={() => add(make())}>{n}</button>)}
         </div>
       </section>
+      )}
 
       <section className="card form">
         <h2>Botones y enlaces</h2>
-        {PARTS.map(([k, n]) => (
+        {PARTS.filter(([k]) => !shelf || k !== 'chips').map(([k, n]) => (
           <label key={k} className="he-check">
             <input type="checkbox" checked={!h.hide.includes(k)} onChange={(e) => up({ hide: e.target.checked ? h.hide.filter((x) => x !== k) : [...h.hide, k] })} /> {n}
           </label>
         ))}
-        {!h.hide.includes('chips') && [0, 1, 2].map((i) => {
+        {!shelf && !h.hide.includes('chips') && [0, 1, 2].map((i) => {
           const c = h.chips[i] ?? { es: '', en: '' };
           const set = (p: Partial<typeof c>) => up({ chips: [0, 1, 2].map((j) => (j === i ? { ...c, ...p } : h.chips[j] ?? { es: '', en: '' })) });
           return (
