@@ -28,6 +28,19 @@ export function SlideView({ doc, i, cache, w, fluid = false }: { doc: Doc; i: nu
 }
 
 export type Version = { key: Look | 'manera'; doc: Doc };
+/** Las versiones de una imagen suelta (portada o post): tocar una la pone. */
+export function VersionRow({ name, versions, now, cache, busy, onVersion }: { name: string; versions: Version[]; now: Version['key'] | ''; cache: ImgCache; busy: boolean; onVersion: (v: Version) => void }) {
+  return (
+    <div className="cs"><div className="cs-vers" role="group" aria-label={`Versiones de ${name}`}>
+      {versions.map((v) => (
+        <button key={v.key} type="button" className={now === v.key ? 'on' : ''} aria-pressed={now === v.key} disabled={busy} onClick={() => onVersion(v)}>
+          <SlideView doc={v.doc} i={0} cache={cache} w={84} />
+          {v.key === 'manera' ? 'Mi manera' : LOOKS[v.key].label}
+        </button>
+      ))}
+    </div></div>
+  );
+}
 type Props = {
   doc: Doc;
   cache: ImgCache;

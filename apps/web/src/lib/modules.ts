@@ -28,6 +28,7 @@ export const MODULES: Module[] = [
   { group: 'Negocio', label: 'Solicitudes', to: '/centro/solicitudes', icon: 'M3 5h18v14H3zM3 7l9 6 9-6M18 3v4M16 5h4' },
   { group: 'Negocio', label: 'Marcas', to: '/centro/marcas', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
   { group: 'Negocio', label: 'Cuentas', to: '/centro/cuentas', icon: 'M4 4h16v16H4zM12 12a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM7 18a5 5 0 0 1 10 0' },
+  { group: 'Negocio', label: 'Ofertas', to: '/centro/ofertas', icon: 'M20 12 12 20l-9-9V3h8zM7.5 7.5h.01' },
   { group: 'Negocio', label: 'Oportunidades', to: '/centro/oportunidades', icon: 'M22 2 11 13M22 2l-7 20-4-9-9-4z' },
   { group: 'Negocio', label: 'Campañas', to: '/centro/campanas', icon: 'M2 7h20v13H2zM16 7V4H8v3' },
   { group: 'Negocio', label: 'Email Studio', to: '/centro/email', icon: 'M3 5h18v14H3zM3 7l9 6 9-6' },
@@ -63,7 +64,7 @@ export const HUBS: Hub[] = [
   { group: 'Crear', label: 'Series y piezas', hint: 'Tus series y las de IA', tabs: [c('studio', 'Mis series'), c('series-ia', 'Series IA')] },
   { group: 'Mi equipo', label: 'Tu equipo', hint: 'Alma, Maya, Cleo, Nova y Vera', tabs: [c('equipo', 'Tu equipo')] },
   { group: 'Mi equipo', label: 'Mi cerebro', hint: 'Lo que tu equipo sabe de ti', tabs: [c('mi-marca', 'Mi cerebro'), c('recursos', 'Recursos')] },
-  { group: 'Negocio', label: 'Marcas', hint: 'Solicitudes, oportunidades y correos', tabs: [c('marcas', 'Marcas'), c('solicitudes', 'Solicitudes'), c('oportunidades', 'Oportunidades'), c('campanas', 'Campañas'), c('email', 'Correos')] },
+  { group: 'Negocio', label: 'Marcas', hint: 'Ofertas, solicitudes y correos', tabs: [c('marcas', 'Marcas'), c('ofertas', 'Ofertas'), c('solicitudes', 'Solicitudes'), c('oportunidades', 'Oportunidades'), c('campanas', 'Campañas'), c('email', 'Correos')] },
   { group: 'Negocio', label: 'Cobros', hint: 'Facturas, contratos y precios', tabs: [c('cobros', 'Cobros'), c('documentos', 'Documentos'), c('contratos', 'Contratos'), c('tarifas', 'Precios'), c('finanzas', 'Ingresos')] },
   { group: 'Negocio', label: 'Portafolio', hint: 'Lo que ven las marcas', tabs: [c('portafolio', 'Portafolio'), c('media-kit', 'Media Kit')] },
   { group: 'Negocio', label: 'Ajustes', hint: 'Tu cuenta y tu app', tabs: [c('ajustes', 'Ajustes')] }

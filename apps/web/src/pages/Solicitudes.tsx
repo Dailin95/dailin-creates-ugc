@@ -122,7 +122,7 @@ export function Solicitudes() {
                 <button className="btn pink small" onClick={() => reply(r)}>Responder</button>
                 {!r.opportunity_id && <button className="btn dark small" onClick={() => void convert(r)}>Pasar a oportunidades</button>}
                 {r.opportunity_id && <Link className="btn dark small" to={`/centro/documentos?nuevo=quote&opp=${r.opportunity_id}`}>Cotizar</Link>}
-                {r.opportunity_id && <Link className="btn ghost small" to="/centro/oportunidades">Ver en oportunidades</Link>}
+                {r.opportunity_id && <Link className="btn ghost small" to={`/centro/ofertas?o=${r.opportunity_id}`}>Ver la oferta</Link>}
                 {r.status !== 'archivada'
                   ? <button className="btn ghost small" onClick={() => void set(r, { status: 'archivada' })}>Archivar</button>
                   : <button className="btn ghost small" onClick={() => void set(r, { status: 'vista' })}>Desarchivar</button>}

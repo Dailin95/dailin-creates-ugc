@@ -82,7 +82,7 @@ export async function readBundle(id: string): Promise<Bundle | null> {
 }
 /** Guarda una parte (y se acuerda de que la cambiaste tú). */
 export async function savePart(id: string, part: Part, d: Doc, byHand = true): Promise<void> {
-  const doc: Doc = { ...d, from: undefined, cur: 0, touched: byHand };
+  const doc: Doc = { ...d, from: undefined, cur: 0, touched: byHand, ...(byHand ? { ver: undefined } : {}) };
   if (id === MANO) return setMano((p) => ({ ...p, [part]: doc }));
   const w = weekId(id);
   if (!w) return changePack(id, (p) => ({ ...p, touched: true, pieces: { ...p.pieces, [part]: doc } }));
