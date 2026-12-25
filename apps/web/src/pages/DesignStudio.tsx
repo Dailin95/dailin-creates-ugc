@@ -13,6 +13,7 @@ import {
   type Adj, type Bg, type Brand, type DesignMode, type Doc, type Frame, type ImgL, type Layer, type Look, type PanelLook, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL
 } from '../lib/design';
 import { KITS, PANELS, acrossWidth, flowBg, makeKit, panelLayer, photoLayer, shapeLayer, type Kit } from '../lib/kits';
+import { PHONE_SPOTS, SHELLS, phoneLayer } from '../lib/estudio';
 import { isZip, openZip, type Item } from '../lib/pack';
 import { TOPICS, TOPIC_IDS, artTopics, backsFor, topicList, topicsOf, withTexture, type Topic } from '../lib/topics';
 import { dressUp, learns, maneraBefore, maneraOf, saveManera, setLearns, stickerLayer, syncManera, undoManera, worthLearning } from '../lib/manera';
@@ -26,11 +27,12 @@ import { MyTags, SaveTag } from '../components/MyTags';
 import { TAG_SHAPES, type TagShape } from '../lib/site';
 import './design.css';
 
-type Tool = 'caption' | 'fotos' | 'paneles' | 'texto' | 'stickers' | 'formas' | 'fondo' | 'plantillas' | 'guion' | 'capas' | 'animar' | 'estilo' | 'disenos' | 'ajustes';
+type Tool = 'caption' | 'fotos' | 'iphone' | 'paneles' | 'texto' | 'stickers' | 'formas' | 'fondo' | 'plantillas' | 'guion' | 'capas' | 'animar' | 'estilo' | 'disenos' | 'ajustes';
 type Patch = Partial<Omit<TextL, 'type'>> & Partial<Omit<ImgL, 'type' | 'shape'>> & { shape?: Frame } & Partial<Pick<ShapeL, 'kind' | 'r' | 'stroke' | 'panel' | 'tint' | 'soft' | 'round' | 'edge'>>;
 const MAX = 20;
 const TOOLS: { id: Tool; label: string; icon: string; only?: DesignMode }[] = [
   { id: 'fotos', label: 'Fotos', icon: '🖼️' },
+  { id: 'iphone', label: 'iPhone', icon: '📱' },
   { id: 'texto', label: 'Texto', icon: 'Aa' },
   { id: 'paneles', label: 'Paneles', icon: '▢' },
   { id: 'stickers', label: 'Stickers', icon: '🎀' },
@@ -47,7 +49,8 @@ const PARTS: [Part, string][] = [['reel', 'Portada'], ['post', 'Post'], ['carous
 const GROUPS: Record<string, string> = { avatar: 'Avatares', fitness: 'Fitness', frase: 'Frases', recortes: 'Recortes', mios: 'Míos', luz: 'Mi espacio', brillo: 'Brillo', dije: 'Dijes', creadora: 'Creadora', icono: 'Íconos', rosa: 'Rosa' };
 const SHAPES: ShapeKind[] = ['scribble', 'underline', 'arrow', 'wave', 'line', 'tape', 'sparkle', 'star', 'heart', 'burst', 'bubble', 'rect', 'circle', 'check', 'awning', 'roto', 'cuadro', 'curl', 'rayos', 'confeti'];
 const SHAPE_ES: Record<ShapeKind, string> = { roto: 'Papel roto', cuadro: 'Papel a cuadros', curl: 'Flecha punteada', rayos: 'Rayitas', confeti: 'Estrellitas', check: 'Cuadritos', awning: 'Toldo', scribble: 'Círculo a mano', underline: 'Subrayado', arrow: 'Flecha', wave: 'Onda', line: 'Línea', tape: 'Cinta', sparkle: 'Destello', star: 'Estrella', heart: 'Corazón', burst: 'Sello', bubble: 'Globo', rect: 'Rectángulo', circle: 'Círculo' };
-const FRAMES: [Frame | '', string][] = [['', 'Original'], ['round', 'Redondeada'], ['square', 'Cuadrada'], ['tall', 'Vertical'], ['wide', 'Ancha'], ['torn', 'Papel roto'], ['arch', 'Arco'], ['circle', 'Círculo']];
+const FRAMES: [Frame | '', string][] = [['', 'Original'], ['round', 'Redondeada'], ['square', 'Cuadrada'], ['tall', 'Vertical'], ['wide', 'Ancha'], ['torn', 'Papel roto'], ['arch', 'Arco'], ['circle', 'Círculo'], ['phone', 'iPhone']];
+const PHONE_BGS: [string, Partial<Bg>][] = [['Azul cielo', { color: '#A9CBEF' }], ['Rosa', { color: '#FFC7DD' }], ['Crema', { color: '#FFF6E6' }], ['Lila', { color: '#D9CCF5' }], ['Blanco', { color: '#FFFFFF' }], ['Azul noche', { color: '#121A3E' }], ['Papel azul', { color: '#A9CBEF', pattern: 'paper' }], ['Papel rosa', { color: '#FFC7DD', pattern: 'paper' }], ['Cuadrícula', { color: '#FFF6E6', pattern: 'grid' }], ['Puntos', { color: '#FFC7DD', pattern: 'dots' }], ['Difuminado', { color: '#FFF6EC', color2: '#FFB9DA', pattern: 'aurora' }], ['Burbujas', { color: '#CFE0F7', color2: '#8FB8EA', pattern: 'burbujas' }], ['Seda', { color: '#EBC9DA', pattern: 'seda' }], ['Mármol', { color: '#F1ECE6', pattern: 'marmol' }], ['Lino', { color: '#E9DFCF', pattern: 'lino' }], ['Vichy', { color: '#FFFFFF', color2: '#FFC7DD', pattern: 'vichy' }]];
 const ADJ: [keyof Adj, string][] = [['light', 'Luz'], ['contrast', 'Contraste'], ['color', 'Color'], ['warm', 'Calidez']];
 const HOUSES: Record<string, string> = { 'casa-primavera': 'Casas de primavera', 'casa-verano': 'Casas de verano', 'casa-otono': 'Casas de otoño', 'casa-invierno': 'Casas de invierno', fondo: 'Mis papeles' };
 /** Miniatura. Si el enlace falla (venció o no hay señal), usa la copia del dispositivo o la baja otra vez. */
@@ -90,6 +93,17 @@ function PanelSample({ look }: { look: PanelLook }) {
     renderSlideOf(g, { size: '11', cur: 0, slides: [slide] }, 0, () => undefined);
   }, [look]);
   return <canvas ref={ref} width={216} height={216} aria-hidden="true" />;
+}
+/** Muestra de cómo se acomoda el iPhone, dibujada con el mismo motor que el lienzo. */
+function PhoneSample({ spot }: { spot: (typeof PHONE_SPOTS)[number] }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const g = ref.current?.getContext('2d');
+    if (!g) return;
+    g.setTransform(0.2, 0, 0, 0.2, 0, 0);
+    renderSlideOf(g, { size: '45', cur: 0, slides: [{ id: 'm', bg: { kind: 'color', color: '#A9CBEF', color2: '#A9CBEF', fileId: '', zoom: 1, ox: 0, oy: 0 }, layers: spot.at('45').map((x) => phoneLayer('', { screen: '#FFE3EE', ...x })) }] }, 0, () => undefined);
+  }, [spot]);
+  return <canvas ref={ref} width={216} height={270} aria-hidden="true" />;
 }
 /** Muestra de un fondo dibujado, con sus colores. */
 function TopicSample({ bg }: { bg: Bg }) {
@@ -447,6 +461,20 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     setSelId(put.id);
     setTool('ajustes');
   }
+  /** El iPhone entra detrás de tus textos y stickers. Si hay una foto elegida, ya viene dentro. */
+  async function addPhone(spot: (typeof PHONE_SPOTS)[number]) {
+    const ids = fresh.length ? fresh : fileSel ? [fileSel] : [];
+    await Promise.all(ids.map(cache.load));
+    const list = spot.at(docRef.current.size).map((x, i) => phoneLayer(ids[i] ?? '', x));
+    edit((d0) => {
+      const d = fixOrder(d0);
+      const zs = d.slides[d.cur].layers.filter((x) => x.type === 'text' || (x.type === 'img' && isSticker(x.fileId))).map((x) => x.z ?? 0);
+      const z = zs.length ? Math.min(...zs) - 0.5 : topZ(d);
+      return fixOrder(onSlide(d.cur, (s) => ({ ...s, layers: [...s.layers, ...list.map((l, i) => ({ ...l, z: z + i / 10 }))] }))(d));
+    });
+    setSelId(list[0].id);
+    setTool('ajustes');
+  }
   /** Un panel entra encima de la foto y debajo de los textos y stickers que ya tenías. */
   function addPanel(look: PanelLook) {
     const l = panelLayer(look);
@@ -464,6 +492,12 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     const lined = l.panel === 'libreta';
     const ink = inkAt(docRef.current, home, l, cache.get);
     add(brandText(brand, 'body', 'Escribe aquí', { x: l.x + (lined ? 3.5 : 0), y: l.y + (l.panel === 'ventana' ? 2 : 0), rot: l.rot, size: Math.min(7, Math.max(3.6, l.w * 0.085)), wrap: Math.max(12, l.w - (lined ? 19 : 12)), color: ink, bg: 'none', shadow: false, ...(l.panel === 'nota' ? { font: brand.script, size: Math.min(9, l.w * 0.13) } : {}) }));
+    setTimeout(() => { textBox.current?.focus(); textBox.current?.select(); }, 60);
+  }
+  /** Texto dentro de la pantalla del iPhone, con un color que se lee. */
+  function writeIn(l: ImgL) {
+    const ink = inkAt(docRef.current, home, { x: l.x, y: l.y, w: l.w * 0.8, r: 0.5 }, cache.get);
+    add(brandText(brand, 'body', 'Escribe aquí', { x: l.x, y: l.y, rot: l.rot, size: Math.min(8, Math.max(2.6, l.w * 0.1)), wrap: Math.max(12, l.w * 0.8), color: ink, bg: 'none', shadow: false }));
     setTimeout(() => { textBox.current?.focus(); textBox.current?.select(); }, 60);
   }
   const pick = (id: string | null, j: number) => {
@@ -667,6 +701,17 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
     await refreshFiles();
     if (!ids.length) return;
     // La primera foto va directo al lienzo: no hay que buscarla abajo.
+    if (sel?.type === 'img' && sel.shape === 'phone') {
+      // Con un iPhone elegido, «Subir otra» cambia su pantalla; las demás fotos llenan los iPhone vacíos.
+      await Promise.all(ids.map(cache.load));
+      const rest = ids.slice(1);
+      edit(onSlide(home, (s) => ({ ...s, layers: s.layers.map((l) => {
+        if (l.type !== 'img' || l.shape !== 'phone') return l;
+        const id = l.id === sel.id ? ids[0] : l.fileId ? undefined : rest.shift();
+        return id ? { ...l, fileId: id, origId: id, cx: 0, cy: 0, cz: 1 } : l;
+      }) })));
+      return;
+    }
     if (sel?.type === 'img' && !sel.fileId) await fillSlot(ids[0]);
     else if (ids.length === 1) await addPhoto(ids[0]);
     setFresh(ids.length > 1 ? ids : []);
@@ -966,6 +1011,18 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       <button type="button" className="btn ghost small" onClick={() => setReport(null)}>Entendido</button>
     </div>
   );
+  const phoneBgs = (
+    <>
+      <p className="ds-sub">Fondo de la diapositiva</p>
+      <div className="ds-grid tema" role="group" aria-label="Fondos lisos y con textura">
+        {PHONE_BGS.map(([t, p]) => {
+          const bg = { kind: 'color' as const, color: '#FFFFFF', pattern: undefined, ...p, color2: p.color2 ?? p.color ?? '#FFFFFF' };
+          return <button key={t} type="button" className={slide.bg.kind !== 'img' && slide.bg.color === bg.color && slide.bg.pattern === bg.pattern ? 'on' : ''} aria-label={`Fondo ${t}`} onClick={() => pickBg(bg)}><TopicSample bg={{ fileId: '', zoom: 1, ox: 0, oy: 0, ...bg }} /></button>;
+        })}
+      </div>
+      <Chips><Chip onClick={() => setTool('fondo')}>Más fondos y colores</Chip></Chips>
+    </>
+  );
   // ---------- Paneles ----------
   const panels: Record<Tool, () => ReactNode> = {
     caption: () => (
@@ -1066,6 +1123,15 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
           ))}
         </div>
         <p className="muted">Puedes subir muchos a la vez, hasta varios .zip. Una hoja llena de stickers con borde blanco se corta sola, sticker por sticker. Los fondos se guardan solos en «Fondo».</p>
+      </>
+    ),
+    iphone: () => (
+      <>
+        <p className="muted">Toca cómo lo quieres. Después le pones tu captura o tu foto, y cambias color y tamaño.</p>
+        <div className="ds-pans tel">
+          {PHONE_SPOTS.map((x) => <button key={x.id} type="button" onClick={() => void addPhone(x)}><PhoneSample spot={x} />{x.label}</button>)}
+        </div>
+        {phoneBgs}
       </>
     ),
     paneles: () => (
@@ -1336,7 +1402,53 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
       {place(l)}
     </>
   );
+  const phonePanel = (l: ImgL) => (
+    <>
+      <b>{l.fileId ? 'Lo que se ve en la pantalla' : 'Ponle tu captura o tu foto'}</b>
+      {uploadBtn(l.fileId ? 'Subir otra' : 'Subir captura o foto')}
+      {photoGrid((id) => void fillSlot(id), l.fileId)}
+      <Chips>
+        <Chip onClick={() => writeIn(l)}>Escribir en la pantalla</Chip>
+        <Chip onClick={() => setTool('stickers')}>Poner stickers</Chip>
+        {l.fileId && <Chip onClick={() => patch({ fileId: '', origId: '' })}>Dejarla vacía</Chip>}
+      </Chips>
+      <Range label="Tamaño" min={15} max={Math.max(160, Math.ceil(l.w))} value={l.w} onChange={(v) => patch({ w: v })} unit="%" />
+      <p className="ds-sub">Color del iPhone</p>
+      <Chips>{SHELLS.map(([t, c]) => <Chip key={c} on={(l.borderColor ?? '#14110E') === c} onClick={() => patch({ borderColor: c })}><i className="ds-dot" style={{ background: c }} aria-hidden="true" />{t}</Chip>)}</Chips>
+      {color('Otro color', l.borderColor ?? '#14110E', (c) => patch({ borderColor: c }))}
+      {(!l.fileId || l.whole) && color('Color de la pantalla', l.screen ?? '#FFFFFF', (c) => patch({ screen: c }))}
+      {l.fileId && (
+        <>
+          <p className="ds-sub">Tu foto en la pantalla</p>
+          <Chips>
+            <Chip on={!l.whole} onClick={() => patch({ whole: false, cz: 1, cx: 0, cy: 0 })}>Llena la pantalla</Chip>
+            <Chip on={!!l.whole} onClick={() => patch({ whole: true, cz: 1, cx: 0, cy: 0 })}>Completa</Chip>
+          </Chips>
+          <details>
+            <summary>Mover y ajustar la foto</summary>
+            <Range label="Acercar" min={1} max={4} step={0.05} value={l.cz ?? 1} onChange={(v) => patch({ cz: v })} unit="×" />
+            <Range label="Izquierda y derecha" min={-50} max={50} value={l.cx ?? 0} onChange={(v) => patch({ cx: v })} />
+            <Range label="Arriba y abajo" min={-50} max={50} value={l.cy ?? 0} onChange={(v) => patch({ cy: v })} />
+            {ADJ.map(([k, t]) => <Range key={k} label={t} min={-100} max={100} value={(l.adj ?? NOADJ)[k]} onChange={(v) => patch({ adj: { ...(l.adj ?? NOADJ), [k]: v } })} />)}
+          </details>
+        </>
+      )}
+      <details>
+        <summary>Más ajustes del iPhone</summary>
+        <Range label="Grosor del marco" min={1.5} max={9} step={0.1} value={l.border ?? 3.4} onChange={(v) => patch({ border: v })} />
+        <Range label="Transparencia" min={10} max={100} value={l.opacity * 100} onChange={(v) => patch({ opacity: v / 100 })} unit="%" />
+        <Chips>
+          <Chip on={!l.noIsland} onClick={() => patch({ noIsland: !l.noIsland })}>Cámara de arriba</Chip>
+          <Chip on={!!l.shadow} onClick={() => patch({ shadow: !l.shadow })}>Sombra</Chip>
+          {l.fileId && <Chip onClick={() => patch({ shape: undefined, border: 0, whole: false })}>Quitar el iPhone y dejar la foto</Chip>}
+        </Chips>
+      </details>
+      {place(l)}
+      {phoneBgs}
+    </>
+  );
   const imgPanel = (l: ImgL) => {
+    if (l.shape === 'phone') return phonePanel(l);
     const st = isSticker(l.fileId);
     const a = l.adj ?? NOADJ;
     if (!l.fileId) return (
@@ -1361,7 +1473,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             </div>
             <p className="ds-sub">Forma</p>
             <Chips>
-              {FRAMES.map(([k, t]) => <Chip key={t} on={(l.shape ?? '') === k && l.frame !== 'polaroid'} onClick={() => patch({ shape: k || undefined, frame: 'none', fit: undefined })}>{t}</Chip>)}
+              {FRAMES.map(([k, t]) => <Chip key={t} on={(l.shape ?? '') === k && l.frame !== 'polaroid'} onClick={() => patch(k === 'phone' ? { shape: k, frame: 'none', fit: undefined, w: Math.min(l.w, 52), border: 3.4, borderColor: '#14110E', shadow: true, cx: 0, cy: 0, cz: 1 } : { shape: k || undefined, frame: 'none', fit: undefined })}>{t}</Chip>)}
               <Chip on={l.frame === 'polaroid'} onClick={() => patch({ frame: 'polaroid', shape: undefined, fit: undefined, w: Math.min(l.w, 70) })}>Polaroid</Chip>
             </Chips>
             {(l.shape || l.frame === 'polaroid') && (

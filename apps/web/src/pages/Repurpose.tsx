@@ -25,7 +25,7 @@ type Draft = { id: string; title: string; topic: string | null; script: string; 
 type Saved = { car?: Look; src: Source; frames: string[]; pieces: Pieces | null };
 const KEY = 'dc_repurpose_v1';
 /** Las versiones que se ofrecen de cada carrusel, las nuevas primero. */
-const CARS: Look[] = ['marcador', 'degradado', 'guia', 'recortes', 'editorial', 'pop'];
+const CARS: Look[] = ['pantalla', 'marcador', 'degradado', 'guia', 'recortes', 'editorial', 'pop'];
 
 function loadSaved(): Saved {
   try {
