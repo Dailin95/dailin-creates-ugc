@@ -181,6 +181,8 @@
 /* Muestras de paneles */
 .ds-pans{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
 .ds-pans button{display:grid;gap:6px;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-weight:700;font-size:14.5px;cursor:pointer}
+.ds-pans.tel canvas{aspect-ratio:4/5!important}
+.ds-dot{display:inline-block;flex:none;width:18px;height:18px;margin-right:8px;border-radius:50%;border:1px solid rgba(18,26,62,.3);vertical-align:-3px}
 .ds-pans canvas{display:block;width:100%;aspect-ratio:1;border-radius:18px}
 .ds-pans button:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:18px}
 /* Colección de stickers: primero se ven los stickers, no los botones */

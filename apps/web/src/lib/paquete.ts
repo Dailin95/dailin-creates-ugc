@@ -22,7 +22,7 @@ import { downCloud, dropCloud, fetchFile, fitImage, isFondo, knownFondos, knownS
 import { putFile } from './mediastore';
 
 export type Part = 'reel' | 'post' | 'carousel' | 'stories' | 'clips';
-export type Pack = { id: string; title: string; at: number; src: Source; frames: string[]; pieces: Pieces; opened: boolean; touched: boolean; files: string[]; /** El reel toma por toma. */ scenes?: Scene[]; /** Ya lleva tu rosa y tu estrella. */ firma?: boolean; /** Su propio estilo. */ look?: Look; /** El estilo de su carrusel. */ car?: Look; /** Ya se armó con las fotos de su marca. */ own?: boolean; /** Ya lleva los fondos y stickers de su tema. */ theme?: boolean; /** Guion con el que se armó: si cambia y no lo tocaste, se arma otra vez. */ from?: string };
+export type Pack = { id: string; title: string; at: number; src: Source; frames: string[]; pieces: Pieces; opened: boolean; touched: boolean; files: string[]; /** El reel toma por toma. */ scenes?: Scene[]; /** Ya lleva tu rosa y tu estrella. */ firma?: boolean; /** Su propio estilo. */ look?: Look; /** El estilo de su carrusel. */ car?: Look; /** Ya se armó con las fotos de su marca. */ own?: boolean; /** Ya lleva los fondos y stickers de su tema. */ theme?: boolean; /** Post de tech: ya estrenó la pantalla de iPhone. */ scr?: boolean; /** Guion con el que se armó: si cambia y no lo tocaste, se arma otra vez. */ from?: string };
 export type PackRow = { id: string; title: string; status: string; state: 'listo' | 'guion' | 'espacios' | 'creando'; fresh: boolean; photos: boolean; slots: string[]; scriptId: string | null };
 
 /** Guardaste un guion: si es nuevo y no tiene pieza, se le crea en la etapa Guion. Todo lo demás se prepara solo. */
@@ -122,7 +122,8 @@ export function buildMine(src: Source, b: Brand, photos: string[], lang = 'es', 
     ...p,
     carousel: car && !own ? carouselIn(src, b, car, photos, lang) : !own && maneraOf('carousel') ? seen(autoCarousel(script, b, turn(frames, 2), list) ?? p.carousel, turn(frames, 2)[0], b) : dressUp(p.carousel, list, topics),
     reel: cover?.size === '916' ? seen(fromManera(cover, [p.reel.slides[0].script ?? src.hook], frames, list), frames[0], b) : each(p.reel),
-    post: each(p.post),
+    // Un post de tech va con su pantalla de iPhone, igual que su carrusel.
+    post: car === 'pantalla' && !own ? coversIn(src, b, car, photos).post : each(p.post),
     stories: each(p.stories)
   };
   // Tu estrella va en todo lo tuyo; una marca con estilo propio no la lleva.
@@ -360,6 +361,12 @@ const withTheme = (p: Pack, lang: string, film: boolean): Pack => {
 const noTheme = (w: Work) => Boolean(w.pack && !w.pack.theme && !brandSet(w.piece.title).length && w.piece.status !== 'published');
 /** Un carrusel que ya existía y no tocaste estrena su estilo nuevo. */
 const noCar = (w: Work) => Boolean(w.pack && !w.pack.car && !w.pack.pieces.carousel.touched && w.piece.status !== 'published' && carLook(w.pack.src, Boolean(brandLook(w.piece.title))));
+/** Un post de tech que ya existía y no tocaste pasa a la pantalla de iPhone. Si elegiste otro estilo, se queda el tuyo. */
+const noScreen = (w: Work) => Boolean(w.pack && !w.pack.scr && !mineNow(w.pack) && w.piece.status !== 'published' && (!w.pack.car || w.pack.car === 'degradado') && carLook(w.pack.src, Boolean(brandLook(w.piece.title))) === 'pantalla');
+function withScreen(p: Pack, lang: string): Pack {
+  const now = buildMine(p.src, brandOfPack(p), p.frames, lang, false, true, 'pantalla');
+  return { ...p, car: 'pantalla', scr: true, pieces: { ...p.pieces, post: now.post, carousel: now.carousel } };
+}
 function withCar(p: Pack, lang: string): Pack {
   const car = carLook(p.src, Boolean(brandLook(p.title)));
   return !car || p.car || p.pieces.carousel.touched ? p : { ...p, car, pieces: { ...p.pieces, carousel: carouselIn(p.src, brandOfPack(p), car, p.frames, lang) } };
@@ -419,7 +426,7 @@ let running: Promise<Pack[]> | null = null;
 export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> {
   running ??= (async () => {
     const work = await loadWork();
-    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.slots.length && w.src.body.length >= 40 && (stale(w) || newSide(w) || noTheme(w) || noCar(w) || noFirma(w) || !w.pack.scenes)));
+    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.slots.length && w.src.body.length >= 40 && (stale(w) || newSide(w) || noTheme(w) || noCar(w) || noScreen(w) || noFirma(w) || !w.pack.scenes)));
     const made: Pack[] = [];
     if (!todo.length) return made;
     // Las letras tienen que estar antes de medir: con una de respaldo el texto sale de otro tamaño.
@@ -430,11 +437,12 @@ export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> 
         // Un post que ya tenías: se le suma lo que le falta (su reel toma por toma, o su post y carrusel propios).
         const side = newSide(w);
         const theme = noTheme(w);
+        const screen = noScreen(w);
         const sign = noFirma(w);
         await changePack(w.piece.id, (x) => {
           const z = side ? withSide(x, w.src, w.lang) : x;
           const y = theme && !z.theme ? withTheme(z, w.lang, early(w.piece.status)) : z;
-          const c = withCar(y, w.lang);
+          const c = screen && !mineNow(y) ? withScreen(y, w.lang) : withCar(y, w.lang);
           const v = sign && !c.firma ? withFirma(c, w.lang) : c;
           return v.scenes ? v : withReel(v, bodyOf(w));
         });
@@ -442,7 +450,7 @@ export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> 
       }
       const look = brandLook(w.piece.title) ?? w.pack?.look;
       const car = w.pack?.car ?? carLook(w.src, Boolean(brandLook(w.piece.title)));
-      const pack: Pack = { id: w.piece.id, title: w.piece.title, at: Date.now(), src: w.src, frames: [], pieces: buildMine(w.src, brandOfPack({ look }), [], w.lang, Boolean(brandLook(w.piece.title)), true, car), car, opened: w.pack?.opened ?? false, touched: false, files: w.pack?.files ?? [], look, own: brandSet(w.piece.title).length > 0, theme: true, firma: true, from: stampOf(w) };
+      const pack: Pack = { id: w.piece.id, title: w.piece.title, at: Date.now(), src: w.src, frames: [], pieces: buildMine(w.src, brandOfPack({ look }), [], w.lang, Boolean(brandLook(w.piece.title)), true, car), car, opened: w.pack?.opened ?? false, touched: false, files: w.pack?.files ?? [], look, own: brandSet(w.piece.title).length > 0, theme: true, scr: car === 'pantalla', firma: true, from: stampOf(w) };
       const frames = w.pack?.frames.length && (w.pack.own || !brandSet(w.piece.title).length) ? w.pack.frames : await brandPhotos(w.piece.title).catch(() => []);
       if (w.pack) {
         const now = await readPack(w.piece.id);

@@ -35,7 +35,7 @@ export type TextL = Common & {
 };
 /** `cover`: llena el cuadro y recorta. `whole`: foto completa. `auto`: elige según cuánto se perdería. */
 export type Fit = 'cover' | 'whole' | 'auto';
-export type Frame = 'round' | 'circle' | 'square' | 'tall' | 'arch' | 'wide' | 'torn';
+export type Frame = 'round' | 'circle' | 'square' | 'tall' | 'arch' | 'wide' | 'torn' | /** Dentro de una pantalla de iPhone. */ 'phone';
 /** Ajustes de la foto, de -100 a 100. */
 export type Adj = { light: number; contrast: number; color: number; warm: number };
 export type ShapeKind = 'rect' | 'circle' | 'line' | 'arrow' | 'underline' | 'scribble' | 'star' | 'sparkle' | 'heart' | 'tape' | 'bubble' | 'burst' | 'wave' | 'check' | 'awning' | /** Papel roto liso y a cuadros. */ 'roto' | 'cuadro' | 'curl' | 'rayos' | 'confeti';
@@ -45,7 +45,7 @@ export type PanelLook = 'cristal' | 'humo' | 'claro' | 'nota' | 'libreta' | 'ven
 type Panel = { panel?: PanelLook; tint?: number; soft?: number; round?: number; edge?: boolean };
 /** `r`: alto dividido por ancho. `stroke`: grosor del borde en % del ancho; 0 es relleno. */
 export type ShapeL = Common & { type: 'shape'; kind: ShapeKind; color: string; x: number; y: number; w: number; r: number; rot: number; opacity: number; stroke: number; shadow?: boolean; /** Línea punteada. */ dash?: boolean } & Panel;
-export type ImgL = Common & { type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid'; fit?: Fit; shape?: Frame; cx?: number; cy?: number; cz?: number; shadow?: boolean; border?: number; borderColor?: string; adj?: Adj };
+export type ImgL = Common & { type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid'; fit?: Fit; shape?: Frame; cx?: number; cy?: number; cz?: number; shadow?: boolean; border?: number; borderColor?: string; adj?: Adj; /** iPhone: `border` es el grosor del marco y `borderColor` su color. `screen`: color de la pantalla. `whole`: captura completa, sin recortar. */ screen?: string; whole?: boolean; noIsland?: boolean };
 export type Layer = TextL | ImgL | ShapeL;
 export const isSticker = (id: string) => id.startsWith('stk:');
 /** Papel o textura de tu colección: es fondo, no una foto tuya. Las casas sí son fotos. */
@@ -65,7 +65,7 @@ export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {
 };
 
 // ---------- Mi estilo ----------
-export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck' | 'recortes' | 'marcador' | 'degradado' | 'guia';
+export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck' | 'recortes' | 'marcador' | 'degradado' | 'guia' | 'pantalla';
 export type Brand = {
   look: Look;
   script: string; // letra de acentos a mano
@@ -96,6 +96,7 @@ export const DEFAULT_BRAND: Brand = {
 };
 /** Estilos sacados de tus referencias de Pinterest. Elegir uno rellena letras y colores; luego puedes ajustarlos. */
 export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Brand, 'handle' | 'look'> }> = {
+  pantalla: { label: 'Pantalla de iPhone', note: 'Tu captura o tu foto dentro de un iPhone, como en tu portafolio', brand: { script: 'instrument', star: '#FFD84D', titleFont: 'barlow', bodyFont: 'dmsans', bg: '#A9CBEF', bg2: '#FFC7DD', ink: '#121A3E', accent: '#D81E6B', upper: true, textBg: 'none' } },
   marcador: { label: 'Marcador', note: 'Mesa de trabajo, hoja blanca y resaltador amarillo', brand: { script: 'caveat', star: '#FFE66B', titleFont: 'intertight', bodyFont: 'dmsans', bg: '#3B73BD', bg2: '#FFC9E0', ink: '#14110E', accent: '#E0247A', upper: false, textBg: 'none' } },
   degradado: { label: 'Degradado', note: 'Color difuminado, palabra grande en cursiva y ventana', brand: { script: 'caveat', star: '#FFD84D', titleFont: 'dmserif', bodyFont: 'poppins', bg: '#FFF6EC', bg2: '#FFB9DA', ink: '#2A1420', accent: '#E0247A', upper: false, textBg: 'none' } },
   guia: { label: 'Guía', note: 'Burbujas, título gordito y tarjetas para datos y consejos', brand: { script: 'dynapuff', star: '#FFFFFF', titleFont: 'dynapuff', bodyFont: 'dmsans', bg: '#FFD9E8', bg2: '#FF9CC4', ink: '#7A1744', accent: '#E0247A', upper: false, textBg: 'none' } },
@@ -189,6 +190,11 @@ function styleFor(b: Brand, role: TextRole, onPhoto: boolean): Partial<TextL> {
     if (role === 'title') return { font: b.titleFont, size: 12, color: '#FFFFFF', upper: false, bg: 'none', shadow: false, outline: true, outColor: b.accent, lh: 1.04 };
     if (role === 'label') return { font: b.titleFont, size: 5, color: '#FFFFFF', upper: false, bg: 'pill', bgColor: b.accent, shadow: false };
   }
+  if (lk === 'pantalla') {
+    if (role === 'title') return { font: b.titleFont, size: 14, color: light, upper: true, bg: 'none', shadow: onPhoto, lh: 0.94 };
+    if (role === 'label') return { font: b.script, size: 7, color: onPhoto ? '#FFFFFF' : b.accent, upper: false, bg: 'none', shadow: onPhoto, lh: 1 };
+    if (role === 'handle') return { font: b.bodyFont, size: 3, color: light, upper: false, bg: 'none', shadow: onPhoto };
+  }
   if (role === 'deco') return { font: 'dmsans', size: 6, color: b.star, bg: 'none', upper: false, shadow: false };
   if (role === 'label') {
     if (lk === 'pop' || lk === 'mia') return { font: b.bodyFont, size: 3.8, color: '#FFFFFF', upper: false, bg: 'box', bgColor: b.accent, shadow: false };
@@ -223,7 +229,7 @@ export function applyBrand(d: Doc, b: Brand): Doc {
   return {
     ...d,
     slides: d.slides.map((s) => {
-      const onPhoto = (s.bg.kind === 'img' && !isPaper(s.bg)) || s.layers.some((l) => l.type === 'img' && l.w >= 90);
+      const onPhoto = (s.bg.kind === 'img' && !isPaper(s.bg)) || s.layers.some((l) => l.type === 'img' && l.w >= 90 && l.shape !== 'phone');
       const bg: Bg = s.bg.kind === 'img' ? s.bg : { ...s.bg, color: b.bg, color2: b.bg2 };
       const layers = s.layers.map((l) => {
         if (l.type !== 'text') return l;
@@ -245,6 +251,9 @@ export function photoOf(s: Slide): string {
 }
 /** Cambia la foto de una diapositiva y deja textos, lugares y stickers como están. Si no tenía foto, se la pone de fondo. */
 export function swapPhoto(s: Slide, fileId: string, b: Brand): Slide {
+  // Con un iPhone en la diapositiva, la foto va dentro de su pantalla.
+  const dev = s.layers.find((l) => l.type === 'img' && l.shape === 'phone');
+  if (dev) return { ...s, layers: s.layers.map((l) => (l.id === dev.id ? ({ ...l, fileId, origId: fileId, cx: 0, cy: 0, cz: 1 } as Layer) : l)) };
   if (s.bg.kind === 'img' && !isPaper(s.bg)) return { ...s, bg: { ...s.bg, fileId, zoom: 1, ox: 0, oy: 0 } };
   const now = photoOf(s);
   if (now) return { ...s, layers: s.layers.map((l) => (l.type === 'img' && l.fileId === now ? { ...l, fileId, origId: fileId, cx: 0, cy: 0, cz: 1 } : l)) };
@@ -421,7 +430,7 @@ export function boundsOf(g: CanvasRenderingContext2D, l: Layer, W: number, getIm
   return { w, h: im ? (w * im.naturalHeight) / im.naturalWidth : w };
 }
 
-const FRAME_R: Record<Frame, number | null> = { round: null, circle: 1, square: 1, tall: 1.25, arch: 1.35, wide: 0.66, torn: 0.62 };
+const FRAME_R: Record<Frame, number | null> = { round: null, circle: 1, square: 1, tall: 1.25, arch: 1.35, wide: 0.66, torn: 0.62, phone: 2.07 };
 /** Las sombras del lienzo no siguen la escala: sin esto la descarga salía distinta a la vista previa. */
 function scaleOf(g: CanvasRenderingContext2D): number {
   const m = g.getTransform();
@@ -862,9 +871,73 @@ function drawShape(g: CanvasRenderingContext2D, l: ShapeL, W: number) {
   }
 }
 
+/** Un iPhone con tu captura, tu foto o un color. Se dibuja con código: sirve a cualquier tamaño y en cualquier color. */
+function drawPhone(g: CanvasRenderingContext2D, l: ImgL, W: number, im: HTMLImageElement | undefined, edit: boolean) {
+  const w = (l.w * W) / 100;
+  const h = w * (FRAME_R.phone ?? 2);
+  const R = w * 0.165;
+  const e = (w * (l.border ?? 3.4)) / 100;
+  const shell = l.borderColor ?? '#14110E';
+  const [sw, sh] = [w - e * 2, h - e * 2];
+  const box = (x: number, y: number, a: number, b: number, r: number) => { const p = new Path2D(); p.roundRect(x, y, a, b, r); return p; };
+  const body = box(-w / 2, -h / 2, w, h, R);
+  g.globalAlpha *= l.opacity;
+  // Botones de los lados, un poco más oscuros que el marco.
+  for (const [x, y, k] of [[-1, 0.17, 0.035], [-1, 0.235, 0.065], [-1, 0.315, 0.065], [1, 0.26, 0.1]]) {
+    const p = box(x < 0 ? -w / 2 - w * 0.012 : w / 2 - w * 0.012, -h / 2 + h * y, w * 0.024, h * k, w * 0.01);
+    g.fillStyle = shell;
+    g.fill(p);
+    g.fillStyle = 'rgba(0,0,0,.26)';
+    g.fill(p);
+  }
+  g.save();
+  if (l.shadow) shade(g, 'rgba(16,24,54,.42)', w * 0.11, w * 0.055);
+  g.fillStyle = shell;
+  g.fill(body);
+  g.restore();
+  // Brillo del borde, para que el marco no se vea plano.
+  g.save();
+  g.clip(body);
+  const m = g.createLinearGradient(-w / 2, 0, w / 2, 0);
+  m.addColorStop(0, 'rgba(255,255,255,.5)');
+  m.addColorStop(0.03, 'rgba(255,255,255,.1)');
+  m.addColorStop(0.97, 'rgba(0,0,0,.06)');
+  m.addColorStop(1, 'rgba(255,255,255,.42)');
+  g.lineWidth = Math.max(1.5, e * 0.42);
+  g.strokeStyle = m;
+  g.stroke(body);
+  g.restore();
+  g.save();
+  g.clip(box(-sw / 2, -sh / 2, sw, sh, Math.max(0, R - e)));
+  g.fillStyle = l.screen ?? '#FFFFFF';
+  g.fillRect(-sw / 2, -sh / 2, sw, sh);
+  if (im) {
+    const src = tuned(im, l.adj, edit ? 1300 : 4000);
+    const k = (src instanceof HTMLImageElement ? src.naturalWidth : (src as HTMLCanvasElement).width) / im.naturalWidth;
+    const z = (l.whole ? Math.min : Math.max)(sw / im.naturalWidth, sh / im.naturalHeight) * Math.max(1, l.cz ?? 1);
+    const [a, b] = [im.naturalWidth * z, im.naturalHeight * z];
+    g.save();
+    if (l.flip) g.scale(-1, 1);
+    g.drawImage(src, 0, 0, im.naturalWidth * k, im.naturalHeight * k, -a / 2 + ((sw - a) * (l.cx ?? 0)) / 100, -b / 2 + ((sh - b) * (l.cy ?? 0)) / 100, a, b);
+    g.restore();
+  } else if (edit) {
+    // Solo mientras editas: en la descarga la pantalla sale con su color.
+    g.fillStyle = 'rgba(18,26,62,.62)';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `700 ${w * 0.075}px "DM Sans", sans-serif`;
+    g.fillText(l.fileId ? 'Cargando…' : '+ Tu captura', 0, -sh / 2 + w * 0.29);
+  }
+  g.restore();
+  if (!l.noIsland) {
+    g.fillStyle = '#0B0A0A';
+    g.fill(box(-w * 0.14, -h / 2 + e + w * 0.035, w * 0.28, w * 0.082, w * 0.05));
+  }
+}
 function drawImg(g: CanvasRenderingContext2D, l: ImgL, W: number, getImg: GetImg, edit: boolean) {
   const im = getImg(l.fileId);
   const w = (l.w * W) / 100;
+  if (l.shape === 'phone') return drawPhone(g, l, W, im, edit);
   if (!im) {
     // Hueco para tu foto: solo se ve mientras editas, nunca en la descarga.
     if (!edit) return;
@@ -1172,7 +1245,7 @@ export function refitSlide(s: Slide, from: SizeKey, to: SizeKey, getImg: GetImg)
   const b = SIZES[to];
   let out = s;
   for (const l of s.layers) {
-    if (l.type !== 'img' || l.frame === 'polaroid') continue;
+    if (l.type !== 'img' || l.frame === 'polaroid' || l.shape === 'phone') continue;
     const im = getImg(l.fileId);
     if (!im) continue;
     const hPct = (l.w * a.w * im.naturalHeight) / (im.naturalWidth * a.h);
