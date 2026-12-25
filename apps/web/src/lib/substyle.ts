@@ -1,4 +1,5 @@
 import type { Seg } from './segments';
+import { autoTitle, drawTitle, loadTitleFonts } from './demo';
 
 export type FontKey = 'moderna' | 'editorial' | 'impacto' | 'maquina' | 'anton' | 'bebas' | 'oswald' | 'montserrat' | 'poppins' | 'playfair' | 'abril' | 'archivo' | 'pacifico' | 'dancing' | 'caveat' | 'marker' | 'bangers' | 'lobster' | 'fraunces' | 'dmsans' | 'spartan' | 'syne' | 'opensans' | 'roboto' | 'playfairt' | 'lato' | 'garamond' | 'inter' | 'barlow' | 'instrument' | 'dynapuff' | 'patrick' | 'intertight' | 'dmserif';
 
@@ -16,7 +17,7 @@ export type SubStyle = {
   outline: boolean;
   shadow: boolean;
   upper: boolean;
-  effect: 'none' | 'pop' | 'karaoke' | 'fade' | 'type' | 'marker' | 'destacar' | 'rise' | 'blur' | 'scramble' | 'shine' | 'wave' | 'underline' | 'pila' | 'cine';
+  effect: 'none' | 'pop' | 'karaoke' | 'fade' | 'type' | 'marker' | 'destacar' | 'rise' | 'blur' | 'scramble' | 'shine' | 'wave' | 'underline' | 'pila' | 'cine' | 'demo';
 };
 
 export type Format = { id: string; label: string; note: string; w: number; h: number };
@@ -105,6 +106,7 @@ export function preloadFonts(): Promise<unknown> {
   );
 }
 if (typeof document !== 'undefined') void preloadFonts();
+if (typeof document !== 'undefined') void Promise.resolve().then(loadTitleFonts);
 export const FONT_LABELS: Record<FontKey, string> = {
   intertight: 'Inter Tight (marcador)', dmserif: 'DM Serif (cursiva fuerte)', dynapuff: 'DynaPuff (gordita)', patrick: 'Patrick (letra de cuaderno)', barlow: 'Barlow (truck)', instrument: 'Instrument (cursiva fina)',
   moderna: 'Moderna', editorial: 'Editorial', impacto: 'Impacto', maquina: 'Máquina', anton: 'Anton (fuerte)', bebas: 'Bebas (alta y fina)', oswald: 'Oswald', montserrat: 'Montserrat', poppins: 'Poppins', playfair: 'Playfair (elegante)', abril: 'Abril (revista)', archivo: 'Archivo Black', pacifico: 'Pacifico (cursiva)', dancing: 'Dancing (manuscrita)', caveat: 'Caveat (a mano)', marker: 'Marcador', bangers: 'Bangers (cómic)', lobster: 'Lobster', fraunces: 'Fraunces (mi marca)', dmsans: 'DM Sans (mi marca)', spartan: 'League Spartan', syne: 'Syne', opensans: 'Open Sans', roboto: 'Roboto', playfairt: 'Playfair (texto)', lato: 'Lato', garamond: 'Garamond', inter: 'Inter'
@@ -172,6 +174,7 @@ function countUp(word: string, since: number): string {
 }
 
 export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number, hold = HOLD) {
+  if (st.effect === 'demo') return drawTitle(g, st, seg.title ?? autoTitle(seg.text), t - seg.start, seg.end - seg.start, W, H);
   if (st.effect === 'pila') return drawStack(g, st, seg, t, W, H, hold);
   if (st.effect === 'cine') return drawCine(g, st, seg, t, W, H, hold);
   if (st.effect === 'destacar') return drawKeyCaption(g, st, seg, t, W, H, hold);

@@ -34,6 +34,9 @@ export type Recipe = {
   soon?: string;
 };
 
+/** Títulos de «Demo en pantalla»: arriba del iPhone, azul marino con sombra amarillo mantequilla. */
+const DEMO_CAPTION: Partial<SubStyle> = { font: 'poppins', size: 5.4, x: 50, y: 18, color: '#1B1F4B', hl: '#FBE08A', bgMode: 'none', bgOp: 0, outline: false, shadow: true, upper: false };
+
 export const RECIPES: Recipe[] = [
   {
     id: 'hablando',
@@ -53,13 +56,14 @@ export const RECIPES: Recipe[] = [
     id: 'tutorial',
     label: 'Tutorial de app o pantalla',
     hint: 'Enseñas una app, una herramienta o algo en tu pantalla.',
-    skills: ['dc-split-card', 'dc-motion-studio', 'dc-hyperframes'],
+    skills: ['dc-demo-pantalla', 'dc-plan-y-sonido', 'dc-herk-edit-kit'],
     fx: 'auto',
-    effect: 'marker',
-    layout: 'split',
-    transition: 'push',
+    effect: 'demo',
+    layout: 'demo',
+    transition: 'none',
     texture: 'none',
-    does: ['Se acerca a donde pasa la acción en la pantalla', 'Subtítulos con marcador en cada paso', 'Pantalla dividida: la app en una tarjeta arriba y tu cara en una burbuja (Split Card)', 'Tú a pantalla completa entre pasos, deslizando de una toma a otra']
+    caption: DEMO_CAPTION,
+    does: ['Tú en cámara para el gancho; después tu toma se desenfoca y el iPhone sube con tu grabación', 'Un título por paso: palabras chicas en cursiva y la importante enorme, en vez de subtítulos', 'La grabación entra en su orden, sin las esperas largas', 'Zoom al botón que marques en «Toma por toma» › «Acercar a un botón»', 'La pantalla dividida de antes sigue en «Diseño del cuadro»']
   },
   {
     id: 'lugar',

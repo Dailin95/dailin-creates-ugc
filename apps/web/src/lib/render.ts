@@ -7,7 +7,7 @@ import { stretch } from './stretch';
 import { popSound } from './elements';
 import { extractAdts } from './audiotrack';
 
-export type RenderItem = { blob: Blob; url: string; name: string; segs: Seg[] };
+export type RenderItem = { blob: Blob; url: string; name: string; segs: Seg[]; /** Se lee entero, con su propia forma (grabación dentro del iPhone). */ whole?: boolean };
 export type RenderInput = {
   items: RenderItem[];
   W: number;
@@ -64,6 +64,12 @@ export function mono(b: AudioBuffer): Float32Array {
 export const DUCK = 0.28;
 type Source = { at: (times: number[]) => AsyncGenerator<CanvasImageSource | null, void, unknown>; close: () => void };
 
+/** Tamaño real de la grabación, sin pasar de lo que el iPhone del video necesita. */
+function wholeSize(w: number, h: number): [number, number] {
+  const k = Math.min(1, 1300 / Math.min(w, h));
+  return [Math.round((w * k) / 2) * 2, Math.round((h * k) / 2) * 2];
+}
+
 /** Si el navegador no puede abrir el video cuadro por cuadro, se avanza un <video> a cada instante. */
 async function videoSource(it: RenderItem, W: number, H: number, fit: 'cover' | 'contain'): Promise<Source> {
   const v = document.createElement('video');
@@ -85,6 +91,7 @@ async function videoSource(it: RenderItem, W: number, H: number, fit: 'cover' | 
   v.src = it.url;
   v.load();
   if (!(await ready) || !v.videoWidth) throw new Error(`No pude abrir el clip ${it.name}. Quítalo del montaje o súbelo de nuevo.`);
+  if (it.whole) [W, H] = wholeSize(v.videoWidth, v.videoHeight);
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -149,6 +156,7 @@ export async function openClip(it: RenderItem, W: number, H: number, fit: 'cover
     const track = await input.getPrimaryVideoTrack();
     if (track && (await track.canDecode())) {
       const first = await track.getFirstTimestamp();
+      if (it.whole) [W, H] = wholeSize(track.displayWidth, track.displayHeight);
       const sink = new mb.CanvasSink(track, { width: W, height: H, fit, poolSize: 2 });
       return {
         async *at(times) {

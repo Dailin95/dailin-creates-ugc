@@ -30,3 +30,6 @@
 .shot-tile[data-drop='after']::before { right: -8px; }
 .shot-ghost { position: fixed; z-index: 90; pointer-events: none; transform: translate(-50%, -70%) rotate(-3deg); }
 .shot-ghost img, .shot-ghost i { display: block; width: 70px; height: 112px; object-fit: cover; border-radius: 13px; border: 3px solid #e6247c; background: #d9d5cf; box-shadow: 0 12px 28px rgba(20, 17, 14, .35); }
+
+.shot-titles { display: flex; flex-wrap: wrap; gap: 6px; }
+.shot-titles .btn { max-width: 100%; }
