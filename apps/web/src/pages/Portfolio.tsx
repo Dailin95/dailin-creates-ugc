@@ -203,8 +203,8 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   }, [settings, c]);
   const cats = useMemo(() => ['Todo', ...Array.from(new Set(items.filter((i) => areaOf(i) === 'campaigns').map((i) => i.category).filter((x): x is string => !!x)))], [items]);
   const hasImage = items.some((i) => i.media_kind === 'image' && areaOf(i) === 'campaigns');
-  // «La edición creativa»: la primera foto de cada categoría, hasta 3. Tocarla filtra el trabajo.
-  const picks = cats.slice(1).map((k) => items.find((i) => i.category === k && areaOf(i) === 'campaigns' && i.media_path)).filter((i): i is Item => !!i).slice(0, 3);
+  // «La edición creativa»: la primera foto de cada categoría, hasta 3. Tocarla filtra el trabajo. Sin marcas reales: ahí no cabe su aviso.
+  const picks = cats.slice(1).map((k) => items.find((i) => i.category === k && areaOf(i) === 'campaigns' && i.media_path && i.description !== AI_BRAND_TAG)).filter((i): i is Item => !!i).slice(0, 3);
   const catName = (k: string) => (lang === 'en' ? CAT_EN[k] ?? c.specialties[base.specialties.indexOf(k)] ?? k : k);
   /** Título en el idioma elegido; en fotos de colección solo se traduce la toma. */
   const titleFor = (i: Item) => {

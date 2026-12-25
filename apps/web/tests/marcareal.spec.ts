@@ -15,6 +15,8 @@ for (const [lang, width, note] of [['es', 390, 'Concepto creado con IA, sin afil
     const col = page.locator('.pfx-col', { hasText: 'Temporada Glossy' });
     await expect(col.locator('.pfx-col-h p')).toContainText(note);
     await expect(col.locator('.pfx-shot')).toHaveCount(4);
+    // La marca real solo sale junto a su aviso, nunca en «La edición creativa».
+    await expect(page.locator('img[src*="glossy-"]')).toHaveCount(4);
     await col.scrollIntoViewIfNeeded();
     if (process.env.SHOT) await page.waitForTimeout(1200).then(() => page.screenshot({ path: `${process.env.SHOT}/glossy-${width}.png` }));
     await col.locator('.pfx-shot').first().click();
