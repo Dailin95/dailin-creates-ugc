@@ -1,4 +1,4 @@
-/** Los diseños que usa Card Studio. Si la app estrena uno, va aquí y en el .zip; `tarjetas/index.html` revisa la misma cantidad. */
+/** Los diseños que usa Card Studio. Si estrena uno, va aquí, en el .zip y con marca de agua en `public/tarjetas/img/`; una prueba compara. */
 const set = (kind: string, names: string) => names.split(' ').map((n) => `${kind}__${n}.webp`);
 /** p: tarjetas en tres partes; s: stickers; o: objetos que se mueven; t: papeles. */
 export const ART: string[] = [

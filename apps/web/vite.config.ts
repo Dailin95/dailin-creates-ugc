@@ -28,12 +28,13 @@ export default defineConfig({
       }
     },
     // Card Studio es una app aparte con su propio service worker: su lista de archivos y su versión salen de los archivos.
-    // Los diseños no están aquí (el repo es público): el Centro los copia de la cuenta de Dailin a la caché `tarjetas-arte`.
+    // En `img/` solo hay copias pequeñas con marca de agua: los originales son privados y salen al pagar (función `tarjetas`).
     {
       name: 'tarjetas',
       apply: 'build',
       writeBundle(o) {
         const dir = resolve(o.dir!, 'tarjetas');
+        writeFileSync(resolve(dir, 'config.js'), `window.PP_API=${JSON.stringify(`${process.env.VITE_SUPABASE_URL ?? ''}/functions/v1/tarjetas`)};\n`);
         const files = (readdirSync(dir, { recursive: true, withFileTypes: true }))
           .filter((f) => f.isFile() && f.name !== 'sw.js')
           .map((f) => resolve(f.parentPath, f.name).slice(dir.length + 1).replaceAll('\\', '/')).sort();

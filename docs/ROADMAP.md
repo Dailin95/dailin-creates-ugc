@@ -74,6 +74,6 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 - Próximamente: resultados separados por cuenta y conexión real con cada red.
 
 ## Card Studio (dic 2026)
-- Hecho: app aparte en `/tarjetas/`, conectada desde `/centro/tarjetas` (ver `docs/TARJETAS.md`).
-- Falta: probar en iPhone/iPad reales, con sonido.
-- No construido: cobro, enlace privado por clienta y tarjetas a medio hacer en todos los dispositivos.
+- Hecho: tienda pública en `/tarjetas/` con pago, enlace privado, correo y pedidos en `/centro/tarjetas` (ver `docs/TARJETAS.md`).
+- Falta: primera compra real y prueba en iPhone/iPad con sonido.
+- No construido: editar una tarjeta ya pagada, descuentos, cálculo de impuestos y enlace desde la tienda de Pop & Peel (otro repo).

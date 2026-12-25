@@ -1,18 +1,14 @@
 /**
- * Card Studio (`public/tarjetas/`) es una app aparte. Sus diseños son productos de Dailin y el repo es público:
- * viven en `assets/<uid>/tarjetas/` y aquí se copian al dispositivo, donde `tarjetas/sw.js` los entrega.
+ * Card Studio (`public/tarjetas/`) es la tienda pública de tarjetas. En el sitio solo hay copias con marca de agua:
+ * los originales son productos de Dailin y viven en `assets/<uid>/tarjetas/`. Los entrega la función `tarjetas` al pagar.
  */
-import { listCloud, upCloud, downCloud } from './cloudfiles';
+import { supabase } from './supabase';
+import { listCloud, upCloud } from './cloudfiles';
 import { ART } from './cardlist';
 import { isZip, openZip } from './pack';
 
 const DIR = 'tarjetas';
-const CACHE = 'tarjetas-arte';
-const STAMPS = 'dc_tarjetas_v1';
-export const BASE = `${import.meta.env.BASE_URL}tarjetas/`;
-
-const urlOf = (file: string) => `${BASE}img/${file.replace('__', '/')}`;
-export const supported = () => 'serviceWorker' in navigator && 'caches' in window;
+export const SHOP = `${window.location.origin}${import.meta.env.BASE_URL}tarjetas/`;
 
 /** De seis en seis; se detiene en el primer error. */
 async function each<T>(list: T[], fn: (x: T) => Promise<void>, step: (n: number) => void): Promise<void> {
@@ -47,39 +43,17 @@ export async function uploadArt(files: File[], step: (n: number, of: number) => 
   return list.length;
 }
 
-/** Copia al dispositivo solo lo que falta o cambió y deja lista la app. */
-export async function prepareArt(step: (n: number, of: number) => void): Promise<void> {
-  const cloud = new Map((await listCloud(DIR)).map((x) => [x.name, x.stamp]));
-  const cache = await caches.open(CACHE);
-  let had: Record<string, string> = {};
-  try {
-    had = JSON.parse(localStorage.getItem(STAMPS) ?? '{}') as typeof had;
-  } catch { /* se bajan otra vez */ }
-  const need: string[] = [];
-  for (const f of ART) if (had[f] !== cloud.get(f) || !(await cache.match(urlOf(f)))) need.push(f);
-  try {
-    await each(need, async (f) => {
-      const blob = await downCloud(`${DIR}/${f}`);
-      if (!blob) throw new Error('No pude bajar tus diseños. Revisa tu internet y prueba otra vez.');
-      await cache.put(urlOf(f), new Response(blob, { headers: { 'content-type': 'image/webp' } }));
-      had[f] = cloud.get(f) ?? '';
-    }, (n) => step(n, need.length));
-  } finally {
-    try {
-      localStorage.setItem(STAMPS, JSON.stringify(had));
-    } catch { /* sin almacenamiento */ }
+export type CardOrder = { id: string; token: string; status: 'pending' | 'paid' | 'off' | 'erased'; title: string; email: string | null; amount_cents: number; currency: string; is_free: boolean; paid_at: string | null; emailed_at: string | null; created_at: string };
+export type ShopState = { connected: boolean; live?: boolean; charges?: boolean; hook?: boolean };
+export const cardLink = (o: CardOrder) => `${SHOP}ver/?t=${o.token}`;
+
+const WHY: Record<string, string> = { session: 'Tu sesión venció. Entra otra vez.', email: 'El correo no salió. Copia el enlace y mándalo tú.', stripe: 'Stripe no respondió. Prueba otra vez en un momento.' };
+export async function shopCall<T = { ok: boolean; to?: string }>(action: 'status' | 'resend' | 'off' | 'on' | 'erase', id?: string): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('tarjetas', { body: { action, id } });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    const code = ctx instanceof Response ? ((await ctx.json().catch(() => ({}))) as { error?: string }).error ?? '' : '';
+    throw new Error(WHY[code] ?? 'No se pudo conectar. Revisa tu internet y prueba otra vez.');
   }
-  const reg = await navigator.serviceWorker.register(`${BASE}sw.js`, { scope: BASE });
-  if (reg.active) return;
-  const sw = reg.installing ?? reg.waiting;
-  await new Promise<void>((ok, no) => {
-    const fail = () => no(new Error('No pude preparar Card Studio en este dispositivo. Revisa tu internet y prueba otra vez.'));
-    const look = () => {
-      if (reg.active) ok();
-      else if (sw?.state === 'redundant') fail();
-    };
-    sw?.addEventListener('statechange', look);
-    window.setTimeout(() => (reg.active ? ok() : fail()), 30_000);
-    look();
-  });
+  return data as T;
 }
