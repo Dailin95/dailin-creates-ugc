@@ -16,7 +16,7 @@ import './plan.css';
 type Ev = PostItem & { piece_id: string | null };
 type Task = { id: string; day: string; title: string; done: boolean };
 
-const COLS = 'id,piece_id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id';
+const COLS = 'id,piece_id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id,campaign_id';
 const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const NAME: Record<string, string> = { shoot: 'Grabar', edit: 'Editar', post: 'Publicar', deadline: 'Entrega', follow_up: 'Seguimiento', other: 'Otro' };
 const ORDER = ['shoot', 'edit', 'post', 'deadline', 'follow_up', 'other'];

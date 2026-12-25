@@ -45,7 +45,7 @@ export const minutesFor = (body: string) => Math.max(10, Math.round((4 + 2 * Mat
 /** Piezas en Guion o Grabación (sin los episodios de la serie IA), en el orden en que conviene grabarlas. */
 export async function loadTakes(): Promise<Take[]> {
   const [p, s, ai, pl] = await Promise.all([
-    supabase.from('studio_pieces').select('id,series_id,title,hook,status,sort_order').in('status', ['script', 'shoot']),
+    supabase.from('studio_pieces').select('id,series_id,title,hook,status,sort_order').in('status', ['script', 'shoot']).is('archived_at', null),
     supabase.from('scripts').select('id,idea_id,title,hook,body,cta,language,teleprompter_wpm').order('created_at', { ascending: false }),
     supabase.from('studio_series').select('id').eq('kind', 'ai_series'),
     supabase.from('calendar_items').select('piece_id,starts_at').eq('kind', 'shoot').eq('done', false).order('starts_at')

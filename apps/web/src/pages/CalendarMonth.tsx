@@ -15,7 +15,7 @@ import './cuentas.css';
 
 type Item = PostItem;
 
-const COLS = 'id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id,piece_id';
+const COLS = 'id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id,piece_id,campaign_id';
 
 const KINDS: readonly (readonly [string, string])[] = [
   ['post', 'Publicación'],
@@ -388,7 +388,7 @@ export function CalendarMonth() {
       </div>
 
       {openEv && <EventSheet id={openEv} onClose={() => { setOpenEv(''); void load(); }} />}
-      {sheet && <PostSheet item={sheet} onClose={() => setSheet(null)} onChange={sheetChanged} />}
+      {sheet && <PostSheet item={sheet} onClose={() => setSheet(null)} onArchived={() => void load()} onChange={sheetChanged} />}
     </>
   );
 }

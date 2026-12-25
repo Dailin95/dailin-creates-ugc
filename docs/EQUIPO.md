@@ -57,3 +57,6 @@ Los agentes no cambian un paquete `approved` o `discarded`, no aprueban y no esc
 
 ## Descartados con motivo
 Al descartar, Dailin puede decir por qué. Queda en `agent_packages.feedback` con `status = 'discarded'`. El turno automático lee los últimos 20 antes de elegir tema o marca y evita repetir lo que rechazó. Es una guía de gusto: no cambia las reglas duras.
+
+## Lo archivado
+Al leer `studio_pieces`, usar siempre `archived_at is null`. Lo archivado es lo que Dailin decidió no hacer por ahora: no se propone, no se agenda y no se reescribe, salvo que ella lo pida.

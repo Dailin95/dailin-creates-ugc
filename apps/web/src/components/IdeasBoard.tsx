@@ -36,7 +36,7 @@ export function IdeasBoard() {
 
   useEffect(() => {
     void Promise.all([
-      supabase.from('studio_pieces').select('id,title,hook,format,series_id,script,scenes,cover_text,notes').eq('status', 'idea').order('sort_order'),
+      supabase.from('studio_pieces').select('id,title,hook,format,series_id,script,scenes,cover_text,notes').eq('status', 'idea').is('archived_at', null).order('sort_order'),
       supabase.from('studio_series').select('id').eq('kind', 'ai_series')
     ]).then(([p, ai]) => {
       const ids = new Set((ai.data ?? []).map((x: { id: string }) => x.id));
