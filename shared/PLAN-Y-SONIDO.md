@@ -56,3 +56,9 @@ En Montaje: **Sonido › Efectos de sonido** (lista, parte emocional, revisar la
 - **Maya:** marca en el guion dónde empieza y termina la parte emocional, y deja un respiro corto donde algo va a caer.
 - **Cleo:** respeta las zonas en portadas de video, títulos y tarjetas.
 - **Nova:** en el plan de edición pone segundo, qué se mueve y qué suena, y las zonas libres.
+
+## Correcciones de Dailin (2026-12-25)
+- El soplo de aire (swipe) no va en todo: cada cosa lleva su propio sonido.
+- El dinero no va en cuadrados ni etiquetas: letras gigantes sueltas y animadas.
+- Título de serie: solo y animado, sin ella cortada en un recuadro.
+- The UGC Delusion se edita como el capítulo 2: `herramientas/ugc-delusion/README.md`.
