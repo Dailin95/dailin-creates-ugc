@@ -85,7 +85,7 @@ export function sfxEvents(o: In): Ev[] {
   if (close) {
     add('cierre', end + 0.25, 'Entra tu usuario', 'aire');
     add('cierre-linea', end + 0.25 * OUTRO + 0.4, 'Se dibuja la línea', 'zoom');
-    add('cierre-check', end + 0.55 * OUTRO + 0.25, 'Sale el visto', 'logro');
+    add('cierre-check', end + 0.55 * OUTRO + 0.25, 'Sale tu estrella', 'logro');
   }
   return ev;
 }

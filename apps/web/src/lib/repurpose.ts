@@ -160,7 +160,7 @@ function endSlide(b: Brand, cta: string): Slide {
 
 /** Portada del reel: cuadro del video de fondo (si hay) y el gancho. */
 export function buildReelCover(p: Parts, b: Brand, frame = ''): Doc {
-  const s = coverSlide(b, p.hook, 'Mira el video completo', frame, true);
+  const s = coverSlide(b, p.hook, 'El video completo, aquí', frame, true);
   s.script = p.hook;
   return doc('916', [s]);
 }
@@ -212,7 +212,7 @@ export function buildStories(p: Parts, b: Brand, frames: string[]): Doc {
   // Estos dos estilos ya traen sus láminas completas.
   const kit = kitOf(b.look);
   const own = Boolean(kit) || b.look === 'truck' || b.look === 'recortes';
-  if (!own) a.layers.push(brandText(b, 'small', 'Míralo en mi perfil ↓', { y: 82 }, Boolean(f1) && b.look !== 'butter' && b.look !== 'scrapbook'));
+  if (!own) a.layers.push(brandText(b, 'small', 'Está en mi perfil ↓', { y: 82 }, Boolean(f1) && b.look !== 'butter' && b.look !== 'scrapbook'));
   a.script = 'Avance: sube esta historia cuando publiques el reel y añade el sticker de enlace al reel.';
   const tip = p.points[0] ?? p.quote;
   const t = kit ? kit.point(b, 0, 1, tip, f2, '916') : b.look === 'truck' ? truckPoint(b, 0, 1, tip, f2, '916') : own ? recPoint(b, 1, 2, tip, f2, '916') : newSlide(b);

@@ -14,6 +14,7 @@ import { sideOf, spokenText } from './scriptSections';
 import { loadBrand, isPaper, isSticker, photoOf, swapPhoto, withLook, type Brand, type Doc, type ImgCache, type Look } from './design';
 import { buildAll, carouselFromScript, type Pieces, type Source } from './repurpose';
 import { bestLook } from './estudio';
+import { signed } from './firma';
 import { preloadFonts } from './substyle';
 import { autoCarousel, dressUp, fromManera, maneraOf, oneSticker, syncManera, textured } from './manera';
 import { sceneFor, topicsOf } from './topics';
@@ -21,7 +22,7 @@ import { downCloud, dropCloud, fetchFile, fitImage, isFondo, knownFondos, knownS
 import { putFile } from './mediastore';
 
 export type Part = 'reel' | 'post' | 'carousel' | 'stories' | 'clips';
-export type Pack = { id: string; title: string; at: number; src: Source; frames: string[]; pieces: Pieces; opened: boolean; touched: boolean; files: string[]; /** El reel toma por toma. */ scenes?: Scene[]; /** Su propio estilo. */ look?: Look; /** El estilo de su carrusel. */ car?: Look; /** Ya se armó con las fotos de su marca. */ own?: boolean; /** Ya lleva los fondos y stickers de su tema. */ theme?: boolean; /** Guion con el que se armó: si cambia y no lo tocaste, se arma otra vez. */ from?: string };
+export type Pack = { id: string; title: string; at: number; src: Source; frames: string[]; pieces: Pieces; opened: boolean; touched: boolean; files: string[]; /** El reel toma por toma. */ scenes?: Scene[]; /** Ya lleva tu rosa y tu estrella. */ firma?: boolean; /** Su propio estilo. */ look?: Look; /** El estilo de su carrusel. */ car?: Look; /** Ya se armó con las fotos de su marca. */ own?: boolean; /** Ya lleva los fondos y stickers de su tema. */ theme?: boolean; /** Guion con el que se armó: si cambia y no lo tocaste, se arma otra vez. */ from?: string };
 export type PackRow = { id: string; title: string; status: string; state: 'listo' | 'guion' | 'espacios' | 'creando'; fresh: boolean; photos: boolean; slots: string[]; scriptId: string | null };
 
 /** Guardaste un guion: si es nuevo y no tiene pieza, se le crea en la etapa Guion. Todo lo demás se prepara solo. */
@@ -67,8 +68,8 @@ const sideText = (s: Source) => (s.side ? [s.side.post, s.side.postCaption, ...s
 
 // ---------- Crear las piezas ----------
 const EN: Record<string, string> = {
-  'Mira el video completo': 'Watch the full video', 'Desliza →': 'Swipe →', 'Sígueme para más': 'Follow for more', 'Nota para ti': 'A note for you',
-  'Video nuevo': 'New video', 'Míralo en mi perfil ↓': 'Watch it on my profile ↓', 'Tip rápido': 'Quick tip', '¿Tú qué harías?': 'What would you do?', 'Responde en la caja ↓': 'Answer in the box ↓',
+  'El video completo, aquí': 'Watch the full video', 'Desliza →': 'Swipe →', 'Sígueme para más': 'Follow for more', 'Nota para ti': 'A note for you',
+  'Video nuevo': 'New video', 'Está en mi perfil ↓': 'Watch it on my profile ↓', 'Tip rápido': 'Quick tip', '¿Tú qué harías?': 'What would you do?', 'Responde en la caja ↓': 'Answer in the box ↓',
   'Guárdalo para cuando lo necesites.': 'Save it for later.', 'Guárdalo': 'Save it'
 };
 const EN_LOW = new Map(Object.entries(EN).flatMap(([k, v]) => {
@@ -88,13 +89,15 @@ export const backsOf = (src: Source, frames: string[]) => (frames.length || bran
 export function carouselIn(src: Source, b: Brand, look: Look, photos: string[], lang = 'es'): Doc {
   const topics = topicsOf(`${src.title} ${src.hook}`, src.body);
   const d = buildAll(src, look === b.look ? b : withLook(b, look), photos).carousel;
-  return textured(dressUp(lang === 'en' ? toEnglish(d) : d, knownStickers(), topics), topics);
+  const now = textured(dressUp(lang === 'en' ? toEnglish(d) : d, knownStickers(), topics), topics);
+  return brandSet(src.title).length ? now : signed(now);
 }
 /** La portada del reel y el post en otro estilo, con otra foto en cada versión. */
 export function coversIn(src: Source, b: Brand, look: Look, photos: string[]): { reel: Doc; post: Doc } {
   const topics = topicsOf(`${src.title} ${src.hook}`, src.body);
   const p = buildAll(src, look === b.look ? b : withLook(b, look), photos);
-  return { reel: textured(p.reel, topics), post: textured(p.post, topics) };
+  const sign = brandSet(src.title).length ? (d: Doc) => d : signed;
+  return { reel: sign(textured(p.reel, topics)), post: sign(textured(p.post, topics)) };
 }
 /** El estilo del carrusel si no elegiste uno. Una marca con el suyo y tu propio molde mandan. */
 export const carLook = (src: Source, brandOwn = false): Look | undefined => (brandOwn || brandSet(src.title).length || maneraOf('carousel') ? undefined : bestLook(src.side?.carousel[0] ?? src.title, src.side?.carousel.join('\n') ?? src.body));
@@ -122,7 +125,9 @@ export function buildMine(src: Source, b: Brand, photos: string[], lang = 'es', 
     post: each(p.post),
     stories: each(p.stories)
   };
-  return { ...out, reel: textured(out.reel, topics), post: textured(out.post, topics), carousel: textured(out.carousel, topics), stories: textured(out.stories, topics) };
+  // Tu estrella va en todo lo tuyo; una marca con estilo propio no la lleva.
+  const done = (d: Doc) => (own ? textured(d, topics) : signed(textured(d, topics)));
+  return { ...out, reel: done(out.reel), post: done(out.post), carousel: done(out.carousel), stories: done(out.stories) };
 }
 
 /** Un carrusel suelto desde su guion (los de la semana), con los fondos y stickers de su tema. */
@@ -131,10 +136,10 @@ export function weekDoc(script: string, b: Brand, photos: string[] = [], list = 
   if (car) {
     const topics = topicsOf(head, rest.join('\n'));
     const d = carouselFromScript(script, car === b.look ? b : withLook(b, car));
-    return d && textured(dressUp({ ...d, script }, list, topics), topics);
+    return d && signed(textured(dressUp({ ...d, script }, list, topics), topics));
   }
   const d = autoCarousel(script, b, photos.length ? photos : sceneFor(head, rest.join('\n'), knownFondos()), list);
-  return d && textured(d, topicsOf(head, rest.join('\n')));
+  return d && signed(textured(d, topicsOf(head, rest.join('\n'))));
 }
 
 // ---------- Guardar y leer ----------
@@ -359,6 +364,12 @@ function withCar(p: Pack, lang: string): Pack {
   const car = carLook(p.src, Boolean(brandLook(p.title)));
   return !car || p.car || p.pieces.carousel.touched ? p : { ...p, car, pieces: { ...p.pieces, carousel: carouselIn(p.src, brandOfPack(p), car, p.frames, lang) } };
 }
+/** Un post que ya existía estrena la firma (rosa y estrella). Lo que editaste a mano se queda como está. */
+const noFirma = (w: Work) => Boolean(w.pack && !w.pack.firma && !brandLook(w.piece.title) && !brandSet(w.piece.title).length && w.piece.status !== 'published');
+const withFirma = (p: Pack, lang: string): Pack => {
+  const now = dress(p, p.frames, lang);
+  return { ...now, firma: true, scenes: p.scenes, pieces: { ...now.pieces, clips: p.pieces.clips } };
+};
 /** Le pone su reel: qué grabas tú y las animaciones ya diseñadas. */
 export function withReel(p: Pack, body: string): Pack {
   const { scenes, doc } = filmOf(p, planReel(p.src.hook, body || p.src.body), p.frames);
@@ -408,7 +419,7 @@ let running: Promise<Pack[]> | null = null;
 export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> {
   running ??= (async () => {
     const work = await loadWork();
-    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.slots.length && w.src.body.length >= 40 && (stale(w) || newSide(w) || noTheme(w) || noCar(w) || !w.pack.scenes)));
+    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.slots.length && w.src.body.length >= 40 && (stale(w) || newSide(w) || noTheme(w) || noCar(w) || noFirma(w) || !w.pack.scenes)));
     const made: Pack[] = [];
     if (!todo.length) return made;
     // Las letras tienen que estar antes de medir: con una de respaldo el texto sale de otro tamaño.
@@ -419,17 +430,19 @@ export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> 
         // Un post que ya tenías: se le suma lo que le falta (su reel toma por toma, o su post y carrusel propios).
         const side = newSide(w);
         const theme = noTheme(w);
+        const sign = noFirma(w);
         await changePack(w.piece.id, (x) => {
           const z = side ? withSide(x, w.src, w.lang) : x;
           const y = theme && !z.theme ? withTheme(z, w.lang, early(w.piece.status)) : z;
-          const v = withCar(y, w.lang);
+          const c = withCar(y, w.lang);
+          const v = sign && !c.firma ? withFirma(c, w.lang) : c;
           return v.scenes ? v : withReel(v, bodyOf(w));
         });
         continue;
       }
       const look = brandLook(w.piece.title) ?? w.pack?.look;
       const car = w.pack?.car ?? carLook(w.src, Boolean(brandLook(w.piece.title)));
-      const pack: Pack = { id: w.piece.id, title: w.piece.title, at: Date.now(), src: w.src, frames: [], pieces: buildMine(w.src, brandOfPack({ look }), [], w.lang, Boolean(brandLook(w.piece.title)), true, car), car, opened: w.pack?.opened ?? false, touched: false, files: w.pack?.files ?? [], look, own: brandSet(w.piece.title).length > 0, theme: true, from: stampOf(w) };
+      const pack: Pack = { id: w.piece.id, title: w.piece.title, at: Date.now(), src: w.src, frames: [], pieces: buildMine(w.src, brandOfPack({ look }), [], w.lang, Boolean(brandLook(w.piece.title)), true, car), car, opened: w.pack?.opened ?? false, touched: false, files: w.pack?.files ?? [], look, own: brandSet(w.piece.title).length > 0, theme: true, firma: true, from: stampOf(w) };
       const frames = w.pack?.frames.length && (w.pack.own || !brandSet(w.piece.title).length) ? w.pack.frames : await brandPhotos(w.piece.title).catch(() => []);
       if (w.pack) {
         const now = await readPack(w.piece.id);

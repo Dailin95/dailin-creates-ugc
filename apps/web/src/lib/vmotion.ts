@@ -1,6 +1,7 @@
 // Movimiento del Studio sacado de la Biblioteca de Motion (BrewedOps, libre para uso personal y comercial):
 // transiciones entre tomas (Page transitions), texturas y fondos (Backgrounds) y el cierre con tu usuario
 // (SVG motion: Underline draw + Success check). Código propio en canvas: igual en la vista previa y al exportar.
+import { ESTRELLA } from './firma';
 import type { Shot } from './motion';
 import type { Brand } from './design';
 import { fontOf } from './substyle';
@@ -216,7 +217,7 @@ export function texture(g: CanvasRenderingContext2D, kind: Texture, now: number,
 /** Segundos del cierre con tu usuario al final del video. */
 export const OUTRO = 2.6;
 
-/** Cierre: tu usuario aparece, se subraya solo y sale un check (Underline draw + Success check). */
+/** Cierre: tu usuario aparece, se subraya solo y sale tu estrella. */
 export function outro(g: CanvasRenderingContext2D, left: number, W: number, H: number, brand: Brand) {
   if (left > OUTRO) return;
   const S = Math.min(W, H);
@@ -256,23 +257,21 @@ export function outro(g: CanvasRenderingContext2D, left: number, W: number, H: n
     const cx = W / 2;
     const cy = y + fs * 2.1;
     const r = S * 0.055;
+    // Tu estrella, con borde blanco: crece y se asienta.
     g.globalAlpha = a;
-    g.fillStyle = brand.accent;
-    g.beginPath();
-    g.arc(cx, cy, r * Math.min(1, c * 1.3), 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = '#fff';
-    g.lineWidth = S * 0.012;
-    g.beginPath();
-    const pts: [number, number][] = [
-      [cx - r * 0.45, cy],
-      [cx - r * 0.1, cy + r * 0.35],
-      [cx + r * 0.5, cy - r * 0.35]
-    ];
-    g.moveTo(...pts[0]);
-    if (c > 0.3) g.lineTo(pts[0][0] + (pts[1][0] - pts[0][0]) * Math.min(1, (c - 0.3) / 0.3), pts[0][1] + (pts[1][1] - pts[0][1]) * Math.min(1, (c - 0.3) / 0.3));
-    if (c > 0.6) g.lineTo(pts[1][0] + (pts[2][0] - pts[1][0]) * ((c - 0.6) / 0.4), pts[1][1] + (pts[2][1] - pts[1][1]) * ((c - 0.6) / 0.4));
-    g.stroke();
+    g.translate(cx, cy);
+    g.rotate(0.2 * c);
+    g.lineJoin = 'round';
+    for (const [k, fill, line] of [[1, '#fff', 0.55], [1, ESTRELLA, 0.12]] as const) {
+      const R = r * 1.1 * k * c;
+      g.beginPath();
+      for (let n = 0; n < 10; n++) g[n ? 'lineTo' : 'moveTo'](Math.sin((n * Math.PI) / 5) * R * (n % 2 ? 0.52 : 1), -Math.cos((n * Math.PI) / 5) * R * (n % 2 ? 0.52 : 1));
+      g.closePath();
+      g.fillStyle = g.strokeStyle = fill;
+      g.lineWidth = r * line;
+      g.stroke();
+      g.fill();
+    }
   }
   g.restore();
 }

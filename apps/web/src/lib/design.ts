@@ -83,13 +83,13 @@ export type Brand = {
 export const DEFAULT_BRAND: Brand = {
   look: 'mia',
   script: 'caveat',
-  star: '#F6D66B',
+  star: '#FFD84D',
   titleFont: 'fraunces',
   bodyFont: 'dmsans',
   bg: '#FAF3E3',
   bg2: '#F4B6D2',
-  ink: '#14110E',
-  accent: '#FF3E8A',
+  ink: '#121A3E',
+  accent: '#E0247A',
   upper: false,
   textBg: 'none',
   handle: '@dailincreatesugc'
@@ -97,22 +97,26 @@ export const DEFAULT_BRAND: Brand = {
 /** Estilos sacados de tus referencias de Pinterest. Elegir uno rellena letras y colores; luego puedes ajustarlos. */
 export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Brand, 'handle' | 'look'> }> = {
   marcador: { label: 'Marcador', note: 'Mesa de trabajo, hoja blanca y resaltador amarillo', brand: { script: 'caveat', star: '#FFE66B', titleFont: 'intertight', bodyFont: 'dmsans', bg: '#3B73BD', bg2: '#FFC9E0', ink: '#14110E', accent: '#E0247A', upper: false, textBg: 'none' } },
-  degradado: { label: 'Degradado', note: 'Color difuminado, palabra grande en cursiva y ventana', brand: { script: 'caveat', star: '#FFD84D', titleFont: 'dmserif', bodyFont: 'poppins', bg: '#FFF6EC', bg2: '#FFB9DA', ink: '#2A1420', accent: '#C4125F', upper: false, textBg: 'none' } },
-  guia: { label: 'Guía', note: 'Burbujas, título gordito y tarjetas para datos y consejos', brand: { script: 'dynapuff', star: '#FFFFFF', titleFont: 'dynapuff', bodyFont: 'dmsans', bg: '#FFD9E8', bg2: '#FF9CC4', ink: '#7A1744', accent: '#E8397F', upper: false, textBg: 'none' } },
-  mia: { label: 'Mi marca', note: 'Crema, rosa y Fraunces', brand: { script: 'caveat', star: '#F6D66B', titleFont: 'fraunces', bodyFont: 'dmsans', bg: '#FAF3E3', bg2: '#F4B6D2', ink: '#14110E', accent: '#FF3E8A', upper: false, textBg: 'none' } },
-  pop: { label: 'Rosa pop', note: 'Foto, letra gruesa, etiquetas rosas y estrellitas', brand: { script: 'caveat', star: '#F7C531', titleFont: 'montserrat', bodyFont: 'poppins', bg: '#EFEAE4', bg2: '#F7D6E4', ink: '#1A1A1A', accent: '#EC4C8F', upper: false, textBg: 'none' } },
+  degradado: { label: 'Degradado', note: 'Color difuminado, palabra grande en cursiva y ventana', brand: { script: 'caveat', star: '#FFD84D', titleFont: 'dmserif', bodyFont: 'poppins', bg: '#FFF6EC', bg2: '#FFB9DA', ink: '#2A1420', accent: '#E0247A', upper: false, textBg: 'none' } },
+  guia: { label: 'Guía', note: 'Burbujas, título gordito y tarjetas para datos y consejos', brand: { script: 'dynapuff', star: '#FFFFFF', titleFont: 'dynapuff', bodyFont: 'dmsans', bg: '#FFD9E8', bg2: '#FF9CC4', ink: '#7A1744', accent: '#E0247A', upper: false, textBg: 'none' } },
+  mia: { label: 'Mi marca', note: 'Crema, tu rosa, azul noche y tu estrella', brand: { script: 'caveat', star: '#FFD84D', titleFont: 'fraunces', bodyFont: 'dmsans', bg: '#FAF3E3', bg2: '#F4B6D2', ink: '#121A3E', accent: '#E0247A', upper: false, textBg: 'none' } },
+  pop: { label: 'Rosa pop', note: 'Foto, letra gruesa, etiquetas rosas y estrellitas', brand: { script: 'caveat', star: '#FFD84D', titleFont: 'montserrat', bodyFont: 'poppins', bg: '#EFEAE4', bg2: '#F7D6E4', ink: '#1A1A1A', accent: '#E0247A', upper: false, textBg: 'none' } },
   editorial: { label: 'Editorial burdeos', note: 'Burdeos, azul cielo y letra a mano', brand: { script: 'dancing', star: '#E9C46A', titleFont: 'poppins', bodyFont: 'dmsans', bg: '#F6EFE2', bg2: '#CFE0F2', ink: '#6B1E2A', accent: '#6B1E2A', upper: false, textBg: 'none' } },
   scrapbook: { label: 'Libreta', note: 'Notas de papel, letra a mano y pegatinas', brand: { script: 'caveat', star: '#F2B705', titleFont: 'poppins', bodyFont: 'caveat', bg: '#FFF8E7', bg2: '#FFE27A', ink: '#1A1A1A', accent: '#F2B705', upper: false, textBg: 'none' } },
   butter: { label: 'Mantequilla y azul', note: 'Amarillo suave, azul marino y polaroids', brand: { script: 'caveat', star: '#F2C94C', titleFont: 'playfair', bodyFont: 'montserrat', bg: '#F8EDB5', bg2: '#FFF7D6', ink: '#1F3A6B', accent: '#2F5AA8', upper: false, textBg: 'none' } },
   truck: { label: 'Food truck', note: 'Letra gigante, cursiva fina, papel roto y cuadritos (tus posts de Red Mile)', brand: { script: 'caveat', star: '#C4161C', titleFont: 'barlow', bodyFont: 'dmsans', bg: '#FDF0E0', bg2: '#F3D9A5', ink: '#041B2A', accent: '#C4161C', upper: true, textBg: 'none' } },
-  recortes: { label: 'Recortes', note: 'Collage: papel arrugado, letra gordita, letras recortadas y stickers con borde blanco', brand: { script: 'patrick', star: '#8E2C86', titleFont: 'dynapuff', bodyFont: 'patrick', bg: '#E8E3DB', bg2: '#F4C3D5', ink: '#17131C', accent: '#E0407B', upper: false, textBg: 'none' } }
+  recortes: { label: 'Recortes', note: 'Collage: papel arrugado, letra gordita, letras recortadas y stickers con borde blanco', brand: { script: 'patrick', star: '#FFD84D', titleFont: 'dynapuff', bodyFont: 'patrick', bg: '#E8E3DB', bg2: '#F4C3D5', ink: '#17131C', accent: '#E0247A', upper: false, textBg: 'none' } }
 };
 export const withLook = (b: Brand, look: Look): Brand => ({ ...b, ...LOOKS[look].brand, look });
 const BRAND_KEY = 'dc_brand_v1';
 export function loadBrand(): Brand {
   try {
     const raw = localStorage.getItem(BRAND_KEY);
-    if (raw) return { ...DEFAULT_BRAND, ...(JSON.parse(raw) as Partial<Brand>) };
+    if (raw) {
+      const b = { ...DEFAULT_BRAND, ...(JSON.parse(raw) as Partial<Brand>) };
+      // «Mi marca» sin tocar estrena sus colores de ahora; si los cambiaste a mano se quedan.
+      return b.look === 'mia' && b.accent === '#FF3E8A' && b.ink === '#14110E' ? { ...b, ...LOOKS.mia.brand } : b;
+    }
   } catch {
     /* sin almacenamiento */
   }
