@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
 import { LEGAL_IDS, LEGAL_NAV } from '../lib/legal';
 import type { Lang } from '../lib/portfolioText';
+import { tornPath } from '../lib/torn';
+
+const TORN = tornPath(23);
 
 const T = {
   es: { explore: 'Explora', contact: 'Contacto', legal: 'Legal', form: 'Enviar solicitud', top: 'Volver arriba', rights: 'Todos los derechos reservados.', note: 'Los conceptos con IA y las marcas ficticias están identificados.' },
@@ -12,7 +15,7 @@ export function PfFooter({ lang, line, links, email, ig, tt, role, form = true }
   const t = T[lang];
   return (
     <footer className="pfx-footer">
-      <svg viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26C60 10 110 34 170 22S280 6 340 24S440 40 520 22S640 8 700 26S820 42 900 24S1020 6 1080 24S1160 36 1200 20V0H0Z" fill="var(--cream)" /></svg>
+      <svg viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path d={TORN} transform="matrix(1 0 0 -1 0 60)" fill="var(--cream)" /></svg>
       <div className="in">
         <div className="who">
           <p className="pfx-fname">Dailin <i>Creates</i> UGC</p>

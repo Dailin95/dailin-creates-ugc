@@ -404,3 +404,19 @@
 .pfx.tagging .pfx-band .pfx-tag::before{content:'';position:absolute;inset:-12px}
 .pfx.tagging .pfx-tag.sel{outline:2px solid #FF3E8A;outline-offset:6px;border-radius:.5em}
 .pfx.tagging .pfx-tag.drag{z-index:9;cursor:grabbing;opacity:.9}
+
+/* Papel azul arrugado: `public/papel.webp` es una textura gris que se repite sin costura y se mezcla con el color
+   elegido en el editor, así que sirve con cualquiera. Los degradados de encima dan luz de estudio y oscurecen
+   donde va letra blanca pequeña. */
+.pfx-hero.shelf{background:url(/papel.webp) 50% 0/1100px,radial-gradient(90% 34% at 50% 40%,color-mix(in srgb,var(--hb) 74%,#fff),transparent 72%),linear-gradient(color-mix(in srgb,var(--hb) 78%,#0B1F45),var(--hb) 34%,color-mix(in srgb,var(--hb) 84%,#0B1F45));background-blend-mode:hard-light,normal,normal}
+.pfx-hero.shelf h1{text-shadow:0 3px 14px rgba(11,31,69,.28)}
+.pfx-sheet{position:absolute;z-index:-1;top:74%;left:50%;width:100cqw;height:1200px;transform:translateX(-50%);filter:drop-shadow(0 -5px 9px rgba(11,31,69,.34));pointer-events:none}
+.pfx-sheet i{position:absolute;inset:0;background:#F6F9FE}
+.pfx-sheet .face{background:url(/papel.webp) 30% 0/900px,url(/papel.webp) 30% 0/900px,linear-gradient(color-mix(in srgb,var(--hb) 48%,#fff),color-mix(in srgb,var(--hb) 30%,#fff) 420px);background-blend-mode:soft-light,soft-light,normal}
+.pfx-hero.shelf>:is(.pfx-tap,.pfx-explore,.pfx-socials,.pfx-hmail,.pfx-torn){position:relative;z-index:3}
+.pfx-hero.shelf .pfx-explore{background:url(/papel.webp) 20% 40%/700px,var(--hbt);background-blend-mode:hard-light}
+.pfx-contact{background:url(/papel.webp) 50% 0/1000px,url(/papel.webp) 50% 0/1000px,linear-gradient(160deg,color-mix(in srgb,var(--g) 94%,#fff),var(--g));background-blend-mode:overlay,overlay,normal}
+.pfx-glance dl>div{background:url(/papel.webp) 10% 20%/800px,url(/papel.webp) 10% 20%/800px,var(--foot,#E3E6DA);background-blend-mode:soft-light}
+.pfx-glance dl>div:nth-child(even){background-position:70% 65%,70% 65%,0 0}
+.pfx-glance dl>.go{background:url(/papel.webp) 85% 30%/800px,url(/papel.webp) 85% 30%/800px,var(--g);background-blend-mode:overlay}
+.pfx-footer{background:url(/papel.webp) 50% 0/1000px,var(--foot,#E3E6DA);background-blend-mode:soft-light}
