@@ -24,8 +24,9 @@ export const PANELS: { id: PanelLook; label: string; at: Partial<ShapeL> }[] = [
 export const panelLayer = (look: PanelLook, at: Partial<ShapeL> = {}): ShapeL => shapeLayer('rect', '#FFFFFF', { w: 82, r: 0.72, panel: look, ...PANELS.find((p) => p.id === look)?.at, ...at });
 export const photoLayer = (fileId: string, at: Partial<ImgL> = {}): ImgL => ({ id: uid(), type: 'img', fileId, origId: fileId, x: 50, y: 50, w: 60, rot: 0, opacity: 1, flip: false, cut: false, ...at });
 
-export type Kit = 'continua' | 'collage' | 'revista' | 'notas' | 'cinta' | 'truck' | 'recortes' | 'pantalla';
+export type Kit = 'continua' | 'collage' | 'revista' | 'notas' | 'cinta' | 'truck' | 'recortes' | 'pantalla' | 'cursiva';
 export const KITS: { id: Kit; label: string; note: string }[] = [
+  { id: 'cursiva', label: 'Tú y la cursiva', note: 'Tú de fondo y la palabra clave gigante en cursiva' },
   { id: 'pantalla', label: 'Pantalla de iPhone', note: 'Tus capturas dentro de un iPhone, para posts de tech' },
   { id: 'recortes', label: 'Recortes', note: 'Collage con letras recortadas y stickers que cruzan' },
   { id: 'continua', label: 'Foto continua', note: 'Una foto ancha que se corta entre diapositivas' },
@@ -43,9 +44,9 @@ export function makeKit(kit: Kit, b: Brand, photos: string[], list: Sticker[], s
     const pts = Array.from({ length: m }, (_, i) => truckPoint(t, i, m, words[i + 1] ?? `Punto ${i + 1}: escribe aquí tu idea`, photos.length ? photos[(i + 1) % photos.length] : '', size));
     return { size, cur: 0, slides: [truckCover(t, words[0] ?? 'Tu título aquí', 'desliza', photos[0] ?? '', size), ...pts, truckEnd(t, words[n - 1] ?? 'Guárdalo para después', size)] };
   }
-  if (kit === 'pantalla') {
-    const t = withLook(b, 'pantalla');
-    const k = kitOf('pantalla')!;
+  if (kit === 'pantalla' || kit === 'cursiva') {
+    const t = withLook(b, kit);
+    const k = kitOf(kit)!;
     const m = Math.max(1, n - 2);
     const pts = Array.from({ length: m }, (_, i) => k.point(t, i, m, words[i + 1] ?? `Punto ${i + 1}: escribe aquí tu idea`, photos.length ? photos[(i + 1) % photos.length] : '', size));
     return { size, cur: 0, slides: [k.cover(t, words[0] ?? 'Tu título aquí', 'desliza', photos[0] ?? '', size), ...pts, k.end(t, words[n - 1] ?? 'Guárdalo para después', size)] };

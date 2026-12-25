@@ -1190,6 +1190,8 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             <Chips>{MOODS.map(([t, m, dim]) => <Chip key={t} on={JSON.stringify(slide.bg.adj) === JSON.stringify(m) && (slide.bg.dim ?? 0) === dim} onClick={() => patchBg({ adj: m, dim })}>{t}</Chip>)}</Chips>
             {ADJ.map(([k, t]) => <Range key={k} label={t} min={-100} max={100} value={(slide.bg.adj ?? NOADJ)[k]} onChange={(v) => patchBg({ adj: { ...(slide.bg.adj ?? NOADJ), [k]: v } })} />)}
             <Range label="Oscurecer" min={0} max={80} value={slide.bg.dim ?? 0} onChange={(v) => patchBg({ dim: v })} unit=" %" />
+            <Chips><Chip on={!!slide.bg.fade} onClick={() => patchBg({ fade: slide.bg.fade ? undefined : '#121A3E' })}>Color que sube</Chip></Chips>
+            {slide.bg.fade && color('Ese color', slide.bg.fade, (c) => patchBg({ fade: c }))}
             <p className="ds-sub">Tamaño y lugar</p>
             <Chips>
               <Chip on={!slide.bg.fit || slide.bg.fit === 'cover'} onClick={() => patchBg({ fit: 'cover', zoom: 1, ox: 0, oy: 0 })}>Llenar</Chip>

@@ -15,7 +15,7 @@ import { preloadFonts } from '../lib/substyle';
 import { ReelPlan } from '../components/ReelPlan';
 import type { Scene, Who } from '../lib/reel';
 import { MANO, dropWeek, savePart, weekEdits } from '../lib/bundle';
-import { maneraOf } from '../lib/manera';
+import { maneraAuto } from '../lib/manera';
 import { bestLook } from '../lib/estudio';
 import { PieceTexts } from '../components/PieceTexts';
 import { addPhotos, coversIn, carLook, carouselIn, syncArt, backsOf, weekDoc, brandOfPack, early, renderClips, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
@@ -25,7 +25,7 @@ type Draft = { id: string; title: string; topic: string | null; script: string; 
 type Saved = { car?: Look; src: Source; frames: string[]; pieces: Pieces | null };
 const KEY = 'dc_repurpose_v1';
 /** Las versiones que se ofrecen de cada carrusel, las nuevas primero. */
-const CARS: Look[] = ['pantalla', 'marcador', 'degradado', 'guia', 'recortes', 'editorial', 'pop'];
+const CARS: Look[] = ['cursiva', 'pantalla', 'marcador', 'degradado', 'guia', 'recortes', 'editorial', 'pop'];
 
 function loadSaved(): Saved {
   try {
@@ -140,7 +140,7 @@ export function Repurpose() {
     void Promise.all([syncArt(), preloadFonts()]).then(() => setKit((n) => n + 1));
   }, []);
   const [weekCar, setWeekCar] = useState<Record<string, Look>>({});
-  const weekLook = (d: Draft): Look | undefined => weekCar[d.id] ?? (maneraOf('carousel') ? undefined : bestLook(d.script.split(/\n\s*\n/)[0], d.script));
+  const weekLook = (d: Draft): Look | undefined => weekCar[d.id] ?? (maneraAuto('carousel') ? undefined : bestLook(d.script.split(/\n\s*\n/)[0], d.script));
   const draftDocs = useMemo(() => drafts.map((d) => week[d.id] ?? weekDoc(d.script, brand, [], undefined, weekLook(d))), [drafts, brand, kit, week, weekCar]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -204,7 +204,7 @@ export function Repurpose() {
     if (was.touched && !was.ver && !window.confirm('Ya editaste esta imagen a mano. Si cambias de versión, se pierden esos cambios. ¿Cambiar?')) return;
     setPieces({ ...pieces, [part]: { ...v.doc, touched: true, ver: v.key } });
   }
-  const coverRow = (part: 'reel' | 'post', name: string) => pieces && covers.length > 1 && <VersionRow name={name} versions={covers.map((c) => ({ key: c.key, doc: c[part] }))} now={pieces[part].ver ?? (pieces[part].touched || (part === 'reel' && maneraOf('cover')) ? '' : brand.look)} cache={cache} busy={!!busy} onVersion={(v) => pickCover(part, v)} />;
+  const coverRow = (part: 'reel' | 'post', name: string) => pieces && covers.length > 1 && <VersionRow name={name} versions={covers.map((c) => ({ key: c.key, doc: c[part] }))} now={pieces[part].ver ?? (pieces[part].touched || (part === 'reel' && maneraAuto('cover')) ? '' : brand.look)} cache={cache} busy={!!busy} onVersion={(v) => pickCover(part, v)} />;
 
   async function closeDraft(d: Draft, status: 'done' | 'discarded') {
     const { error } = await supabase.from('carousel_drafts').update({ status, updated_at: new Date().toISOString() }).eq('id', d.id);
@@ -559,7 +559,7 @@ export function Repurpose() {
       {!packId && drafts.length > 0 && (
         <div className="card" style={{ padding: 14 }}>
           <h2>Carruseles de la semana ({drafts.length})</h2>
-          <p className="muted" style={{ marginTop: 0 }}>Los prepara el agente cada domingo sobre el tema de tus videos, de 3 a 5 láminas, sin repetir el guion. {maneraOf('carousel') ? 'Salen a tu manera, con tus stickers.' : 'Salen con tu estilo y tus stickers.'} Ábrelos para ajustar.</p>
+          <p className="muted" style={{ marginTop: 0 }}>Los prepara el agente cada domingo sobre el tema de tus videos, de 3 a 5 láminas, sin repetir el guion. {maneraAuto('carousel') ? 'Salen a tu manera, con tus stickers.' : 'Salen con tu estilo y tus stickers.'} Ábrelos para ajustar.</p>
           {drafts.map((d, i) => {
             const doc = draftDocs[i];
             if (!doc) return null;

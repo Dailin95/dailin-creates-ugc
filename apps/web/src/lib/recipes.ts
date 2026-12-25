@@ -70,7 +70,7 @@ export const RECIPES: Recipe[] = [
     transition: 'none',
     texture: 'none',
     caption: { bgMode: 'none', bgOp: 0, shadow: true, size: 6.4, y: 70, color: '#FFFFFF' },
-    look: 'editorial',
+    look: 'cursiva',
     does: ['Abre tu toma más llamativa y las parecidas no van seguidas', 'Corte limpio con ritmo variado; solo el cierre entra con fundido', 'Cada frase completa en pantalla, aunque cambie la imagen debajo', 'Luz y color corregidos en cada toma', 'Titular editorial al inicio y cierre sin texto encima']
   },
   {
@@ -96,7 +96,7 @@ export const RECIPES: Recipe[] = [
     layout: 'product',
     transition: 'none',
     texture: 'bokeh',
-    look: 'pop',
+    look: 'cursiva',
     does: ['Tomas cortas con acercamiento lento al producto', 'Abre tu toma más llamativa, corte limpio, subtítulos que suben palabra por palabra y luces desenfocadas', 'El producto en una tarjeta animada sobre fondo en movimiento, con la palabra clave en etiqueta (Motion Studio)']
   },
   {

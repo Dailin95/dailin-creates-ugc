@@ -1,6 +1,6 @@
 // «Mi manera»: el último diseño que Dailin guardó sirve de molde para los próximos posts.
 // Copia lugares, letras, colores, formas y stickers; solo cambia el texto (que sale de su guion) y las fotos.
-import { DEFAULT_BRAND, SIZES, boundsOf, brandText, isPaper, isSticker, layoutText, measureCtx, roleOf, stack, fixOrder, type Brand, type DesignMode, type Doc, type ImgL, type Layer, type Slide, type TextL } from './design';
+import { DEFAULT_BRAND, SIZES, STYLE_AT, boundsOf, brandText, isPaper, isSticker, layoutText, measureCtx, roleOf, stack, fixOrder, type Brand, type DesignMode, type Doc, type ImgL, type Layer, type Slide, type TextL } from './design';
 import { downCloud, fetchFile, fitImage, isFondo, upCloud, knownStickers, type Sticker } from './cloudfiles';
 import { artTopics, seedOf, shuffled, topicList, topicsOf, withTexture, type Topic } from './topics';
 import { uid } from './mediastore';
@@ -23,6 +23,8 @@ const write = (k: string, m: Manera) => {
   } catch { /* sin almacenamiento */ }
 };
 export const maneraOf = (mode: DesignMode) => read(KEY(mode));
+/** El molde que se usa solo. Uno guardado antes de «Tú y la cursiva» ya no manda; sigue disponible en el editor. */
+export const maneraAuto = (mode: DesignMode) => { const m = maneraOf(mode); return m && m.at > STYLE_AT ? m : null; };
 export const maneraBefore = (mode: DesignMode) => read(KEY(mode, true));
 
 const LEARN = 'dc_manera_aprende';
@@ -127,6 +129,8 @@ export const stickerLayer = (fileId: string, at: Partial<ImgL> = {}): ImgL => ({
 /** Pone un sticker solo donde no tape texto ni fotos con marco. */
 export function oneSticker(s: Slide, size: Doc['size'], list: Sticker[], used: Set<string>, text: string, mood: Topic[] = []): Slide {
   if (s.layers.some((l) => l.type === 'img' && isSticker(l.fileId))) return s;
+  // Encima de ella no va ningún sticker.
+  if (s.bg.calm && s.bg.kind === 'img') return s;
   const id = stickerFor(text, list, used, false, mood) || stickerFor('', list, used, true);
   if (!id) return s;
   const { w: W, h: H } = SIZES[size];
@@ -213,7 +217,7 @@ export function dressUp(d: Doc, list: Sticker[] = knownStickers(), about?: Topic
   const used = new Set<string>();
   const say = (s: Slide) => s.script ?? s.layers.map((l) => (l.type === 'text' ? l.text : '')).join(' ');
   // Marcador, Degradado y Guía ya vienen compuestos: un sticker por lámina y solo donde queda libre.
-  if (d.slides.some((s) => ['tapete', 'aurora', 'burbujas'].includes(s.bg.pattern ?? ''))) {
+  if (d.slides.some((s) => s.bg.calm || ['tapete', 'aurora', 'burbujas'].includes(s.bg.pattern ?? ''))) {
     const about2 = about?.length ? about : topicsOf(say(d.slides[0]), d.slides.map(say).join('\n'));
     return { ...d, slides: d.slides.map((s) => oneSticker(s, d.size, list, used, say(s), about2)) };
   }
@@ -361,7 +365,7 @@ export function fromManera(m: Doc, blocks: string[], frames: string[] = [], list
 }
 
 /** Carrusel desde un guion: con tu manera si ya la tienes; si no, con tu estilo y tus stickers. */
-export function autoCarousel(script: string, b: Brand, frames: string[] = [], list: Sticker[] = knownStickers(), m = maneraOf('carousel')): Doc | null {
+export function autoCarousel(script: string, b: Brand, frames: string[] = [], list: Sticker[] = knownStickers(), m = maneraAuto('carousel')): Doc | null {
   const blocks = script.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean).slice(0, 20);
   if (!blocks.length) return null;
   if (blocks.length === 1) blocks.push('Guárdalo para después.');
