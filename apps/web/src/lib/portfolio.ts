@@ -160,6 +160,9 @@ export const handle = (s: string | undefined): string =>
 
 /** Descripción que marca una pieza como hecha con IA (el portafolio la muestra traducida). */
 export const AI_TAG = 'Concepto con IA';
+/** Concepto con IA donde sale un producto de una marca real: el aviso dice que la marca no participó. */
+export const AI_BRAND_TAG = 'Concepto con IA, sin afiliación con la marca';
+export const isAi = (d: string | null): boolean => d === AI_TAG || d === AI_BRAND_TAG;
 /** Video hecho con productos propios, sin pago de la marca. */
 export const OWN_TAG = 'Muestra propia, no pagada';
 /** Las áreas del trabajo. Se deducen de lo que ya tiene cada pieza: tipo, categoría y si está hecha con IA. */
@@ -167,7 +170,7 @@ export type Area = 'ugc' | 'tech' | 'campaigns' | 'ai';
 export const AREA_NAME: Record<Area, string> = { ugc: 'UGC Content', tech: 'Tech UGC', campaigns: 'Creative Campaigns', ai: 'AI Content Creation' };
 export const VIDEO_CATS = ['Skincare y belleza', 'Perfumes', 'Estilo de vida', 'Tech y apps'];
 export function areaOf(i: { media_kind: 'video' | 'image' | null; category: string | null; description: string | null }): Area {
-  if (i.media_kind === 'video') return i.description === AI_TAG ? 'ai' : /tech|app/i.test(i.category ?? '') ? 'tech' : 'ugc';
+  if (i.media_kind === 'video') return isAi(i.description) ? 'ai' : /tech|app/i.test(i.category ?? '') ? 'tech' : 'ugc';
   return /^serie/i.test(i.category ?? '') ? 'ai' : 'campaigns';
 }
 type Titled = { title: string; media_kind: 'video' | 'image' | null };
