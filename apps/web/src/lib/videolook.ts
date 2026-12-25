@@ -3,6 +3,7 @@
 // (jerarquía editorial) y la regla común de los Skills: 9:16 y textos dentro de la zona segura de Reels/TikTok.
 import { LOOKS, brandText, renderLayers, withLook, type Brand, type Layer, type Look } from './design';
 import { truckHeadline } from './truck';
+import { starStamp } from './firma';
 import { HEADLINE_SECS } from './autoedit';
 import type { SubStyle } from './substyle';
 
@@ -32,7 +33,7 @@ export function lookCaptionPresets(b: Brand): { name: string; style: SubStyle }[
   return (Object.keys(LOOKS) as Look[]).map((k) => ({ name: LOOKS[k].label, style: captionForLook(withLook(b, k)) }));
 }
 
-const LABEL = { pop: '[ mira esto ]', scrapbook: 'nota para ti' };
+const LABEL = { pop: '[ te cuento ]', scrapbook: 'nota para ti' };
 
 /** Capas del titular: etiqueta arriba, gancho grande y estrellitas, dentro de la zona segura. */
 export function headlineLayers(b: Brand, text: string): Layer[] {
@@ -47,10 +48,10 @@ export function headlineLayers(b: Brand, text: string): Layer[] {
   // La etiqueta es parte del estilo solo en estos; en los demás el gancho va solo.
   if (b.look === 'pop' || b.look === 'scrapbook') layers.unshift(brandText(b, 'label', LABEL[b.look], { y: 19 }, true));
   if (b.look === 'pop' || b.look === 'scrapbook' || b.look === 'butter') {
-    layers.push(brandText(b, 'deco', b.look === 'butter' ? '✦' : '★', { x: 84, y: 16, size: 6.5 }));
     layers.push(brandText(b, 'deco', b.look === 'butter' ? '✦' : '★', { x: 14, y: 42, size: 4.5 }));
   }
-  return layers;
+  // Tu estrella, siempre arriba a la derecha del gancho.
+  return [...layers, ...starStamp({ x: 86, y: 15, w: 15 })];
 }
 
 /** Titular fijo: pequeño, arriba y quieto todo el video, para no tapar el producto. Se va antes del cierre. */

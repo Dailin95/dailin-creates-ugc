@@ -90,10 +90,10 @@ export const FORMULAS: Formula[] = [
     text: 'Gancho con estrellitas solo en la primera toma. Después, el nombre exacto de cada producto.', cut: 'Producto, uso, producto, uso. El final se conecta con el inicio.', sound: 'Agua, tapas, cepillo: sonido real.', keys: 'primero, después, real', cta: 'Guárdalo para tu próxima rutina.'
   },
   {
-    id: 'efecto-celular', name: 'Mira el efecto y cómo lo hice', why: 'Primero ves el truco funcionando; después, la pantalla del teléfono con cada paso.',
+    id: 'efecto-celular', name: 'El efecto y cómo lo hice', why: 'Primero ves el truco funcionando; después, la pantalla del teléfono con cada paso.',
     from: '@laisstns', url: 'https://www.instagram.com/reel/DfFPqD2Rrdw/', type: 'tutorial', skills: ['dc-split-card', 'dc-motion-studio', 'dc-hyperframes'], title: 'inicio', face: false, ask: 'App o efecto',
-    hooks: ['Este efecto lo hice en mi teléfono', 'Mira cómo hice esto con {x}', 'No sabía que {x} hacía esto'],
-    lines: ['Mira cómo quedó.', 'Lo hice en mi teléfono, con {x}.', 'Primero grabas tu mano con una pared lisa detrás.', 'Después abres {x} y agregas el texto.', 'Le das forma, lo pones en su sitio y listo.'],
+    hooks: ['Este efecto lo hice en mi teléfono', 'Así hice esto con {x}', 'No sabía que {x} hacía esto'],
+    lines: ['Así quedó.', 'Lo hice en mi teléfono, con {x}.', 'Primero grabas tu mano con una pared lisa detrás.', 'Después abres {x} y agregas el texto.', 'Le das forma, lo pones en su sitio y listo.'],
     prep: 'Teléfono en trípode vertical, pared lisa, un lápiz. Graba la pantalla aparte.',
     shots: [{ s: 2, angle: 'Medio', act: 'El efecto ya terminado, sin explicar nada.' }, { s: 2, angle: 'Abierto', act: 'Tú delante del trípode grabando tu mano con el lápiz.' }, { s: 10, angle: 'Pantalla del teléfono', act: 'Un paso por toma en {x}, tocando despacio.' }, { s: 2, angle: 'Medio', act: 'El efecto otra vez, completo.' }],
     text: 'Una o dos palabras a la vez, junto a donde tocas. La pantalla dentro de un teléfono con fondo de color.', cut: 'Acelera lo que no cambia y baja el ritmo en cada toque.', sound: 'Clic suave en cada toque.', keys: 'teléfono, texto, listo', cta: '¿Qué efecto quieres que pruebe?'

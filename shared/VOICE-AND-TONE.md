@@ -26,7 +26,8 @@ Pedido de Dailin (2026-12-22): los guiones no sonaban a ella. Un guion se escrib
 - **Le habla a una sola persona, de tú.** Nada de «ustedes», «chicas» ni «hola a todos».
 - **Empieza por la mitad de la conversación:** «Ayúdame, que no me decido», no «Hoy les quiero enseñar».
 - **Se contesta sola:** «¿Que si siempre me sale perfecto? No.»
-- **Conecta como se conecta hablando:** «mira», «y ya», «pero bueno», «la verdad», «nada más». Uno o dos por guion, no en cada frase.
+- **Conecta como se conecta hablando:** «y ya», «pero bueno», «la verdad», «nada más», «espérate». Uno o dos por guion, no en cada frase.
+- **Sin «mira», «míralo» ni «mírame» como muletilla** (pedido de Dailin, 2026-12-25): se dice la frase directa, «te enseño» o «así queda». En las tomas sí se puede («mira a la cámara»).
 - **Cosas concretas en vez de conceptos:** «la ventana atrás», no «mala iluminación»; «lo que estorba», no «elementos distractores».
 - **Termina con una pregunta fácil** que se contesta con una palabra.
 - **No todos empiezan igual** ni usan la misma muletilla.
