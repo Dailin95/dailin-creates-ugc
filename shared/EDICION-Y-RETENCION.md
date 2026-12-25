@@ -41,7 +41,7 @@ Cada efecto tiene un motivo; si no lo tiene, sobra.
 
 ## 6. Sonido
 - Voz limpia primero; música baja, por debajo de la voz.
-- Un sonido corto en un cambio importante ayuda; muchos cansan.
+- Un sonido distinto en cada cosa que se mueve, ninguno en la parte emocional y nunca encima de su voz: `shared/PLAN-Y-SONIDO.md`.
 - Si es voz encima (voice-over), el ritmo de las tomas sigue a la voz.
 
 ## 7. Revisión antes de entregar
@@ -49,7 +49,8 @@ Cada efecto tiene un motivo; si no lo tiene, sobra.
 - [ ] ¿Cambia algo cada 2 o 3 s?
 - [ ] ¿Ningún corte corta una palabra?
 - [ ] ¿Hay una palabra clave marcada por frase?
-- [ ] ¿Los textos están dentro de la zona segura?
+- [ ] ¿Los textos están dentro de la zona segura y lejos de los botones de Instagram?
+- [ ] ¿Cada cosa que se mueve suena distinto y su voz se entiende igual?
 - [ ] ¿El cierre responde al gancho y pide una sola acción?
 - [ ] ¿Todo es real? Sin inventar resultados, métricas ni experiencias.
 

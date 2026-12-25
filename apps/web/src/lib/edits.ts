@@ -10,6 +10,7 @@ import type { VideoType } from './recipes';
 import type { Transcript } from './transcribe';
 import type { ScriptLine } from './prompter';
 import type { El, MediaRef } from './elements';
+import type { SfxCfg } from './sfx';
 
 export type Edit = {
   project: string;
@@ -43,6 +44,10 @@ export type Edit = {
   /** Pantallas, tarjetas y stickers encima. */
   els?: El[];
   music?: { media: MediaRef; vol: number } | null;
+  /** Efectos de sonido: lo que cambió ella, la parte emocional y lo que se bajó por tapar la voz. */
+  sfx?: SfxCfg;
+  /** Qué pasa en cada frase, para el pedido a Claude. */
+  does?: Record<string, string>;
   /** Duración de cada toma del video de inspiración (solo los tiempos). */
   ref?: number[] | null;
   voice?: { drive: string; type: string; transcript: Transcript | null } | null;

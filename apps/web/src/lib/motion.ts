@@ -9,7 +9,7 @@ export type Kind = 'talk' | 'broll' | 'screen';
 export type Shot = { n: number; local: number; dur: number; kind: Kind; fx?: ShotFx; trans?: Transition };
 
 /** ¿Es la misma toma que la frase anterior? Pegadas en el clip y con los mismos ajustes. */
-const joined = (a: Seg, b: Seg) => Math.abs(b.start - a.end) <= 0.02 && speedOf(a) === speedOf(b) && a.fx === b.fx && !b.trans;
+export const joined = (a: Seg, b: Seg) => Math.abs(b.start - a.end) <= 0.02 && speedOf(a) === speedOf(b) && a.fx === b.fx && !b.trans;
 
 
 /** Qué toma suena en el instante `t` del clip `i`. Frases seguidas sin corte cuentan como la misma toma. */

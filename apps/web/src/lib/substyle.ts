@@ -149,6 +149,13 @@ function rgba(hex: string, a: number) {
 type Word = { t: string; x: number; w: number; i: number };
 type Line = { words: Word[]; width: number };
 
+/** De la mitad para abajo Instagram pone sus botones desde los 950 px: en vertical los renglones terminan antes. */
+function capWidth(st: SubStyle, W: number, H: number, usual: number): number {
+  const x = st.x / 100;
+  if (H / W < 1.5 || st.y < 48 || x > 0.6) return W * usual;
+  return W * Math.min(usual, 2 * (950 / 1080 - x) - (st.size / 100) * 0.9);
+}
+
 /** Dibuja el subtítulo de un segmento sobre el canvas, con el estilo elegido. */
 const GLYPHS = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789#%&*+';
 const easeOut3 = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
@@ -176,7 +183,7 @@ export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg,
   const words = text.split(/\s+/).filter(Boolean);
   if (!words.length) return;
   const space = g.measureText(' ').width;
-  const maxW = W * 0.86;
+  const maxW = capWidth(st, W, H, 0.86);
   const lines: Line[] = [];
   let cur: Line = { words: [], width: 0 };
   words.forEach((w, i) => {
@@ -424,7 +431,7 @@ function drawKeyCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: 
     return { i, txt, size, w: g.measureText(txt).width };
   });
   const space = base * 0.32;
-  const maxW = W * 0.84;
+  const maxW = capWidth(st, W, H, 0.84);
   const lines: { list: typeof items; width: number; h: number }[] = [];
   let cur = { list: [] as typeof items, width: 0, h: 0 };
   for (const it of items) {

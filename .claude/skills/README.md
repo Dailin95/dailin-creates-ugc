@@ -23,6 +23,9 @@ Pendiente: insertarlos en la tabla `resources_skills` desde el dashboard (Biblio
 | 12 | `dc-theme-factory` | Sistemas de color y tipografía para campañas |
 | 13 | `video-editing` | Edición asistida por IA: FFmpeg, Remotion, ElevenLabs, fal.ai |
 
+## Skill propio
+`dc-plan-y-sonido`: plan antes de editar, zonas que tapa Instagram y un sonido distinto en cada cosa que se mueve. Sale de las reglas de Dailin (`shared/PLAN-Y-SONIDO.md`); si cambia una, cambiar la otra.
+
 ## Agentes UGC
 
 Creados para este proyecto. Ver la sección 10 de `CLAUDE.md`.

@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase';
 import { ensureFinalsFolder, ensureProjectFolder, uploadFile } from '../lib/drive';
 import { NEEDS_DRIVE, ensureDrive, getClip, inPool, putClip } from '../lib/clipcache';
 import { FINAL_COLS, draftOf, editOfFinal, saveEdit, type Edit, type Final } from '../lib/edits';
-import { transcribeAudio, type Transcript } from '../lib/transcribe';
+import { openEar, transcribeAudio, type Transcript } from '../lib/transcribe';
 import { fmtDur, isLowRes } from '../lib/clipmeta';
 import { autoSegments, captionSpan, giveTime, readSecs, segLen, speedOf, splitWords, stamp, wholeClip, type Seg } from '../lib/segments';
 import { ShotEditor, type ShotRef } from '../components/ShotEditor';
@@ -18,7 +18,13 @@ import { loadPrefs, pushPrefs } from '../lib/prefs';
 import { useToast } from '../lib/toast';
 import { HEADLINE_SECS, autoEdit, drawHeadline, montageTime, type Check } from '../lib/autoedit';
 import { CUSTOM_FONTS, DEFAULT_STYLE, FONT_GROUPS, FONT_LABELS, FORMATS, HOLD, PACES, PRESETS, drawCaption, loadStyle, registerCustomFont, saveStyle, type SubStyle } from '../lib/substyle';
-import { DUCK, loadSound, renderMontage } from '../lib/render';
+import { DUCK, loadSound, mono, renderMontage, voiceMix } from '../lib/render';
+import { NEW_SFX, RATE, buildLayer, toWav, type Cue, type Ev, type SfxCfg } from '../lib/sfx';
+import { calmSpan, chosen, sfxEvents } from '../lib/sfxplan';
+import { checkVoice, type VoiceReport } from '../lib/voicecheck';
+import { COVERED, editBrief } from '../lib/brief';
+import { SfxPanel, VoiceNote, cueList } from '../components/editor/SfxPanel';
+import { BriefPanel } from '../components/editor/BriefPanel';
 import { fillThumbs, thumbOf } from '../lib/thumbs';
 import { VideoCutout } from '../lib/segment';
 import { LOOKS, brandText, loadBrand, newSlide, photoBg, queueOpen, saveBrand, withLook, type Brand, type Look } from '../lib/design';
@@ -187,6 +193,21 @@ export function Montage() {
   musicRef.current = music;
   const musicBuf = useRef<AudioBuffer | null>(null);
   const musicPlay = useRef<{ node: AudioBufferSourceNode; gain: GainNode } | null>(null);
+  // Efectos de sonido: qué suena, la capa ya hecha para la vista previa y lo que se revisó de la voz.
+  const [sfx, setSfx] = useState<SfxCfg>(NEW_SFX);
+  const sfxRef = useRef(sfx);
+  sfxRef.current = sfx;
+  const [cues, setCues] = useState<Cue[]>([]);
+  const [sfxBusy, setSfxBusy] = useState('');
+  const [voiceOk, setVoiceOk] = useState<{ key: string; report: VoiceReport } | null>(null);
+  const [autoCheck, setAutoCheck] = useState(true);
+  const [does, setDoes] = useState<Record<string, string>>({});
+  const [zones, setZones] = useState(false);
+  const zonesRef = useRef(zones);
+  zonesRef.current = zones;
+  const sfxLayer = useRef<AudioBuffer | null>(null);
+  const sfxPlay = useRef<{ node: AudioBufferSourceNode; at: number } | null>(null);
+  const dryVoice = useRef<{ key: string; data: Float32Array } | null>(null);
   const [soundBusy, setSoundBusy] = useState('');
   const lastNow = useRef(0);
   const [refLens, setRefLens] = useState<number[] | null>(null);
@@ -213,6 +234,8 @@ export function Montage() {
   const [exporting, setExporting] = useState(false);
   const [out, setOut] = useState<Out | null>(null);
   const [prog, setProg] = useState(0);
+  /** Lo que se ve abajo es la prueba de 10 segundos, no el video completo. */
+  const [test, setTest] = useState(false);
   const exportingRef = useRef(false);
   // Versiones del mismo video, cada una con otro gancho en pantalla.
   const [hooks, setHooks] = useState(['', '', '']);
@@ -585,6 +608,9 @@ export function Montage() {
       setFrames([]);
       setCoverUrl(null);
       coverUsed.current = false;
+      setSfx(NEW_SFX);
+      setDoes({});
+      setVoiceOk(null);
     }
     try {
       await ensureDrive();
@@ -860,7 +886,7 @@ export function Montage() {
       project,
       items: itemsRef.current.map((it) => ({ asset_id: it.asset.id, segments: it.segs, bestT: it.bestT })),
       headline: verHook.current ?? headline,
-      style, fmtId, fit, fx, layout, trans, tex, withOutro, grade, clipVol, pace, script, talk, els, music, ref: refLens, brand, headLook, headHold, vtype, hooks,
+      style, fmtId, fit, fx, layout, trans, tex, withOutro, grade, clipVol, pace, script, talk, els, music, ref: refLens, brand, headLook, headHold, vtype, hooks, sfx: sfxRef.current, does,
       voice: voice && o?.voice && voiceSaved.current === voice.blob ? { ...o.voice, transcript: voice.transcript } : null,
       localVoice: Boolean(voice && voiceSaved.current !== voice.blob)
     };
@@ -870,6 +896,10 @@ export function Montage() {
     setEls(e.els ?? []);
     setMusic(e.music ?? null);
     setRefLens(e.ref ?? null);
+    // Una edición de antes no estrena sonidos sola: ella los prende.
+    setSfx(e.sfx ?? { on: false });
+    setDoes(e.does ?? {});
+    setVoiceOk(null);
   }
   function closeOpened() {
     openedRef.current = null;
@@ -1048,7 +1078,7 @@ export function Montage() {
     }, 2500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, project, exporting, headline, style, fmtId, fit, fx, layout, trans, tex, withOutro, grade, clipVol, pace, script, talk, els, music, refLens, brand, headLook, headHold, vtype, hooks, voice]);
+  }, [items, project, exporting, headline, style, fmtId, fit, fx, layout, trans, tex, withOutro, grade, clipVol, pace, script, talk, els, music, refLens, brand, headLook, headHold, vtype, hooks, sfx, does, voice]);
 
   const total = items.reduce((a, it) => a + keptOf(it).reduce((x, s) => x + segLen(s), 0), 0);
   totalRef.current = total;
@@ -1165,7 +1195,7 @@ export function Montage() {
     stopVoice();
     stopMusic();
     solo.current = null;
-    const needs = voiceRef.current || clipVol !== 1 || audio.current || musicRef.current || elsRef.current.some((e) => e.pop) || itemsRef.current.some((it) => it.segs.some((x) => x.vol != null));
+    const needs = voiceRef.current || clipVol !== 1 || audio.current || musicRef.current || elsRef.current.some((e) => e.pop) || (sfxRef.current.on && sfxLayer.current) || itemsRef.current.some((it) => it.segs.some((x) => x.vol != null));
     if (needs) void ensureAudio()?.ctx.resume();
     const to = locate(sec) ?? locate(0);
     if (!to) return;
@@ -1193,7 +1223,15 @@ export function Montage() {
     const n = nowAt();
     playFrom(n > totalRef.current - 0.3 ? 0 : n);
   }
+  function stopSfx() {
+    const p = sfxPlay.current;
+    sfxPlay.current = null;
+    try {
+      p?.node.stop();
+    } catch { /* ya había terminado */ }
+  }
   function stopMusic() {
+    stopSfx();
     const m = musicPlay.current;
     musicPlay.current = null;
     try {
@@ -1238,7 +1276,19 @@ export function Montage() {
       musicPlay.current = { node, gain };
     }
     if (m && musicPlay.current) musicPlay.current.gain.gain.setTargetAtTime(m.vol * (talkTimes().some((x) => now >= x.from - 0.1 && now < x.to + 0.1) ? DUCK : 1), a.ctx.currentTime, 0.1);
-    for (const e of elsRef.current) if (e.pop && e.from >= lastNow.current && e.from < now) popSound(a.ctx, a.ctx.destination, a.ctx.currentTime);
+    const layer = sfxRef.current.on ? sfxLayer.current : null;
+    if (layer) {
+      // La capa va pegada a la imagen: si el video se atrasó o cambió de toma, se vuelve a poner en su lugar.
+      const p = sfxPlay.current;
+      if (!p || p.node.buffer !== layer || Math.abs(a.ctx.currentTime - p.at - now) > 0.09) {
+        stopSfx();
+        const node = a.ctx.createBufferSource();
+        node.buffer = layer;
+        node.connect(a.ctx.destination);
+        if (now < layer.duration) node.start(0, now);
+        sfxPlay.current = { node, at: a.ctx.currentTime - now };
+      }
+    } else for (const e of elsRef.current) if (e.pop && e.from >= lastNow.current && e.from < now) popSound(a.ctx, a.ctx.destination, a.ctx.currentTime);
     lastNow.current = now;
   }
 
@@ -2204,6 +2254,26 @@ export function Montage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [music?.media.file, music?.media.drive]);
 
+  /** Lo que Instagram pone encima: solo se ve aquí, nunca en el video. */
+  function drawZones() {
+    const c = canvas.current;
+    const g = c?.getContext('2d');
+    if (!c || !g || c.height / c.width < 1.5) return;
+    const k = c.width / 1080;
+    g.save();
+    g.scale(k, k);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '700 40px -apple-system, Arial, sans-serif';
+    for (const z of COVERED) {
+      g.fillStyle = 'rgba(230, 36, 124, .55)';
+      g.fillRect(z.x, z.y, z.w, z.h);
+      if (z.id === 'botones') continue;
+      g.fillStyle = '#fff';
+      g.fillText(z.id === 'caption' ? 'Aquí va el caption' : 'Barra de arriba', z.x + z.w / 2, z.y + z.h / 2);
+    }
+    g.restore();
+  }
   function draw() {
     const c = canvas.current;
     const v = cur();
@@ -2256,6 +2326,7 @@ export function Montage() {
     } else placeAll(g, v, vr, idx.current, v.currentTime, W, H, false);
     drawn.current = true;
     overlay(g, behind ? clean.current : v, behind ? { x: 0, y: 0, w: W, h: H } : vr, idx.current, v.currentTime, voiceTime(), W, H);
+    if (zonesRef.current) drawZones();
   }
 
   // Bucle: dibuja el cuadro con subtítulos y vigila los cortes en cada cuadro (no solo 4 veces por segundo).
@@ -2353,8 +2424,124 @@ export function Montage() {
     };
   }
 
-  /** Crea el MP4 una vez. Devuelve null si se canceló. */
-  async function render(suffix: string): Promise<Out | null> {
+  // ── Efectos de sonido ───────────────────────────────────────────────────
+  /** Frases del video final con sus tiempos: las de la voz encima o las de las tomas. */
+  function saidLines(): { from: number; to: number; text: string }[] {
+    if (voiceRef.current) return voiceSegs.current.map((x) => ({ from: x.start, to: x.end, text: x.text }));
+    const out: { from: number; to: number; text: string }[] = [];
+    let at = 0;
+    for (const it of itemsRef.current)
+      for (const x of it.segs) {
+        if (!x.keep) continue;
+        if (x.text.trim()) out.push({ from: at, to: at + segLen(x), text: x.text.trim() });
+        at += segLen(x);
+      }
+    return out;
+  }
+  /** Todo lo que se mueve en el video, tal como está ahora. */
+  const movesNow = (): Ev[] =>
+    sfxEvents({
+      items: itemsRef.current.map((it) => ({ id: it.asset.id, segs: it.segs, kind: kindOf(it) })), els: elsRef.current, headline: headlineRef.current, headHold: headHoldRef.current, classic: headLookRef.current === 'classic',
+      trans: transRef.current, layout: layoutRef.current, outro: outroRef.current, effect: styleRef.current.effect, voice: voiceRef.current ? voiceSegs.current : null, total: totalRef.current
+    });
+  const layerInput = (voiceCh: Float32Array, base?: Float32Array[], trim = sfxRef.current.trim) => {
+    const c = calmSpan(saidLines(), sfxRef.current.calm);
+    if (c.lost) throw new Error('La frase de la parte emocional ya no está en el video. Escógela otra vez en Sonido.');
+    return { events: chosen(movesNow(), sfxRef.current), voice: voiceCh, base, talk: talkTimes(), calm: c.range, trim };
+  };
+  /** Su voz sola, como queda en el video. Solo se abren los clips donde habla, y se guarda mientras no cambien los cortes. */
+  async function voiceOnly(): Promise<Float32Array | null> {
+    const list = itemsRef.current.map((it) => ({ blob: it.blob, url: it.url, name: '', segs: kindOf(it) === 'talk' ? it.segs : it.segs.map((x) => ({ ...x, vol: 0 })) }));
+    const key = JSON.stringify([clipVolRef.current, voiceRef.current?.blob.size ?? 0, voiceRef.current?.buffer.duration ?? 0, itemsRef.current.map((it, i) => [it.asset.id, list[i].segs.filter((x) => x.keep).map((x) => [x.start, x.end, x.speed, x.vol])])]);
+    if (dryVoice.current?.key === key) return dryVoice.current.data;
+    const mix = await voiceMix({ items: list, voice: voiceRef.current?.buffer ?? null, clipVol: clipVolRef.current, isCancelled: () => false }, Math.max(totalRef.current, voiceRef.current?.buffer.duration ?? 0));
+    if (!mix) return null;
+    dryVoice.current = { key, data: mono(mix) };
+    return dryVoice.current.data;
+  }
+  // La lista y la vista previa con sonidos se rehacen un momento después de cada cambio.
+  useEffect(() => {
+    if (!items.length || !sfx.on || exporting || recVoice) {
+      if (!sfx.on) {
+        stopSfx();
+        sfxLayer.current = null;
+        setCues([]);
+      }
+      return undefined;
+    }
+    let alive = true;
+    const timer = setTimeout(async () => {
+      try {
+        const v = await voiceOnly();
+        if (!alive || !v) return;
+        const made = buildLayer(layerInput(v));
+        const b = new AudioBuffer({ length: made.layer.length, numberOfChannels: 1, sampleRate: RATE });
+        b.copyToChannel(made.layer as Float32Array<ArrayBuffer>, 0);
+        sfxLayer.current = b;
+        setCues(made.cues);
+      } catch {
+        // Falta escoger la parte emocional: el panel lo dice.
+        sfxLayer.current = null;
+        setCues([]);
+      }
+    }, 900);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, els, headline, headHold, headLook, trans, layout, withOutro, style.effect, voice, clipVol, sfx, exporting, recVoice]);
+  /** Lo que hace distinta una revisión de otra: si nada de esto cambió, no se repite. */
+  const checkKey = () => JSON.stringify([dryVoice.current?.key, movesNow().map((e) => [e.id, e.at, e.kind]), sfxRef.current.pick, sfxRef.current.calm, sfxRef.current.extra]);
+  /** Transcribe la voz con y sin sonidos y arregla lo que la tape. Null si no hacía falta o se canceló. */
+  async function reviewVoice(stop: () => boolean): Promise<VoiceReport | null> {
+    const v = await voiceOnly();
+    if (!v || !talkTimes().length) return null;
+    const key = checkKey();
+    if (voiceOk?.key === key) return voiceOk.report;
+    const said = itemsRef.current.find((it) => kindOf(it) === 'talk')?.asset.transcript?.language;
+    const ear = openEar(voiceRef.current ? voiceLang : said === 'english' ? 'english' : 'spanish', setSfxBusy);
+    try {
+      const report = await checkVoice({ make: layerInput(v), listen: ear.listen, onStep: setSfxBusy, stop });
+      if (!report) return null;
+      sfxRef.current = { ...sfxRef.current, trim: report.trim };
+      setSfx((x) => ({ ...x, trim: report.trim }));
+      setVoiceOk({ key, report });
+      return report;
+    } finally {
+      ear.close();
+      setSfxBusy('');
+    }
+  }
+  async function checkNow() {
+    stopAll();
+    setError('');
+    setSfxBusy('Preparando tu voz…');
+    try {
+      if (!(await reviewVoice(() => false))) toast('No hay voz que revisar en este video.');
+    } catch (e) {
+      setSfxBusy('');
+      toast(`No pude revisar tu voz: ${(e as Error).message}`, 'error');
+    }
+  }
+  /** La capa de sonidos sola, desde el segundo 0. */
+  async function saveLayer() {
+    setSfxBusy('Preparando los sonidos…');
+    try {
+      const v = await voiceOnly();
+      if (!v) return;
+      const file = new File([toWav(buildLayer(layerInput(v)).layer)], `${project || 'montaje'}_sonidos.wav`, { type: 'audio/wav' });
+      await saveOut({ file, url: URL.createObjectURL(file) });
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setSfxBusy('');
+    }
+  }
+  const setSfxPart = (p: Partial<SfxCfg>) => setSfx((x) => ({ ...x, ...p }));
+
+  /** Crea el MP4 una vez. Devuelve null si se canceló. `limit`: solo los primeros segundos. */
+  async function render(suffix: string, limit?: number): Promise<Out | null> {
     const { w: W, h: H } = fmt;
     setProg(0);
     renderMem.current = newMem();
@@ -2370,7 +2557,9 @@ export function Montage() {
       voice: voiceRef.current?.buffer ?? null,
       clipVol,
       music: musicRef.current && musicBuf.current ? { buffer: musicBuf.current, vol: musicRef.current.vol, talk: talkTimes() } : null,
-      pops: elsRef.current.filter((e) => e.pop && e.from < totalRef.current).map((e) => e.from),
+      pops: sfxRef.current.on ? [] : elsRef.current.filter((e) => e.pop && e.from < totalRef.current).map((e) => e.from),
+      sfx: sfxRef.current.on ? (v, base) => buildLayer(layerInput(v, base)).layer : undefined,
+      limit,
       prep: top.prep,
       overlay: (g, frame, i, t, vt) => overlay(g, frame, { x: 0, y: 0, w: W, h: H }, i, t, vt, W, H),
       place: (g, src, i, t) => placeAll(g, src, { x: 0, y: 0, w: W, h: H }, i, t, W, H, true),
@@ -2436,11 +2625,33 @@ export function Montage() {
   const exportMp4 = () =>
     withExport(async () => {
       dropOut();
+      setTest(false);
+      if (!(await voiceFirst())) return;
       const made = await render('');
       if (!made) return;
       setOut(made);
       setMsg('Listo. Se está guardando en Videos terminados.');
       void keepInDrive(made);
+    });
+
+  /** Antes del video completo: que la voz se entienda. Si no se puede revisar, avisa y sigue. False: canceló. */
+  async function voiceFirst(): Promise<boolean> {
+    if (!sfxRef.current.on || !autoCheck) return true;
+    try {
+      await reviewVoice(() => cancelled.current);
+    } catch (e) {
+      toast(`No pude revisar tu voz con los sonidos: ${(e as Error).message}. El video se crea igual.`, 'error');
+    }
+    return !cancelled.current;
+  }
+  /** Los primeros 10 segundos, para aprobar antes del video completo. No se guarda en Videos terminados. */
+  const exportTest = () =>
+    withExport(async () => {
+      dropOut();
+      const made = await render('_prueba', 10);
+      if (!made) return;
+      setTest(true);
+      setOut(made);
     });
 
   /** Exporta una versión por cada gancho escrito, una después de otra. */
@@ -2450,6 +2661,7 @@ export function Montage() {
       const list = (heads.length ? heads : ['']).flatMap((hook) => VARIANTS.filter((v) => vars.includes(v.id)).map((v) => ({ hook, v }))).slice(0, 12);
       versions.forEach((x) => URL.revokeObjectURL(x.url));
       setVersions([]);
+      if (!(await voiceFirst())) return;
       try {
         for (let i = 0; i < list.length; i++) {
           const { hook, v } = list[i];
@@ -2658,6 +2870,12 @@ export function Montage() {
     );
   }
   const capRows: Block[] = voice?.transcript ? autoSegments(voice.transcript, voice.buffer.duration).map((x, n) => ({ key: `v${n}`, from: x.start, to: x.end, label: x.text })) : caps;
+  const said = capRows.map((c) => c.label);
+  // Todo lo que se mueve, con lo que ella puso a mano, en orden.
+  const moves = sfx.on && tool === 'sonido' && items.length ? [...movesNow(), ...(sfx.extra ?? []).map((x): Ev => ({ id: x.id, at: x.at, what: 'Puesto por ti', kind: x.kind }))].sort((a, b) => a.at - b.at) : [];
+  const calmLost = Boolean(sfx.calm?.from) && calmSpan(capRows.map((c) => ({ from: c.from, to: c.to, text: c.label })), sfx.calm).lost;
+  // Textos puestos donde Instagram pone sus botones, su caption o la barra de arriba.
+  const covered = fmt.h / fmt.w > 1.5 ? els.filter((e) => (e.kind === 'card' || e.kind === 'gfx') && COVERED.some((z) => (e.x + e.w / 2) * 10.8 > z.x + 10 && (e.x - e.w / 2) * 10.8 < z.x + z.w && e.y * 19.2 > z.y && e.y * 19.2 < z.y + z.h)) : [];
   // Onda del sonido del video final: cada toma aporta la suya, con su volumen.
   const wave = useMemo(() => {
     const out: number[] = [];
@@ -2916,6 +3134,7 @@ export function Montage() {
               <div className="actions">
                 <button type="button" className="btn ghost small" disabled={!canUndo || exporting} onClick={undoShot}>Deshacer</button>
                 <button type="button" className="btn dark small" onClick={() => void save()}>Guardar</button>
+                {fmt.h / fmt.w > 1.5 && <button type="button" className="btn ghost small" aria-pressed={zones} onClick={() => setZones(!zones)}>{zones ? 'Ocultar zonas' : 'Lo que tapa Instagram'}</button>}
               </div>
             </div>
           </div>
@@ -3184,6 +3403,11 @@ export function Montage() {
                 )}
                 {tool === 'sonido' && (
                   <>
+                    <SfxPanel
+                      cfg={sfx} all={moves} cues={cues} busy={sfxBusy} disabled={exporting || recVoice} lines={said} lost={calmLost} report={voiceOk?.report ?? null} hasVoice={Boolean(voice) || items.some((it) => kindOf(it) === 'talk')}
+                      onCfg={setSfxPart} onHear={(t) => playFrom(Math.max(0, t - 0.7))} onAdd={() => { const at = nowAt(); setSfxPart({ extra: [...(sfx.extra ?? []), { id: `mio-${Date.now().toString(36)}`, at: Math.round(at * 100) / 100, kind: 'clic' }] }); }}
+                      onCheck={() => void checkNow()} onLayer={() => void saveLayer()} onCopy={() => void copy(cueList(chosen(moves, { ...sfx, extra: [] }), cues))}
+                    />
                     <SoundPanel music={music?.media.name ?? null} musicVol={music?.vol ?? 0} disabled={exporting || recVoice} busy={soundBusy} onMusic={(x) => void setSong(x)} onVol={(vol) => setMusic((m) => m && { ...m, vol })} onOff={() => setMusic(null)} onSilence={() => void noSilence()} onBeat={cutToBeat} />
           <div className="card form">
             <h2>Tu voz encima</h2>
@@ -3314,7 +3538,15 @@ export function Montage() {
                     </div>
                   </>
                 )}
-                {tool === 'pedir' && <AskPanel log={log} disabled={exporting || recVoice} onAsk={(t) => void ask(t)} onNova={(t) => void toNova(t)} onUndo={undoShot} />}
+                {tool === 'pedir' && (
+                  <>
+                    <AskPanel log={log} disabled={exporting || recVoice} onAsk={(t) => void ask(t)} onNova={(t) => void toNova(t)} onUndo={undoShot} />
+                    <BriefPanel
+                      lines={capRows.map((c) => ({ at: c.from, text: c.label }))} does={does} disabled={exporting || recVoice} onDoes={setDoes}
+                      make={(rules) => editBrief({ name: editing?.title || project, secs: total, w: fmt.w, h: fmt.h, brand, motion: 'entran con peso y salen suaves, con cortes limpios y sin saltos', moments: capRows.map((c) => ({ at: c.from, text: c.label, does: does[c.label] ?? '' })), calm: sfx.calm ?? null, rules })}
+                    />
+                  </>
+                )}
               </>
             )}
             {tab === 'portada' && <CoverPanel frames={frames} pick={pick} text={coverText} busy={coverBusy} disabled={exporting || recVoice} preview={coverUrl} onFind={() => void findFrames()} onPick={setPick} onText={setCoverText} onSave={() => void saveCover()} onStudio={() => void coverToStudio()} />}
@@ -3344,8 +3576,9 @@ export function Montage() {
             <p className="muted" style={{ marginTop: 0 }}>Descargar: {fmt.label} ({fmt.note})</p>
             <div className="actions" style={{ flexWrap: 'wrap' }}>
               <button className={`btn pink small${exporting ? ' busy' : ''}`} disabled={exporting || recVoice} onClick={() => void exportMp4()}>
-                {exporting ? `Creando video… ${prog}%` : 'Exportar video (MP4)'}
+                {exporting ? sfxBusy || `Creando video… ${prog}%` : 'Exportar video (MP4)'}
               </button>
+              {!exporting && total > 12 && <button type="button" className="btn dark small" disabled={recVoice} onClick={() => void exportTest()}>Prueba de 10 segundos</button>}
               {exporting && (
                 <button className="btn ghost small" onClick={stopAll}>
                   Cancelar
@@ -3357,6 +3590,13 @@ export function Montage() {
                 </button>
               )}
             </div>
+            {sfx.on && (Boolean(voice) || items.some((it) => kindOf(it) === 'talk')) && (
+              <label style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+                <input type="checkbox" checked={autoCheck} disabled={exporting} onChange={(e) => setAutoCheck(e.target.checked)} style={{ width: 24, height: 24, flex: 'none' }} />
+                Revisar que mi voz se entienda antes de exportar
+              </label>
+            )}
+            {covered.length > 0 && !exporting && <div className="low-note" role="note"><p style={{ margin: 0 }}><b>Instagram va a tapar {covered.length === 1 ? 'un texto' : `${covered.length} textos`}.</b> {covered.length === 1 ? 'Muévelo' : 'Muévelos'} lejos de los botones, el caption o el borde de arriba: «{covered[0].text?.split('\n')[0]}»{covered.length > 1 && ' y más'}.</p></div>}
             {lowUsed.length > 0 && !exporting && (
               <div className="low-note" role="note">
                 <p style={{ margin: 0 }}><b>{lowUsed.length === 1 ? '1 toma se va a ver borrosa' : `${lowUsed.length} tomas se van a ver borrosas`}.</b> El archivo que subiste ya viene en baja calidad: {lowUsed.slice(0, 3).map((it) => it.asset.filename).join(', ')}{lowUsed.length > 3 ? '…' : ''}. Sube el original desde Fotos, no el que llegó por mensaje.</p>
@@ -3367,7 +3607,8 @@ export function Montage() {
             {exporting && <p className="muted">Deja la pantalla abierta y no cambies de app hasta que llegue a 100%.</p>}
             {out && !exporting && (
               <>
-                {keptLine(out)}
+                {test ? <p className="muted"><b>Prueba de los primeros 10 segundos.</b> Si te gusta, toca «Exportar video» para el completo.</p> : keptLine(out)}
+                {!test && sfx.on && voiceOk && <VoiceNote r={voiceOk.report} />}
                 <p className="muted">Para tenerlo también en Fotos: «Guardar en el teléfono» y elige «Guardar video» en la ventana del iPhone.</p>
                 <video src={out.url} controls playsInline style={{ width: '100%', maxHeight: '50vh', borderRadius: 14, background: '#000' }} />
               </>
