@@ -77,7 +77,7 @@ export function Legal() {
           {email ? <p>{t.write} <a href={`mailto:${email}`}>{email}</a></p> : <p><Link to="/#contacto">{t.form}</Link></p>}
         </section>
       </main>
-      <PfFooter lang={lang} line={c.headline} links={[]} email={email} ig={handle(row?.socials?.instagram)} tt={handle(row?.socials?.tiktok)} role={textsFor(c.site, lang).footRole} />
+      <PfFooter lang={lang} line="" email={email} ig={handle(row?.socials?.instagram)} tt={handle(row?.socials?.tiktok)} role={textsFor(c.site, lang).footRole} />
     </div>
   );
 }
