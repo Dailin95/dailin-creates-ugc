@@ -614,6 +614,9 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     )
   };
   const look = { ...typeVars(c.site.type), '--cream': c.site.paper, '--ink': c.site.ink, '--g': c.site.accent, '--on-g': onColor(c.site.accent), '--foot': foot } as CSSProperties;
+  const pop = c.site.skin === 'pop';
+  // El papel roto separa secciones: la primera sigue el fondo de la portada.
+  const filled = order.filter((b) => blocks[b]);
   const shows = (b: Block) => !c.site.hide.includes(b);
   const sections = [
     !!firstWork && { id: 'trabajo', name: t.work },
@@ -623,7 +626,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   ].filter((x): x is { id: string; name: string } => !!x);
 
   return (
-    <div className={`pfx${editing ? ' tagging' : ''}`} id="inicio" style={look} ref={page}>
+    <div className={`pfx${pop ? ' pop' : ''}${editing ? ' tagging' : ''}`} id="inicio" style={look} ref={page}>
       {preview && !tagging && (
         <div className="pfx-prev">
           {t.prev}: {settings?.is_published ? t.pub : t.unpub}
@@ -654,7 +657,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
       <PfHero cfg={c.hero} lang={lang} kicker={c.kicker || t.kickerDefault} first={first || 'Dailin'} second={rest.length > 0 ? rest.join(' ') : 'Creates'} headline={c.headline} aiNote={t.heroAi} portrait={portrait} alt={`${t.portrait} ${first || 'Dailin'}`} specs={t.specs} email={email} mail={mail(t.talk)} ig={ig} tt={tt} />
 
-      {order.map((b) => <Fragment key={b}>{b === firstWork && <div id="trabajo" />}<Band at={b} tags={c.site.tags} lang={lang} sel={sel}>{blocks[b]}</Band></Fragment>)}
+      {order.map((b) => <Fragment key={b}>{b === firstWork && <div id="trabajo" />}<Band at={b} tags={c.site.tags} lang={lang} sel={sel} tear={pop && filled.indexOf(b) > 0 ? filled.indexOf(b) : undefined}>{blocks[b]}</Band></Fragment>)}
 
       <PfFooter lang={lang} line="" email={email} ig={ig} tt={tt} role={t.footRole} form={shows('contact')} />
 
