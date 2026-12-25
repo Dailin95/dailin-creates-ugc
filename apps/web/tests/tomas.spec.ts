@@ -53,3 +53,34 @@ test('las tomas animadas llevan la edición nueva y las de antes la estrenan, me
   expect(JSON.stringify(packs(cloud).find((x) => x.title === B)!.pieces.clips)).toContain('Lo de antes');
   expect(errs).toEqual([]);
 });
+
+test('una toma que habla de algo real espera la foto de Dailin y nunca sale con una casa', async ({ page, context }) => {
+  const cloud: Cloud = new Map([[`${'00000000-0000-0000-0000-000000000001'}/fondos/casa-invierno__entrada.webp`, { body: Buffer.from('x'), at: '2026-12-20T10:00:00Z' }]]);
+  const T = 'Wynwood';
+  const body = `GUION\nYo no sé qué tiene Wynwood, pero te quieres quedar.\n\nVas por una calle y hay color. Doblas la esquina, y hay más.\n\nLas paredes, las puertas, hasta lo que normalmente ni miras.\n\nSi vienes a Miami, date una vuelta por aquí.`;
+  await fake(context, { studio_pieces: [piece('p1', T)], scripts: [{ ...script('s1', T), body }] }, cloud);
+  const errs = watch(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/centro/reutilizar');
+  await expect.poll(() => packs(cloud).filter((p) => p.cine).length, { timeout: 30_000 }).toBe(1);
+  type N = { need?: { what: string }; pic?: string; slide?: string };
+  const waits = () => (packs(cloud)[0].scenes as N[]).filter((x) => x.need);
+  expect(waits().map((x) => x.need!.what.slice(0, 22))).toEqual(['Foto de una calle con ', 'Foto de una pared o un']);
+  expect(waits().every((x) => !x.slide)).toBe(true);
+  expect(JSON.stringify(packs(cloud)[0].pieces.clips ?? '')).not.toContain('fdo:casa');
+
+  await page.goto('/centro/reutilizar?p=p1');
+  await expect(page.getByText('Falta tu foto')).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.getByText('Foto de una calle con color, sacada de tu video de Wynwood.')).toBeVisible();
+  await page.getByRole('button', { name: 'Poner la foto' }).first().click();
+  const png = await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 90; c.height = 160; c.getContext('2d')!.fillRect(0, 0, 90, 160); return c.toDataURL('image/png').split(',')[1]; });
+  await page.locator('.rp input[type=file]').setInputFiles({ name: 'calle.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await expect(page.getByText('Falta tu foto')).toHaveCount(1, { timeout: 20_000 });
+  const done = (packs(cloud)[0].scenes as N[]).find((x) => x.pic)!;
+  expect(JSON.stringify(packs(cloud)[0].pieces.clips)).toContain(done.pic!);
+  expect(done.slide).toBeTruthy();
+  await page.getByRole('button', { name: 'Hacerla solo con letras' }).click();
+  await expect(page.getByText('Falta tu foto')).toHaveCount(0, { timeout: 20_000 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(errs).toEqual([]);
+});

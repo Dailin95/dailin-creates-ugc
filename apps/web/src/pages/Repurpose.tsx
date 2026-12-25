@@ -18,7 +18,7 @@ import { MANO, dropWeek, savePart, weekEdits } from '../lib/bundle';
 import { maneraAuto } from '../lib/manera';
 import { bestLook } from '../lib/estudio';
 import { PieceTexts } from '../components/PieceTexts';
-import { addPhotos, coversIn, carLook, carouselIn, syncArt, backsOf, weekDoc, brandOfPack, early, renderClips, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
+import { addPhotos, coversIn, carLook, carouselIn, syncArt, backsOf, weekDoc, brandOfPack, early, renderClips, setPic, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
 
 type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
 type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
@@ -391,10 +391,11 @@ export function Repurpose() {
     auto.current = packId;
     void photos(true);
   }, [inPack, row, packId, frames.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function changeWho(id: string, who: Who) {
+  const changeWho = (id: string, who: Who) => changeScene((x) => setWho(x, id, who));
+  async function changeScene(fn: Parameters<typeof changePack>[1]) {
     setBusy('Guardando…');
     try {
-      await changePack(packId, (x) => setWho(x, id, who));
+      await changePack(packId, fn);
       const p = await readPack(packId);
       if (p) {
         calm.current = p.pieces;
@@ -600,7 +601,7 @@ export function Repurpose() {
             <button className="btn pink" onClick={() => edit('cover', pieces.reel, 'reel')}>Editar el post entero</button>
           </div>
           {inPack && scenes.length > 0 && (
-            <ReelPlan scenes={scenes} doc={pieces.clips} cache={cache} scriptId={row?.scriptId ?? null} busy={film || busy} onWho={(id, who) => void changeWho(id, who)} onEdit={(i) => pieces.clips && edit('carousel', pieces.clips, 'clips', i)} onRender={(d) => void makeFilms(d)} onStop={() => { stopFilm.current = true; }} />
+            <ReelPlan scenes={scenes} doc={pieces.clips} cache={cache} scriptId={row?.scriptId ?? null} busy={film || busy} frames={frames} onPic={(id, pic) => void changeScene((x) => setPic(x, id, pic))} onError={(t) => toast(t, 'error')} onWho={(id, who) => void changeWho(id, who)} onEdit={(i) => pieces.clips && edit('carousel', pieces.clips, 'clips', i)} onRender={(d) => void makeFilms(d)} onStop={() => { stopFilm.current = true; }} />
           )}
           {films.length > 0 && (
             <div className="card" role="status" style={{ padding: 14 }}>

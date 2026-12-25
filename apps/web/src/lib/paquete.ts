@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 import { cached, ensureDrive, inPool } from './clipcache';
 import { animNote, clipsFor, isAnimNote, planReel, type Scene, type Who } from './reel';
 import { saveClipToDrive } from './ingest';
+import { brandPics, needOf } from './needs';
 import { slideVideo } from './slidevideo';
 import { brandOf, brandSet, isPub, turn, withNote } from './brandphotos';
 import { driveConnected } from './drive';
@@ -347,11 +348,11 @@ function withSide(p: Pack, src: Source, lang: string): Pack {
   const { post, carousel, captions } = p.pieces;
   return { ...p, src: next, pieces: { ...p.pieces, post: post.touched ? post : now.post, carousel: carousel.touched ? carousel : now.carousel, captions: p.touched ? captions : { ...captions, post: note(now.captions.post), carousel: note(now.captions.carousel) } } };
 }
-/** Las tomas animadas, también con los fondos de su tema. */
+/** Las tomas animadas. Solo llevan fotos de su propio video, de su marca o las que ella escoge: nunca una casa de relleno. */
 function filmOf(p: Pack, list: Scene[], frames: string[], had?: Doc) {
-  const own = brandSet(p.title).length > 0 || Boolean(brandLook(p.title));
-  const r = clipsFor(list, brandOfPack(p), own ? frames : backsOf(p.src, frames), had);
-  return own || !r.doc || had ? r : { ...r, doc: textured(r.doc, topicsOf(`${p.src.title} ${p.src.hook}`, p.src.body)) };
+  const set = brandSet(p.title);
+  const own = set.length > 0 || Boolean(brandLook(p.title));
+  return clipsFor(list, brandOfPack(p), (x) => ({ photos: own ? brandPics(set.length ? set : frames, x.say) : frames, need: x.ready ? null : needOf(p.title, x.say, x.how, own) }), had);
 }
 /** Un post que ya existía estrena los fondos y stickers de su tema. Lo que editaste a mano se queda como está. */
 const withTheme = (p: Pack, lang: string, film: boolean): Pack => {
@@ -386,8 +387,10 @@ const withFirma = (p: Pack, lang: string): Pack => {
   return { ...now, firma: true, scenes: p.scenes, pieces: { ...now.pieces, clips: p.pieces.clips } };
 };
 /** Le pone su reel: qué grabas tú y las animaciones ya diseñadas. */
-export function withReel(p: Pack, body: string): Pack {
-  const { scenes, doc } = filmOf(p, planReel(p.src.hook, body || p.src.body), p.frames);
+export function withReel(p: Pack, body: string, had: Scene[] = []): Pack {
+  // Las fotos que ya escogió se quedan en las tomas que siguen diciendo lo mismo.
+  const kept = (x: Scene): Scene => { const o = had.find((y) => y.say === x.say && (y.pic || y.plain)); return o ? { ...x, pic: o.pic, plain: o.plain } : x; };
+  const { scenes, doc } = filmOf(p, planReel(p.src.hook, body || p.src.body).map(kept), p.frames);
   return { ...p, cine: true, scenes, pieces: { ...p.pieces, clips: doc } };
 }
 /** Las tomas animadas de antes estrenan la edición nueva. Las que ella cambió a mano se quedan igual. */
@@ -400,6 +403,13 @@ function withCine(p: Pack): Pack {
 /** Cambia quién sale en una toma. Las animaciones que ya editaste se quedan como están. */
 export function setWho(p: Pack, id: string, who: Who): Pack {
   const { scenes, doc } = filmOf(p, (p.scenes ?? []).map((x) => (x.id === id ? { ...x, who } : x)), p.frames, p.pieces.clips);
+  return { ...p, scenes, pieces: { ...p.pieces, clips: doc } };
+}
+/** Le pone a una toma la foto que ella escogió, o la deja solo con letras (`null`). */
+export function setPic(p: Pack, id: string, pic: string | null): Pack {
+  // La misma captura sirve para todas las tomas que esperaban esa.
+  const what = pic ? p.scenes?.find((x) => x.id === id)?.need?.what : undefined;
+  const { scenes, doc } = filmOf(p, (p.scenes ?? []).map((x) => (x.id === id || (what && x.need?.what === what) ? { ...x, slide: undefined, more: undefined, pic: pic ?? undefined, plain: !pic } : x)), p.frames, p.pieces.clips);
   return { ...p, scenes, pieces: { ...p.pieces, clips: doc } };
 }
 /** Crea los videos de las tomas animadas, uno por uno, y los guarda en el Drive de su proyecto (y en la Biblioteca). */
@@ -473,7 +483,7 @@ export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> 
         const now = await readPack(w.piece.id);
         if (!now || mineNow(now)) continue; // lo cambiaste mientras tanto: no se toca
       }
-      const full = withReel(frames.length ? dress(pack, frames, w.lang) : pack, bodyOf(w));
+      const full = withReel(frames.length ? dress(pack, frames, w.lang) : pack, bodyOf(w), w.pack?.scenes);
       const saved = await writePack(full);
       if (!w.pack) made.push(saved);
       changed();

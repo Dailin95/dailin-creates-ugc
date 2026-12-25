@@ -3,11 +3,12 @@
 import { brandText, newSlide, photoBg, type Brand, type Doc, type Layer, type Slide } from './design';
 import { parseScript, spokenText } from './scriptSections';
 import { kineticSlides } from './kinetic';
+import type { Need } from './needs';
 import { uid } from './mediastore';
 
 export type Who = 'tu' | 'anim' | 'toma';
 /** `more`: los golpes que siguen en la misma toma. `say`: lo que se oye. `how`: qué grabar o qué enseña. `ready`: nombre de una animación que ya existe. `slide`: su diapositiva. */
-export type Scene = { id: string; who: Who; say: string; how: string; secs: number; ready?: string; slide?: string; more?: string[] };
+export type Scene = { id: string; who: Who; say: string; how: string; secs: number; ready?: string; slide?: string; more?: string[]; /** Lo que Dailin tiene que subir para que se haga. */ need?: Need; /** La foto que ella escogió para esta toma. */ pic?: string; /** Ella la quiere solo con letras. */ plain?: boolean };
 
 const flat = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -161,20 +162,23 @@ export function animSlides(b: Brand, say: string, n: number, frames: string[], e
   return [{ ...s, secs, script: say }];
 }
 
-/** Las diapositivas de las tomas animadas. Las que ya tenían la suya no cambian. */
-export function clipsFor(scenes: Scene[], b: Brand, frames: string[], had?: Doc): { scenes: Scene[]; doc: Doc | undefined } {
+/** De dónde sale la foto de una toma: `photos`, las que van con lo que dice; `need`, lo que falta para hacerla. */
+export type Look1 = (x: Scene) => { photos: string[]; need: Need | null };
+/** Las diapositivas de las tomas animadas. Las que ya tenían la suya no cambian. La que espera una foto de Dailin no se hace todavía. */
+export function clipsFor(scenes: Scene[], b: Brand, look: Look1, had?: Doc): { scenes: Scene[]; doc: Doc | undefined } {
   const old = new Map((had?.slides ?? []).map((s) => [s.id, s]));
   const slides: Slide[] = [];
-  const turned = frames.map((_, i) => frames[(i + 4) % frames.length]);
   let n = 0;
   const out = scenes.map((x, i): Scene => {
-    if (x.who !== 'anim') return x.more ? { ...x, more: undefined } : x;
+    if (x.who !== 'anim') return x.more || x.need ? { ...x, more: undefined, need: undefined } : x;
+    const { photos, need } = x.pic || x.plain ? { photos: x.pic ? [x.pic] : [], need: null } : look(x);
     const kept = [x.slide, ...(x.more ?? [])].map((id) => (id ? old.get(id) : undefined)).filter((y) => y !== undefined);
-    const mine = kept.length ? kept : animSlides(b, x.say || x.how, n, turned, i === scenes.length - 1 && CLOSE.test(x.say));
+    if (need && !kept.length) return { ...x, slide: undefined, more: undefined, need };
+    const mine = kept.length ? kept : animSlides(b, x.say || x.how, n, photos, i === scenes.length - 1 && CLOSE.test(x.say));
     n += mine.length;
     slides.push(...mine);
     const [one, ...more] = mine.map((y) => y.id);
-    return { ...x, slide: one, more: more.length ? more : undefined };
+    return { ...x, slide: one, more: more.length ? more : undefined, need: undefined };
   });
   return { scenes: out, doc: slides.length ? { size: '916', slides, cur: 0, touched: had?.touched } : undefined };
 }

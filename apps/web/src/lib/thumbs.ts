@@ -25,6 +25,16 @@ export async function framesOf(drive: string, at: number[], width: number): Prom
   }
   return out;
 }
+/** Seis momentos de un video recién escogido del teléfono, para que ella elija la foto. */
+export async function framesOfFile(file: Blob, at: number[], width: number): Promise<Blob[]> {
+  const mb = await loadEngine();
+  const out: Blob[] = [];
+  for (const c of await canvasesIn(new mb.BlobSource(file), at, width)) {
+    const b = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', 0.9));
+    if (b) out.push(b);
+  }
+  return out;
+}
 async function canvasesOf(drive: string, moments: number[] | null, width: number): Promise<HTMLCanvasElement[]> {
   const mb = await loadEngine();
   const local = await cached(drive);
@@ -36,6 +46,11 @@ async function canvasesOf(drive: string, moments: number[] | null, width: number
     if (!size) return [];
     source = new mb.CustomSource({ getSize: () => size, read: (a, b) => driveRange(drive, a, b), maxCacheSize: 8 * 1024 * 1024, prefetchProfile: 'network' });
   }
+  return canvasesIn(source, moments, width);
+}
+type Src = ConstructorParameters<Awaited<ReturnType<typeof loadEngine>>['Input']>[0]['source'];
+async function canvasesIn(source: Src, moments: number[] | null, width: number): Promise<HTMLCanvasElement[]> {
+  const mb = await loadEngine();
   const input = new mb.Input({ source, formats: mb.ALL_FORMATS });
   try {
     const track = await input.getPrimaryVideoTrack();
