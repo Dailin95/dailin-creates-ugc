@@ -90,7 +90,7 @@ export function watchPage(root: HTMLElement): () => void {
     const pack = a.closest('.pfx-pack');
     if (pack) track('cotizar', pack.querySelector('h3')?.textContent ?? undefined);
     else if (a.href.startsWith('mailto:')) track('correo');
-    else if (a.classList.contains('pfx-web')) track('demo', a.querySelector('h3')?.textContent ?? undefined);
+    else if (a.dataset.demo) track('demo', a.dataset.demo);
     else if (/(^|\.)instagram\.com$/.test(a.hostname)) track('red', 'Instagram');
     else if (/(^|\.)tiktok\.com$/.test(a.hostname)) track('red', 'TikTok');
   };

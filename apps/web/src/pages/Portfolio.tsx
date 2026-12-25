@@ -10,6 +10,7 @@ import { PfHero } from '../components/PfHero';
 import { Band } from '../components/Band';
 import { editTags } from '../lib/tagdrag';
 import { PfFooter } from '../components/PfFooter';
+import { DemoFlow } from '../components/DemoFlow';
 import { OrbitIcons } from '../components/OrbitIcons';
 import { magnetize } from '../lib/magnet';
 import { startVisit, track, watchPage } from '../lib/visitas';
@@ -428,26 +429,22 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       projects.length > 0 && (
         <section id="web" className="pfx-sec">
           <Head kicker={t.webK} sub={t.webS}>{t.webH1} <i>{t.webH2}</i></Head>
-          <div className="pfx-webs">
-          {projects.map((p) => {
-            const text = (lang === 'en' && p.text_en.trim()) || p.text.trim() || p.text_en.trim();
-            const label = p.button || 'Explore Live Demo';
-            return (
-              <Reveal key={p.name + p.url}>
-                <a className="pfx-web" href={webUrl(p.url)} target="_blank" rel="noopener noreferrer" aria-label={`${label}: ${p.name} (${t.newTab})`}>
-                  {p.cover && <img src={mediaUrl(p.cover)} alt="" width={1536} height={1024} loading="lazy" />}
-                  <div>
-                    <p className="pfx-web-cat">{(lang === 'en' && p.type_en) || p.type || p.type_en}</p>
-                    <h3>{p.name}</h3>
-                    {text && <p className="pfx-web-text">{text}</p>}
-                    {p.ai && !allAi && <small>{t.webAi}</small>}
-                    <span className="pfx-web-go">{label} <span aria-hidden="true">↗</span></span>
-                  </div>
-                </a>
-              </Reveal>
-            );
-          })}
-          </div>
+          <Reveal>
+            <DemoFlow
+              lang={lang}
+              newTab={t.newTab}
+              demos={projects.map((p) => ({
+                key: p.name + p.url,
+                name: p.name,
+                type: (lang === 'en' && p.type_en) || p.type || p.type_en,
+                text: (lang === 'en' && p.text_en.trim()) || p.text.trim() || p.text_en.trim(),
+                note: p.ai && !allAi ? t.webAi : '',
+                url: webUrl(p.url),
+                cover: p.cover ? mediaUrl(p.cover) : '',
+                label: p.button || 'Explore Live Demo'
+              }))}
+            />
+          </Reveal>
           {byCol(demoPosts).map((g) => (
             <Reveal key={g.name} className="pfx-posts">
               <h3>{g.name} <i>{t.webPosts}</i></h3>
