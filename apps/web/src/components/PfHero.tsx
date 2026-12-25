@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { mediaUrl } from '../lib/portfolio';
 import { FONTS, SHAPES, onColor, type HeroCfg, type HeroEl, type HeroPart, type HeroTag, type ShelfItem } from '../lib/site';
+import { tornClip, tornPath } from '../lib/torn';
 import { MiniTag } from './MiniTag';
 import type { Lang } from '../lib/portfolioText';
 
@@ -34,6 +35,8 @@ function El({ e, lang }: { e: HeroEl; lang: Lang }) {
 const isVideo = (p: string) => /\.(mp4|mov|webm|m4v)$/i.test(p);
 const posterOf = (p: string) => (p.startsWith('site/') ? mediaUrl(p.replace(/\.\w+$/, '.webp')) : undefined);
 const TAG = { ia: { es: 'Concepto creado con IA', en: 'AI-created concept' }, propia: { es: 'Muestra propia, no pagada', en: 'Self-made sample, not sponsored' } };
+const SHEET = { edge: tornClip(41, 20), face: tornClip(41, 20, 5) };
+const TORN = tornPath(77);
 const calm = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 /** Portada «Estante»: productos a los lados y un teléfono que enseña la muestra del que se toca. */
@@ -53,6 +56,7 @@ function Shelf({ list, tags, lang, user }: { list: ShelfItem[]; tags: HeroTag[];
   return (
     <>
       <div className="pfx-shelf" data-stage="">
+        <div className="pfx-sheet" aria-hidden="true"><i style={{ clipPath: SHEET.edge }} /><i className="face" style={{ clipPath: SHEET.face }} /></div>
         <div className="pfx-side l">{list.slice(0, half).map((x, i) => item(x, half - 1 - i))}</div>
         <div className="pfx-dev" aria-live="polite">
           <div className="pfx-dev-in" key={on.id}>
@@ -130,7 +134,7 @@ export function PfHero({ cfg, lang, kicker, first, second, headline, aiNote, por
       {show('email') && email && <a className="pfx-hmail" href={mail}>{email}</a>}
       {!shelf && portrait && <p className="pfx-ainote">{aiNote}</p>}
       <svg className="pfx-torn" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 26 C 60 10, 110 34, 170 22 S 280 6, 340 24 S 440 40, 520 22 S 640 8, 700 26 S 820 42, 900 24 S 1020 6, 1080 24 S 1160 36, 1200 20 L1200 60 L0 60 Z" fill="var(--cream)" />
+        <path d={shelf ? TORN : 'M0 26 C 60 10, 110 34, 170 22 S 280 6, 340 24 S 440 40, 520 22 S 640 8, 700 26 S 820 42, 900 24 S 1020 6, 1080 24 S 1160 36, 1200 20 L1200 60 L0 60 Z'} fill="var(--cream)" />
       </svg>
     </section>
   );
