@@ -37,7 +37,7 @@ export const LEGAL: Record<Lang, Record<LegalId, Page>> = {
       parts: [
         ['Sobre este sitio', ['Este es el portafolio de Dailin Creates UGC. Muestra mi trabajo, mis conceptos creativos y mis servicios. Al usarlo aceptas estos términos.']],
         ['Mi contenido', ['Los textos, diseños, fotos, videos y conceptos de este sitio son míos o los uso con permiso. Puedes compartir el enlace. No puedes copiarlos, editarlos, usarlos en anuncios ni usarlos para entrenar sistemas de IA sin mi permiso por escrito.']],
-        ['Conceptos y marcas ficticias', ['Algunas piezas son conceptos propios. Están identificadas como conceptos o marcas ficticias y no representan un encargo, una colaboración ni el respaldo de una marca real. Los demos son muestras: no venden productos ni procesan pedidos reales.', 'Las marcas de otras empresas que se mencionen pertenecen a sus dueños.']],
+        ['Conceptos y marcas ficticias', ['Algunas piezas son conceptos propios. Están identificadas como conceptos y no representan un encargo, una colaboración ni el respaldo de una marca real. Los demos son muestras: no venden productos ni procesan pedidos reales.', 'Las marcas de otras empresas que se mencionen pertenecen a sus dueños.']],
         ['Cotizaciones y proyectos', ['Enviar el formulario no crea un contrato. El alcance, el precio, las fechas, las revisiones y los derechos de uso de cada proyecto se definen por escrito y aplican cuando los dos los aceptamos.']],
         ['Enlaces a otros sitios', ['Hay enlaces a redes sociales, demos y otros servicios. Cada uno tiene sus propias reglas y no controlo su contenido.']],
         ['Disponibilidad', ['Cuido que la información esté al día, pero el sitio se ofrece tal como está y puede cambiar, tener errores o dejar de estar disponible por momentos.']],
@@ -50,7 +50,8 @@ export const LEGAL: Record<Lang, Record<LegalId, Page>> = {
       parts: [
         ['Qué está hecho con IA', ['- El retrato de la portada.', '- Las fotos y los videos marcados como «Concepto creado con IA».', '- La serie animada.', '- Las imágenes de los demos web marcados como marcas ficticias.']],
         ['Cuál es mi parte', ['Yo decido la idea, la dirección creativa, la selección y el resultado final. La IA es una herramienta dentro del proceso.']],
-        ['Marcas ficticias', ['Las marcas de los conceptos son inventadas. No son clientes ni colaboraciones pagadas, y sus resultados no son reales. Si alguna se parece a una marca existente, es coincidencia.']],
+        ['Marcas ficticias', ['Casi todas las marcas de los conceptos son inventadas. No son clientes ni colaboraciones pagadas, y sus resultados no son reales. Si alguna se parece a una marca existente, es coincidencia.']],
+        ['Conceptos con marcas reales', ['Los conceptos marcados «sin afiliación con la marca» muestran un producto real en imágenes creadas con IA. Los hice por mi cuenta: la marca no los encargó, no los pagó ni los respalda. Su nombre y su logo son de sus dueños.']],
         ['Productos reales', ['Los productos marcados como «Muestra propia» son míos y los grabé por mi cuenta. No son colaboraciones pagadas ni significan que la marca me respalde.']],
         ['En proyectos para marcas', ['Si un proyecto incluye IA, lo hablamos antes y queda por escrito qué se usa y cómo se identifica.']],
         ['¿Viste algo que debo corregir?', ['Escríbeme al correo de esta página y lo reviso.']]
@@ -79,7 +80,7 @@ export const LEGAL: Record<Lang, Record<LegalId, Page>> = {
       parts: [
         ['About this site', ['This is the portfolio of Dailin Creates UGC. It shows my work, creative concepts and services. By using it, you accept these terms.']],
         ['My content', ['The text, designs, photos, videos and concepts on this site are mine or used with permission. You can share the link. You may not copy them, edit them, use them in ads or use them to train AI systems without my written permission.']],
-        ['Concepts and fictional brands', ['Some pieces are self-initiated concepts. They are labeled as concepts or fictional brands and don’t represent a commission, a partnership or an endorsement by a real brand. The demos are samples: they don’t sell products or process real orders.', 'Any trademarks mentioned belong to their owners.']],
+        ['Concepts and fictional brands', ['Some pieces are self-initiated concepts. They are labeled as concepts and don’t represent a commission, a partnership or an endorsement by a real brand. The demos are samples: they don’t sell products or process real orders.', 'Any trademarks mentioned belong to their owners.']],
         ['Quotes and projects', ['Sending the form doesn’t create a contract. The scope, price, dates, revisions and usage rights of each project are set in writing and apply once we both accept them.']],
         ['Links to other sites', ['There are links to social media, demos and other services. Each has its own rules, and I don’t control their content.']],
         ['Availability', ['I aim to keep the information current, but the site is provided as is and may change, contain errors or be unavailable at times.']],
@@ -92,7 +93,8 @@ export const LEGAL: Record<Lang, Record<LegalId, Page>> = {
       parts: [
         ['What is made with AI', ['- The portrait on the home page.', '- Photos and videos labeled “AI-created concept”.', '- The animated series.', '- The images in web demos labeled as fictional brands.']],
         ['What I do', ['I decide the idea, the creative direction, the selection and the final result. AI is one tool in the process.']],
-        ['Fictional brands', ['The brands in these concepts are invented. They are not clients or paid partnerships, and any results shown are not real. Any resemblance to an existing brand is a coincidence.']],
+        ['Fictional brands', ['Almost all the brands in these concepts are invented. They are not clients or paid partnerships, and any results shown are not real. Any resemblance to an existing brand is a coincidence.']],
+        ['Concepts with real brands', ['Concepts labeled “not affiliated with the brand” show a real product in AI-created images. I made them on my own: the brand did not commission, pay for or endorse them. Its name and logo belong to their owners.']],
         ['Real products', ['Products labeled “Self-made sample” are my own and I filmed them on my own. They are not paid partnerships and don’t mean the brand endorses me.']],
         ['In brand projects', ['If a project involves AI, we discuss it first and put in writing what is used and how it is labeled.']],
         ['See something I should fix?', ['Write to the email on this page and I’ll review it.']]

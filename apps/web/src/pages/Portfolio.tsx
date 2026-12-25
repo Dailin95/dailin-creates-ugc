@@ -2,7 +2,7 @@ import { InquiryForm } from '../components/InquiryForm';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { AI_TAG, OWN_TAG, areaOf, shotOf, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
+import { AI_BRAND_TAG, OWN_TAG, isAi, areaOf, shotOf, collectionOf, aboutPhotoUrl, EMPTY_CONTENT, handle, localize, mediaUrl, readContent, webUrl, type Content, type Socials } from '../lib/portfolio';
 import { saveLang, startLang, textsFor, type Lang } from '../lib/portfolioText';
 import { PAGE_LOOK, keepLook, lastLook, onColor, type Block, typeVars } from '../lib/site';
 import { setIcon } from '../lib/favicon';
@@ -265,6 +265,8 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     );
   }
 
+  /** Aviso de IA de una pieza o colección; si sale una marca real, dice además que no hay afiliación. */
+  const aiText = (xs: Item[]) => (!xs.every((i) => isAi(i.description)) ? '' : xs.some((i) => i.description === AI_BRAND_TAG) ? t.aiBrand : t.ai);
   /** Fila de videos en marco de teléfono. */
   const phones = (list: Item[]) => (
     <Reveal>
@@ -279,7 +281,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
                 <span className="pfx-play" aria-hidden="true" />
               </span>
               <b>{titleFor(it)}</b>
-              {it.description && <small>{it.description === AI_TAG ? t.ai : it.description === OWN_TAG && lang === 'en' ? 'Self-made sample, not sponsored' : it.description}</small>}
+              {it.description && <small>{isAi(it.description) ? aiText([it]) : it.description === OWN_TAG && lang === 'en' ? 'Self-made sample, not sponsored' : it.description}</small>}
             </button>
           );
         })}
@@ -294,7 +296,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     <Reveal key={g.name} className="pfx-col">
       <div className="pfx-col-h">
         <h3>{g.name}</h3>
-        <p>{[catName(g.items[0].category ?? ''), g.items.every((i) => i.description === AI_TAG) ? t.ai : ''].filter(Boolean).join(' · ')}</p>
+        <p>{[catName(g.items[0].category ?? ''), aiText(g.items)].filter(Boolean).join(' · ')}</p>
       </div>
       <ol className="pfx-eps" tabIndex={0} aria-label={g.name}>
         {g.items.map((it, i) => {
@@ -316,7 +318,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     <Reveal key={g.name} className="pfx-col">
       <div className="pfx-col-h">
         <h3>{g.name}</h3>
-        <p>{[catName(g.items[0].category ?? ''), g.items.every((i) => i.description === AI_TAG) ? t.ai : ''].filter(Boolean).join(' · ')}</p>
+        <p>{[catName(g.items[0].category ?? ''), aiText(g.items)].filter(Boolean).join(' · ')}</p>
       </div>
       <div className="pfx-row" tabIndex={0} role="group" aria-label={g.name}>
         {g.items.map((it) => (
@@ -488,7 +490,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
                 <div className="cap">
                   <b>{titleFor(it)}</b>
                   {(it.brand_name || it.category) && <span>{[it.brand_name, it.category].filter(Boolean).join(' · ')}</span>}
-                  {it.description && <p>{it.description === AI_TAG ? t.ai : it.description}</p>}
+                  {it.description && <p>{isAi(it.description) ? aiText([it]) : it.description}</p>}
                 </div>
               </article>
             </Reveal>

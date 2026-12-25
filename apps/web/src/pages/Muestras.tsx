@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
-import { AI_TAG, AREA_NAME, VIDEO_CATS, areaOf, collectionOf, mediaUrl, shotOf, titleOf } from '../lib/portfolio';
+import { AI_BRAND_TAG, AI_TAG, isAi, AREA_NAME, VIDEO_CATS, areaOf, collectionOf, mediaUrl, shotOf, titleOf } from '../lib/portfolio';
 
 export type Item = {
   id: string;
@@ -46,8 +46,8 @@ function Editor({ it, names, pos, total, onChange, onMove, onDelete, onClose }: 
   const [en, setEn] = useState(it.title_en ?? '');
   const [b, setB] = useState(it.brand_name ?? '');
   const [c, setC] = useState(it.category ?? '');
-  const [d, setD] = useState(it.description === AI_TAG ? '' : (it.description ?? ''));
-  const ai = it.description === AI_TAG;
+  const [d, setD] = useState(isAi(it.description) ? '' : (it.description ?? ''));
+  const ai = isAi(it.description);
   const flush = () => {
     const p: Partial<Item> = {};
     const title = video ? shot.trim() : titleOf(collectionOf(it), shot);
@@ -87,6 +87,7 @@ function Editor({ it, names, pos, total, onChange, onMove, onDelete, onClose }: 
       <label>Marca (solo si fue colaboración real)<input value={b} onChange={(e) => setB(e.target.value)} onBlur={flush} /></label>
       {!ai && <label>Descripción corta<textarea rows={2} value={d} onChange={(e) => setD(e.target.value)} onBlur={flush} /></label>}
       <label className="ms-check"><input type="checkbox" checked={ai} onChange={(e) => onChange(it.id, { description: e.target.checked ? AI_TAG : d.trim() || null })} /> Hecha con IA</label>
+      {ai && <label className="ms-check"><input type="checkbox" checked={it.description === AI_BRAND_TAG} onChange={(e) => onChange(it.id, { description: e.target.checked ? AI_BRAND_TAG : AI_TAG })} /> Sale una marca real (sin afiliación)</label>}
       <label className="ms-check"><input type="checkbox" checked={it.is_published} onChange={(e) => onChange(it.id, { is_published: e.target.checked })} /> Se ve en el portafolio</label>
       <div className="pa-actions">
         <button type="button" className="btn ghost small" disabled={pos === 0} onClick={() => onMove(-1)}>← Antes</button>
@@ -175,7 +176,7 @@ export function Muestras({ items, uploading, onUpload, onChange, onMany, onOrder
       {groups.map((g, gi) => {
         const on = g.items.filter((i) => i.is_published).length;
         const isOpen = open === g.key;
-        const allAi = g.items.every((i) => i.description === AI_TAG);
+        const allAi = g.items.every((i) => isAi(i.description));
         const cur = g.items.findIndex((i) => i.id === sel);
         return (
           <section key={g.key} className="card ms-col">
