@@ -38,7 +38,7 @@ export type Fit = 'cover' | 'whole' | 'auto';
 export type Frame = 'round' | 'circle' | 'square' | 'tall' | 'arch' | 'wide' | 'torn' | /** Dentro de una pantalla de iPhone. */ 'phone';
 /** Ajustes de la foto, de -100 a 100. */
 export type Adj = { light: number; contrast: number; color: number; warm: number };
-export type ShapeKind = 'rect' | 'circle' | 'line' | 'arrow' | 'underline' | 'scribble' | 'star' | 'sparkle' | 'heart' | 'tape' | 'bubble' | 'burst' | 'wave' | 'check' | 'awning' | /** Papel roto liso y a cuadros. */ 'roto' | 'cuadro' | 'curl' | 'rayos' | 'confeti';
+export type ShapeKind = 'rect' | 'circle' | 'line' | 'arrow' | 'underline' | 'scribble' | 'star' | 'sparkle' | 'heart' | 'tape' | 'bubble' | 'burst' | 'wave' | 'check' | 'awning' | /** Papel roto liso y a cuadros. */ 'roto' | 'cuadro' | 'curl' | 'rayos' | 'confeti' | /** Rayos de sol que llenan el cuadro. */ 'sol';
 /** Paneles para escribir encima de una foto. */
 export type PanelLook = 'cristal' | 'humo' | 'claro' | 'nota' | 'libreta' | 'ventana' | 'marco';
 /** `tint`: qué tan lleno está de color (0 a 100). `soft`: cuánto se desenfoca lo de atrás. `round`: esquinas. `edge`: borde fino. */
@@ -642,6 +642,14 @@ function shapePath(kind: ShapeKind, w: number, h: number): Path2D {
     p.bezierCurveTo(-w * 0.42, h * 0.55, -w * 0.02, h * 0.62, 0, h * 0.02);
     p.bezierCurveTo(w * 0.01, -h * 0.42, -w * 0.2, -h * 0.3, -w * 0.12, h * 0.1);
     p.bezierCurveTo(-w * 0.04, h * 0.42, w * 0.26, h * 0.34, w * 0.46, h * 0.02);
+  } else if (kind === 'sol') {
+    for (let k = 0; k < 14; k++) {
+      const a = (k / 14) * Math.PI * 2;
+      p.moveTo(0, 0);
+      p.lineTo(Math.cos(a) * w * 0.6, Math.sin(a) * w * 0.6);
+      p.lineTo(Math.cos(a + Math.PI / 14) * w * 0.6, Math.sin(a + Math.PI / 14) * w * 0.6);
+      p.closePath();
+    }
   } else if (kind === 'rayos') {
     for (let i = 0; i < 5; i++) {
       const a = -Math.PI * (0.98 - i * 0.2);

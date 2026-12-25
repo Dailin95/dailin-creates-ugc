@@ -4,10 +4,9 @@ import { SIZES, loadDocAll, renderSlideOf, secsOf, stack, visibleOn, type Doc, t
 import type { Scene, Who } from '../lib/reel';
 
 /** Una animación en pequeño: quieta hasta que la tocas, y ahí se mueve igual que en el video. */
-function Mini({ doc: all, at, cache }: { doc: Doc; at: number; cache: ImgCache }) {
+function Mini({ doc: all, ids, cache }: { doc: Doc; ids: string; cache: ImgCache }) {
   // Cada toma es un video aparte: lo de la siguiente no se asoma.
-  const doc = useMemo<Doc>(() => ({ ...all, slides: [all.slides[at]] }), [all, at]);
-  const i = 0;
+  const doc = useMemo<Doc>(() => ({ ...all, slides: ids.split(' ').flatMap((id) => all.slides.filter((s) => s.id === id)) }), [all, ids]);
   const ref = useRef<HTMLCanvasElement>(null);
   const [run, setRun] = useState(0);
   useEffect(() => {
@@ -21,19 +20,26 @@ function Mini({ doc: all, at, cache }: { doc: Doc; at: number; cache: ImgCache }
       if (!live || !c || !g) return;
       c.width = 240;
       c.height = Math.round(H * k);
-      const dur = secsOf(doc.slides[i]);
-      const list = visibleOn(doc, i, cache.get, stack(doc));
+      let dur = 0;
+      const parts = doc.slides.map((s) => {
+        const one: Doc = { ...doc, slides: [s] };
+        const p = { one, from: dur, dur: secsOf(s), list: visibleOn(one, 0, cache.get, stack(one)) };
+        dur += p.dur;
+        return p;
+      });
       const draw = (t: number) => {
+        const p = parts.findLast((x) => t >= x.from) ?? parts[0];
         g.setTransform(k, 0, 0, k, 0, 0);
         g.clearRect(0, 0, W, H);
-        renderSlideOf(g, doc, i, cache.get, false, list, { t, dur });
+        renderSlideOf(g, p.one, 0, cache.get, false, p.list, { t: t - p.from, dur: p.dur });
       };
-      if (!run) return draw(dur - 0.4);
+      // Quieta enseña el primer golpe completo.
+      if (!run) return draw(parts[0].dur - 0.05);
       const from = performance.now();
       const step = (now: number) => {
         if (!live) return;
         const t = (now - from) / 1000;
-        draw(Math.min(t, dur - 0.4));
+        draw(Math.min(t, dur - 0.05));
         if (t < dur) raf = requestAnimationFrame(step);
         else setRun(0);
       };
@@ -44,7 +50,7 @@ function Mini({ doc: all, at, cache }: { doc: Doc; at: number; cache: ImgCache }
       live = false;
       cancelAnimationFrame(raf);
     };
-  }, [doc, i, cache, run]);
+  }, [doc, cache, run]);
   return (
     <button type="button" className="rp-mini" aria-label="Ver la animación" onClick={() => setRun((n) => n + 1)}>
       <canvas ref={ref} />
@@ -89,7 +95,7 @@ export function ReelPlan({ scenes, doc, cache, scriptId, busy, onWho, onEdit, on
                 <small>{x.secs} s</small>
               </div>
               <div className="rp-b">
-                {x.who === 'anim' && at >= 0 && doc && <Mini doc={doc} at={at} cache={cache} />}
+                {x.who === 'anim' && at >= 0 && doc && <Mini doc={doc} ids={[x.slide, ...(x.more ?? [])].join(' ')} cache={cache} />}
                 <div>
                   {x.say ? <p className="rp-say">«{x.say}»</p> : <p className="muted">Sin voz.</p>}
                   <p className="muted">{x.who === 'anim' ? 'Tu voz va encima; no sales.' : x.how}</p>

@@ -22,7 +22,7 @@ import { downCloud, dropCloud, fetchFile, fitImage, isFondo, knownFondos, knownS
 import { putFile } from './mediastore';
 
 export type Part = 'reel' | 'post' | 'carousel' | 'stories' | 'clips';
-export type Pack = { id: string; title: string; at: number; src: Source; frames: string[]; pieces: Pieces; opened: boolean; touched: boolean; files: string[]; /** El reel toma por toma. */ scenes?: Scene[]; /** Ya lleva tu rosa y tu estrella. */ firma?: boolean; /** Ya pasó a «Tú y la cursiva». */ cur?: boolean; /** Su propio estilo. */ look?: Look; /** El estilo de su carrusel. */ car?: Look; /** Ya se armó con las fotos de su marca. */ own?: boolean; /** Ya lleva los fondos y stickers de su tema. */ theme?: boolean; /** Post de tech: ya estrenó la pantalla de iPhone. */ scr?: boolean; /** Guion con el que se armó: si cambia y no lo tocaste, se arma otra vez. */ from?: string };
+export type Pack = { id: string; title: string; at: number; src: Source; frames: string[]; pieces: Pieces; opened: boolean; touched: boolean; files: string[]; /** El reel toma por toma. */ scenes?: Scene[]; /** Ya lleva tu rosa y tu estrella. */ firma?: boolean; /** Ya pasó a «Tú y la cursiva». */ cur?: boolean; /** Su propio estilo. */ look?: Look; /** El estilo de su carrusel. */ car?: Look; /** Ya se armó con las fotos de su marca. */ own?: boolean; /** Ya lleva los fondos y stickers de su tema. */ theme?: boolean; /** Post de tech: ya estrenó la pantalla de iPhone. */ scr?: boolean; /** Sus tomas animadas ya llevan la edición nueva. */ cine?: boolean; /** Guion con el que se armó: si cambia y no lo tocaste, se arma otra vez. */ from?: string };
 export type PackRow = { id: string; title: string; status: string; state: 'listo' | 'guion' | 'espacios' | 'creando'; fresh: boolean; photos: boolean; slots: string[]; scriptId: string | null };
 
 /** Guardaste un guion: si es nuevo y no tiene pieza, se le crea en la etapa Guion. Todo lo demás se prepara solo. */
@@ -388,7 +388,14 @@ const withFirma = (p: Pack, lang: string): Pack => {
 /** Le pone su reel: qué grabas tú y las animaciones ya diseñadas. */
 export function withReel(p: Pack, body: string): Pack {
   const { scenes, doc } = filmOf(p, planReel(p.src.hook, body || p.src.body), p.frames);
-  return { ...p, scenes, pieces: { ...p.pieces, clips: doc } };
+  return { ...p, cine: true, scenes, pieces: { ...p.pieces, clips: doc } };
+}
+/** Las tomas animadas de antes estrenan la edición nueva. Las que ella cambió a mano se quedan igual. */
+const noCine = (w: Work) => Boolean(w.pack?.scenes && !w.pack.cine && !w.pack.pieces.clips?.touched && w.piece.status !== 'published');
+function withCine(p: Pack): Pack {
+  if (p.cine || !p.scenes || p.pieces.clips?.touched) return p;
+  const { scenes, doc } = filmOf(p, p.scenes.map((x) => ({ ...x, slide: undefined })), p.frames);
+  return { ...p, cine: true, scenes, pieces: { ...p.pieces, clips: doc } };
 }
 /** Cambia quién sale en una toma. Las animaciones que ya editaste se quedan como están. */
 export function setWho(p: Pack, id: string, who: Who): Pack {
@@ -411,7 +418,7 @@ export async function renderClips(p: Pack, cache: ImgCache, o: { onStep: (n: num
     const i = doc.slides.findIndex((s) => s.id === x.slide);
     if (i < 0 || (o.toDrive && x.ready && have.has(x.ready))) continue;
     // Tu voz va encima: solo llevan los sonidos cortos de cada entrada.
-    const blob = await slideVideo({ ...doc, slides: [doc.slides[i]] }, 0, cache, { pops: true, isCancelled: o.isCancelled, onProgress: (q) => o.onStep(k + 1, list.length, q * (o.toDrive ? 0.7 : 1)) });
+    const blob = await slideVideo(doc, [i, ...(x.more ?? []).map((id) => doc.slides.findIndex((s) => s.id === id)).filter((q) => q >= 0)], cache, { pops: true, isCancelled: o.isCancelled, onProgress: (q) => o.onStep(k + 1, list.length, q * (o.toDrive ? 0.7 : 1)) });
     if (!blob) return files;
     const name = `Toma ${n} - Animacion.mp4`;
     const file = new File([blob], name, { type: 'video/mp4', lastModified: Date.now() + k });
@@ -434,7 +441,7 @@ let running: Promise<Pack[]> | null = null;
 export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> {
   running ??= (async () => {
     const work = await loadWork();
-    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.slots.length && w.src.body.length >= 40 && (stale(w) || newSide(w) || noTheme(w) || noCar(w) || noScreen(w) || noFirma(w) || noCursiva(w) || !w.pack.scenes)));
+    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.slots.length && w.src.body.length >= 40 && (stale(w) || newSide(w) || noTheme(w) || noCar(w) || noScreen(w) || noFirma(w) || noCursiva(w) || noCine(w) || !w.pack.scenes)));
     const made: Pack[] = [];
     if (!todo.length) return made;
     // Las letras tienen que estar antes de medir: con una de respaldo el texto sale de otro tamaño.
@@ -454,7 +461,7 @@ export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> 
           const c = screen && !mineNow(y) ? withScreen(y, w.lang) : withCar(y, w.lang);
           const f = sign && !c.firma ? withFirma(c, w.lang) : c;
           const v = cur && !f.cur ? withCursiva(f, w.lang) : f;
-          return v.scenes ? v : withReel(v, bodyOf(w));
+          return v.scenes ? withCine(v) : withReel(v, bodyOf(w));
         });
         continue;
       }
