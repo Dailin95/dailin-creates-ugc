@@ -8,7 +8,7 @@ import { dressCollage, fitText, stickerFor, stickerLayer } from './manera';
 import { uid } from './mediastore';
 
 export const shapeLayer = (kind: ShapeKind, color: string, at: Partial<ShapeL> = {}): ShapeL => {
-  const r: Partial<Record<ShapeKind, number>> = { check: 0.05, awning: 0.23, line: 0.02, arrow: 0.35, underline: 0.12, scribble: 0.42, wave: 0.1, roto: 0.34, cuadro: 0.34, curl: 0.55, rayos: 0.8, confeti: 0.62, tape: 0.26, bubble: 0.62, rect: 0.6 };
+  const r: Partial<Record<ShapeKind, number>> = { sol: 1, check: 0.05, awning: 0.23, line: 0.02, arrow: 0.35, underline: 0.12, scribble: 0.42, wave: 0.1, roto: 0.34, cuadro: 0.34, curl: 0.55, rayos: 0.8, confeti: 0.62, tape: 0.26, bubble: 0.62, rect: 0.6 };
   const line = ['line', 'arrow', 'underline', 'scribble', 'wave', 'curl', 'rayos'].includes(kind);
   return { id: uid(), type: 'shape', kind, color, x: 50, y: 50, w: 40, r: r[kind] ?? 1, rot: 0, opacity: 1, stroke: line ? 1 : 0, ...(kind === 'curl' ? { dash: true, stroke: 0.5 } : {}), ...(kind === 'roto' || kind === 'cuadro' ? { w: 90, shadow: true } : {}), ...at };
 };

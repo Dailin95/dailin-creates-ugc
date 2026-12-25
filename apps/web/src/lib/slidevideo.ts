@@ -1,6 +1,6 @@
 /** Convierte una diapositiva animada en MP4, cuadro por cuadro y en el dispositivo. Usa el mismo dibujo que la vista previa. */
 import { SIZES, loadDocAll, renderSlideOf, secsOf, stack, visibleOn, type Doc, type ImgCache } from './design';
-import { popSound } from './elements';
+import { hitsOf } from './hits';
 import { loadEngine, loadSound } from './render';
 
 const FPS = 30;
@@ -8,7 +8,7 @@ const RATE = 48000;
 export type VideoOpts = { pops: boolean; onProgress: (p: number) => void; isCancelled: () => boolean };
 
 /** Devuelve null si se canceló. */
-export async function slideVideo(d: Doc, i: number, cache: ImgCache, o: VideoOpts): Promise<Blob | null> {
+export async function slideVideo(d: Doc, i: number | number[], cache: ImgCache, o: VideoOpts): Promise<Blob | null> {
   if (typeof VideoEncoder === 'undefined') throw new Error('Este navegador no puede crear el video. Actualiza tu iPhone o iPad e inténtalo otra vez.');
   const mb = await loadEngine();
   await loadSound();
@@ -17,18 +17,20 @@ export async function slideVideo(d: Doc, i: number, cache: ImgCache, o: VideoOpt
   let bitrate = 0;
   for (const b of [12e6, 8e6, 5e6]) if (!bitrate && (await mb.canEncodeVideo('avc', { width: W, height: H, bitrate: b, latencyMode: 'quality' }))) bitrate = b;
   if (!bitrate) throw new Error('Este dispositivo no puede crear el video en este tamaño. Prueba con otro tamaño.');
-  const dur = secsOf(d.slides[i]);
-  const list = visibleOn(d, i, cache.get, stack(d));
+  // Varias diapositivas seguidas son una sola toma: cada una se dibuja aparte, sin lo que se asoma de la de al lado.
+  let from = 0;
+  const parts = (Array.isArray(i) ? i : [i]).map((n) => {
+    const doc: Doc = Array.isArray(i) ? { ...d, slides: [d.slides[n]] } : d;
+    const at = Array.isArray(i) ? 0 : n;
+    const p = { doc, at, dur: secsOf(d.slides[n]), from, list: visibleOn(doc, at, cache.get, stack(doc)) };
+    from += p.dur;
+    return p;
+  });
+  const dur = from;
 
   // Siempre lleva pista de sonido, aunque sea en silencio: algunas apps rechazan los videos sin ella.
   const mix = new OfflineAudioContext(2, Math.ceil(dur * RATE), RATE);
-  const last: number[] = [];
-  if (o.pops) for (const { l } of list) {
-    const at = l.fx?.at ?? 0;
-    if (!l.fx || at >= dur || last.some((x) => Math.abs(x - at) < 0.05)) continue;
-    last.push(at);
-    popSound(mix, mix.destination, at);
-  }
+  if (o.pops) for (const p of parts) hitsOf(mix, p.list.map((x) => x.l), p.dur, p.from);
   const sound = await mix.startRendering();
 
   const c = document.createElement('canvas');
@@ -52,7 +54,9 @@ export async function slideVideo(d: Doc, i: number, cache: ImgCache, o: VideoOpt
         await out.cancel();
         return null;
       }
-      renderSlideOf(g, d, i, cache.get, false, list, { t: n / FPS, dur });
+      const t = n / FPS;
+      const p = parts.findLast((x) => t >= x.from) ?? parts[0];
+      renderSlideOf(g, p.doc, p.at, cache.get, false, p.list, { t: t - p.from, dur: p.dur });
       await video.add(n / FPS, 1 / FPS);
       if (n % 5 === 0) {
         o.onProgress(n / frames);

@@ -1,15 +1,14 @@
 /** Un guion convertido en reel, toma por toma: cuándo sales tú, qué grabas sin salir y qué animaciones se hacen solas.
  *  Reglas fijas sobre tu guion y tus TOMAS, sin IA ni costo. Las animaciones son diapositivas 9:16: se editan en el lienzo. */
-import { kitOf } from './estudio';
-import { SIZES, animate, brandText, newSlide, photoBg, type Brand, type Doc, type Layer, type ShapeL, type Slide } from './design';
+import { brandText, newSlide, photoBg, type Brand, type Doc, type Layer, type Slide } from './design';
 import { parseScript, spokenText } from './scriptSections';
-import { recCover, recEnd, recPoint } from './recortes';
-import { truckCover, truckEnd, truckPoint } from './truck';
+import { kineticSlides } from './kinetic';
+import type { Need } from './needs';
 import { uid } from './mediastore';
 
 export type Who = 'tu' | 'anim' | 'toma';
-/** `say`: lo que se oye. `how`: qué grabar o qué enseña. `ready`: nombre de una animación que ya existe. `slide`: su diapositiva. */
-export type Scene = { id: string; who: Who; say: string; how: string; secs: number; ready?: string; slide?: string };
+/** `more`: los golpes que siguen en la misma toma. `say`: lo que se oye. `how`: qué grabar o qué enseña. `ready`: nombre de una animación que ya existe. `slide`: su diapositiva. */
+export type Scene = { id: string; who: Who; say: string; how: string; secs: number; ready?: string; slide?: string; more?: string[]; /** Lo que Dailin tiene que subir para que se haga. */ need?: Need; /** La foto que ella escogió para esta toma. */ pic?: string; /** Ella la quiere solo con letras. */ plain?: boolean };
 
 const flat = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -134,16 +133,14 @@ export function itemsOf(say: string): { head: string; items: string[] } | null {
   }
   return null;
 }
-const inkOn = (h: string) => { const [x, y, z] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) || 0); return x * 0.3 + y * 0.59 + z * 0.11 < 140 ? '#FFFFFF' : '#17131C'; };
-const rect = (color: string, at: Partial<ShapeL>): ShapeL => ({ id: uid(), type: 'shape', kind: 'rect', color, x: 50, y: 50, w: 80, r: 0.16, rot: 0, opacity: 1, stroke: 0, ...at });
+const HITS = [{ in: 'stamp', loop: 'float' }, { in: 'pop', loop: 'jelly' }, { in: 'drop', loop: 'float' }, { in: 'stop' }, { in: 'zoom', loop: 'beat' }] as const;
 
-/** Una animación 9:16. `n` alterna el diseño para que dos seguidas no se parezcan. */
-export function animSlide(b: Brand, say: string, n: number, frame: string, end: boolean): Slide {
-  const { w: W, h: H } = SIZES['916'];
+/** Una animación 9:16, en uno o varios golpes. `n` alterna el diseño y la foto para que dos seguidos no se parezcan. */
+export function animSlides(b: Brand, say: string, n: number, frames: string[], end: boolean): Slide[] {
+  const frame = frames.length ? frames[n % frames.length] : '';
   const truck = b.look === 'truck';
   const list = end ? null : itemsOf(say);
   const secs = Math.min(15, Math.max(3, Math.ceil(speakTime(say) + 0.5)));
-  const text = trim(say);
   let s: Slide;
   if (list) {
     s = newSlide(b);
@@ -152,54 +149,36 @@ export function animSlide(b: Brand, say: string, n: number, frame: string, end: 
     const step = Math.min(12, 52 / list.items.length);
     const top = 50 - (step * (list.items.length - 1)) / 2 + (list.head ? 5 : 0);
     const layers: Layer[] = list.head ? [brandText(b, 'title', list.head, { y: top - step - 7, size: list.head.length > 30 ? 7.5 : 10, wrap: 82, align: 'center' }, on)] : [];
+    const tones = on ? ['#FFD35C', '#FFF6E9', truck ? '#FF8A78' : b.bg2] : [b.accent, b.ink];
     list.items.forEach((x, i) => {
-      layers.push(rect(i % 2 && !on ? b.accent : '#FFFFFF', { y: top + i * step, w: 80, r: (((step - 2) / 100) * H) / (W * 0.8), rot: i % 2 ? 0.8 : -0.8, shadow: true, z: 20 + i * 2 }));
-      layers.push(brandText(b, 'body', x, { y: top + i * step, size: x.length > 20 ? 5.4 : 6.6, wrap: 74, color: i % 2 && !on ? inkOn(b.accent) : '#17131C', bg: 'none', shadow: false, rot: i % 2 ? 0.8 : -0.8, z: 21 + i * 2 }));
+      const cur = i % 2 === 1;
+      const size = Math.min(cur ? 15 : 13.5, 185 / Math.max(6, x.length));
+      layers.push(brandText(b, cur ? 'label' : 'title', x, { y: top + i * step, size, wrap: 84, align: 'center', font: cur ? 'instrument' : b.titleFont, upper: !cur && b.upper, color: tones[i % tones.length], bg: 'none', shadow: on, rot: cur ? 2 : -2, z: 21 + i }));
     });
     s.layers = layers;
     const each = Math.max(0.45, (secs - 1.8) / list.items.length);
-    s = { ...s, layers: s.layers.map((l, k): Layer => { const i = Math.floor((k - (list.head ? 1 : 0)) / 2); return { ...l, fx: i < 0 ? { in: 'pop', at: 0.1 } : { in: i % 2 ? 'right' : 'left', at: Math.round((0.35 + i * each) * 100) / 100 } } as Layer; }) };
-  } else {
-    if (truck) s = end ? truckEnd(b, text, '916') : frame && n % 2 === 0 ? truckCover(b, text, '', frame, '916') : truckPoint(b, n % 3 === 0 ? 2 : n % 3, 0, text, frame, '916');
-    else if (kitOf(b.look)) s = end ? kitOf(b.look)!.end(b, text, '916') : kitOf(b.look)!.point(b, n, 1, text, frame, '916');
-    else if (b.look === 'recortes') s = end ? recEnd(b, text, '916') : text.length < 70 ? recCover(b, text, '', frame && n % 2 === 0 ? frame : '', '916') : recPoint(b, n, n + 1, text, frame, '916');
-    else {
-      s = newSlide(b);
-      const ss = sentences(text);
-      const head = trim(ss[0] ?? text);
-      const rest = ss.slice(1).join(' ');
-      const on = Boolean(frame);
-      s.bg = on ? { ...photoBg(frame, b), dim: 45, move: n % 2 ? 'out' : 'in' } : { ...s.bg, kind: n % 2 || end ? 'grad' : 'color' };
-      const size = head.length > 70 ? 7.6 : head.length > 40 ? 9 : 12;
-      s.layers = [
-        brandText(b, 'title', head, { y: rest ? 41 : 48, size, wrap: 84 }, on),
-        ...(rest ? [brandText(b, 'body', rest, { y: 62, size: rest.length > 80 ? 4.8 : 5.6, wrap: 80 }, on)] : []),
-        ...(end ? [brandText(b, 'handle', b.handle, { y: 66, size: 4.4 }, on)] : [])
-      ];
-      // Sin foto, dos formas de tu color para que no quede vacía.
-      if (!on) s.layers.push(rect(b.accent, { kind: n % 2 ? 'burst' : 'circle', r: 1, w: 34, x: n % 2 ? 84 : 14, y: 13, opacity: 0.9, z: 1 }), rect(b.accent, { kind: 'underline', r: 0.12, w: 46, y: rest || end ? 77 : 66, stroke: 1, z: 2 }));
-    }
-    // Los números de página y los textos vacíos son de carrusel: aquí sobran.
-    s.layers = s.layers.filter((l) => l.type !== 'text' || (l.text.trim() && !/^\d+( de \d+)?$/.test(l.text.trim()) && !(l.role === 'deco' && flat(l.text) === flat(text))));
-    s = animate(s, 'capcut', W, H, () => undefined);
-    // Lo que va de borde a borde (toldo, cuadritos) está desde el primer cuadro.
-    s.layers = s.layers.map((l) => (l.type === 'shape' && l.w >= 95 ? { ...l, fx: undefined } : l));
-  }
-  return { ...s, secs, script: say };
+    s = { ...s, layers: s.layers.map((l, k): Layer => { const i = k - (list.head ? 1 : 0); return { ...l, fx: i < 0 ? { in: 'up', at: 0.05 } : { ...HITS[i % HITS.length], at: Math.round((0.35 + i * each) * 100) / 100 } } as Layer; }) };
+  } else return kineticSlides(b, say, n, frames, secs, end);
+  return [{ ...s, secs, script: say }];
 }
 
-/** Las diapositivas de las tomas animadas. Las que ya tenían la suya no cambian. */
-export function clipsFor(scenes: Scene[], b: Brand, frames: string[], had?: Doc): { scenes: Scene[]; doc: Doc | undefined } {
+/** De dónde sale la foto de una toma: `photos`, las que van con lo que dice; `need`, lo que falta para hacerla. */
+export type Look1 = (x: Scene) => { photos: string[]; need: Need | null };
+/** Las diapositivas de las tomas animadas. Las que ya tenían la suya no cambian. La que espera una foto de Dailin no se hace todavía. */
+export function clipsFor(scenes: Scene[], b: Brand, look: Look1, had?: Doc): { scenes: Scene[]; doc: Doc | undefined } {
   const old = new Map((had?.slides ?? []).map((s) => [s.id, s]));
   const slides: Slide[] = [];
   let n = 0;
   const out = scenes.map((x, i): Scene => {
-    if (x.who !== 'anim') return x;
-    const kept = x.slide ? old.get(x.slide) : undefined;
-    const s = kept ?? animSlide(b, x.say || x.how, n, frames.length ? frames[(n + 4) % frames.length] : '', i === scenes.length - 1 && CLOSE.test(x.say));
-    n++;
-    slides.push(s);
-    return { ...x, slide: s.id };
+    if (x.who !== 'anim') return x.more || x.need ? { ...x, more: undefined, need: undefined } : x;
+    const { photos, need } = x.pic || x.plain ? { photos: x.pic ? [x.pic] : [], need: null } : look(x);
+    const kept = [x.slide, ...(x.more ?? [])].map((id) => (id ? old.get(id) : undefined)).filter((y) => y !== undefined);
+    if (need && !kept.length) return { ...x, slide: undefined, more: undefined, need };
+    const mine = kept.length ? kept : animSlides(b, x.say || x.how, n, photos, i === scenes.length - 1 && CLOSE.test(x.say));
+    n += mine.length;
+    slides.push(...mine);
+    const [one, ...more] = mine.map((y) => y.id);
+    return { ...x, slide: one, more: more.length ? more : undefined, need: undefined };
   });
   return { scenes: out, doc: slides.length ? { size: '916', slides, cur: 0, touched: had?.touched } : undefined };
 }
