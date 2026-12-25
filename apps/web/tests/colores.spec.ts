@@ -11,20 +11,20 @@ const data = (skin?: string): Tables => ({
   ] }]
 });
 
-test('sin guardar nada, cada sección lleva su color; se puede volver a un solo fondo', () => {
+test('sin guardar nada, la página va a juego con la portada; se puede volver a un solo fondo', () => {
   expect(readSite({}).skin).toBe('pop');
   expect(readSite({ skin: 'clara' }).skin).toBe('clara');
 });
 
 for (const width of [320, 390, 820, 1280]) {
-  test(`secciones de colores sin cambiar la portada (${width})`, async ({ page, context }) => {
+  test(`la página sigue el azul de la portada sin cambiarla (${width})`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 844 });
     await fake(context, data());
     const errs = watch(page);
     await page.goto('/?lang=es');
     const bg = (b: string) => page.locator(`[data-band=${b}]`).evaluate((e) => getComputedStyle(e).backgroundColor);
     await expect(page.locator('[data-band=services]')).toBeAttached();
-    expect(await bg('services')).toBe('rgb(255, 194, 220)');
+    expect(await bg('services')).toBe('rgb(220, 231, 246)');
     expect(await page.locator('.pfx-hero').evaluate((e) => getComputedStyle(e).getPropertyValue('--hb').trim())).toBe(HERO_LOOK.estante.bg);
     // Los videos siguen dentro de un teléfono y se abren.
     await page.locator('#ugc .pfx-phone').first().click();

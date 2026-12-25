@@ -126,7 +126,7 @@ export const typeVars = (k: TypeKey): Record<string, string | number> => {
   const t = TYPES[k];
   return { '--dis': t.dis, '--acc': t.acc, '--dw': t.weight, '--dls': t.space, '--dtt': t.up ? 'uppercase' : 'none', '--nk': t.hero };
 };
-export type SiteCfg = { /** Mini tags puestos en las secciones. */ tags: SiteTag[]; type: TypeKey; /** `pop`: cada sección con su color (cielo, rosa, papel de cuadritos); `clara`: un solo fondo. */ skin: 'pop' | 'clara'; paper: string; ink: string; accent: string; hide: Block[]; order: Block[]; texts: Record<string, Two> };
+export type SiteCfg = { /** Mini tags puestos en las secciones. */ tags: SiteTag[]; type: TypeKey; /** `pop`: la página sale de la portada (crema, azul claro, azul noche y rosa de acento); `clara`: un solo fondo. */ skin: 'pop' | 'clara'; paper: string; ink: string; accent: string; hide: Block[]; order: Block[]; texts: Record<string, Two> };
 export const EMPTY_SITE: SiteCfg = { tags: [], type: 'cartel', skin: 'pop', paper: '#F9F7F2', ink: '#1B1B17', accent: '#33452F', hide: ['picks'], order: [...BLOCKS], texts: {} };
 
 export const FONTS: Record<string, { name: string; css: string }> = {

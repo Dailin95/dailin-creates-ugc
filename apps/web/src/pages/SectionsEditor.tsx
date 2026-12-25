@@ -50,7 +50,7 @@ export function SectionsEditor({ site, onChange }: { site: SiteCfg; onChange: (s
         <h2>Colores de la página</h2>
         <label className="check">
           <input type="checkbox" checked={site.skin === 'pop'} onChange={(e) => up({ skin: e.target.checked ? 'pop' : 'clara' })} />
-          Cada sección con su color (cielo, rosa y papel)
+          Papel azul, a juego con la portada
         </label>
         {site.skin === 'clara' && <>
         <span className="he-cap">Fondo</span>

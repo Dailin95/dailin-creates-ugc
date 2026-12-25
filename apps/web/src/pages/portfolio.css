@@ -421,49 +421,49 @@
 .pfx-glance dl>.go{background:url(/papel.webp) 85% 30%/800px,url(/papel.webp) 85% 30%/800px,var(--g);background-blend-mode:overlay}
 .pfx-footer{background:url(/papel.webp) 50% 0/1000px,var(--foot,#E3E6DA);background-blend-mode:soft-light}
 
-/* «Cada sección con su color» (SiteCfg.skin = 'pop'): cielo, rosa, papel de cuadritos, azul noche y amarillo.
-   La portada no cambia. Todo cuelga de `.pfx-band`; el remate del título va en una etiqueta para que siempre se lea. */
-.pop .pfx-band{--ink:#1B1F4B;--g:#1B1F4B;--on-g:#FFF;--soft:#3D4270;--pl:#1B1F4B2E;--sand:#fff;--lab:#FF9CC6;--edge:#FFFDF8;color:var(--ink);background-color:var(--edge);padding-bottom:clamp(62px,8vw,104px)}
-.pop .pfx-band:is([data-band=work],[data-band=photos],[data-band=create],[data-band=process],[data-band=picks],[data-band=marquee],[data-band=areas]){background-image:linear-gradient(#DDEBF8 1px,transparent 1px),linear-gradient(90deg,#DDEBF8 1px,transparent 1px);background-size:26px 26px}
-.pop .pfx-band[data-band=services]{--edge:#FFC2DC;--lab:#FFD84D}
-.pop .pfx-band[data-band=about]{--edge:#8CC6F6;background:linear-gradient(var(--edge),transparent 90px),url(/cielo.webp) 50% 30%/cover}
-.pop .pfx-band[data-band=tech]{--edge:#A9D5F8}
-.pop .pfx-band[data-band=web]{--edge:#DDD2FB}
-.pop .pfx-band[data-band=ai]{--edge:#A9D5F8;--lab:#FFD84D}
-.pop .pfx-band[data-band=contact]{--edge:#CF1760;--lab:#FFD84D;padding-bottom:0}
+/* «Papel azul» (SiteCfg.skin = 'pop'): la página sale de la portada. Tres tonos (crema, el azul claro de la hoja de la
+   portada y azul noche) y un solo acento, rosa: subrayado de los títulos, botón de ver y botón de enviar. No sumar más.
+   Las secciones se separan con el mismo papel roto de la portada. */
+.pop{--navy:#17264F;--sheet:#DCE7F6;--rosa:#FF9CC6}
+.pop .pfx-band{--ink:var(--navy);--g:var(--navy);--on-g:#fff;--soft:#465272;--pl:#17264F24;--sand:#fff;--edge:var(--cream);color:var(--ink);background-color:var(--edge);padding-bottom:clamp(54px,8vw,104px)}
+.pop .pfx-band:is([data-band=services],[data-band=web]){--edge:var(--sheet);background:linear-gradient(var(--sheet),transparent 110px),url(/papel.webp) 50% 0/1000px,var(--sheet);background-blend-mode:normal,soft-light,normal}
+.pop .pfx-band[data-band=contact]{--edge:var(--navy);padding-bottom:0}
 .pop .pfx-band .pfx-sec{position:relative}
-.pfx-tear{position:absolute;z-index:1;left:0;top:-29px;width:100%;height:clamp(30px,4vw,44px);fill:var(--edge);pointer-events:none}
-@media (min-width:900px){.pfx-tear{top:-42px}}
+.pfx-tear{position:absolute;z-index:1;left:0;top:-29px;width:100%;height:30px;fill:var(--edge);pointer-events:none}
 .pfx-tear .w{fill:#fff}
-.pop .pfx-band h2 i{display:inline-block;margin-top:.08em;padding:.08em .26em .14em;background:var(--lab);color:#1B1F4B;font-size:1em;line-height:1;transform:rotate(-1.5deg)}
-.pop .pfx-band .pfx-kick{color:var(--ink)}
-.pop .pfx-band:is([data-band=work],[data-band=about]) .pfx-sec::after{content:'';position:absolute;right:clamp(18px,4vw,40px);top:clamp(40px,8vw,88px);width:clamp(46px,7vw,70px);aspect-ratio:1;transform:rotate(12deg);filter:drop-shadow(0 4px 5px #1B1F4B40);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 9l12 26 29 4-21 20 5 28-25-14-25 14 5-28L9 39l29-4z' fill='%23FFD84D' stroke='%23fff' stroke-width='13' stroke-linejoin='round' paint-order='stroke'/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none}
-.pop .pfx-band .pfx-screen{border-color:#12152F;background:#12152F;box-shadow:0 0 0 1.5px #7F84AD,0 16px 30px #1B1F4B38}
-.pop .pfx-band .pfx-screen::before{background:#12152F}
-.pop .pfx-play{background:#F0327F}
-.pop .pfx-play::after{border-left-color:#fff}
-.pop .pfx-pack{border:0;border-radius:4px;background:#fff;box-shadow:0 8px 18px #1B1F4B2E;transform:rotate(-1.2deg)}
-.pop .pfx-packs>:nth-child(2) .pfx-pack{background:#FFD84D;transform:rotate(1.2deg)}
-.pop .pfx-packs>:nth-child(3) .pfx-pack{transform:rotate(-.6deg)}
-.pop .pfx-price{font-size:clamp(30px,4vw,38px);letter-spacing:-.02em;color:#C2185B}
-.pop .pfx-packs>:nth-child(2) .pfx-price{color:#1B1F4B}
-.pop .pfx-shot{border:5px solid #fff;border-radius:6px;box-shadow:0 5px 12px #1B1F4B2B}
-.pop .pfx-about-photo{border:9px solid #fff;border-radius:4px;box-shadow:0 10px 22px #1B1F4B3D;transform:rotate(-2.5deg)}
-.pop .pfx-eps em{color:#1B1F4B}
-.pop .pfx-contact{margin:0;border-radius:0;background:none;color:#fff;padding-top:clamp(54px,8vw,92px);padding-bottom:clamp(60px,8vw,96px)}
-.pop .pfx-contact h2{color:#fff}
-.pop .pfx-band .pfx-contact h2 i{display:table;margin:.1em auto 0;color:#1B1F4B}
-.pop .pfx-contact .pfx-pill.light{background:#FFD84D;border-color:#FFD84D;color:#1B1F4B}
-.pop .pfx-footer{--cream:#CF1760;--foot:#A9D5F8;margin-top:0;color:#1B1F4B;background:linear-gradient(#8CC6F6,transparent 100px),url(/cielo.webp) 50% 60%/cover}
-.pop .pfx-footer h2{color:#1B1F4B}
-.pop .pfx-contact .pfx-form{margin-top:30px}
+@media (min-width:900px){.pfx-tear{top:-41px;height:42px}}
+/* Entre dos secciones del mismo color no hay corte. */
+.pop [data-band=about]+[data-band=photos] .pfx-tear{display:none}
+.pop [data-band=about]+[data-band=photos] .pfx-sec{padding-top:0}
+.pop .pfx-band h2 i{color:inherit;background:linear-gradient(transparent 66%,var(--rosa) 66% 90%,transparent 90%);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 .06em}
+.pop .pfx-band .pfx-screen{border-color:#101A38;background:#101A38;box-shadow:0 18px 34px #17264F33}
+.pop .pfx-band .pfx-screen::before{background:#101A38}
+.pop .pfx-play{background:var(--rosa);box-shadow:0 4px 14px #17264F40}
+.pop .pfx-play::after{border-left-color:var(--navy)}
+.pop .pfx-pack{border:0;background:#fff;box-shadow:0 10px 24px #17264F17}
+.pop .pfx-price{font-size:clamp(30px,4vw,38px);letter-spacing:-.02em}
+.pop .pfx-shot{border-radius:14px}
+.pop .pfx-eps em{color:var(--navy)}
 /* Los capítulos de la serie también van dentro de un teléfono. */
-.pop .pfx-eps li{box-sizing:border-box;aspect-ratio:9/18.5;border:7px solid #12152F;border-radius:32px;background:#12152F;box-shadow:0 0 0 1.5px #7F84AD,0 16px 30px #1B1F4B38}
-.pop .pfx-eps{padding-top:2px;padding-bottom:34px;margin-bottom:-14px}
-.pop .pfx-phones{padding-top:2px}
+.pop .pfx-eps li{box-sizing:border-box;aspect-ratio:9/18.5;border:7px solid #101A38;border-radius:32px;background:#101A38;box-shadow:0 18px 34px #17264F33}
+.pop :is(.pfx-eps,.pfx-phones){padding-top:2px;padding-bottom:36px;margin-bottom:-18px}
+.pop .pfx-eps{gap:20px}
 .pop .pfx-eps img{border-radius:24px}
 .pop .pfx-eps li::after{border-radius:0 0 24px 24px}
-.pop .pfx-eps li::before{content:'';position:absolute;z-index:2;top:8px;left:50%;width:32%;height:15px;border-radius:99px;background:#12152F;transform:translateX(-50%)}
+.pop .pfx-eps li::before{content:'';position:absolute;z-index:2;top:8px;left:50%;width:32%;height:15px;border-radius:99px;background:#101A38;transform:translateX(-50%)}
 .pop .pfx-eps em{top:34px}
-/* Título largo: la etiqueta abraza cada renglón. */
-.pop .pfx-band[data-band=web] h2 i{display:inline;padding:.02em .2em .1em;-webkit-box-decoration-break:clone;box-decoration-break:clone;line-height:1.3;transform:none}
+.pop .pfx-contact{margin:0;border-radius:0;color:#fff;background:linear-gradient(var(--navy),transparent 130px calc(100% - 130px),var(--navy)),url(/papel.webp) 50% 0/1000px,var(--navy);background-blend-mode:normal,soft-light,normal;padding-top:clamp(50px,8vw,92px);padding-bottom:clamp(64px,9vw,110px)}
+.pop .pfx-contact h2{color:#fff}
+.pop .pfx-band .pfx-contact h2 i{color:var(--rosa);background:none}
+.pop .pfx-contact .pfx-form{margin-top:30px}
+.pop .pfx-contact .pfx-pill.light{background:var(--rosa);border-color:var(--rosa);color:var(--navy)}
+.pop .pfx-footer{--cream:#17264F;--foot:var(--sheet);margin-top:0;color:#17264F}
+.pop .pfx-footer h2{color:#17264F}
+/* Pantalla ancha: título a un lado y videos al otro, para que no quede media página vacía. */
+@media (min-width:900px){
+.pop :is(#ugc,#tech){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(32px,6vw,88px);align-items:center;max-width:1120px}
+.pop :is(#ugc,#tech) .pfx-phones{margin:0 0 -18px;padding-inline:4px;gap:28px;max-width:720px}
+.pop :is(#ugc,#tech) .pfx-phone{width:206px}
+.pop .pfx-shot{width:204px}
+.pop .pfx-eps li,.pop #ia .pfx-phone{width:206px}
+}
