@@ -53,6 +53,10 @@ export async function fake(ctx: BrowserContext, tables: Tables = {}, cloud: Clou
     let rows = tables[path.split('/').pop() ?? ''] ?? [];
     const id = u.searchParams.get('id');
     if (id?.startsWith('eq.')) rows = rows.filter((x) => x.id === id.slice(3));
+    // Lo archivado se separa como en la base de datos real.
+    const arc = u.searchParams.get('archived_at');
+    if (arc === 'is.null') rows = rows.filter((x) => !x.archived_at);
+    if (arc === 'not.is.null') rows = rows.filter((x) => x.archived_at);
     if (/vnd\.pgrst\.object/.test(q.headers().accept ?? '')) return rows[0] ? r.fulfill({ status: 200, headers: H, json: rows[0] }) : r.fulfill({ status: 406, headers: H, json: { code: 'PGRST116', details: '0 rows', message: 'x' } });
     return r.fulfill({ status: 200, headers: { ...H, 'content-range': `0-${Math.max(0, rows.length - 1)}/${rows.length}` }, json: rows });
   });

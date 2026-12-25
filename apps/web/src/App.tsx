@@ -43,6 +43,7 @@ import { CorreosCobro } from './pages/CorreosCobro';
 import { Documents } from './pages/Documents';
 import { DocEditor } from './pages/DocEditor';
 import { Studio } from './pages/Studio';
+import { Archivo } from './pages/Archivo';
 import { Terminados } from './pages/Terminados';
 import { Galeria } from './pages/Galeria';
 import { Tags } from './pages/Tags';
@@ -141,6 +142,7 @@ export function App() {
             <Route path="documentos" element={<Documents />} />
             <Route path="documentos/:id" element={<DocEditor />} />
             <Route path="studio" element={<Studio />} />
+            <Route path="archivo" element={<Archivo />} />
             <Route path="skills" element={<Skills />} />
             <Route path="series-ia" element={<Studio ai />} />
             <Route path="ajustes" element={<Settings />} />

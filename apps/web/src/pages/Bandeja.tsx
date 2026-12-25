@@ -19,6 +19,7 @@ export function Bandeja() {
       .from('studio_pieces')
       .select('id,title,hook,story,script,status,hooks_alt,created_at,updated_at')
       .neq('status', 'published')
+      .is('archived_at', null)
       .gte('updated_at', new Date(Date.now() - 14 * DAY).toISOString())
       .order('updated_at', { ascending: false });
     if (error) setMsg(error.message);

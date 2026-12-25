@@ -1,0 +1,9 @@
+.arc-q{width:100%;min-height:48px;font-size:16px;margin:0 0 14px}
+.arc-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 16px;margin-top:12px}
+.arc-t{min-width:0;flex:1}
+.arc-t h2{font-size:18px;line-height:1.25;margin:6px 0 2px;overflow-wrap:anywhere}
+.arc-t p{margin:0}
+.arc-t summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.arc-cap{white-space:pre-wrap;overflow-wrap:anywhere}
+.arc-row>.btn{flex:0 0 auto}
+@media (max-width:480px){.arc-row{flex-direction:column;align-items:stretch}}

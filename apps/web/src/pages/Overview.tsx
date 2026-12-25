@@ -49,7 +49,7 @@ export function Overview() {
         supabase.from('campaigns').select('id', head),
         supabase.from('transactions').select('amount').eq('kind', 'income').eq('status', 'pending'),
         supabase.from('opportunities').select('title,status,deadline'),
-        supabase.from('studio_pieces').select('status,series_id'),
+        supabase.from('studio_pieces').select('status,series_id').is('archived_at', null),
         supabase.from('studio_series').select('id').eq('kind', 'ai_series'),
         supabase.from('agent_packages').select('id', head).eq('status', 'review'),
         supabase.from('inquiries').select('id', head).eq('status', 'nueva')

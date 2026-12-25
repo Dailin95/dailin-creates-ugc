@@ -12,6 +12,7 @@ import { scriptSaved } from '../lib/paquete';
 import { WordBox } from './WordBox';
 import { useToast } from '../lib/toast';
 import { calChanged } from '../lib/notices';
+import { archiveEvent, ARCHIVED, NOT_ARCHIVED } from '../lib/archive';
 import { ScriptBody } from '../pages/Scripts';
 import { PostSheet, type PostItem } from './PostSheet';
 import '../pages/calendar.css';
@@ -36,7 +37,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
 
   const load = useCallback(async () => {
     const [e, s] = await Promise.all([
-      supabase.from('calendar_items').select('id,piece_id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id').eq('id', id).maybeSingle(),
+      supabase.from('calendar_items').select('id,piece_id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id,campaign_id').eq('id', id).maybeSingle(),
       supabase.from('scripts').select('id,title,hook,body,cta')
     ]);
     if (e.error || s.error || !e.data) return setError('No pude abrir esta pieza. Revisa tu internet y prueba otra vez.');
@@ -72,6 +73,14 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
     calChanged();
     toast(ev.done ? 'Quedó pendiente otra vez.' : 'Hecho. Una menos.');
     onClose();
+  }
+  async function archive() {
+    if (!ev) return;
+    setBusy(true);
+    const ok = await archiveEvent(ev.id);
+    setBusy(false);
+    toast(ok ? ARCHIVED : NOT_ARCHIVED, ok ? 'ok' : 'error');
+    if (ok) onClose();
   }
   /** Llena los [espacios] del guion aquí mismo. */
   async function fill(s: ScriptRow, slots: string[]) {
@@ -168,6 +177,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
               </details>
             )}
             <button type="button" className={ev.done ? 'btn ghost' : 'btn dark'} disabled={busy} onClick={() => void done()}>{ev.done ? 'Marcar como pendiente' : ev.kind === 'shoot' ? 'Ya lo grabé' : ev.kind === 'edit' ? 'Ya lo edité' : 'Ya lo hice'}</button>
+            {ev.piece_id && !ev.done && <button type="button" className="btn ghost" disabled={busy} onClick={() => void archive()}>No lo voy a hacer: archivar</button>}
           </>
         )}
       </div>

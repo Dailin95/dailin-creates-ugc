@@ -5,6 +5,7 @@ import { usePieceType, useReelOf } from '../lib/piecetype';
 import { createPortal } from 'react-dom';
 import { mediaUrl, webUrl } from '../lib/portfolio';
 import { supabase } from '../lib/supabase';
+import { archiveEvent, ARCHIVED, NOT_ARCHIVED } from '../lib/archive';
 import { TypeTag } from './TypeTag';
 import { useToast } from '../lib/toast';
 import { useAccounts } from '../lib/accounts';
@@ -23,6 +24,7 @@ export type PostItem = {
   video_url: string | null;
   caption: string | null;
   account_id: string | null;
+  campaign_id?: string | null;
 };
 
 /** `site/…` es una imagen que viene con la app; lo demás vive en tu espacio de la nube. */
@@ -63,7 +65,7 @@ function saveText(text: string, name: string) {
 
 const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'publicacion';
 
-export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose: () => void; onChange: (it: PostItem) => void }) {
+export function PostSheet({ item, onClose, onChange, onArchived }: { item: PostItem; onClose: () => void; onArchived?: () => void; onChange: (it: PostItem) => void }) {
   const toast = useToast();
   const file = useRef<HTMLInputElement>(null);
   const [caption, setCaption] = useState(item.caption ?? '');
@@ -113,6 +115,16 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
     } catch {
       toast('No se pudo copiar', 'error');
     }
+  }
+
+  async function archive() {
+    // Lo que acaba de escribir se guarda antes: el archivo copia lo que hay en el calendario.
+    if ((caption !== (item.caption ?? '') || vUrl !== (item.video_url ?? '')) && !(await patch({ caption, video_url: vUrl || null }))) return;
+    const ok = await archiveEvent(item.id);
+    toast(ok ? ARCHIVED : NOT_ARCHIVED, ok ? 'ok' : 'error');
+    if (!ok) return;
+    onArchived?.();
+    onClose();
   }
 
   const reel = useReelOf(item.title);
@@ -169,6 +181,7 @@ export function PostSheet({ item, onClose, onChange }: { item: PostItem; onClose
             <button type="button" className="btn ghost small ps-done" onClick={() => void patch({ done: !item.done })}>
               {item.done ? 'Marcada como publicada · deshacer' : 'Marcar como publicada'}
             </button>
+            {!item.done && !item.campaign_id && <button type="button" className="btn ghost small ps-done" onClick={() => void archive()}>No lo voy a publicar: archivar</button>}
           </div>
         </div>
       </div>

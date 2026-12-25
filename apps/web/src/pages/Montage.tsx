@@ -504,7 +504,7 @@ export function Montage() {
     void loadPieces();
   }, []);
   async function loadPieces() {
-    const { data } = await supabase.from('studio_pieces').select(PIECE_COLS).neq('status', 'published').order('updated_at', { ascending: false }).limit(120);
+    const { data } = await supabase.from('studio_pieces').select(PIECE_COLS).neq('status', 'published').is('archived_at', null).order('updated_at', { ascending: false }).limit(120);
     setPieces((data ?? []) as LinkPiece[]);
   }
   const linked = pieceFor(project, pieces);

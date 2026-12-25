@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link } from 'react-router-dom';
 import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
+import { archivePiece, ARCHIVED, NOT_ARCHIVED } from '../lib/archive';
 import { TypeTag } from '../components/TypeTag';
 import { getClip } from '../lib/clipcache';
 import { planPublish } from '../lib/publishPlan';
@@ -55,6 +57,7 @@ const FIELDS: readonly (readonly [keyof Piece, string, boolean])[] = [
 ];
 
 export function Studio({ ai = false }: { ai?: boolean }) {
+  const toast = useToast();
   const [series, setSeries] = useState<Series[]>([]);
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
@@ -103,7 +106,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
   const load = useCallback(async () => {
     const [s, p, sc] = await Promise.all([
       supabase.from('studio_series').select('id,name,kind,description').order('sort_order'),
-      supabase.from('studio_pieces').select('*').order('sort_order'),
+      supabase.from('studio_pieces').select('*').is('archived_at', null).order('sort_order'),
       supabase.from('studio_scenes').select('*').order('sort_order')
     ]);
     if (s.error || p.error || sc.error) {
@@ -208,6 +211,14 @@ export function Studio({ ai = false }: { ai?: boolean }) {
     });
     if (err) setError('No se pudo pasar a Guiones.');
     else setMsg('Copiado a Guiones: ya puedes abrirlo en el Teleprompter.');
+  }
+
+  async function archive(p: Piece) {
+    const ok = await archivePiece(p.id);
+    toast(ok ? ARCHIVED : NOT_ARCHIVED, ok ? 'ok' : 'error');
+    if (!ok) return;
+    setOpenId(null);
+    setPieces((x) => x.filter((y) => y.id !== p.id));
   }
 
   async function removePiece(p: Piece) {
@@ -406,6 +417,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
             })()}
 
             {!ai && ['edit', 'ready'].includes(p.status) && <Link className="btn ghost small" to={`/centro/reutilizar?p=${p.id}`}>Ver su paquete</Link>}
+            {!ai && p.status !== 'published' && <button type="button" className="btn ghost small" aria-label={`Archivar ${p.title}`} onClick={() => void archive(p)}>Archivar</button>}
             {p.drive_url && (
               <a className="btn ghost small" href={p.drive_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center' }}>
                 Abrir carpeta en Drive

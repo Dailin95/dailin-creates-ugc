@@ -18,7 +18,7 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
     supabase.from('inquiries').select('id,name,brand').eq('status', 'nueva').order('created_at'),
     supabase.from('opportunities').select('id,title,status,deadline').in('status', ['found', 'applied', 'replied']),
     supabase.from('agent_packages').select('id,title').eq('status', 'review'),
-    supabase.from('studio_pieces').select('id,title,status,series_id').in('status', ['edit', 'ready', 'published']),
+    supabase.from('studio_pieces').select('id,title,status,series_id').in('status', ['edit', 'ready', 'published']).is('archived_at', null),
     supabase.from('studio_series').select('id').eq('kind', 'ai_series'),
     supabase.from('media_assets').select('notes,project_name').like('notes', 'Guion: %'),
     supabase.from('plan_items').select('id,title').eq('kind', 'aplicar').eq('done', false).eq('day', today),

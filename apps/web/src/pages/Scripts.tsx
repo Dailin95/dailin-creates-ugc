@@ -60,6 +60,7 @@ export function Scripts() {
   const [rows, setRows] = useState<Row[]>([]);
   const [lang, setLang] = useState<'all' | 'es' | 'en'>('all');
   const [params] = useSearchParams();
+  const asked = params.get('g');
   const [q, setQ] = useState(() => params.get('q') ?? '');
   const [openId, setOpenId] = useState<string | null>(() => params.get('g'));
   const [editId, setEditId] = useState<string | null>(null);
@@ -68,11 +69,16 @@ export function Scripts() {
   const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
-    const { data, error: e } = await supabase.from('scripts').select('id,title,hook,body,cta,language').order('created_at', { ascending: false });
+    const [{ data, error: e }, arc] = await Promise.all([
+      supabase.from('scripts').select('id,title,hook,body,cta,language').order('created_at', { ascending: false }),
+      supabase.from('studio_pieces').select('title').not('archived_at', 'is', null)
+    ]);
+    // El guion de una pieza archivada no sale en la lista, salvo que llegues a él desde el buscador.
+    const away = new Set(((arc.data ?? []) as { title: string }[]).map((x) => x.title));
     if (e) setError('No se pudieron cargar los guiones.');
-    else setRows((data ?? []) as Row[]);
+    else setRows(((data ?? []) as Row[]).filter((r) => !away.has(r.title) || r.id === asked));
     setLoaded(true);
-  }, []);
+  }, [asked]);
 
   useEffect(() => {
     void load();

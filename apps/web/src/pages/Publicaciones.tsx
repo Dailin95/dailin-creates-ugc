@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PostFeed } from '../components/PostFeed';
 import { supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
+import { archivePiece, ARCHIVED, NOT_ARCHIVED } from '../lib/archive';
 import { TypeTag } from '../components/TypeTag';
 import { pieceToScript } from '../lib/pieceScript';
 
@@ -48,6 +50,7 @@ const PLAYBOOK: readonly (readonly [string, string[]])[] = [
 ];
 
 export function Publicaciones() {
+  const toast = useToast();
   const nav = useNavigate();
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState<Pub[]>([]);
@@ -64,6 +67,7 @@ export function Publicaciones() {
     void supabase
       .from('studio_pieces')
       .select(COLS)
+      .is('archived_at', null)
       .order('sort_order')
       .then(({ data, error }) => {
         if (error) setMsg(error.message);
@@ -130,6 +134,14 @@ export function Publicaciones() {
       setBusy(false);
       setMsg('No pude abrir tu post. Revisa tu conexión y prueba otra vez.');
     }
+  }
+
+  async function archive(id: string) {
+    const ok = await archivePiece(id);
+    toast(ok ? ARCHIVED : NOT_ARCHIVED, ok ? 'ok' : 'error');
+    if (!ok) return;
+    setOpen(null);
+    setRows((x) => x.filter((r) => r.id !== id));
   }
 
   const hooksList = (t: string | null | undefined) => (t ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
@@ -205,6 +217,7 @@ export function Publicaciones() {
                 <button className="btn pink small" disabled={busy} onClick={() => void makeCover()}>{busy ? 'Abriendo…' : isPost(r) ? 'Hacer este post' : withScript.includes(r.title) ? 'Editar el post entero' : 'Hacer portada'}</button>
                 {!isPost(r) && <button className="btn dark small" disabled={withScript.includes(r.title)} onClick={() => void toScript()}>{withScript.includes(r.title) ? 'Ya tiene guion' : 'Pasar a guion'}</button>}
                 <button className="btn ghost small" onClick={() => void save({ cover_done: !r.cover_done })}>{r.cover_done ? 'Marcar pendiente' : 'Marcar portada lista'}</button>
+                <button type="button" className="btn ghost small" onClick={() => void archive(r.id)}>Archivar</button>
               </div>
             </div>
           )}

@@ -28,7 +28,7 @@ export function PostFeed({ onIds }: { onIds: (ids: string[]) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const [album, setAlbum] = useState<string | null>(null);
   useEffect(() => {
-    void supabase.from('calendar_items').select('id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id,piece_id').eq('kind', 'post').not('cover_path', 'is', null).not('piece_id', 'is', null).order('starts_at').then(({ data }) => {
+    void supabase.from('calendar_items').select('id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id,piece_id,campaign_id').eq('kind', 'post').not('cover_path', 'is', null).not('piece_id', 'is', null).order('starts_at').then(({ data }) => {
       const xs = (data ?? []) as Item[];
       setRows(xs);
       onIds(xs.map((x) => x.piece_id as string));
@@ -97,7 +97,7 @@ export function PostFeed({ onIds }: { onIds: (ids: string[]) => void }) {
         </div>,
         document.body
       )}
-      {cur && <PostSheet item={cur} onClose={() => setOpen(null)} onChange={(x) => setRows((rs) => rs.map((r) => (r.id === x.id ? { ...r, ...x } : r)))} />}
+      {cur && <PostSheet item={cur} onClose={() => setOpen(null)} onArchived={() => setRows((rs) => rs.filter((r) => r.id !== cur.id))} onChange={(x) => setRows((rs) => rs.map((r) => (r.id === x.id ? { ...r, ...x } : r)))} />}
     </section>
   );
 }

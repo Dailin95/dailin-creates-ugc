@@ -203,7 +203,7 @@ type Work = { piece: Piece; sc: ScriptRow | undefined; src: Source; slots: strin
 
 async function loadWork(): Promise<Work[]> {
   const [pcs, ai, scs, now, done] = await Promise.all([
-    supabase.from('studio_pieces').select('id,title,hook,script,status,project_name,series_id').order('updated_at', { ascending: false }),
+    supabase.from('studio_pieces').select('id,title,hook,script,status,project_name,series_id').is('archived_at', null).order('updated_at', { ascending: false }),
     supabase.from('studio_series').select('id').eq('kind', 'ai_series'),
     supabase.from('scripts').select('id,title,hook,body,cta,language').order('created_at', { ascending: false }),
     listCloud(DIR), listCloud(DONE)
