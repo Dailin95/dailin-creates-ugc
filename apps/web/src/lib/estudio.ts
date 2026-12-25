@@ -1,7 +1,7 @@
 /**
  * Tres estilos de carrusel sacados de las referencias que eligió Dailin el 2026-12-24:
  * «Marcador» (mesa de trabajo, hoja y resaltador), «Degradado» (color difuminado, palabra grande en cursiva y ventana)
- * y «Guía» (burbujas, título gordito y tarjetas). Se tomó la manera de diseñar; textos, colores y dibujos son suyos.
+ * y «Guía» (burbujas, título gordito y tarjetas). «Pantalla de iPhone» es del 2026-12-25, como el teléfono de su portafolio. Se tomó la manera de diseñar; textos, colores y dibujos son suyos.
  */
 import { SIZES, brandText, layoutText, measureCtx, newSlide, type Bg, type Brand, type ImgL, type Layer, type Look, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL } from './design';
 import { uid } from './mediastore';
@@ -277,12 +277,90 @@ const guia: Kit = {
   post: (b, quote, frame) => guia.cover(b, quote, 'guárdalo', frame, '45')
 };
 
-/** El estilo que mejor le va a un carrusel según su tema: belleza y productos, Guía; apps y tecnología, Degradado; lo demás se turna. */
+// ---------- Pantalla de iPhone ----------
+/** Colores de iPhone que se ofrecen con un toque; después puede ponerle cualquiera. */
+export const SHELLS: [string, string][] = [['Negro', '#14110E'], ['Blanco', '#F4F1EC'], ['Rosa', '#F7A9C8'], ['Azul', '#7FAEE0'], ['Lila', '#C3B1EE'], ['Verde', '#A9C9A4'], ['Dorado', '#DDBE93'], ['Rojo', '#C4161C']];
+export const phoneLayer = (fileId = '', at: Partial<ImgL> = {}): ImgL => pic(fileId, { shape: 'phone', w: 40, border: 3.4, borderColor: '#14110E', screen: WHITE, shadow: true, ...at });
+const TALL = 2.07;
+/** Lugar de un iPhone que empieza en `top` (en %) y se sale por abajo si no cabe. */
+const from = (size: SizeKey, w: number, top: number) => top + (w * TALL * SIZES[size].w) / SIZES[size].h / 2;
+/** Fondos que se turnan: papel, liso y cuadrícula, para que las láminas no se vean iguales. */
+const pBg = (b: Brand, i: number): Partial<Bg> => ([{ color: b.bg, pattern: 'paper' as const }, { color: b.bg2, pattern: 'dots' as const }, { color: '#FFF6E6', pattern: 'grid' as const }])[i % 3];
+const big = (b: Brand, t: string, at: Partial<TextL> = {}) => brandText(b, 'title', t, { wrap: 88, z: 500, ...at });
+const thin = (b: Brand, t: string, at: Partial<TextL> = {}) => brandText(b, 'label', t, { wrap: 80, z: 510, ...at });
+const pantalla: Kit = {
+  cover(b, title, sub, frame, size) {
+    const tall = size === '916';
+    const [y0, y1] = tall ? [12, 39] : [7.5, 43];
+    const w = tall ? 48 : 38;
+    const top = y1 + (tall && frame ? 8 : 3);
+    const [t] = column([fill(big(b, title), size, 21, y1 - y0)], size, y0, y1, 0);
+    const inside = tall ? 28 : 24;
+    return base(b, pBg(b, 0), [
+      t,
+      phoneLayer(frame, { w, y: from(size, w, top), z: 60, screen: b.bg2 }),
+      // Sin foto, la pantalla lleva el texto: nunca queda un teléfono vacío.
+      ...(frame ? [tall ? { ...fill(thin(b, sub), size, 8, 4.5), y: y1 + 4 } : fill(thin(b, sub, { x: 84.5, y: 68, rot: -8, wrap: 26 }), size, 7, 20)] : [{ ...fill(thin(b, sub, { wrap: w - 12 }), size, 12, 20), y: top + inside }]),
+      foot(b, { y: tall ? 9.5 : 4.2 })
+    ], title);
+  },
+  point(b, i, n, text, frame, size = '45') {
+    const tall = size === '916';
+    const { head, rest, list } = ideaOf(text);
+    const bg = pBg(b, i + 1);
+    const num = n > 1 ? `${i + 1} de ${n}` : '';
+    if (frame && !list.length) {
+      // Con captura: el teléfono entero a un lado y la idea al otro.
+      const side = i % 2 ? 1 : -1;
+      const w = tall ? 38 : 34;
+      const x = side < 0 ? 24 : 76;
+      const tx = side < 0 ? 71 : 29;
+      const [y0, y1] = tall ? [22, 76] : [12, 88];
+      const texts = column([
+        ...(num ? [thin(b, num, { size: 6, wrap: 44 })] : []),
+        fill(big(b, head, { wrap: 50 }), size, 12.5, (y1 - y0) * (rest ? 0.46 : 0.8)),
+        ...(rest ? [fill(brandText(b, 'body', rest, { wrap: 48, lh: 1.24, z: 500 }), size, 5.6, (y1 - y0) * 0.4)] : [])
+      ], size, y0, y1, 3).map((l) => ({ ...l, x: tx }));
+      return base(b, bg, [phoneLayer(frame, { w, x, y: 49, rot: side * 3, z: 60 }), ...texts, foot(b, { y: tall ? 88 : 96 })], text);
+    }
+    // Sin captura: la idea se lee dentro de la pantalla, como en una app.
+    const w = tall ? 70 : 60;
+    const top = tall ? 15 : 12;
+    const [y0, y1] = tall ? [23, 78] : [24, 93];
+    const inner = w - 11;
+    const h = fill(big(b, head, { wrap: inner }), size, rest || list.length ? 12 : 17, (y1 - y0) * (rest || list.length ? 0.42 : 0.86));
+    const more = list.length
+      ? list.map((x) => fill(brandText(b, 'body', x, { wrap: inner - 6, bg: 'pill', bgColor: b.bg2, lh: 1.2, z: 500 }), size, 5.6, 7)).map((l, _, all) => ({ ...l, size: Math.min(...all.map((x) => x.size)) }))
+      : rest ? [fill(brandText(b, 'body', rest, { wrap: inner, lh: 1.28, z: 500 }), size, 6.6, (y1 - y0) * 0.46)] : [];
+    return base(b, bg, [
+      phoneLayer('', { w, y: from(size, w, top), z: 5, borderColor: SHELLS[[2, 3, 0][i % 3]][1] }),
+      ...column([h, ...more], size, y0, y1, list.length ? 3.4 : 4),
+      ...(num ? [thin(b, num, { y: tall ? 11 : 6.4, size: 6.4 })] : [])
+    ], text);
+  },
+  end(b, cta, size = '45') {
+    const tall = size === '916';
+    const w = tall ? 64 : 52;
+    const top = tall ? 17 : 12;
+    const texts = column([fill(big(b, cta, { wrap: w - 9 }), size, 15, tall ? 32 : 40), thin(b, 'sígueme para más', { wrap: w - 10, size: tall ? 7.4 : 5.7 }), brandText(b, 'handle', b.handle, { size: tall ? 4.2 : 3.6, z: 500 })], size, tall ? 27 : 26, tall ? 74 : 92, 4);
+    return base(b, pBg(b, 0), [phoneLayer('', { w, y: from(size, w, top), z: 5, screen: b.bg2 }), ...texts, shape('heart', b.accent, { w: 11, r: 0.92, x: 50 + w / 2, y: top + 12, rot: 14, z: 520 })], cta);
+  },
+  post: (b, quote, frame) => pantalla.cover(b, quote, 'guárdalo', frame, '45')
+};
+/** Cuatro maneras de acomodar el iPhone en la diapositiva abierta. */
+export const PHONE_SPOTS: { id: string; label: string; at: (size: SizeKey) => Partial<ImgL>[] }[] = [
+  { id: 'entero', label: 'Entero', at: (z) => [{ w: z === '916' ? 48 : z === '45' ? 38 : 31, y: 50 }] },
+  { id: 'abajo', label: 'Se asoma', at: (z) => [{ w: z === '916' ? 60 : 50, y: from(z, z === '916' ? 60 : 50, 45) }] },
+  { id: 'lado', label: 'Inclinado', at: (z) => [{ w: z === '916' ? 48 : z === '45' ? 38 : 31, x: 58, y: 52, rot: -10 }] },
+  { id: 'dos', label: 'Dos', at: (z) => { const w = z === '916' ? 38 : z === '45' ? 32 : 27; return [{ w, x: 29, y: 47, rot: -6 }, { w, x: 71, y: 54, rot: 6, borderColor: SHELLS[2][1] }]; } }
+];
+
+/** El estilo que mejor le va a un carrusel según su tema: belleza y productos, Guía; apps y tecnología, Pantalla de iPhone; lo demás se turna. */
 export function bestLook(head: string, body = ''): Look {
   const top = topicsOf(head, body)[0];
   if (top && 'bfcm'.includes(top)) return 'guia';
-  if (top === 't') return 'degradado';
+  if (top === 't') return 'pantalla';
   return (['marcador', 'degradado', 'guia'] as const)[seedOf(head) % 3];
 }
-const KITS: Partial<Record<Look, Kit>> = { marcador, degradado, guia };
+const KITS: Partial<Record<Look, Kit>> = { marcador, degradado, guia, pantalla };
 export const kitOf = (look: Look): Kit | undefined => KITS[look];
