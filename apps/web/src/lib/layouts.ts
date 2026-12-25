@@ -1,26 +1,28 @@
 // Diseños del cuadro que piden las Skills de edición. Se dibujan igual en la vista previa y en el video final.
-// split = dc-split-card · glass = dc-glass-edit · journal = dc-split-journal · product = dc-motion-studio · data = dc-hyperframes
+// demo = dc-demo-pantalla · split = dc-split-card · glass = dc-glass-edit · journal = dc-split-journal · product = dc-motion-studio · data = dc-hyperframes
 import type { Shot } from './motion';
 import type { Brand } from './design';
 import { fontOf, keyScore, type SubStyle } from './substyle';
+import { drawDemo, newDemoMem, rememberTake, type DemoAt, type DemoMem } from './demo';
 
-export type Layout = 'full' | 'split' | 'glass' | 'journal' | 'product' | 'data';
+export type Layout = 'full' | 'demo' | 'split' | 'glass' | 'journal' | 'product' | 'data';
 export const LAYOUTS: { id: Layout; label: string; skill: string }[] = [
   { id: 'full', label: 'Pantalla completa', skill: '' },
   { id: 'glass', label: 'Paneles de cristal', skill: 'dc-glass-edit' },
+  { id: 'demo', label: 'iPhone con tu grabación (demo)', skill: 'dc-demo-pantalla' },
   { id: 'split', label: 'Pantalla dividida (tutorial)', skill: 'dc-split-card' },
   { id: 'journal', label: 'Diario con fotos y papel', skill: 'dc-split-journal' },
   { id: 'product', label: 'Producto en tarjeta animada', skill: 'dc-motion-studio' },
   { id: 'data', label: 'Tarjetas de datos', skill: 'dc-hyperframes' }
 ];
 /** Diseños donde la persona queda en su lugar y el texto puede ir detrás de ella. */
-export const keepsPerson = (l: Layout) => l === 'full' || l === 'glass' || l === 'data';
+export const keepsPerson = (l: Layout) => l === 'full' || l === 'glass' || l === 'data' || l === 'demo';
 
 type Fx = { k: number; dx: number; dy: number; flash: number };
 type Box = { x: number; y: number; w: number; h: number };
 /** Lo que el diseño recuerda entre cuadros: tu cara para la burbuja, la foto anterior del diario. */
-export type Mem = { avatar: HTMLCanvasElement | null; avatarAt: number; cur: HTMLCanvasElement | null; prev: HTMLCanvasElement | null; shot: number; step: number; stepAt: number };
-export const newMem = (): Mem => ({ avatar: null, avatarAt: -1, cur: null, prev: null, shot: -1, step: 0, stepAt: 0 });
+export type Mem = { avatar: HTMLCanvasElement | null; avatarAt: number; cur: HTMLCanvasElement | null; prev: HTMLCanvasElement | null; shot: number; step: number; stepAt: number; demo: DemoMem };
+export const newMem = (): Mem => ({ avatar: null, avatarAt: -1, cur: null, prev: null, shot: -1, step: 0, stepAt: 0, demo: newDemoMem() });
 export type Ctx = {
   layout: Layout;
   shot: Shot | null;
@@ -33,6 +35,9 @@ export type Ctx = {
   still?: CanvasImageSource | null;
   /** Stickers y fotos que subiste para el diario. */
   stickers?: CanvasImageSource[];
+  /** Demo en pantalla: en qué momento de la grabación va y la foto de su toma más cercana. */
+  demo?: DemoAt | null;
+  take?: CanvasImageSource | null;
   /** Texto a mano al pie de la polaroid. */
   label?: string;
 };
@@ -131,6 +136,14 @@ export function placeFrame(g: CanvasRenderingContext2D, src: CanvasImageSource, 
     const side = Math.min(w, h) * 0.62;
     a.getContext('2d')!.drawImage(src, (w - side) / 2, Math.max(0, h * 0.36 - side / 2), side, side, 0, 0, 320, 320);
     mem.avatarAt = c.now;
+  }
+
+  if (c.layout === 'demo') {
+    if (kind === 'screen' && c.demo) return drawDemo(g, src, { W, H, now: c.now, demo: c.demo, mem: mem.demo, still: c.take, bg: [brand.bg, brand.bg2] });
+    full(g, src, rect, fx, W, H);
+    flash(g, fx.flash, W, H);
+    rememberTake(mem.demo, g, W, H, c.now);
+    return;
   }
 
   if (c.layout === 'split' && kind === 'screen') {

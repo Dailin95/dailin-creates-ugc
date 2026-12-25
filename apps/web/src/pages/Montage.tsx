@@ -56,6 +56,8 @@ import { TALK, timeline, type ScriptLine } from '../lib/prompter';
 import { VoiceCoach } from '../components/VoiceCoach';
 import { VoiceScript } from '../components/VoiceScript';
 import { formulaOf } from '../lib/formulas';
+import { autoTitle, demoAt, phoneBox, screenTitles, scriptTitles, tapFrom } from '../lib/demo';
+import { screenCuts } from '../lib/screencuts';
 import { RECIPES, detectType, recipeOf, type Recipe, type VideoType } from '../lib/recipes';
 import { ClipSheet } from '../components/ClipWall';
 import { PIECE_COLS, createPieceFor, hooksOf, linkPiece, pieceFor, scriptLines, type LinkPiece } from '../lib/projectLink';
@@ -293,6 +295,8 @@ export function Montage() {
   // Diseño del cuadro (pantalla dividida, cristal, diario, producto, datos).
   const [layout, setLayout] = useState<Layout>('full');
   const layoutRef = useRef(layout);
+  /** Esperando que ella toque el botón en el video. */
+  const [tapping, setTapping] = useState(false);
   layoutRef.current = layout;
   const viewMem = useRef<Mem>(newMem());
   const renderMem = useRef<Mem>(newMem());
@@ -334,7 +338,7 @@ export function Montage() {
       setHeadline('');
     }
     // «Cine» ya pone tu gancho en grande: un titular encima lo repetiría.
-    if (r.effect === 'cine') setHeadline('');
+    if (r.effect === 'cine' || r.effect === 'demo') setHeadline('');
     if (r.look) {
       setBrandState((b) => withLook(b, r.look as Look));
       setHeadLook('look');
@@ -682,6 +686,11 @@ export function Montage() {
           if (auto && madeAnim(a)) {
             segs = wholeClip(d);
             liveUp(n, { state: 'ok', note: 'animación', len: d });
+          } else if (auto && a.clip_type === 'pantalla') {
+            // Una grabación de pantalla cuenta una historia en orden: entra entera, sin las esperas.
+            setStatus(`Quitando las esperas de tu grabación de pantalla (${n + 1} de ${ids.length})…`);
+            segs = await screenCuts({ blob, url, name: a.filename ?? '' }, d).catch(() => wholeClip(d));
+            liveUp(n, { state: 'ok', note: 'grabación de pantalla', len: segs.reduce((x, sg) => x + sg.end - sg.start, 0) });
           } else if (auto) {
             setStatus(`Buscando el mejor momento del clip ${n + 1} de ${ids.length}…`);
             const shown = document.createElement('canvas');
@@ -765,7 +774,9 @@ export function Montage() {
         const fm = formulaOf(piece?.title);
         // Si el titular se queda fijo con esa misma frase, no se repite abajo.
         const fixed = fm?.title === 'fijo' ? (piece?.cover_text || piece?.hook || '') : '';
-        const lines = scriptLines(piece).filter((l) => !fixed.includes(l));
+        // En una demo la pantalla lleva los títulos del guion, no sus frases.
+        const demo = list.some((it) => it.asset.clip_type === 'pantalla');
+        const lines = demo ? [] : scriptLines(piece).filter((l) => !fixed.includes(l));
         let planNote = '';
         // Cada toma recibe solo el texto que se alcanza a leer mientras dura; lo que no cabe pasa a la siguiente.
         const fill = () => {
@@ -791,6 +802,12 @@ export function Montage() {
         const r = recipeOf(vtype ?? fm?.type ?? detectType(list.map(kindOf), list.map((it) => it.asset.clip_type), kindTexts));
         const head = fm?.title === 'no' ? '' : (piece?.cover_text || piece?.hook || '').trim();
         let filled = { out: list.map((it) => it.segs), left: 0 };
+        if (r.layout === 'demo') {
+          const spoken = list.filter((it) => it.asset.clip_type !== 'pantalla').flatMap((it) => it.segs.filter((sg) => sg.keep).map((sg) => sg.text)).join(' ');
+          const left = screenTitles(scriptTitles(piece?.script), spoken);
+          for (const it of list) if (it.asset.clip_type === 'pantalla') it.segs = it.segs.map((sg) => (sg.keep && !sg.title && left.length ? { ...sg, title: left.shift() } : sg));
+          filled = { out: list.map((it) => it.segs), left: 0 };
+        }
         if (planned) {
           const live = moments.filter((x) => list[x.i].segs.some((sg) => sg.keep));
           const plan = planCuts(
@@ -848,7 +865,7 @@ export function Montage() {
           res.style = creator(res.style);
           res.headline = '';
         }
-        if (r.effect === 'cine') res.headline = '';
+        if (r.effect === 'cine' || r.effect === 'demo') res.headline = '';
         setVtype(r.id);
         setFx(r.fx);
         setLayout(r.layout);
@@ -1473,7 +1490,7 @@ export function Montage() {
     stopAll();
     remember(`split-${i}-${k}-${Date.now()}`);
     showAt.current = { i, t: Math.min(at + 0.1, sg.end) };
-    editSegs(i, (l) => [...l.slice(0, k), { ...sg, end: at, text: one }, { ...sg, start: at, text: two, trans: undefined }, ...l.slice(k + 1)]);
+    editSegs(i, (l) => [...l.slice(0, k), { ...sg, end: at, text: one }, { ...sg, start: at, text: two, trans: undefined, title: undefined }, ...l.slice(k + 1)]);
     setSel({ i, k: k + 1 });
     toast('Dividida. Ahora puedes cambiar cada parte por separado.');
   }
@@ -2102,7 +2119,8 @@ export function Montage() {
     const a = it?.asset;
     // La nitidez se ve en pausa y en el video final; mientras corre se salta para no frenarlo. El color sí se ve corriendo.
     const sg = it?.segs.find((s) => s.keep && t >= s.start - 0.001 && t < s.end);
-    const tone = gradeRef.current ? sg?.tone : undefined;
+    // Lo que se ve en la pantalla del iPhone conserva sus colores.
+    const tone = gradeRef.current && !(layoutRef.current === 'demo' && a?.clip_type === 'pantalla') ? sg?.tone : undefined;
     const clipW = a?.width && a.height ? Math.min(a.width, a.height) : 1080;
     if (it && (render || !playing.current)) src = sharpen(src, sharpOf(it, sg), clipW, Math.min(W, H) * (render ? 1.25 : 1), tone);
     else if (it && tone && !liveTone.current.off) {
@@ -2131,8 +2149,39 @@ export function Montage() {
     now: montageTime(itemsRef.current, i, t),
     still: itemsRef.current[i]?.still ?? null,
     stickers: stickersRef.current.map((x) => x.img),
-    label: (headlineRef.current || projectRef.current).slice(0, 40)
+    label: (headlineRef.current || projectRef.current).slice(0, 40),
+    ...(layoutRef.current === 'demo' ? { demo: demoAt(demoItems(), montageTime(itemsRef.current, i, t)), take: takeNear(i) } : {})
   });
+  const demoItems = () => itemsRef.current.map((it) => ({ segs: it.segs, kind: kindOf(it) }));
+  /** La foto de su toma más cercana: el fondo del iPhone cuando el video se abre a la mitad. */
+  const takeNear = (i: number) => {
+    const l = itemsRef.current;
+    const ok = (x: Item) => kindOf(x) !== 'screen' && x.segs.some((s) => s.keep) && x.still;
+    return ([...l.slice(0, i)].reverse().find(ok) ?? l.slice(i).find(ok))?.still ?? null;
+  };
+  /** Marca el botón que ella toca en el cuadro: el iPhone se acerca ahí en ese momento. */
+  function markTap(e: RPointerEvent<HTMLCanvasElement>) {
+    const v = cur();
+    const c = e.currentTarget;
+    const i = idx.current;
+    const it = itemsRef.current[i];
+    if (!v || !it) return;
+    const t = v.currentTime;
+    const k = it.segs.findIndex((s) => s.keep && t >= s.start - 0.001 && t < s.end);
+    const now = montageTime(itemsRef.current, i, t);
+    const d = demoAt(demoItems(), now);
+    if (k < 0 || !d || kindOf(it) !== 'screen') return toast('Pon el video en el momento de tu grabación donde tocas el botón.', 'error');
+    const r = c.getBoundingClientRect();
+    const p = tapFrom(phoneBox(c.width, c.height, { w: v.videoWidth, h: v.videoHeight }, d, now), ((e.clientX - r.left) / r.width) * c.width, ((e.clientY - r.top) / r.height) * c.height);
+    if (!p) return toast('Toca dentro del iPhone.', 'error');
+    stopAll();
+    setTapping(false);
+    const s = it.segs[k];
+    const at = Math.max(s.start, t);
+    patchShot({ i, k }, { taps: [...(s.taps ?? []).filter((x) => Math.abs(x.at - at) > 0.4), { ...p, at }].sort((x, y) => x.at - y.at) }, 'taps');
+    lastDrawn.current = { t: -1, i: -1 };
+    toast('Listo: el iPhone se acerca a ese botón.');
+  }
   /** En el diario los subtítulos van dentro de la foto, no sobre la libreta. */
   const capStyle = (W: number, H: number): SubStyle => {
     const st = styleRef.current;
@@ -2176,14 +2225,17 @@ export function Montage() {
       const frame = l?.video ? (exportingRef.current ? elFrame.current.get(e.id) : l.video) : l?.img;
       drawEl(g, e, frame ?? null, l ?? null, at, W, H, brandRef.current);
     }
+    // En «Demo» el título de la toma manda, también con voz encima.
+    const titled = shot?.title && (shot.capFx ?? styleRef.current.effect) === 'demo' && !shot.capOff;
     // Con voz encima, los subtítulos son los de la voz.
-    if (said && vt != null) drawCaption(g, capStyle(W, H), said, vt, W, H, paceRef.current);
+    if (titled) drawCaption(g, { ...styleRef.current, effect: 'demo' }, { ...shot, start: 0, end: segLen(shot) }, (t - shot.start) / speedOf(shot), W, H);
+    else if (said && vt != null) drawCaption(g, capStyle(W, H), said, vt, W, H, paceRef.current);
     else if (seg && !voiceRef.current) {
       // El texto corre en segundos del video final: si la toma va lenta, el subtítulo también.
       const st = capStyle(W, H);
       drawCaption(g, seg.capFx ? { ...st, effect: seg.capFx } : st, { ...seg, start: 0, end: span!.len }, span!.before + (t - shot!.start) / speedOf(shot!), W, H, seg.hold ?? paceRef.current);
     }
-    if ((said || seg) && styleRef.current.layer === 'behind' && cutout.current && keepsPerson(layoutRef.current)) {
+    if ((said || seg) && styleRef.current.layer === 'behind' && cutout.current && keepsPerson(layoutRef.current) && !(layoutRef.current === 'demo' && kindOf(it) === 'screen')) {
       const person = cutout.current.frame(src, W, H, vr.x, vr.y, vr.w, vr.h);
       if (person) g.drawImage(person, 0, 0);
     }
@@ -2553,7 +2605,7 @@ export function Montage() {
     for (const e of elsRef.current) if (e.media && !loaded.current.has(e.id)) loaded.current.set(e.id, await loadMedia(e.media));
     const top = elReader();
     const input: Parameters<typeof renderMontage>[0] = {
-      items: itemsRef.current.map((it) => ({ blob: it.blob, url: it.url, name: it.asset.filename ?? '', segs: it.segs })),
+      items: itemsRef.current.map((it) => ({ blob: it.blob, url: it.url, name: it.asset.filename ?? '', segs: it.segs, whole: layoutRef.current === 'demo' && kindOf(it) === 'screen' })),
       W,
       H,
       fit,
@@ -2833,7 +2885,7 @@ export function Montage() {
   }
 
   const allSegs = items.flatMap((it) => it.segs);
-  const shotRows = items.flatMap((it, i) => it.segs.map((seg, k) => ({ i, k, seg, name: it.asset.filename ?? `Clip ${i + 1}`, thumb: thumbFor(it), voice: kindOf(it) === 'talk', low: isLowRes(it.asset), sharp: sharpOf(it, seg), span: seg.text.trim() ? captionSpan(allSegs, seg)?.len : undefined, ...room(it, k) })));
+  const shotRows = items.flatMap((it, i) => it.segs.map((seg, k) => ({ i, k, seg, name: it.asset.filename ?? `Clip ${i + 1}`, thumb: thumbFor(it), voice: kindOf(it) === 'talk', screen: kindOf(it) === 'screen', low: isLowRes(it.asset), sharp: sharpOf(it, seg), span: seg.text.trim() ? captionSpan(allSegs, seg)?.len : undefined, ...room(it, k) })));
   const up = (p: Partial<SubStyle>) => setStyle((s) => ({ ...s, ...p }));
   // «Editar por mí» usa solo las tomas marcadas, y deja fuera las de baja calidad si hay por lo menos 3 buenas.
   const marked = order.length ? order.filter((id) => inProject.some((a) => a.id === id)) : inProject.map((a) => a.id);
@@ -3122,11 +3174,12 @@ export function Montage() {
               <canvas
                 ref={canvas}
                 onPointerDown={(e) => {
+                  if (tapping) return markTap(e);
                   if (moveText || selEl) e.currentTarget.setPointerCapture(e.pointerId);
                   dragText(e);
                 }}
                 onPointerMove={dragText}
-                style={{ borderRadius: 14, background: '#000', touchAction: moveText || selEl ? 'none' : 'auto', outline: moveText || selEl ? '3px solid #e6247c' : 'none' }}
+                style={{ borderRadius: 14, background: '#000', touchAction: moveText || selEl || tapping ? 'none' : 'auto', cursor: tapping ? 'crosshair' : undefined, outline: moveText || selEl || tapping ? '3px solid #e6247c' : 'none' }}
               />
             </div>
             {[0, 1].map((k) => (
@@ -3203,6 +3256,7 @@ export function Montage() {
             swaps={inProject.map((a) => ({ id: a.id, name: a.filename ?? 'Clip', thumb: a.thumbnail }))}
             busy={elBusy}
             onSwap={(x, id) => void swapShot(x, id)}
+            demo={style.effect === 'demo' || layout === 'demo' ? { titles: scriptTitles(linked?.script), auto: (s) => autoTitle(s.text), tapping, onTap: () => { if (!tapping) { playing.current = false; cur()?.pause(); } setTapping(!tapping); } } : null}
           />
           {report.length > 0 && (
             <div className="card">
@@ -3338,6 +3392,7 @@ export function Montage() {
             <label>
               Efecto de los subtítulos
               <select value={style.effect} onChange={(e) => up({ effect: e.target.value as SubStyle['effect'] })}>
+                <option value="demo">Demo: cursiva y palabra enorme con sombra</option>
                 <option value="pila">Creadora (palabra enorme arriba)</option>
                 <option value="destacar">Destacar palabras clave</option>
                 <option value="none">Ninguno</option>

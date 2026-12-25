@@ -5,7 +5,7 @@ import { TRANSITIONS, type Transition } from '../lib/vmotion';
 import './shoteditor.css';
 
 export type ShotRef = { i: number; k: number };
-export type ShotRow = ShotRef & { seg: Seg; name: string; thumb: string | null; voice: boolean; low: boolean; min: number; max: number; sharp: number; /** Cuánto se ve su frase, contando las tomas que la continúan. */ span?: number };
+export type ShotRow = ShotRef & { seg: Seg; name: string; thumb: string | null; voice: boolean; screen?: boolean; low: boolean; min: number; max: number; sharp: number; /** Cuánto se ve su frase, contando las tomas que la continúan. */ span?: number };
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const FX: { id: ShotFx; label: string }[] = [
@@ -19,6 +19,7 @@ const FX: { id: ShotFx; label: string }[] = [
 const CAPS: { id: SubStyle['effect']; label: string }[] = [
   { id: 'none', label: 'Fijo, sin efecto' },
   { id: 'fade', label: 'Aparece suave' },
+  { id: 'demo', label: 'Demo (título con sombra)' },
   { id: 'cine', label: 'Cine (la palabra clave gigante en cursiva)' },
   { id: 'pila', label: 'Creadora (palabra enorme)' },
   { id: 'destacar', label: 'Destacar palabras clave' },
@@ -59,6 +60,8 @@ type Props = {
   swaps: { id: string; name: string; thumb: string | null }[];
   busy: string;
   onSwap: (r: ShotRef, id: string) => void;
+  /** «Demo en pantalla»: títulos por toma y zoom al botón. */
+  demo?: { titles: string[]; auto: (s: Seg) => string; tapping: boolean; onTap: () => void } | null;
 };
 
 /** Desde y hasta: mientras mueves el dedo se ve el cuadro; al soltar se aplica. */
@@ -161,6 +164,31 @@ export function ShotEditor(p: Props) {
             <button type="button" className="btn ghost small" onClick={p.onStop}>Parar</button>
             <button type="button" className="btn ghost small" disabled={p.disabled} onClick={() => set({ keep: !s.keep }, 'keep')}>{s.keep ? 'Quitar toma' : 'Volver a poner'}</button>
           </div>
+
+          {p.demo && (
+            <>
+              <h3>Título de este paso</h3>
+              <label>
+                Escribe en MAYÚSCULAS lo que va grande
+                <input value={s.title ?? ''} disabled={p.disabled} placeholder={p.demo.auto(s) || 'edita POR MÍ'} onChange={(e) => set({ title: e.target.value || undefined }, 'title')} />
+              </label>
+              {p.demo.titles.length > 0 && (
+                <div className="shot-titles" role="group" aria-label="Títulos de tu guion">
+                  {p.demo.titles.map((x) => <button type="button" key={x} aria-pressed={s.title === x} className={s.title === x ? 'btn dark small' : 'btn ghost small'} disabled={p.disabled} onClick={() => set({ title: s.title === x ? undefined : x }, 'title')}>{x}</button>)}
+                </div>
+              )}
+              {row.screen && (
+                <>
+                  <h3>Zoom al botón</h3>
+                  <p className="muted">{p.demo.tapping ? 'Ahora toca ese botón en el video de arriba.' : 'Pausa el video justo cuando tocas el botón y después usa «Acercar a un botón». De 1 a 3 por video.'}</p>
+                  <div className="actions">
+                    <button type="button" className={p.demo.tapping ? 'btn dark small' : 'btn pink small'} aria-pressed={p.demo.tapping} disabled={p.disabled} onClick={p.demo.onTap}>{p.demo.tapping ? 'Cancelar' : 'Acercar a un botón'}</button>
+                    {(s.taps?.length ?? 0) > 0 && <button type="button" className="btn ghost small" disabled={p.disabled} onClick={() => set({ taps: undefined }, 'taps')}>Quitar {s.taps!.length === 1 ? 'el zoom' : `los ${s.taps!.length} zooms`}</button>}
+                  </div>
+                </>
+              )}
+            </>
+          )}
 
           <h3>Velocidad</h3>
           <div className="shot-chips" role="group" aria-label="Velocidad">

@@ -27,6 +27,10 @@ export type Seg = {
   cont?: boolean;
   /** Corrección de luz y color medida en esta toma. */
   tone?: Tone;
+  /** Botones que se tocan en una grabación de pantalla: lugar (0 a 1) y segundo del clip. El iPhone se acerca ahí. */
+  taps?: { x: number; y: number; at: number }[];
+  /** Título de esta toma en «Demo en pantalla»: «edita POR MÍ» (en mayúsculas, lo grande). Vacío = sale de lo que dices. */
+  title?: string;
   /** Volumen de esta toma (1 = igual que el clip, 0 = sin sonido). */
   vol?: number;
 };

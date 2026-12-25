@@ -5,6 +5,7 @@ import { inLen } from './fx';
 import { HEADLINE_SECS } from './autoedit';
 import { OUTRO, type Transition } from './vmotion';
 import { isStep, type Layout } from './layouts';
+import { demoRuns } from './demo';
 import type { El } from './elements';
 import type { SubStyle } from './substyle';
 import type { Ev, SfxCfg } from './sfx';
@@ -25,7 +26,7 @@ type In = {
 };
 const short = (s: string) => (s.length > 28 ? `${s.slice(0, 27).trim()}…` : s);
 /** Mismos efectos en que `drawCaption` hace contar los números desde cero. */
-const COUNTS = (e: SubStyle['effect']) => e !== 'pila' && e !== 'cine' && e !== 'destacar';
+const COUNTS = (e: SubStyle['effect']) => e !== 'demo' && e !== 'pila' && e !== 'cine' && e !== 'destacar';
 const number = (t: string) => /(?:^|\s)\D{0,2}(\d+(?:[.,]\d+)?)/.exec(t)?.[1];
 
 export function sfxEvents(o: In): Ev[] {
@@ -54,7 +55,7 @@ export function sfxEvents(o: In): Ev[] {
         const tr = s.trans ?? o.trans;
         if (n && tr !== 'none') add(`cambio-${id}`, at + 0.2, `Cambia a la toma ${n + 1}`, tr === 'zoom' ? 'zoom' : tr === 'blinds' ? 'tecla' : 'aire', tr === 'blinds' ? { n: 5, span: 0.35 } : undefined);
         else if ((o.layout === 'split' && it.kind === 'screen') || o.layout === 'product' || (o.layout === 'journal' && n)) add(`tarjeta-${id}`, at + 0.15, `Entra la tarjeta de la toma ${n + 1}`, 'aire');
-        if (s.fx === 'punch') {
+        if (s.fx === 'punch' && !(o.layout === 'demo' && it.kind === 'screen')) {
           let dur = segLen(s);
           for (let q = k; q < kept.length - 1 && joined(kept[q], kept[q + 1]); q++) dur += segLen(kept[q + 1]);
           add(`zoom-${id}`, at + Math.min(0.5, dur * 0.25) + 0.08, `Zoom en la toma ${n + 1}`, 'zoom');
@@ -67,6 +68,15 @@ export function sfxEvents(o: In): Ev[] {
       at += segLen(s);
     });
   }
+  if (o.layout === 'demo')
+    demoRuns(o.items).forEach((r, i) => {
+      add(`iphone-${i}`, r.from + 0.12, 'Sube el iPhone', 'titulo');
+      r.taps.forEach((p, k) => {
+        // Dos toques seguidos comparten el mismo acercamiento.
+        if (!k || p.at - r.taps[k - 1].at > 2) add(`acerca-${i}-${k}`, Math.max(r.from, p.at - 0.55), 'Se acerca al botón', 'zoom');
+        add(`toque-${i}-${k}`, p.at, 'Tocas el botón', 'clic');
+      });
+    });
   if (o.voice && COUNTS(o.effect))
     for (const s of o.voice) {
       const num = number(s.text);

@@ -19,10 +19,10 @@ Dailin cuenta algo mirando a la cámara.
 
 ### Tutorial de app o pantalla
 Enseña una app, herramienta o algo en pantalla (Tech UGC).
-- Skills: `dc-split-card`, `dc-motion-studio`, `dc-hyperframes`.
-- Centro: acercamiento a la acción en la pantalla, subtítulos con marcador, cortes al sonido entre pasos.
-- Diseño: Pantalla dividida. Las tomas de pantalla van en una tarjeta arriba y la cara de Dailin en una burbuja (se toma de sus tomas hablando); entre pasos, ella a pantalla completa. Graba al menos una toma hablando antes de la pantalla.
-- Para las agentes: un paso por toma; decir qué tocar con palabras exactas de la app; grabar la pantalla aparte.
+- Skills: `dc-demo-pantalla`, `dc-plan-y-sonido`, `dc-herk-edit-kit`.
+- Diseño: iPhone con tu grabación (demo). Ella en cámara para el gancho; su toma se desenfoca y el iPhone sube con la grabación. La pantalla dividida (`dc-split-card`) solo si ella la pide: sigue en «Diseño del cuadro».
+- Centro: un título por paso en vez de subtítulos, la grabación en su orden y sin esperas largas, y zoom al botón que ella marca («Acercar a un botón»).
+- Para las agentes: gancho y cierre en cámara, grabación de pantalla aparte y despacio; escribir en EDICIÓN la línea `Títulos: edita POR MÍ · solo PÍDELO · …` (en mayúsculas lo grande): el Centro los pone solo, en orden.
 
 ### Lugar o paseo
 Tomas sin voz de un sitio: calles, murales, viajes.
