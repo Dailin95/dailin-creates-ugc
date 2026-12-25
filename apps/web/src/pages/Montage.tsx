@@ -333,6 +333,8 @@ export function Montage() {
       setStyle(creator);
       setHeadline('');
     }
+    // «Cine» ya pone tu gancho en grande: un titular encima lo repetiría.
+    if (r.effect === 'cine') setHeadline('');
     if (r.look) {
       setBrandState((b) => withLook(b, r.look as Look));
       setHeadLook('look');
@@ -846,6 +848,7 @@ export function Montage() {
           res.style = creator(res.style);
           res.headline = '';
         }
+        if (r.effect === 'cine') res.headline = '';
         setVtype(r.id);
         setFx(r.fx);
         setLayout(r.layout);
@@ -3343,6 +3346,7 @@ export function Montage() {
                 <option value="fade">Aparece suave</option>
                 <option value="type">Máquina (palabra a palabra)</option>
                 <option value="marker">Marcador (resalta la palabra)</option>
+                <option value="cine">Cine: la palabra clave gigante en cursiva</option>
                 <option value="rise">Suben palabra por palabra</option>
                 <option value="blur">Aparecen desde borroso</option>
                 <option value="scramble">Letras que se descifran</option>

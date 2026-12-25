@@ -50,7 +50,7 @@ export type Layer = TextL | ImgL | ShapeL;
 export const isSticker = (id: string) => id.startsWith('stk:');
 /** Papel o textura de tu colección: es fondo, no una foto tuya. Las casas sí son fotos. */
 export const isPaper = (bg: Bg) => bg.kind === 'img' && bg.fileId.startsWith('fdo:') && !bg.fileId.startsWith('fdo:casa-');
-export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** Luz, contraste y color de la foto de fondo. */ adj?: Adj; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' | /** Papel arrugado. */ 'paper' | /** Mesa de trabajo, color difuminado y burbujas. */ 'tapete' | 'aurora' | 'burbujas' | /** Dibujo de un tema. */ Exclude<Texture, 'cuadros'> };
+export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** Color que sube desde abajo y se funde con la foto. */ fade?: string; /** Lámina ya compuesta: sobre su foto no se pone ningún sticker. */ calm?: boolean; /** Luz, contraste y color de la foto de fondo. */ adj?: Adj; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' | /** Papel arrugado. */ 'paper' | /** Mesa de trabajo, color difuminado y burbujas. */ 'tapete' | 'aurora' | 'burbujas' | /** Dibujo de un tema. */ Exclude<Texture, 'cuadros'> };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string; /** Cuánto dura como video. */ secs?: number };
 export type SizeKey = '916' | '45' | '11';
@@ -65,7 +65,7 @@ export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {
 };
 
 // ---------- Mi estilo ----------
-export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck' | 'recortes' | 'marcador' | 'degradado' | 'guia' | 'pantalla';
+export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck' | 'recortes' | 'marcador' | 'degradado' | 'guia' | 'pantalla' | 'cursiva';
 export type Brand = {
   look: Look;
   script: string; // letra de acentos a mano
@@ -96,6 +96,7 @@ export const DEFAULT_BRAND: Brand = {
 };
 /** Estilos sacados de tus referencias de Pinterest. Elegir uno rellena letras y colores; luego puedes ajustarlos. */
 export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Brand, 'handle' | 'look'> }> = {
+  cursiva: { label: 'Tú y la cursiva', note: 'Tú de fondo, letra limpia y la palabra clave gigante en cursiva', brand: { script: 'instrument', star: '#FFD84D', titleFont: 'intertight', bodyFont: 'intertight', bg: '#FFF7EE', bg2: '#FFC7DD', ink: '#121A3E', accent: '#D81E6B', upper: false, textBg: 'none' } },
   pantalla: { label: 'Pantalla de iPhone', note: 'Tu captura o tu foto dentro de un iPhone, como en tu portafolio', brand: { script: 'instrument', star: '#FFD84D', titleFont: 'barlow', bodyFont: 'dmsans', bg: '#A9CBEF', bg2: '#FFC7DD', ink: '#121A3E', accent: '#D81E6B', upper: true, textBg: 'none' } },
   marcador: { label: 'Marcador', note: 'Mesa de trabajo, hoja blanca y resaltador amarillo', brand: { script: 'caveat', star: '#FFE66B', titleFont: 'intertight', bodyFont: 'dmsans', bg: '#3B73BD', bg2: '#FFC9E0', ink: '#14110E', accent: '#E0247A', upper: false, textBg: 'none' } },
   degradado: { label: 'Degradado', note: 'Color difuminado, palabra grande en cursiva y ventana', brand: { script: 'caveat', star: '#FFD84D', titleFont: 'dmserif', bodyFont: 'poppins', bg: '#FFF6EC', bg2: '#FFB9DA', ink: '#2A1420', accent: '#E0247A', upper: false, textBg: 'none' } },
@@ -110,7 +111,13 @@ export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Bran
 };
 export const withLook = (b: Brand, look: Look): Brand => ({ ...b, ...LOOKS[look].brand, look });
 const BRAND_KEY = 'dc_brand_v1';
+/** Desde aquí el estilo de siempre es «Tú y la cursiva» (pedido de Dailin). Lo que elija después de esta fecha manda. */
+export const STYLE_AT = Date.parse('2026-12-25T13:20:00Z');
 export function loadBrand(): Brand {
+  const b = savedBrand();
+  return b.look === 'cursiva' || brandStamp() > STYLE_AT ? b : withLook(b, 'cursiva');
+}
+function savedBrand(): Brand {
   try {
     const raw = localStorage.getItem(BRAND_KEY);
     if (raw) {
@@ -189,6 +196,12 @@ function styleFor(b: Brand, role: TextRole, onPhoto: boolean): Partial<TextL> {
   if (lk === 'guia') {
     if (role === 'title') return { font: b.titleFont, size: 12, color: '#FFFFFF', upper: false, bg: 'none', shadow: false, outline: true, outColor: b.accent, lh: 1.04 };
     if (role === 'label') return { font: b.titleFont, size: 5, color: '#FFFFFF', upper: false, bg: 'pill', bgColor: b.accent, shadow: false };
+  }
+  if (lk === 'cursiva') {
+    if (role === 'title') return { font: b.titleFont, size: 8, color: light, upper: false, bg: 'none', shadow: onPhoto, lh: 1.04 };
+    if (role === 'label' || role === 'number') return { font: b.script, size: role === 'label' ? 16 : 20, color: onPhoto ? '#FFD3E4' : b.accent, upper: false, bg: 'none', shadow: onPhoto, lh: 0.9 };
+    if (role === 'body') return { font: b.bodyFont, size: 5.4, color: light, bg: 'none', shadow: onPhoto, lh: 1.28 };
+    if (role === 'handle') return { font: b.bodyFont, size: 3, color: light, upper: false, bg: 'none', shadow: onPhoto };
   }
   if (lk === 'pantalla') {
     if (role === 'title') return { font: b.titleFont, size: 14, color: light, upper: true, bg: 'none', shadow: onPhoto, lh: 0.94 };
@@ -1339,6 +1352,12 @@ function drawBg(g: CanvasRenderingContext2D, bg: Bg, W: number, H: number, getIm
   if (im && bg.dim) {
     g.fillStyle = `rgba(8,18,32,${Math.min(80, bg.dim) / 100})`;
     g.fillRect(0, 0, W, H);
+  }
+  if (im && bg.fade) {
+    const f = g.createLinearGradient(0, H * 0.42, 0, H);
+    ([[0, 0], [0.3, 0.42], [0.58, 0.82], [1, 0.97]] as const).forEach(([p, a]) => f.addColorStop(p, rgba(bg.fade!, a)));
+    g.fillStyle = f;
+    g.fillRect(0, H * 0.42, W, H * 0.58);
   }
   const drawn = isTexture(bg.pattern) ? bg.pattern : null;
   if (bg.pattern === 'tapete' || bg.pattern === 'aurora' || bg.pattern === 'burbujas') drawScene(g, bg.pattern, bg, W, H);

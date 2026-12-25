@@ -355,12 +355,127 @@ export const PHONE_SPOTS: { id: string; label: string; at: (size: SizeKey) => Pa
   { id: 'dos', label: 'Dos', at: (z) => { const w = z === '916' ? 38 : z === '45' ? 32 : 27; return [{ w, x: 29, y: 47, rot: -6 }, { w, x: 71, y: 54, rot: 6, borderColor: SHELLS[2][1] }]; } }
 ];
 
-/** El estilo que mejor le va a un carrusel según su tema: belleza y productos, Guía; apps y tecnología, Pantalla de iPhone; lo demás se turna. */
-export function bestLook(head: string, body = ''): Look {
+// ---------- Tú y la cursiva ----------
+const FLAT = /^(de|del|la|el|los|las|un|una|unos|unas|y|o|a|al|en|con|sin|por|para|que|qué|se|me|te|le|lo|mi|mis|tu|tus|su|sus|es|son|soy|no|sí|si|ya|más|mas|muy|como|cómo|cuando|cuándo|esto|esta|este|eso|esa|ese|hay|casi|todo|toda|todos|todas|solo|sola|pero|porque|desde|hasta|mejor|quién|quien|cuál|cual|donde|dónde|the|an|of|to|in|for|with|and|or|is|are|my|your|it|that|this|how|what|when|i|you|vamos|ver|voy|estoy|tengo|tiene|hace|hacer|puede|dije|dijo|nunca|siempre|así|ahora|aunque|aquí|quiere|quieran|quieres|pueden|puedes|sale|salen|haces|hacen|hice|gusta|dicen|decir|tener|estar|esta|igual|otra|otro|\p{L}+(?:ando|iendo))$/iu;
+const naked = (w: string) => w.replace(/^[¿¡«"“(]+|[?!.,:;»"”)…]+$/g, '');
+/** Parte una frase en tres: cómo empieza, la palabra clave (una o dos, la que va gigante en cursiva) y cómo termina. */
+export function trio(text: string): [string, string, string] {
+  const words = text.replace(/\s+/g, ' ').trim().split(' ');
+  if (words.length < 3) return ['', words.join(' '), ''];
+  const good = (w = '') => naked(w).length >= 4 && !FLAT.test(naked(w));
+  // La clave no cruza un punto ni una coma: «Mi app edita. Yo apruebo» nunca da «edita. Yo».
+  const stops = (w: string) => /[.,:;!?…»”)]$/.test(w);
+  let best = -1;
+  let top = -1;
+  words.forEach((w, i) => {
+    if (!good(w)) return;
+    const n = naked(w).length;
+    const score = 1 + (i / words.length) * 1.4 + (n >= 5 && n <= 10 ? 1 : 0) - (n > 12 ? 1 : 0);
+    if (score > top) { top = score; best = i; }
+  });
+  if (best < 0) best = words.length - 1;
+  let [a, z] = [best, best];
+  const long = (i: number, j: number) => words.slice(i, j + 1).join(' ').length;
+  if (z + 1 < words.length && !stops(words[z]) && good(words[z + 1]) && long(a, z + 1) <= 15) z++;
+  else if (a > 0 && !stops(words[a - 1]) && good(words[a - 1]) && long(a - 1, z) <= 15) a--;
+  else if (a > 0 && /^(mi|mis|tu|tus|la|el|un|una|no|sin)$/i.test(words[a - 1]) && long(a - 1, z) <= 11) a--;
+  return [words.slice(0, a).join(' '), words.slice(a, z + 1).join(' '), words.slice(z + 1).join(' ')];
+}
+const NIGHT = '#121A3E';
+const deep: Partial<Bg> = { kind: 'grad', color: '#2A3474', color2: '#0F1535', calm: true };
+const milk: Partial<Bg> = { kind: 'grad', color: '#FFF9F1', color2: '#FFE6EF', calm: true };
+const blush: Partial<Bg> = { kind: 'grad', color: '#FFD9E8', color2: '#FFBFD8', calm: true };
+const onMe = (fileId: string, n = 0): Partial<Bg> => ({ kind: 'img', fileId, fade: NIGHT, calm: true, zoom: n ? 1.08 : 1 });
+type Ink = { sans: string; key: string };
+const PALE: Ink = { sans: '#FFFFFF', key: '#FFC2DA' };
+/** La palabra clave nunca se parte: baja de tamaño hasta caber en un renglón. */
+function oneLine(l: TextL, size: SizeKey, max: number, room: number): TextL {
+  let o = fill({ ...l, wrap: 400 }, size, max, room);
+  while (o.size > 6 && sizeOf(o, SIZES[size].w, SIZES[size].h).w > (l.wrap ?? 90)) o = { ...o, size: Math.round((o.size - 0.2) * 10) / 10 };
+  return { ...o, wrap: 98 };
+}
+/** Las tres partes, una debajo de otra. La cursiva manda: siempre es la más grande. */
+function stackOf(b: Brand, text: string, size: SizeKey, top: number, bottom: number, ink: Ink, o: { on?: boolean; at?: number; max?: number; wrap?: number; low?: boolean } = {}): TextL[] {
+  const [pre, key, post] = trio(text);
+  const room = bottom - top;
+  const wrap = o.wrap ?? 86;
+  const max = o.max ?? 25;
+  const T = (t: string, share: number) => fill(brandText(b, 'title', t, { color: ink.sans, wrap, z: 500, align: o.at === undefined ? 'center' : 'left' }, o.on), size, Math.min(9.4, max * 0.4), room * share);
+  const long = (t: string) => (t.length > 44 ? 0.36 : t.length > 20 ? 0.26 : 0.15);
+  const ls = [
+    ...(pre ? [T(pre, long(pre))] : []),
+    oneLine(brandText(b, 'label', key, { color: ink.key, wrap: wrap + 4, z: 510, align: o.at === undefined ? 'center' : 'left' }, o.on), size, max, room * (pre && post ? 0.5 : 0.66)),
+    ...(post ? [T(post, long(post))] : [])
+  ];
+  // Las dos partes rectas llevan la misma letra: se lee como una sola frase.
+  const s = Math.min(...ls.filter((l) => l.role === 'title').map((l) => l.size), 99);
+  const same = ls.map((l) => (l.role === 'title' ? { ...l, size: s } : l));
+  const { w: W, h: H } = SIZES[size];
+  const used = same.reduce((n, l) => n + sizeOf(l, W, H).h, 0) + 0.8 * (same.length - 1);
+  const from = o.low ? Math.max(top, bottom - used) : top;
+  const set = column(same, size, from, o.low ? bottom : bottom, 0.8);
+  return o.at === undefined ? set : set.map((l) => ({ ...left(l, size, o.at!), y: l.y }));
+}
+/** El gancho de un video: arriba, sobre la sombra, para no tapar su cara ni los subtítulos. */
+export const headTrio = (b: Brand, text: string): TextL[] => stackOf(b, text, '916', 11, 34, PALE, { on: true, max: 21, wrap: 74 });
+const stroke = (color: string, at: Partial<ShapeL>) => shape('underline', color, { w: 34, r: 0.1, stroke: 0.7, z: 505, ...at });
+const under = (ls: TextL[], size: SizeKey) => { const l = ls[ls.length - 1]; const q = sizeOf(l, SIZES[size].w, SIZES[size].h); return { bottom: l.y + q.h / 2, left: l.x - q.w / 2, w: q.w }; };
+const me = (b: Brand, light: boolean, at: Partial<TextL> = {}) => foot(b, { color: light ? '#FFFFFF' : b.ink, ...at });
+const cursiva: Kit = {
+  cover(b, title, sub, frame, size) {
+    const tall = size === '916';
+    if (frame) {
+      // Tu cara queda libre: todo el texto va en la mitad de abajo, sobre el color que sube.
+      const low = tall ? 77 : 89;
+      const t = stackOf(b, title, size, tall ? 52 : 53, low - 4, PALE, { on: true, at: 7, low: true });
+      const e = under(t, size);
+      return base(b, onMe(frame), [...t, stroke('#FFFFFF', { x: 7 + Math.min(40, e.w) / 2, y: e.bottom + 1.6, w: Math.min(40, e.w) }), me(b, true, { y: tall ? 81 : 95.5, x: 50 })], title);
+    }
+    const [y0, y1] = tall ? [20, 68] : [14, 78];
+    const t = stackOf(b, title, size, y0, y1, PALE, { max: 29 });
+    const e = under(t, size);
+    return base(b, deep, [...t, stroke('#FFC2DA', { y: e.bottom + 2.6, w: 30 }), brandText(b, 'label', sub, { size: 6.4, color: '#FFFFFF', y: Math.min(tall ? 77 : 89, e.bottom + (tall ? 6 : 8)), z: 500 }), me(b, true, { y: tall ? 81 : 95.5 })], title);
+  },
+  point(b, i, n, text, frame, size = '45') {
+    const tall = size === '916';
+    const { head, rest, list } = ideaOf(text);
+    const [y0, y1] = tall ? [18, 77] : [9, 90];
+    const alone = !rest && !list.length;
+    if (frame && alone && i % 2 === 0) {
+      const t = stackOf(b, head, size, tall ? 52 : 54, tall ? 76 : 88, PALE, { on: true, at: 7, low: true });
+      return base(b, onMe(frame, i + 1), [...t, me(b, true, { y: tall ? 81 : 95.5 })], text);
+    }
+    const turnBg = [milk, blush, deep][i % 3];
+    const dark = turnBg === deep;
+    const ink: Ink = dark ? PALE : { sans: b.ink, key: b.accent };
+    const num = n > 1 ? [brandText(b, 'number', String(i + 1), { size: 13, color: ink.key, x: 12, y: y0 + 3, z: 500 })] : [];
+    const at = n > 1 ? y0 + 10 : y0;
+    if (alone) return base(b, turnBg, [...num, ...stackOf(b, head, size, at, y1 - 4, ink, { max: 27 }), me(b, dark, { y: tall ? 81 : 95.5 })], text);
+    const mid = at + (y1 - at) * (head.length > 44 ? 0.5 : 0.42);
+    const t = stackOf(b, head, size, at, mid - 2, ink, { max: 20 });
+    // La explicación va en una nota de papel un poco girada, como apuntada a mano por ella.
+    const rot = i % 2 ? 1.6 : -1.6;
+    const note = shape('rect', '#FFFFFF', { panel: 'claro', tint: 100, soft: 0, round: 2, w: 84, r: (((y1 - mid - 2) / 100) * SIZES[size].h) / (SIZES[size].w * 0.84), y: (mid + y1) / 2 + 1, rot, shadow: true, z: 20 });
+    const body = (list.length ? list : [rest]).map((x) => fill(brandText(b, 'body', list.length ? `✓  ${x}` : x, { color: b.ink, wrap: 70, z: 500, align: 'left', rot }), size, 6.8, (y1 - mid - 12) / Math.max(1, list.length)));
+    const s = Math.min(...body.map((l) => l.size));
+    return base(b, turnBg, [...num, ...t, note, ...column(body.map((l) => ({ ...l, size: s })), size, mid + 3, y1 - 1, 2.6).map((l) => ({ ...left(l, size, 15), y: l.y })), me(b, dark, { y: tall ? 81 : 95.5 })], text);
+  },
+  end(b, cta, size = '45') {
+    const tall = size === '916';
+    const t = stackOf(b, cta, size, tall ? 24 : 16, tall ? 66 : 72, { sans: b.ink, key: b.accent }, { max: 28 });
+    const e = under(t, size);
+    return base(b, blush, [...t, stroke(b.accent, { y: e.bottom + 2.6, w: 30 }), brandText(b, 'title', 'sígueme para más', { size: 5, y: tall ? 73 : 83, z: 500 }), me(b, false, { y: tall ? 78 : 90, size: 4 })], cta);
+  },
+  post: (b, quote, frame) => cursiva.cover(b, quote, 'guárdalo', frame, '45')
+};
+
+/** El estilo de un carrusel si no eligió uno: apps y tecnología, Pantalla de iPhone; todo lo demás, Tú y la cursiva. */
+export const bestLook = (head: string, body = ''): Look => (topicsOf(head, body)[0] === 't' ? 'pantalla' : 'cursiva');
+/** El que salía solo antes del 25 de diciembre de 2026: sirve para saber si un carrusel guardado lo eligió ella. */
+export function oldLook(head: string, body = ''): Look {
   const top = topicsOf(head, body)[0];
   if (top && 'bfcm'.includes(top)) return 'guia';
-  if (top === 't') return 'pantalla';
-  return (['marcador', 'degradado', 'guia'] as const)[seedOf(head) % 3];
+  return top === 't' ? 'pantalla' : (['marcador', 'degradado', 'guia'] as const)[seedOf(head) % 3];
 }
-const KITS: Partial<Record<Look, Kit>> = { marcador, degradado, guia, pantalla };
+const KITS: Partial<Record<Look, Kit>> = { marcador, degradado, guia, pantalla, cursiva };
 export const kitOf = (look: Look): Kit | undefined => KITS[look];

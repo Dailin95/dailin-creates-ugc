@@ -16,7 +16,7 @@ export type SubStyle = {
   outline: boolean;
   shadow: boolean;
   upper: boolean;
-  effect: 'none' | 'pop' | 'karaoke' | 'fade' | 'type' | 'marker' | 'destacar' | 'rise' | 'blur' | 'scramble' | 'shine' | 'wave' | 'underline' | 'pila';
+  effect: 'none' | 'pop' | 'karaoke' | 'fade' | 'type' | 'marker' | 'destacar' | 'rise' | 'blur' | 'scramble' | 'shine' | 'wave' | 'underline' | 'pila' | 'cine';
 };
 
 export type Format = { id: string; label: string; note: string; w: number; h: number };
@@ -117,7 +117,8 @@ const RAW_PRESETS: { name: string; style: PresetBase }[] = [
   { name: 'Rosa', style: { font: 'moderna', size: 5.4, y: 76, color: '#ffffff', hl: '#ffffff', bgMode: 'pill', bgColor: '#e6247c', bgOp: 0.92, outline: false, shadow: false, upper: false, effect: 'pop' } },
   { name: 'Karaoke', style: { font: 'impacto', size: 7, y: 68, color: '#ffffff', hl: '#ffe14a', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: true, shadow: false, upper: true, effect: 'karaoke' } },
   { name: 'Minimal', style: { font: 'moderna', size: 4.6, y: 82, color: '#ffffff', hl: '#ffffff', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: false, shadow: true, upper: false, effect: 'none' } },
-  { name: 'Creadora', style: { font: 'poppins', size: 5.4, y: 21, color: '#ffffff', hl: '#C9F2B4', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: false, shadow: true, upper: false, effect: 'pila' } }
+  { name: 'Creadora', style: { font: 'poppins', size: 5.4, y: 21, color: '#ffffff', hl: '#C9F2B4', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: false, shadow: true, upper: false, effect: 'pila' } },
+  { name: 'Cine', style: { font: 'intertight', size: 5.2, y: 68, color: '#ffffff', hl: '#FFC2DA', bgMode: 'none', bgColor: '#000000', bgOp: 0, outline: false, shadow: true, upper: false, effect: 'cine' } }
 ];
 export const PRESETS: { name: string; style: SubStyle }[] = RAW_PRESETS.map((p) => ({ name: p.name, style: { ...p.style, x: 50, layer: 'front' as const } }));
 export const DEFAULT_STYLE = PRESETS[0].style;
@@ -172,6 +173,7 @@ function countUp(word: string, since: number): string {
 
 export function drawCaption(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number, hold = HOLD) {
   if (st.effect === 'pila') return drawStack(g, st, seg, t, W, H, hold);
+  if (st.effect === 'cine') return drawCine(g, st, seg, t, W, H, hold);
   if (st.effect === 'destacar') return drawKeyCaption(g, st, seg, t, W, H, hold);
   const base = Math.min(W, H);
   const fs = Math.round((base * st.size) / 100);
@@ -574,6 +576,108 @@ function drawStack(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: numbe
       } else inWord++;
     });
     y += h;
+  }
+  g.restore();
+}
+
+/** «Cine»: palabras chicas en mayúsculas espaciadas y la importante gigante en cursiva, cada una enfocándose al decirla. */
+function drawCine(g: CanvasRenderingContext2D, st: SubStyle, seg: Seg, t: number, W: number, H: number, hold: number) {
+  const words = seg.text.split(/\s+/).filter(Boolean);
+  if (!words.length) return;
+  const dur = Math.max(0.2, seg.end - seg.start);
+  const sum = words.reduce((a, w) => a + w.length + 2, 0);
+  let acc = 0;
+  const at = words.map((w) => {
+    const x = seg.start + (dur * acc) / sum;
+    acc += w.length + 2;
+    return x;
+  });
+  const groups = pacedGroups(words, at, seg.start + dur, hold);
+  let gi = 0;
+  while (gi < groups.length - 1 && t >= at[groups[gi + 1][0]] - 0.05) gi++;
+  const grp = groups[gi];
+  const end = gi < groups.length - 1 ? at[groups[gi + 1][0]] - 0.05 : seg.start + dur;
+  const best = grp.reduce((b, i) => (keyScore(words[i]) >= keyScore(words[b]) ? i : b), grp[0]);
+  // Sin una palabra con peso no se agranda ninguna: así las grandes se notan.
+  const key = keyScore(words[best]) >= 1 ? best : -1;
+  const tidy = (w: string) => w.replace(/[.,;:…]+$/, '');
+  const S = Math.min(W, H);
+  const f = fontOf(st.font);
+  const it = fontOf('instrument');
+  const maxW = capWidth(st, W, H, 0.86);
+  const small = (S * st.size * (key < 0 ? 1.15 : 0.82)) / 100;
+  const track = small * 0.09;
+  const wide = (s: string) => g.measureText(s).width + track * Math.max(0, [...s].length - 1);
+  type Row = { ids: number[]; big: boolean; fs: number; w: number };
+  const rows: Row[] = [];
+  const say = (i: number) => (i === key ? tidy(words[i]) : tidy(words[i]).toUpperCase());
+  const face = (r: { big: boolean; fs: number }) => (r.big ? `${it.weight} ${Math.round(r.fs)}px ${it.css}` : `${f.weight} ${Math.round(r.fs)}px ${f.css}`);
+  const gap = small * 0.42;
+  const lay = (ids: number[]) => {
+    g.font = face({ big: false, fs: small });
+    let row: Row | null = null;
+    for (const i of ids) {
+      const w = wide(say(i));
+      if (!row || row.w + gap + w > maxW) rows.push((row = { ids: [i], big: false, fs: small, w }));
+      else { row.ids.push(i); row.w += gap + w; }
+    }
+  };
+  lay(grp.filter((i) => key < 0 || i < key));
+  if (key >= 0) {
+    let fs = (S * st.size * 3.7) / 100;
+    g.font = face({ big: true, fs });
+    const w = g.measureText(say(key)).width;
+    if (w > maxW) fs *= maxW / w;
+    rows.push({ ids: [key], big: true, fs, w: Math.min(w, maxW) });
+    lay(grp.filter((i) => i > key));
+  }
+  const tall = (r: Row) => r.fs * (r.big ? 0.98 : 1.42);
+  const total = rows.reduce((a, r) => a + tall(r), 0);
+  // El caption de Instagram empieza en el 80 %: el bloque nunca llega ahí.
+  const cy = H / W > 1.5 ? Math.min((H * st.y) / 100, H * 0.785 - total / 2) : (H * st.y) / 100;
+  const cx = (W * st.x) / 100;
+  const out = Math.min(1, Math.max(0, (end - t) / 0.2));
+  g.save();
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  if (st.shadow && st.layer === 'front') {
+    const h = total + S * 0.34;
+    const a = 0.5 * easeOut3((t - seg.start) / 0.3) * (gi === groups.length - 1 ? out : 1);
+    const v = g.createLinearGradient(0, cy - h / 2, 0, cy + h / 2);
+    [[0, 0], [0.25, 0.6], [0.5, 1], [0.75, 0.6], [1, 0]].forEach(([p, k]) => v.addColorStop(p, `rgba(0,0,0,${(a * k).toFixed(3)})`));
+    g.fillStyle = v;
+    g.fillRect(0, cy - h / 2, W, h);
+  }
+  let y = cy - total / 2;
+  for (const r of rows) {
+    const mid = y + tall(r) / 2;
+    let x = cx - r.w / 2;
+    g.font = face(r);
+    for (const i of r.ids) {
+      const txt = say(i);
+      const w = r.big ? r.w : wide(txt);
+      const e = easeOut3((t - at[i] + 0.05) / 0.16) * out;
+      if (e > 0) {
+        g.fillStyle = r.big ? st.hl : st.color;
+        const put = (dx: number, dy: number, k: number) => {
+          g.globalAlpha = k;
+          if (r.big) return g.fillText(txt, x + dx, mid + dy);
+          let q = x + dx;
+          for (const ch of txt) { g.fillText(ch, q, mid + dy); q += g.measureText(ch).width + track; }
+        };
+        // Desenfoque hecho con copias suaves: Safari no tiene `filter` en canvas.
+        if (e < 1) {
+          const d = (1 - e) * r.fs * (r.big ? 0.07 : 0.16);
+          for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) put(dx * d, dy * d, e * 0.24);
+        }
+        if (st.shadow) { g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = S * 0.018; }
+        put(0, 0, e * e);
+        g.shadowColor = 'transparent';
+        g.shadowBlur = 0;
+      }
+      x += w + gap;
+    }
+    y += tall(r);
   }
   g.restore();
 }

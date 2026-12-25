@@ -19,6 +19,7 @@ const FX: { id: ShotFx; label: string }[] = [
 const CAPS: { id: SubStyle['effect']; label: string }[] = [
   { id: 'none', label: 'Fijo, sin efecto' },
   { id: 'fade', label: 'Aparece suave' },
+  { id: 'cine', label: 'Cine (la palabra clave gigante en cursiva)' },
   { id: 'pila', label: 'Creadora (palabra enorme)' },
   { id: 'destacar', label: 'Destacar palabras clave' },
   { id: 'pop', label: 'Pop' },

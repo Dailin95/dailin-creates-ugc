@@ -25,7 +25,7 @@ type In = {
 };
 const short = (s: string) => (s.length > 28 ? `${s.slice(0, 27).trim()}…` : s);
 /** Mismos efectos en que `drawCaption` hace contar los números desde cero. */
-const COUNTS = (e: SubStyle['effect']) => e !== 'pila' && e !== 'destacar';
+const COUNTS = (e: SubStyle['effect']) => e !== 'pila' && e !== 'cine' && e !== 'destacar';
 const number = (t: string) => /(?:^|\s)\D{0,2}(\d+(?:[.,]\d+)?)/.exec(t)?.[1];
 
 export function sfxEvents(o: In): Ev[] {
