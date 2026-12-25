@@ -1473,7 +1473,7 @@ function Editor({ mode, setMode }: { mode: DesignMode; setMode: (m: DesignMode) 
             </div>
             <p className="ds-sub">Forma</p>
             <Chips>
-              {FRAMES.map(([k, t]) => <Chip key={t} on={(l.shape ?? '') === k && l.frame !== 'polaroid'} onClick={() => patch(k === 'phone' ? { shape: k, frame: 'none', fit: undefined, w: Math.min(l.w, 52), border: 3.4, borderColor: '#14110E', shadow: true, cx: 0, cy: 0, cz: 1 } : { shape: k || undefined, frame: 'none', fit: undefined })}>{t}</Chip>)}
+              {FRAMES.map(([k, t]) => <Chip key={t} on={(l.shape ?? '') === k && l.frame !== 'polaroid'} onClick={() => patch(k === 'phone' ? { shape: k, frame: 'none', fit: undefined, w: Math.min(l.w, 40), border: 3.4, borderColor: '#14110E', shadow: true, cx: 0, cy: 0, cz: 1 } : { shape: k || undefined, frame: 'none', fit: undefined })}>{t}</Chip>)}
               <Chip on={l.frame === 'polaroid'} onClick={() => patch({ frame: 'polaroid', shape: undefined, fit: undefined, w: Math.min(l.w, 70) })}>Polaroid</Chip>
             </Chips>
             {(l.shape || l.frame === 'polaroid') && (
