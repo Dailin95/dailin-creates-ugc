@@ -240,6 +240,9 @@
 .pfx-form button{justify-self:center;margin-top:6px;min-height:52px;padding:0 34px}
 .pfx-form button:disabled{opacity:.6}
 .pfx-hp{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;opacity:0!important}
+.pfx-form-pack{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;padding:4px 4px 4px 16px;border-radius:16px;background:rgba(249,247,242,.16);color:#F9F7F2;font-size:16px}
+.pfx-form .pfx-form-pack button{flex:none;width:44px;height:44px;min-height:44px;margin:0;padding:0;border:0;border-radius:50%;background:none;color:inherit;font:600 17px/1 var(--txt);cursor:pointer}
+.pfx-form-pack button:focus-visible{outline:3px solid #F9F7F2;outline-offset:-3px}
 .pfx-form-err{margin:0;padding:10px 14px;border-radius:12px;background:rgba(255,120,120,.18);color:#FFE3E3;font-weight:600}
 .pfx-form-done{max-width:520px;margin:0 auto;padding:26px;border-radius:24px;background:rgba(249,247,242,.1);border:1.5px solid rgba(249,247,242,.3)}
 .pfx-form-done b{display:block;font-size:24px;margin-bottom:6px}

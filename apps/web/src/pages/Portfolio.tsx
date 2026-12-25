@@ -94,6 +94,8 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
   const [cat, setCat] = useState('Todo');
   const [more, setMore] = useState(false);
   const [box, setBox] = useState<string | null>(null);
+  /** Paquete elegido con «Pedir cotización»; va con la solicitud del formulario. */
+  const [pack, setPack] = useState('');
   const [clip, setClip] = useState<Item | null>(null);
   const [copied, setCopied] = useState(false);
   const page = useRef<HTMLDivElement>(null);
@@ -536,7 +538,9 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
                     <h3>{p.name}</h3>
                     {p.price && <strong className="pfx-price">{p.price}</strong>}
                     {p.text && <p>{p.text}</p>}
-                    {email && <a className="pfx-pill ghost" data-mag="" href={mail(`${t.quoteSubj}: ${p.name}`)}><span data-mag-in="">{t.quote}</span></a>}
+                    {c.site.hide.includes('contact')
+                      ? email && <a className="pfx-pill ghost" data-mag="" href={mail(`${t.quoteSubj}: ${p.name}`)}><span data-mag-in="">{t.quote}</span></a>
+                      : <a className="pfx-pill ghost" data-mag="" href="#contacto" onClick={() => setPack(p.name)}><span data-mag-in="">{t.quote}</span></a>}
                   </article>
                 </Reveal>
               ))}
@@ -598,7 +602,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
           <p className="pfx-kick">{t.collabK}</p>
           <h2>{t.collabH1}<i>{t.collabH2}</i></h2>
           <p>{t.collabP}</p>
-          <InquiryForm lang={lang} />
+          <InquiryForm lang={lang} pack={pack} onDrop={() => setPack('')} />
           {email && (
             <p className="pfx-alt">
               {t.preferMail} <a className="mail" href={mail(t.talk)}>{email}</a>{' '}
