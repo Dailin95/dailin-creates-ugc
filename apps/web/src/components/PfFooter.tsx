@@ -6,12 +6,12 @@ import { tornPath } from '../lib/torn';
 const TORN = tornPath(23);
 
 const T = {
-  es: { explore: 'Explora', contact: 'Contacto', legal: 'Legal', form: 'Enviar solicitud', top: 'Volver arriba', rights: 'Todos los derechos reservados.', note: 'Los conceptos con IA y las marcas ficticias están identificados.' },
-  en: { explore: 'Explore', contact: 'Contact', legal: 'Legal', form: 'Send a request', top: 'Back to top', rights: 'All rights reserved.', note: 'AI concepts and fictional brands are labeled.' }
+  es: { contact: 'Contacto', legal: 'Legal', form: 'Enviar solicitud', top: 'Volver arriba', rights: 'Todos los derechos reservados.' },
+  en: { contact: 'Contact', legal: 'Legal', form: 'Send a request', top: 'Back to top', rights: 'All rights reserved.' }
 };
-type Props = { lang: Lang; line: string; links: { id: string; name: string }[]; email: string; ig: string; tt: string; role: string; form?: boolean };
+type Props = { lang: Lang; line: string; email: string; ig: string; tt: string; role: string; form?: boolean };
 
-export function PfFooter({ lang, line, links, email, ig, tt, role, form = true }: Props) {
+export function PfFooter({ lang, line, email, ig, tt, role, form = true }: Props) {
   const t = T[lang];
   return (
     <footer className="pfx-footer">
@@ -21,12 +21,6 @@ export function PfFooter({ lang, line, links, email, ig, tt, role, form = true }
           <p className="pfx-fname">Dailin <i>Creates</i> UGC</p>
           <p>{line || role}</p>
         </div>
-        {links.length > 0 && (
-          <nav aria-label={t.explore}>
-            <h2>{t.explore}</h2>
-            {links.map((l) => <Link key={l.id} to={`/#${l.id}`}>{l.name}</Link>)}
-          </nav>
-        )}
         <div className="how">
           <h2>{t.contact}</h2>
           {form && <Link to="/#contacto">{t.form}</Link>}
@@ -40,7 +34,7 @@ export function PfFooter({ lang, line, links, email, ig, tt, role, form = true }
         </nav>
       </div>
       <div className="end">
-        <p>© {new Date().getFullYear()} Dailin Creates UGC. {t.rights} {t.note}</p>
+        <p>© {new Date().getFullYear()} Dailin Creates UGC. {t.rights}</p>
         <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>{t.top} <span aria-hidden="true">↑</span></button>
       </div>
     </footer>

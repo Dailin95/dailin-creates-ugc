@@ -73,7 +73,7 @@ function Reveal({ children, className = '' }: { children: ReactNode; className?:
 function Head({ kicker, children, sub }: { kicker: string; children: ReactNode; sub?: string }) {
   return (
     <Reveal className="pfx-head">
-      <p className="pfx-kick">{kicker}</p>
+      {kicker && <p className="pfx-kick">{kicker}</p>}
       <h2>{children}</h2>
       {sub && <p className="pfx-sub">{sub}</p>}
     </Reveal>
@@ -299,7 +299,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     <Reveal key={g.name} className="pfx-col">
       <div className="pfx-col-h">
         <h3>{g.name}</h3>
-        <p>{[catName(g.items[0].category ?? ''), aiText(g.items)].filter(Boolean).join(' · ')}</p>
+        {aiText(g.items) && <p>{aiText(g.items)}</p>}
       </div>
       <ol className="pfx-eps" tabIndex={0} aria-label={g.name}>
         {g.items.map((it, i) => {
@@ -321,7 +321,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     <Reveal key={g.name} className="pfx-col">
       <div className="pfx-col-h">
         <h3>{g.name}</h3>
-        <p>{[catName(g.items[0].category ?? ''), aiText(g.items)].filter(Boolean).join(' · ')}</p>
+        {aiText(g.items) && <p>{aiText(g.items)}</p>}
       </div>
       <div className="pfx-row" tabIndex={0} role="group" aria-label={g.name}>
         {g.items.map((it) => (
@@ -390,7 +390,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
                 <li key={a.href}>
                   <a href={a.href}>
                     {a.img && <img src={a.img} alt="" width={120} height={150} loading="lazy" />}
-                    <span><b>{a.name}</b><small>{a.text}</small></span>
+                    <span><b>{a.name}</b>{a.text && <small>{a.text}</small>}</span>
                     <i aria-hidden="true">↓</i>
                   </a>
                 </li>
@@ -469,7 +469,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
           <Head kicker={t.photoK}>
             {t.photoH1} <i>{t.photoH2}</i>
           </Head>
-        {cats.length > 2 && (
+        {cats.length > 2 && (more || cat !== 'Todo') && (
           <div className="pfx-filter">
             {cats.map((x) => (
               <button key={x} className={x === cat ? 'on' : ''} onClick={() => setCat(x)}>{x === 'Todo' ? t.all : catName(x)}</button>
@@ -599,21 +599,15 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
     contact: (
       <Reveal>
         <section className="pfx-contact" id="contacto">
-          <p className="pfx-kick">{t.collabK}</p>
+          {t.collabK && <p className="pfx-kick">{t.collabK}</p>}
           <h2>{t.collabH1}<i>{t.collabH2}</i></h2>
-          <p>{t.collabP}</p>
+          {t.collabP && <p>{t.collabP}</p>}
           <InquiryForm lang={lang} pack={pack} onDrop={() => setPack('')} />
           {email && (
             <p className="pfx-alt">
               {t.preferMail} <a className="mail" href={mail(t.talk)}>{email}</a>{' '}
               <button type="button" className="pfx-link" onClick={() => void copy()}>{copied ? t.copied : t.copy}</button>
             </p>
-          )}
-          {(ig || tt) && (
-            <div className="soc">
-              {ig && <a href={`https://instagram.com/${ig}`} target="_blank" rel="noreferrer">Instagram</a>}
-              {tt && <a href={`https://tiktok.com/@${tt}`} target="_blank" rel="noreferrer">TikTok</a>}
-            </div>
           )}
         </section>
       </Reveal>
@@ -662,7 +656,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
 
       {order.map((b) => <Fragment key={b}>{b === firstWork && <div id="trabajo" />}<Band at={b} tags={c.site.tags} lang={lang} sel={sel}>{blocks[b]}</Band></Fragment>)}
 
-      <PfFooter lang={lang} line={c.headline} links={sections} email={email} ig={ig} tt={tt} role={t.footRole} form={shows('contact')} />
+      <PfFooter lang={lang} line="" email={email} ig={ig} tt={tt} role={t.footRole} form={shows('contact')} />
 
       {clip && (
         <div className="pfx-box" role="dialog" aria-modal="true" aria-label={titleFor(clip)} onClick={() => setClip(null)}>
