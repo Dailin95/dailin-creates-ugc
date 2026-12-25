@@ -15,7 +15,7 @@ export function captionForLook(b: Brand): SubStyle {
     case 'pop':
       return { ...base, font: b.titleFont, size: 5.8, hl: b.accent, effect: 'marker' };
     case 'cursiva':
-      return { ...base, font: b.titleFont, size: 5.6, hl: '#FF9CC4', effect: 'destacar' };
+      return { ...base, font: b.titleFont, size: 5.2, y: 68, hl: '#FFC2DA', effect: 'cine' };
     case 'editorial':
       return { ...base, font: b.titleFont, bgMode: 'pill', bgColor: b.ink, bgOp: 0.9, shadow: false };
     case 'scrapbook':
