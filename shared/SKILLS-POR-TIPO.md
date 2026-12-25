@@ -71,3 +71,4 @@ Nova puede pedir otra transición o textura en el plan de edición con su nombre
 - `video-editing` es el flujo general (de la grabación al final).
 - Los ganchos y formas de grabar que le gustan a Dailin están en `shared/REFERENCIAS-HOOKS.md`.
 - Junto con esta guía aplica `shared/EDICION-Y-RETENCION.md`.
+- Plan, zonas que tapa Instagram y sonidos: `shared/PLAN-Y-SONIDO.md` (Skill `dc-plan-y-sonido`).

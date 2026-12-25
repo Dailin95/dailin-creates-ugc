@@ -97,3 +97,22 @@ export function toSrt(t: Transcript): string {
     .map((c, i) => `${i + 1}\n${ts(c.start)} --> ${ts(c.end)}\n${c.text}\n`)
     .join('\n');
 }
+
+/** Oído que se queda abierto para escuchar muchos pedacitos seguidos sin volver a cargar el modelo. */
+export function openEar(language: 'spanish' | 'english', onStatus: (s: string) => void) {
+  const worker = new Worker(new URL('./whisper.worker.ts', import.meta.url), { type: 'module' });
+  return {
+    listen: (audio: Float32Array) =>
+      new Promise<string>((res, rej) => {
+        worker.onmessage = (e: MessageEvent) => {
+          const m = e.data as { type: string; p?: { status?: string; progress?: number }; out?: { text?: string }; message?: string };
+          if (m.type === 'progress' && m.p?.status === 'progress') onStatus(`Descargando el modelo de voz (solo la primera vez)… ${Math.round(m.p.progress ?? 0)}%`);
+          else if (m.type === 'done') res(m.out?.text ?? '');
+          else if (m.type === 'error') rej(new Error(m.message ?? 'Falló la transcripción'));
+        };
+        worker.onerror = (ev) => rej(new Error(ev.message || 'Falló la transcripción'));
+        worker.postMessage({ audio, language }, [audio.buffer]);
+      }),
+    close: () => worker.terminate()
+  };
+}
