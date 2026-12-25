@@ -420,3 +420,50 @@
 .pfx-glance dl>div:nth-child(even){background-position:70% 65%,70% 65%,0 0}
 .pfx-glance dl>.go{background:url(/papel.webp) 85% 30%/800px,url(/papel.webp) 85% 30%/800px,var(--g);background-blend-mode:overlay}
 .pfx-footer{background:url(/papel.webp) 50% 0/1000px,var(--foot,#E3E6DA);background-blend-mode:soft-light}
+
+/* «Papel azul» (SiteCfg.skin = 'pop'): la página sale de la portada. Tres tonos (crema, el azul claro de la hoja de la
+   portada y azul noche) y un solo acento, rosa: subrayado de los títulos, botón de ver y botón de enviar. No sumar más.
+   Las secciones se separan con el mismo papel roto de la portada. */
+.pop{--navy:#17264F;--sheet:#DCE7F6;--rosa:#FF9CC6}
+.pop .pfx-band{--ink:var(--navy);--g:var(--navy);--on-g:#fff;--soft:#465272;--pl:#17264F24;--sand:#fff;--edge:var(--cream);color:var(--ink);background-color:var(--edge);padding-bottom:clamp(54px,8vw,104px)}
+.pop .pfx-band:is([data-band=services],[data-band=web]){--edge:var(--sheet);background:linear-gradient(var(--sheet),transparent 110px),url(/papel.webp) 50% 0/1000px,var(--sheet);background-blend-mode:normal,soft-light,normal}
+.pop .pfx-band[data-band=contact]{--edge:var(--navy);padding-bottom:0}
+.pop .pfx-band .pfx-sec{position:relative}
+.pfx-tear{position:absolute;z-index:1;left:0;top:-29px;width:100%;height:30px;fill:var(--edge);pointer-events:none}
+.pfx-tear .w{fill:#fff}
+@media (min-width:900px){.pfx-tear{top:-41px;height:42px}}
+/* Entre dos secciones del mismo color no hay corte. */
+.pop [data-band=about]+[data-band=photos] .pfx-tear{display:none}
+.pop [data-band=about]+[data-band=photos] .pfx-sec{padding-top:0}
+.pop .pfx-band h2 i{color:inherit;background:linear-gradient(transparent 66%,var(--rosa) 66% 90%,transparent 90%);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 .06em}
+.pop .pfx-band .pfx-screen{border-color:#101A38;background:#101A38;box-shadow:0 18px 34px #17264F33}
+.pop .pfx-band .pfx-screen::before{background:#101A38}
+.pop .pfx-play{background:var(--rosa);box-shadow:0 4px 14px #17264F40}
+.pop .pfx-play::after{border-left-color:var(--navy)}
+.pop .pfx-pack{border:0;background:#fff;box-shadow:0 10px 24px #17264F17}
+.pop .pfx-price{font-size:clamp(30px,4vw,38px);letter-spacing:-.02em}
+.pop .pfx-shot{border-radius:14px}
+.pop .pfx-eps em{color:var(--navy)}
+/* Los capítulos de la serie también van dentro de un teléfono. */
+.pop .pfx-eps li{box-sizing:border-box;aspect-ratio:9/18.5;border:7px solid #101A38;border-radius:32px;background:#101A38;box-shadow:0 18px 34px #17264F33}
+.pop :is(.pfx-eps,.pfx-phones){padding-top:2px;padding-bottom:36px;margin-bottom:-18px}
+.pop .pfx-eps{gap:20px}
+.pop .pfx-eps img{border-radius:24px}
+.pop .pfx-eps li::after{border-radius:0 0 24px 24px}
+.pop .pfx-eps li::before{content:'';position:absolute;z-index:2;top:8px;left:50%;width:32%;height:15px;border-radius:99px;background:#101A38;transform:translateX(-50%)}
+.pop .pfx-eps em{top:34px}
+.pop .pfx-contact{margin:0;border-radius:0;color:#fff;background:linear-gradient(var(--navy),transparent 130px calc(100% - 130px),var(--navy)),url(/papel.webp) 50% 0/1000px,var(--navy);background-blend-mode:normal,soft-light,normal;padding-top:clamp(50px,8vw,92px);padding-bottom:clamp(64px,9vw,110px)}
+.pop .pfx-contact h2{color:#fff}
+.pop .pfx-band .pfx-contact h2 i{color:var(--rosa);background:none}
+.pop .pfx-contact .pfx-form{margin-top:30px}
+.pop .pfx-contact .pfx-pill.light{background:var(--rosa);border-color:var(--rosa);color:var(--navy)}
+.pop .pfx-footer{--cream:#17264F;--foot:var(--sheet);margin-top:0;color:#17264F}
+.pop .pfx-footer h2{color:#17264F}
+/* Pantalla ancha: título a un lado y videos al otro, para que no quede media página vacía. */
+@media (min-width:900px){
+.pop :is(#ugc,#tech){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(32px,6vw,88px);align-items:center;max-width:1120px}
+.pop :is(#ugc,#tech) .pfx-phones{margin:0 0 -18px;padding-inline:4px;gap:28px;max-width:720px}
+.pop :is(#ugc,#tech) .pfx-phone{width:206px}
+.pop .pfx-shot{width:204px}
+.pop .pfx-eps li,.pop #ia .pfx-phone{width:206px}
+}

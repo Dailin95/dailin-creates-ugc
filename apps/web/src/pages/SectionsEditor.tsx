@@ -48,6 +48,11 @@ export function SectionsEditor({ site, onChange }: { site: SiteCfg; onChange: (s
       </section>
       <section className="card form">
         <h2>Colores de la página</h2>
+        <label className="check">
+          <input type="checkbox" checked={site.skin === 'pop'} onChange={(e) => up({ skin: e.target.checked ? 'pop' : 'clara' })} />
+          Papel azul, a juego con la portada
+        </label>
+        {site.skin === 'clara' && <>
         <span className="he-cap">Fondo</span>
         <Colors label="Fondo de la página" value={site.paper} onChange={(paper) => up({ paper })} />
         <span className="he-cap">Texto</span>
@@ -58,6 +63,7 @@ export function SectionsEditor({ site, onChange }: { site: SiteCfg; onChange: (s
         <div className="pa-bar" style={{ marginTop: 14 }}>
           <button type="button" className="btn ghost small" onClick={() => up({ paper: EMPTY_SITE.paper, ink: EMPTY_SITE.ink, accent: EMPTY_SITE.accent })}>Volver a los colores originales</button>
         </div>
+        </>}
       </section>
     </>
   );
