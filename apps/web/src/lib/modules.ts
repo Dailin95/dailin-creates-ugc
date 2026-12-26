@@ -57,13 +57,13 @@ export const MODULES: Module[] = [
 ];
 
 /** Un puesto del menú: varias pantallas que sirven para lo mismo, con pestañas arriba. */
-export type Hub = { label: string; group: string; hint: string; tabs: { to: string; label: string }[] };
+export type Hub = { label: string; group: string; hint: string; tabs: { to: string; label: string; /** Es de este puesto, pero se llega desde adentro: no lleva pestaña. */ inner?: boolean }[] };
 const c = (path: string, label: string) => ({ to: `/centro${path && `/${path}`}`, label });
 export const HUBS: Hub[] = [
   { group: 'Cada día', label: 'Hoy', hint: 'Qué te toca, agenda y calendario', tabs: [c('', 'Hoy'), c('agenda', 'Agenda'), c('calendario', 'Calendario'), c('plan', 'Plan'), c('avisos', 'Avisos')] },
   { group: 'Cada día', label: 'Grabar', hint: 'Cámara y teleprompter', tabs: [c('grabar', 'Un video'), c('tablero', 'Tablero'), c('sesion', 'Varios seguidos'), c('grabacion', 'Por día'), c('teleprompter', 'Solo leer')] },
   { group: 'Cada día', label: 'Publicar', hint: 'Posts, videos listos y resultados', tabs: [c('reutilizar', 'Posts y carruseles'), c('publicaciones', 'Publicaciones'), c('terminados', 'Videos listos'), c('resultados', 'Resultados'), c('cuentas', 'Cuentas')] },
-  { group: 'Crear', label: 'Ideas y guiones', hint: 'Ideas, ganchos, guiones y estratega', tabs: [c('ideas', 'Ideas'), c('guiones', 'Guiones'), c('ganchos', 'Ganchos'), c('bandeja', 'Bandeja'), c('desarrollar', 'Idea a guion'), c('estratega', 'Estratega')] },
+  { group: 'Crear', label: 'Ideas y guiones', hint: 'Guiones, ideas, ganchos y estratega', tabs: [c('guiones', 'Guiones'), c('ideas', 'Ideas'), c('ganchos', 'Ganchos'), c('estratega', 'Estratega'), { ...c('bandeja', 'Bandeja'), inner: true }, { ...c('desarrollar', 'Idea a guion'), inner: true }] },
   { group: 'Crear', label: 'Galería', hint: 'Tus clips y tus mini tags', tabs: [c('galeria', 'Por tema'), c('biblioteca', 'Por proyecto'), c('tags', 'Mini tags')] },
   { group: 'Crear', label: 'Editor de video', hint: 'Montaje, cortes y skills', tabs: [c('montaje', 'Montaje'), c('edicion', 'Edit room'), c('skills', 'Skills')] },
   { group: 'Crear', label: 'Carruseles y portadas', hint: 'Diseña tus posts', tabs: [c('portadas', 'Carruseles y portadas')] },

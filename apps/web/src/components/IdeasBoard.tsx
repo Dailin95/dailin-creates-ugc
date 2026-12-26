@@ -1,20 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { loadBrand, queueOpen } from '../lib/design';
 import { isCarousel, isPost, postDoc } from '../lib/single';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { Pager, usePages } from './Pager';
 import './summary.css';
 
 type P = { id: string; title: string; hook: string | null; format: string | null; series_id: string | null; script: string | null; scenes: string | null; cover_text: string | null; notes: string | null };
-const POSTS = 'Posts de una sola imagen';
-
-const GROUPS: Array<[string, RegExp | ((p: P) => boolean)]> = [
-  [POSTS, (p) => isPost(p) || /carrusel|carousel/i.test(p.format ?? '')],
-  ['Perfumes', /perfum|fragrance|floral|golden|sexy|daisy|gucci|after dark|colecci/i],
-  ['Skincare y rutina', /cerave|curology|precision|piel|skin|rutina|toner|moistur/i],
-  ['Apps, edición y UGC', /app|ugc|portafolio|edit|clientes|ins y outs|recap|primera impresi/i]
-];
+const isDesignIdea = (p: P) => isPost(p) || /carrusel|carousel/i.test(p.format ?? '');
 
 // Las ideas que siguen en etapa Idea en Publicaciones, agrupadas por tema. Los posts de una imagen se hacen desde aquí.
 export function IdeasBoard() {
@@ -44,52 +38,38 @@ export function IdeasBoard() {
     });
   }, []);
 
-  const groups = useMemo(() => {
-    const left = [...(rows ?? [])];
-    const out: Array<[string, P[]]> = [];
-    for (const [name, test] of GROUPS) {
-      const hit = left.filter((p) => (typeof test === 'function' ? test(p) : test.test(`${p.title} ${p.format ?? ''}`)));
-      hit.forEach((h) => left.splice(left.indexOf(h), 1));
-      if (hit.length) out.push([name, hit]);
-    }
-    if (left.length) out.push(['Otras', left]);
-    return out;
-  }, [rows]);
+  const [open, setOpen] = useState<string | null>(null);
+  const pages = usePages(rows ?? [], 'sin-guion');
+  const p = rows?.find((x) => x.id === open);
 
-  if (rows === null || rows.length === 0) return null;
+  if (rows === null) return <div className="skeleton" />;
+  if (p) {
+    const steps = (p.scenes ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const car = isCarousel(p);
+    return (
+      <article className="card ib-post">
+        <button type="button" className="btn ghost small" onClick={() => setOpen(null)}>‹ Todas las ideas</button>
+        <h2>{p.title}</h2>
+        {!car && steps.length > 0 && <><b>1. Toma la foto</b><ul>{steps.map((x) => <li key={x}>{x}</li>)}</ul></>}
+        <b>{car ? '1. Abre el carrusel' : '2. Ponla en el diseño'}</b>
+        <p>{car ? 'Ya viene escrito con tu estilo. Cambia lo que quieras y agrega tus fotos.' : 'El texto y tu usuario ya están puestos. Toca el hueco, sube tu foto y luego «Guardar».'}</p>
+        <button type="button" className="btn pink" onClick={() => make(p)}>{car ? 'Hacer este carrusel' : 'Hacer este post'}</button>
+        {p.notes && <><b>{car ? '2' : '3'}. Copia el caption</b><p className="ib-cap">{p.notes}</p><button type="button" className="btn dark small" onClick={() => void copy(p.notes ?? '')}>Copiar caption</button></>}
+        <button type="button" className="btn ghost small" onClick={() => void finish(p).then(() => setOpen(null))}>Ya lo hice</button>
+      </article>
+    );
+  }
+  if (!rows.length) return null;
   return (
-    <section className="ib">
-      <h2>Ideas del Studio ({rows.length})</h2>
-      <p className="muted">Las que aún no tienen guion, agrupadas por tema. Los posts de una imagen se hacen aquí mismo: toca uno. Los videos se pasan a guion en Publicaciones.</p>
-      {groups.map(([name, list]) => (
-        <details key={name} className="card ib-g" open={list.length <= 6}>
-          <summary>
-            {name} <small>{list.length}</small>
-          </summary>
-          {name === POSTS && list.map((p) => {
-            const steps = (p.scenes ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
-            const car = isCarousel(p);
-            return (
-              <details key={p.id} className="ib-post">
-                <summary>{p.title}</summary>
-                {!car && steps.length > 0 && <><b>1. Toma la foto</b><ul>{steps.map((x) => <li key={x}>{x}</li>)}</ul></>}
-                <b>{car ? '1. Abre el carrusel' : '2. Ponla en el diseño'}</b>
-                <p>{car ? 'Ya viene escrito con tu estilo. Cambia lo que quieras y agrega tus fotos.' : 'El texto y tu usuario ya están puestos. Toca el hueco, sube tu foto y luego «Guardar».'}</p>
-                <button type="button" className="btn pink" onClick={() => make(p)}>{car ? 'Hacer este carrusel' : 'Hacer este post'}</button>
-                {p.notes && <><b>{car ? '2' : '3'}. Copia el caption</b><p className="ib-cap">{p.notes}</p><button type="button" className="btn dark small" onClick={() => void copy(p.notes ?? '')}>Copiar caption</button></>}
-                <button type="button" className="btn ghost small" onClick={() => void finish(p)}>Ya lo hice</button>
-              </details>
-            );
-          })}
-          {name !== POSTS && list.map((p) => (
-            <div key={p.id} className="ib-i">
-              <b><Link to={`/centro/post/${p.id}`}>{p.title}</Link></b>
-              {p.hook && p.hook !== p.title && <p>{p.hook}</p>}
-            </div>
-          ))}
-          {name !== POSTS && <Link className="btn ghost small" to="/centro/publicaciones">Abrir en Publicaciones</Link>}
-        </details>
-      ))}
+    <section className="ib-now" aria-label="Ideas sin guion">
+      <p className="muted">{rows.length === 1 ? 'Una idea' : `${rows.length} ideas`} sin guion. Toca una para seguir con ella.</p>
+      <div className="card pg-list">
+        {pages.shown.map((x) => {
+          const inside = <><span><b>{x.title}</b><small>{x.hook && x.hook !== x.title ? x.hook : isDesignIdea(x) ? 'Se diseña, no se graba' : 'Falta su guion'}</small></span><i aria-hidden="true">›</i></>;
+          return isDesignIdea(x) ? <button key={x.id} type="button" className="pg-row" onClick={() => setOpen(x.id)}>{inside}</button> : <Link key={x.id} className="pg-row" to={`/centro/post/${x.id}`}>{inside}</Link>;
+        })}
+      </div>
+      <Pager {...pages} />
     </section>
   );
 }

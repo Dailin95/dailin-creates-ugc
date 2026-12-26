@@ -16,3 +16,17 @@
 .sc-find{display:block;width:100%;max-width:520px;margin:14px 0 0}
 /* Editando un guion solo: deja aire para que el menú y los avisos no tapen «Guardar». */
 .sc-form.solo{margin-bottom:220px}
+
+/* Lista corta y un guion a la vez */
+.sc-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.sc-top .h1{margin:0}
+.sc-groups{margin-top:12px}
+.sc-note{margin:4px 0 0}
+.sc-view{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);justify-items:start}
+.sc-view>*{margin:0;max-width:100%}
+.sc-view .h1{font-size:clamp(24px,5vw,34px);overflow-wrap:anywhere}
+.sc-read,.sc-view>details{width:100%}
+.sc-read{padding:14px 16px}
+.sc-one{max-height:46vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.sc-one p{margin:0;font-size:17px;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+.sc-one ol{margin:0;padding-left:24px;display:grid;gap:8px;font-size:16px;line-height:1.45}

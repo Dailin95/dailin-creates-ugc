@@ -68,7 +68,7 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     await expect.poll(() => sent.hook).toBe('Hoy mi piel dijo: no.');
     await expect(page.getByRole('heading', { name: 'Toca grabarlo' })).toBeVisible();
     await page.goto('/centro/guiones');
-    await expect(page.getByText('De marcas que no han contestado (1)')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^De marcas/ })).toBeVisible();
     await page.goto(`/centro/post/${M}`);
     await expect(page.getByRole('heading', { name: 'Esperando a la marca' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Grabar con teleprompter' })).toHaveCount(0);

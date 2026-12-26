@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { matches } from '../lib/match';
 import { FindAll } from './Palette';
+import { Pager, usePages } from './Pager';
 import { supabase } from '../lib/supabase';
 
 export type Field = {
@@ -39,6 +40,8 @@ export type CrudConfig = {
   filter?: { key: string; options: readonly (readonly [string, string])[] };
   search?: boolean;
   /** Botones que llevan a otra pantalla con esta fila (ej. «Cotizar»). */
+  /** Pantalla corta: el botón va junto al título, la lista va por páginas y no hay aviso de vacío. */
+  tight?: boolean;
   links?: (r: Row) => { label: string; to: string }[];
 };
 
@@ -167,19 +170,15 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
     if (q.trim() && !matches(`${str(r[cfg.titleKey ?? 'title'])} ${cfg.show.map((k) => str(r[k])).join(' ')}`, q)) return false;
     return true;
   });
+  const pages = usePages(shown, `${cfg.table}|${chip}|${q}`, cfg.tight ? undefined : Infinity);
+  const add = !open && <button className={`btn pink${cfg.tight ? ' small' : ''}`} onClick={() => setOpen(true)}>{cfg.newLabel}</button>;
   const count = (v: string) => (rows ?? []).filter((r) => str(r[cfg.filter?.key ?? '']) === v).length;
 
   return (
     <>
-      <h1 className="h1">{cfg.title}</h1>
-      <p className="lead">{cfg.lead}</p>
-      {top}
-
-      {!open && (
-        <button className="btn pink" onClick={() => setOpen(true)}>
-          {cfg.newLabel}
-        </button>
-      )}
+      {cfg.tight ? <div className="crud-top"><h1 className="h1">{cfg.title}</h1>{add}</div> : <><h1 className="h1">{cfg.title}</h1><p className="lead">{cfg.lead}</p></>}
+      {!(cfg.tight && open) && top}
+      {!cfg.tight && add}
 
       {open && (
         <form className="card form" onSubmit={save}>
@@ -242,7 +241,7 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
 
       {error && <p className="error" role="alert">{error}</p>}
       {rows === null && !error && <p className="lead">Cargando…</p>}
-      {rows?.length === 0 && <div className="empty">{cfg.empty}</div>}
+      {rows?.length === 0 && !cfg.tight && <div className="empty">{cfg.empty}</div>}
 
       {rows && rows.length > 0 && (cfg.filter || cfg.search) && (
         <div className="crud-tools">
@@ -262,7 +261,7 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
       <FindAll q={q} />
 
       <div className="list">
-        {shown.map((r) => (
+        {pages.shown.map((r) => (
           <div key={r.id} className="card brand-row">
             <div>
               {cfg.doneKey && (
@@ -311,6 +310,7 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
           </div>
         ))}
       </div>
+      <Pager {...pages} />
     </>
   );
 }

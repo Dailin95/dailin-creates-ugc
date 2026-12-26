@@ -5,6 +5,7 @@ import { useToast } from '../lib/toast';
 import { InspoBox } from '../components/InspoBox';
 import { addHook, askTeam, dropResource, listInspo, type Inspo } from '../lib/inspo';
 import { median } from './Resultados';
+import { Pager, usePages } from '../components/Pager';
 import './estratega.css';
 
 type Row = { id: string; hook: string; url: string | null; views: number; times: number | null; mine: boolean; note: string; author: string; made: string };
@@ -57,6 +58,7 @@ export function Estratega() {
     }
   }
   const best = rows?.find((r) => r.times != null && r.times >= 1.5);
+  const pages = usePages(rows ?? [], 'estratega', 3);
   return (
     <div>
       <h1 className="h1">Estratega</h1>
@@ -74,9 +76,9 @@ export function Estratega() {
           <h2 className="ov-h">Lo que despega</h2>
           {rows === null && <div className="skeleton" />}
           {rows?.length === 0 && <div className="empty">Todavía no hay nada que comparar. Escanea una inspiración o anota tus números en <Link to="/centro/resultados">Resultados</Link>.</div>}
-          {rows?.map((r, i) => (
+          {pages.shown.map((r, i) => (
             <article key={r.id} className="card es-item">
-              <span className="es-n">{i + 1}</span>
+              <span className="es-n">{pages.at * 3 + i + 1}</span>
               <div>
                 <h3>{r.url ? <a href={link(r.url)} target="_blank" rel="noreferrer">{r.hook}</a> : r.hook}</h3>
                 <p>{[r.mine ? 'Tuyo' : r.author || 'Inspiración', r.views ? `${n(r.views)} vistas` : '', r.times != null ? `${r.times.toFixed(1).replace('.', ',')} veces lo normal` : ''].filter(Boolean).join(' · ')}</p>
@@ -90,6 +92,7 @@ export function Estratega() {
               </div>
             </article>
           ))}
+          <Pager {...pages} />
         </section>
       </div>
     </div>

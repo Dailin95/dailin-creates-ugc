@@ -1,0 +1,16 @@
+.pager{display:flex;align-items:center;justify-content:center;gap:16px;margin:12px 0 0}
+.pager button{width:48px;height:48px;border:1px solid var(--line);border-radius:50%;background:rgba(255,255,255,.75);color:var(--ink);font:inherit;font-size:24px;line-height:1;cursor:pointer}
+.pager button:disabled{opacity:.35;cursor:default}
+.pager button:focus-visible,.pg-list>*:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.pager span{min-width:64px;text-align:center;font-weight:700}
+/* Filas cortas: nombre, una línea y ya. */
+.card.pg-list{overflow:hidden;margin:12px 0 0;padding:4px 0}
+.pg-list>.pg-row{display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:8px 16px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.pg-list>.pg-row:first-child{border-top:0}
+.pg-list .pg-row>span:first-child{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;text-align:left}
+.pg-list .pg-row b{font-size:16px;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word;word-break:normal}
+.pg-list .pg-row small{font-size:14px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg-list .pg-row i{flex:none;font-style:normal;font-size:22px;color:var(--muted)}
+.pg-list .pg-row .tt{flex:none}
+.crud-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.crud-top .h1{margin:0}
