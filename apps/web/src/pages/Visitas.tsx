@@ -6,7 +6,7 @@ import './visitas.css';
 type Row = { k: string | null; n: number; t?: string };
 type Stats = { total: number; previous: number; today: number; contacted: number; since: string | null; days: { d: string; n: number }[]; sources: Row[]; devices: Row[]; langs: Row[]; sections: Row[]; opened: Row[]; contacts: Row[] };
 const RANGES = [[7, '7 días'], [30, '30 días'], [90, '90 días']] as const;
-const SECTION: Record<string, string> = { ugc: 'Videos UGC', tech: 'Tech UGC', fotos: 'Fotos y campañas', web: 'Demos web', ia: 'Contenido con IA', servicios: 'Servicios y precios', proceso: 'Proceso y preguntas', 'sobre-mi': 'Sobre mí', contacto: 'Contacto' };
+const SECTION: Record<string, string> = { ugc: 'Videos UGC', tech: 'Tech UGC', fotos: 'Fotos y campañas', web: 'Demos web', ia: 'Contenido con IA', servicios: 'Servicios y precios', proceso: 'Proceso y preguntas', 'sobre-mi': 'Sobre mí', contacto: 'Contacto', enlaces: 'Página de links' };
 const DEVICE: Record<string, string> = { telefono: 'Teléfono', tableta: 'Tableta', computadora: 'Computadora' };
 const LANG: Record<string, string> = { es: 'Español', en: 'Inglés' };
 const OPEN: Record<string, string> = { video: 'Video', foto: 'Foto', demo: 'Demo' };

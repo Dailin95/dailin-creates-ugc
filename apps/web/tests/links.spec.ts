@@ -49,7 +49,7 @@ test('un media kit oculto no se deja copiar; al publicarlo aparece su botón', a
   await page.goto('/centro');
   await expect(page.getByRole('button', { name: 'Copiar link de Portafolio' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copiar link de Media kit' })).toHaveCount(0);
-  await page.locator('.sl').getByRole('link', { name: 'Publicarlo' }).click();
+  await page.locator('.sl-row', { hasText: 'Media kit' }).getByRole('link', { name: 'Publicarlo' }).click();
   await expect(page).toHaveURL(/centro\/media-kit/);
   const sent = page.waitForRequest((r) => r.method() === 'PATCH' && r.url().includes('media_kits'));
   await page.getByRole('button', { name: 'Publicar y tener mi link' }).click();

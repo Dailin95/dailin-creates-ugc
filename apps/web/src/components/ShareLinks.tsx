@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { mediaKitLink, portfolioLink } from '../lib/share';
+import { linksLink, mediaKitLink, portfolioLink } from '../lib/share';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import './sharelinks.css';
@@ -32,17 +32,18 @@ export function ShareRow({ name, url }: { name: string; url: string }) {
 
 /** Portafolio y media kit listos para mandar. Un enlace que todavía no abre no se deja copiar. */
 export function ShareLinks() {
-  const [on, setOn] = useState<{ pf: boolean; kit: boolean } | null>(null);
+  const [on, setOn] = useState<{ pf: boolean; kit: boolean; links: boolean } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     void Promise.all([
       supabase.from('portfolio_settings').select('is_published').maybeSingle(),
-      supabase.from('media_kits').select('is_published')
-    ]).then(([p, k]) => {
+      supabase.from('media_kits').select('is_published'),
+      supabase.from('link_pages').select('is_published').maybeSingle()
+    ]).then(([p, k, l]) => {
       if (!live) return;
-      if (p.error || k.error) return setFailed(true);
-      setOn({ pf: Boolean((p.data as { is_published: boolean } | null)?.is_published), kit: ((k.data ?? []) as { is_published: boolean }[]).some((x) => x.is_published) });
+      if (p.error || k.error || l.error) return setFailed(true);
+      setOn({ pf: Boolean((p.data as { is_published: boolean } | null)?.is_published), kit: ((k.data ?? []) as { is_published: boolean }[]).some((x) => x.is_published), links: Boolean((l.data as { is_published: boolean } | null)?.is_published) });
     });
     return () => { live = false; };
   }, []);
@@ -56,6 +57,7 @@ export function ShareLinks() {
       {!failed && !on && <div className="skeleton" />}
       {on && (on.pf ? <ShareRow name="Portafolio" url={portfolioLink()} /> : off('Portafolio', '/centro/portafolio'))}
       {on && (on.kit ? <ShareRow name="Media kit" url={mediaKitLink()} /> : off('Media kit', '/centro/media-kit'))}
+      {on && (on.links ? <ShareRow name="Página de links" url={linksLink()} /> : off('Página de links', '/centro/links'))}
     </section>
   );
 }
