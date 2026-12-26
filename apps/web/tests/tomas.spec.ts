@@ -69,7 +69,7 @@ test('una toma que habla de algo real espera la foto de Dailin y nunca sale con 
   expect(waits().every((x) => !x.slide)).toBe(true);
   expect(JSON.stringify(packs(cloud)[0].pieces.clips ?? '')).not.toContain('fdo:casa');
 
-  await page.goto('/centro/reutilizar?p=p1');
+  await page.goto('/centro/reutilizar?p=p1&v=todo');
   await expect(page.getByText('Falta tu foto')).toHaveCount(2, { timeout: 20_000 });
   await expect(page.getByText('Foto de una calle con color, sacada de tu video de Wynwood.')).toBeVisible();
   await page.getByRole('button', { name: 'Poner la foto' }).first().click();

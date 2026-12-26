@@ -31,6 +31,19 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
   });
 }
 
+test('un tag puede ir en otro lugar en el teléfono sin moverse en la computadora', async ({ page, context }) => {
+  expect(readHero({ tags: [{ es: 'x', x: 10, y: 20, p: { x: 900, y: 30 } }] }).tags[0]).toMatchObject({ x: 10, y: 20, p: { x: 100, y: 30 } });
+  const t = { ...hero.tags[0], x: 50, y: 10, p: { x: 50, y: 60 } };
+  await fake(context, { portfolio_settings: [{ ...DATA.portfolio_settings[0], sections: [{ type: 'hero', items: [{ ...hero, tags: [t] }] }] }] });
+  for (const [width, at] of [[390, 0.6], [1280, 0.1]] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/?lang=es');
+    await expect(page.locator('.pfx-tag')).toBeVisible();
+    const y = await page.evaluate(() => { const s = document.querySelector('.pfx-shelf')!.getBoundingClientRect(); const r = document.querySelector('.pfx-tag')!.getBoundingClientRect(); return (r.top + r.height / 2 - s.top) / s.height; });
+    expect(Math.abs(y - at)).toBeLessThan(0.02);
+  }
+});
+
 test('en el editor se agrega un tag, se escribe, cambia de color y se arrastra', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fake(context, DATA);

@@ -24,7 +24,7 @@ export function signSlide(s: Slide, size: Doc['size']): Slide {
   const { w: W, h: H } = SIZES[size];
   const g = measureCtx();
   const boxes = s.layers
-    .filter((l) => !(l.type === 'text' && l.role === 'deco') && !(l.type === 'shape' && l.w >= 70))
+    .filter((l) => !(l.type === 'text' && l.role === 'deco' && !/\p{L}/u.test(l.text)) && !(l.type === 'shape' && l.w >= 70))
     .map((l) => ({ x: (l.x / 100) * W, y: (l.y / 100) * H, ...boundsOf(g, l, W, () => undefined) }));
   // En vertical, arriba y abajo quedan debajo de los botones de Instagram y TikTok.
   const spots = SPOTS.filter(([, y]) => size !== '916' || (y >= 9 && y <= 74));
@@ -37,7 +37,7 @@ export function signSlide(s: Slide, size: Doc['size']): Slide {
         const oy = (b.h + px) / 2 + 8 - Math.abs(b.y - (y / 100) * H);
         return n + (ox > 0 && oy > 0 ? Math.min(ox, px) * Math.min(oy, px) : 0);
       }, 0);
-      if (!over) return { ...s, layers: [...s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco')), ...starStamp({ x, y, w, rot: x > 50 ? 12 : -12 })] };
+      if (!over) return { ...s, layers: [...s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco' && !/\p{L}/u.test(l.text))), ...starStamp({ x, y, w, rot: x > 50 ? 12 : -12 })] };
       if (w === 7.5 && over < best.over) best = { x, y, w, over };
     }
   }

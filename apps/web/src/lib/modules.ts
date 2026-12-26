@@ -17,7 +17,7 @@ export const MODULES: Module[] = [
   { group: 'Crear', label: 'Ordenar mis tomas', to: '/centro/biblioteca', icon: 'M2 4h20v16H2zM7 4v16M17 4v16M2 12h20' },
   { group: 'Crear', label: 'Carruseles y portadas', to: '/centro/portadas', icon: 'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
   { group: 'Crear', label: 'Card Studio (tarjetas e invitaciones)', to: '/centro/tarjetas', icon: 'M3 6h18v13H3zM3 7l9 7 9-7' },
-  { group: 'Crear', label: '1 video → 6 piezas', to: '/centro/reutilizar', icon: 'M4 4h7v10H4zM14 4h6v4h-6zM14 11h6v4h-6zM4 17h16v3H4z' },
+  { group: 'Crear', label: 'Posts y carruseles', to: '/centro/reutilizar', icon: 'M4 4h7v10H4zM14 4h6v4h-6zM14 11h6v4h-6zM4 17h16v3H4z' },
   { group: 'Crear', label: 'Videos terminados', to: '/centro/terminados', icon: 'M3 5h18v14H3zM10 9l5 3-5 3z' },
   { group: 'Grabar y publicar', label: 'Mi agenda', to: '/centro/agenda', icon: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4' },
   { group: 'Grabar y publicar', label: 'Calendario', to: '/centro/calendario', icon: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18' },
@@ -60,7 +60,7 @@ const c = (path: string, label: string) => ({ to: `/centro${path && `/${path}`}`
 export const HUBS: Hub[] = [
   { group: 'Cada día', label: 'Hoy', hint: 'Qué te toca, agenda y calendario', tabs: [c('', 'Hoy'), c('agenda', 'Agenda'), c('calendario', 'Calendario'), c('plan', 'Plan'), c('avisos', 'Avisos')] },
   { group: 'Cada día', label: 'Grabar', hint: 'Cámara y teleprompter', tabs: [c('grabar', 'Un video'), c('sesion', 'Varios seguidos'), c('grabacion', 'Por día'), c('teleprompter', 'Solo leer')] },
-  { group: 'Cada día', label: 'Publicar', hint: 'Posts, videos listos y resultados', tabs: [c('publicaciones', 'Posts'), c('reutilizar', '1 video → 6 piezas'), c('terminados', 'Videos listos'), c('resultados', 'Resultados'), c('cuentas', 'Cuentas')] },
+  { group: 'Cada día', label: 'Publicar', hint: 'Posts, videos listos y resultados', tabs: [c('reutilizar', 'Posts y carruseles'), c('publicaciones', 'Publicaciones'), c('terminados', 'Videos listos'), c('resultados', 'Resultados'), c('cuentas', 'Cuentas')] },
   { group: 'Crear', label: 'Ideas y guiones', hint: 'Ideas, ganchos, guiones y estratega', tabs: [c('ideas', 'Ideas'), c('guiones', 'Guiones'), c('ganchos', 'Ganchos'), c('bandeja', 'Bandeja'), c('desarrollar', 'Idea a guion'), c('estratega', 'Estratega')] },
   { group: 'Crear', label: 'Galería', hint: 'Tus clips y tus mini tags', tabs: [c('galeria', 'Por tema'), c('biblioteca', 'Por proyecto'), c('tags', 'Mini tags')] },
   { group: 'Crear', label: 'Editor de video', hint: 'Montaje, cortes y skills', tabs: [c('montaje', 'Montaje'), c('edicion', 'Edit room'), c('skills', 'Skills')] },

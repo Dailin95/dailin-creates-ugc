@@ -1,3 +1,5 @@
+import type { Look } from './design';
+
 export type ScriptSection = { label: string; text: string };
 
 const HEAD = /^(GUION|PREPARACIÓN|TOMAS|EDICIÓN|POST|CARRUSEL)\s*(\(.*\))?:?\s*$/;
@@ -49,7 +51,9 @@ export function spokenText(body: string): string {
 }
 
 /** El post y el carrusel de un video: hablan del mismo tema, pero cuentan otra cosa. No repiten el guion. */
-export type Side = { post: string; postCaption: string; carousel: string[]; carouselCaption: string };
+export type Side = { post: string; postCaption: string; carousel: string[]; carouselCaption: string; /** La plantilla que pide el guion. */ look?: Look };
+const LOOK_NAMES: [RegExp, Look][] = [[/food ?truck/i, 'truck'], [/recortes/i, 'recortes'], [/cursiva/i, 'cursiva'], [/iphone|pantalla/i, 'pantalla'], [/marcador/i, 'marcador'], [/degradado/i, 'degradado'], [/gu[ií]a/i, 'guia']];
+const lookNamed = (t: string) => LOOK_NAMES.find(([r]) => r.test(t))?.[1];
 /** Portada y cierre incluidos. */
 export const MAX_SLIDES = 5;
 /** Más de 5 láminas: se quedan la portada, las primeras y el cierre. */
@@ -64,9 +68,13 @@ export function sideOf(body: string): Side | undefined {
   };
   const p = cut('Post');
   const c = cut('Carrusel');
+  // «Estilo: Food truck» en la primera línea del carrusel escoge su plantilla.
+  const st = /^Estilo:\s*(.+)$/im.exec(c.text);
+  const look = st ? lookNamed(st[1]) : undefined;
+  if (st) c.text = c.text.replace(st[0], '').trim();
   const carousel = capSlides(c.text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean));
   if (!p.text && carousel.length < 3) return undefined;
-  return { post: p.text, postCaption: p.caption, carousel: carousel.length < 3 ? [] : carousel, carouselCaption: c.caption };
+  return { post: p.text, postCaption: p.caption, carousel: carousel.length < 3 ? [] : carousel, carouselCaption: c.caption, ...(look ? { look } : {}) };
 }
 
 export const SCRIPT_TEMPLATE = `GUION

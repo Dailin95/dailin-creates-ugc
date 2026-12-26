@@ -40,8 +40,9 @@ test('un post de tech nace con su pantalla de iPhone', async ({ page, context })
   await fake(context, DATA);
   const errs = watch(page);
   await page.goto('/centro/reutilizar');
-  await page.getByLabel('Usar un guion que ya tengo').selectOption('s1');
-  await page.getByRole('button', { name: 'Crear las 6 piezas' }).click();
+  await page.getByText('Hacer uno a mano').click();
+    await page.getByLabel('Usar un guion que ya tengo').selectOption('s1');
+  await page.getByRole('button', { name: 'Crear post y carrusel' }).click();
   const vers = page.getByRole('group', { name: 'Versiones de Carrusel' }).getByRole('button');
   await expect(vers.filter({ hasText: 'Pantalla de iPhone' })).toHaveAttribute('aria-pressed', 'true');
   if (SHOT) {

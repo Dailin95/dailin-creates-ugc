@@ -1,0 +1,8 @@
+.sl h2{margin:0 0 4px}
+.sl-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 0}
+.sl-row+.sl-row{border-top:1px solid var(--line)}
+.sl-row>div{flex:1 1 190px;min-width:0;display:grid;gap:2px}
+.sl-row>div a{color:inherit;font-size:14px;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}
+.sl-row>div small{font-size:14px}
+.sl-row>span{display:flex;gap:8px}
+.sl-row .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center}

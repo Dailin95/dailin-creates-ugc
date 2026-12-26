@@ -136,7 +136,7 @@ export function oneSticker(s: Slide, size: Doc['size'], list: Sticker[], used: S
   const { w: W, h: H } = SIZES[size];
   const g = measureCtx();
   // La hoja de Marcador (z 5) es fondo: encima sí puede ir un sticker.
-  const boxes = s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco') && !(l.type === 'shape' && l.panel && l.z === 5)).map((l) => {
+  const boxes = s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco' && !/\p{L}/u.test(l.text)) && !(l.type === 'shape' && l.panel && l.z === 5)).map((l) => {
     const b = boundsOf(g, l, W, () => undefined);
     return { x: (l.x / 100) * W, y: (l.y / 100) * H, w: b.w, h: b.h };
   });
@@ -148,7 +148,7 @@ export function oneSticker(s: Slide, size: Doc['size'], list: Sticker[], used: S
       const cy = (y / 100) * H;
       if (boxes.every((b) => Math.abs(b.x - cx) > (b.w + px) / 2 + 12 || Math.abs(b.y - cy) > (b.h + px * q) / 2 + 12) && cy - (px * q) / 2 > -H * 0.02 && cy + (px * q) / 2 < H * 1.02) {
         used.add(id);
-        return { ...s, layers: [...s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco')), stickerLayer(id, { x, y, w: (px / W) * 100, rot: x > 50 ? 6 : -6 })] };
+        return { ...s, layers: [...s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco' && !/\p{L}/u.test(l.text))), stickerLayer(id, { x, y, w: (px / W) * 100, rot: x > 50 ? 6 : -6 })] };
       }
     }
   }
@@ -243,7 +243,7 @@ export function dressUp(d: Doc, list: Sticker[] = knownStickers(), about?: Topic
         const id = stickerFor(say(s), list, used, false, mood);
         if (id) put(id, { x: 81, y: 18, w: 22 * Math.min(1.1, Math.sqrt(1 / tall(id))), rot: i % 2 ? 6 : -6 });
       }
-      const keep = add.length ? s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco')) : s.layers;
+      const keep = add.length ? s.layers.filter((l) => !(l.type === 'text' && l.role === 'deco' && !/\p{L}/u.test(l.text))) : s.layers;
       return { ...s, layers: [...keep, ...add] };
     })
   };
