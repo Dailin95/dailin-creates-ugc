@@ -1,3 +1,4 @@
+import { short } from './ficha';
 import { editScript, postUrl } from './post';
 import { supabase } from './supabase';
 import { listPacks } from './paquete';
@@ -14,7 +15,7 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
   const today = localDay();
   const soon = new Date();
   soon.setDate(soon.getDate() + 2);
-  const [takes, inq, opp, pk, pcs, ai, clips, plan, notes, res, brands, seen, posts, cal] = await Promise.all([
+  const [takes, inq, opp, pk, pcs, ai, clips, plan, notes, res, brands, seen, posts, cal, msgs, oks] = await Promise.all([
     loadTakes(),
     supabase.from('inquiries').select('id,name,brand').eq('status', 'nueva').order('created_at'),
     supabase.from('opportunities').select('id,title,status,deadline').in('status', ['found', 'applied', 'replied']),
@@ -28,9 +29,11 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
     supabase.from('brands').select('id,name,stage').in('stage', ['contacted', 'negotiating']),
     loadContacts(),
     supabase.from('calendar_items').select('piece_id,starts_at').eq('kind', 'post').eq('done', false).not('piece_id', 'is', null),
-    supabase.from('calendar_items').select('id,title,kind,starts_at').is('piece_id', null).eq('done', false).gte('starts_at', new Date(`${today}T00:00:00`).toISOString()).lte('starts_at', new Date(`${today}T23:59:59`).toISOString()).order('starts_at')
+    supabase.from('calendar_items').select('id,title,kind,starts_at').is('piece_id', null).eq('done', false).gte('starts_at', new Date(`${today}T00:00:00`).toISOString()).lte('starts_at', new Date(`${today}T23:59:59`).toISOString()).order('starts_at'),
+    supabase.from('interactions').select('id,brand_id,summary,brand:brands(name)').eq('seen', false).eq('from_brand', true).order('happened_at', { ascending: false }),
+    supabase.from('opportunities').select('id,title,brand_id').eq('external_status', 'Accepted').in('status', ['found', 'applied', 'replied'])
   ]);
-  const bad = inq.error ?? opp.error ?? pk.error ?? pcs.error ?? ai.error ?? clips.error ?? plan.error ?? notes.error ?? res.error ?? brands.error ?? posts.error ?? cal.error;
+  const bad = inq.error ?? opp.error ?? pk.error ?? pcs.error ?? ai.error ?? clips.error ?? plan.error ?? notes.error ?? res.error ?? brands.error ?? posts.error ?? cal.error ?? msgs.error ?? oks.error;
   if (bad) throw new Error(bad.message);
   const out: Step[] = [];
   const aiIds = new Set((ai.data ?? []).map((x: { id: string }) => x.id));
@@ -49,6 +52,16 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
 
   for (const q of (inq.data ?? []) as { id: string; name: string; brand: string | null }[])
     out.push({ key: `inq-${q.id}`, score: 100, minutes: 10, verb: 'Responde', title: `La solicitud de ${q.brand || q.name}`, why: 'Te escribieron desde tu portafolio. Contestar pronto ayuda.', cta: 'Abrir solicitud', to: '/centro/solicitudes' });
+
+  // Lo que llegó por SideShift: un aviso por marca.
+  const told = new Set<string>();
+  for (const x of (oks.data ?? []) as { id: string; title: string; brand_id: string | null }[])
+    out.push({ key: `ss-ok-${x.id}`, score: 101, minutes: 10, verb: 'Te aceptaron', title: x.title, why: 'La marca dijo que sí en SideShift.', cta: 'Abrir la marca', to: x.brand_id ? `/centro/marcas/${x.brand_id}?t=oferta` : `/centro/ofertas?o=${x.id}` });
+  for (const x of (msgs.data ?? []) as unknown as { id: string; brand_id: string; summary: string; brand: { name: string } | null }[]) {
+    if (told.has(x.brand_id)) continue;
+    told.add(x.brand_id);
+    out.push({ key: `ss-${x.id}`, score: 99, minutes: 10, verb: 'Contesta', title: x.brand?.name ?? 'Una marca', why: short(x.summary, 90), cta: 'Leer el mensaje', to: `/centro/marcas/${x.brand_id}?t=chat` });
+  }
 
   for (const o of (opp.data ?? []) as { id: string; title: string; status: string; deadline: string | null }[]) {
     if (o.status === 'replied') out.push({ key: `opp-${o.id}`, score: 95, minutes: 10, verb: 'Contesta', title: o.title, why: 'Ya te respondieron. Te toca a ti.', cta: 'Ver la oferta', to: `/centro/ofertas?o=${o.id}` });

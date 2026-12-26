@@ -82,9 +82,10 @@ export function calNotices(rows: CalRow[], now: Date): Notice[] {
 }
 
 type Step = Awaited<ReturnType<typeof loadSteps>>['steps'][number];
-const KEEP = /^(inq|opp|brands|pack)-/;
+const KEEP = /^(inq|ss|opp|brands|pack)-/;
 const STEP: Record<string, string> = {
   inq: 'Lee el mensaje y contesta. Te toma unos 10 minutos.',
+  ss: 'Ábrelo, léelo y contesta en SideShift.',
   opp: 'Abre la oportunidad y haz el siguiente paso.',
   brands: 'Lee el borrador, cámbialo si quieres y mándalo tú.',
   pack: 'Ábrelo, mira cada pieza y cambia lo que no te guste.'

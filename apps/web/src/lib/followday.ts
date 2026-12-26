@@ -1,5 +1,5 @@
 /** Fechas de seguimiento, sin tocar la base de datos. */
-export type Contact = { last: string | null; due: string | null; count: number };
+export type Contact = { last: string | null; due: string | null; count: number; auto?: boolean };
 const OPEN = ['contacted', 'negotiating'];
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { nextOf, sideshift, type Ficha } from '../src/lib/ficha';
+import { expect, test, type Page } from '@playwright/test';
+import { firstTab, nextOf, sideshift, type Ficha } from '../src/lib/ficha';
 import { fake, watch, type Tables } from './fake';
 
 const B = 'aaaaaaa1-0000-4000-8000-000000000000';
@@ -19,10 +19,23 @@ test('lo que toca ahora: una sola cosa, la más urgente', () => {
   expect(nextOf(empty({ contact: due, offers: [{ ...offer, status: 'replied' }] }), '2026-12-12').to).toBe(`/centro/ofertas?o=${O}`);
   expect(nextOf(empty({ brand: { ...empty().brand, stage: 'closed' }, contact: due }), '2026-12-12').act).toBeUndefined();
 });
+test('SideShift: un mensaje sin ver manda, y aceptarte lleva a la oferta', () => {
+  const msg = { id: 'x', kind: 'dm', summary: 'Hi!\n\nHere is the brief', happened_at: '2026-12-26T10:00:00Z', external_id: 'msg-1', from_brand: true, seen: false };
+  const a = empty({ inter: [msg], offers: [{ ...offer, status: 'replied', external_status: 'Accepted' }], brand: { ...empty().brand, stage: 'closed' } });
+  expect([nextOf(a).act, nextOf(a).why, firstTab(a, nextOf(a))]).toEqual(['seen', 'Hi! Here is the brief', 'chat']);
+  const b = empty({ inter: [{ ...msg, seen: true }], offers: [{ ...offer, external_status: 'Accepted' }] });
+  expect([nextOf(b).title, firstTab(b, nextOf(b))]).toEqual(['¡Te aceptaron!', 'oferta']);
+  expect(nextOf(empty({ offers: [{ ...offer, status: 'accepted', external_status: 'Accepted' }], brand: { ...empty().brand, stage: 'active' } })).title).toBe('Todo al día');
+  expect(nextOf(empty({ contact: { last: '2026-12-01', due: null, count: 1, auto: true } })).title).toBe('Esperando su respuesta');
+});
 test('solo un enlace real de SideShift cuenta como SideShift', () => {
   expect(sideshift([{ url: URL_SS }])).toBe(URL_SS);
   expect(sideshift([{ url: 'https://malo.example/sideshift.app/' }, { url: 'https://sideshift.app.malo.example/' }, { url: 'javascript:alert(1)' }, { url: null }])).toBeNull();
 });
+
+/** Lo que se sale de la pantalla y los botones muy bajitos. */
+const out = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.fm *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > window.innerWidth + 1); }).map((e) => e.className || e.textContent));
+const low = (page: Page) => page.evaluate(() => [...document.querySelectorAll('.fm a:not(p a), .fm button, .fm select, .fm input, .fm summary')].filter((e) => { const h = (e as HTMLElement).offsetHeight; return h > 0 && h < 44; }).map((e) => e.textContent));
 
 const DATA: Tables = {
   brands: [{ id: B, name: 'Marca de prueba con nombre largo', category: 'App de prueba', website: 'https://www.ejemplo.example', stage: 'contacted', notes: 'Nota de prueba' }],
@@ -50,16 +63,23 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     await page.getByRole('link', { name: 'Abrir ficha' }).click();
     await expect(page.getByRole('heading', { name: 'Mira si ya contestaron' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Abrir en SideShift' })).toHaveAttribute('href', URL_SS);
-    for (const t of ['Oferta y campaña2', 'Posts y guiones3', 'Próximas fechas6', 'Contrato y pagos3', 'Contactos y cuentas2', 'Historial2']) await expect(page.locator('.fm h2', { hasText: t })).toBeVisible();
-    await expect(page.getByText('INV-OTRA')).toHaveCount(0);
     await expect(page.locator('.fm-sum')).toContainText('$120');
     await expect(page.locator('.fm-sum')).toContainText('$25 por video');
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/ficha-${width}.png`, fullPage: true });
-    for (const s of await page.locator('.fm summary').all()) await s.click();
-    await page.getByRole('button', { name: 'Ver las 6' }).click();
-    await page.getByRole('button', { name: '+ Contacto' }).click();
-    expect(await page.evaluate(() => [...document.querySelectorAll('.fm *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > window.innerWidth + 1); }).map((e) => e.className || e.textContent))).toEqual([]);
-    expect(await page.evaluate(() => [...document.querySelectorAll('.fm a:not(p a), .fm button, .fm select, .fm input, .fm summary')].filter((e) => { const h = (e as HTMLElement).offsetHeight; return h > 0 && h < 44; }).map((e) => e.textContent))).toEqual([]);
+    await expect(page.getByRole('tab', { name: /Posts/ })).toHaveAttribute('aria-selected', 'true');
+    const shot = async (n: string) => { if (process.env.SHOT) await page.waitForTimeout(900), await page.screenshot({ path: `${process.env.SHOT}/ficha-${n}-${width}.png`, fullPage: true }); };
+    await shot('posts');
+    for (const [tab, titles] of [['Posts', ['Posts y guiones3', 'Próximas fechas6']], ['Oferta', ['Oferta y campaña2']], ['Pagos', ['Contrato y pagos3']], ['Notas', ['Mis notas']], ['Mensajes', ['Historial2', 'Contactos y cuentas2']]] as const) {
+      await page.getByRole('tab', { name: new RegExp(tab) }).click();
+      for (const t of titles) await expect(page.locator('.fm h2', { hasText: t })).toBeVisible();
+      await expect(page.locator('.fm [role=tabpanel]')).toHaveCount(1);
+      await expect(page.getByText('INV-OTRA')).toHaveCount(0);
+      for (const s of await page.locator('.fm summary').all()) await s.click();
+      if (tab === 'Posts') await page.getByRole('button', { name: 'Ver las 6' }).click();
+      if (tab === 'Mensajes') await page.getByRole('button', { name: '+ Contacto' }).click();
+      await shot(tab.toLowerCase());
+      expect(await out(page), tab).toEqual([]);
+      expect(await low(page), tab).toEqual([]);
+    }
     let sent: Record<string, unknown> = {};
     page.on('request', (r) => { if (['POST', 'PATCH'].includes(r.method()) && /interactions/.test(r.url())) sent = r.postDataJSON(); });
     await page.getByLabel('Qué pasó').fill('Me contestaron');
@@ -75,4 +95,31 @@ test('si no carga, lo dice y deja probar otra vez', async ({ page, context }) =>
   await context.route('**/rest/v1/contracts**', (r) => r.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, json: { message: 'x' } }));
   await page.goto(`/centro/marcas/${B}`);
   await expect(page.getByRole('button', { name: 'Probar otra vez' })).toBeVisible();
+});
+
+test('un mensaje de SideShift avisa, se lee en la ficha y se marca visto; la pestaña no se pierde al volver', async ({ page, context }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  const long = Array.from({ length: 12 }, (_, n) => ({ id: `v${n}`, brand_id: B, kind: 'dm', summary: `Mensaje viejo ${n}`, happened_at: ago(-3 - n), external_id: `msg-v${n}`, from_brand: n % 2 === 0, seen: true, follow_up_at: null }));
+  await fake(context, { ...DATA, interactions: [{ id: 'n1', brand_id: B, kind: 'dm', summary: '<b>Hi Dailin!</b> You are in.\n\nHere is the brief', happened_at: ago(-0.1), external_id: 'msg-n1', from_brand: true, seen: false, follow_up_at: null, brand: { name: 'Marca de prueba' } }, ...long], sideshift_sync: [{ last_at: ago(-0.05), held: 'Falta corregir un dato en Whop.' }] });
+  const errs = watch(page);
+  await page.goto(`/centro/marcas/${B}`);
+  await expect(page.getByRole('heading', { name: 'Te escribieron por SideShift' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Mensajes/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.fm-line .now')).toContainText('<b>Hi Dailin!</b>');
+  await expect(page.locator('.fm-line li')).toHaveCount(8);
+  await expect(page.getByText(/SideShift: revisado el/)).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/ficha-mensaje-820.png`, fullPage: true });
+  let sent: Record<string, unknown> = {};
+  page.on('request', (r) => { if (r.method() === 'PATCH' && /interactions/.test(r.url())) sent = r.postDataJSON(); });
+  await page.getByRole('button', { name: 'Ya lo vi' }).click();
+  await expect.poll(() => sent.seen).toBe(true);
+  await page.getByRole('tab', { name: /Pagos/ }).click();
+  await expect(page.getByText('Falta corregir un dato en Whop.')).toBeVisible();
+  await page.getByRole('tab', { name: /Posts/ }).click();
+  await page.getByRole('link', { name: /Guion 1/ }).click();
+  await page.goBack();
+  await expect(page.getByRole('tab', { name: /Posts/ })).toHaveAttribute('aria-selected', 'true');
+  await page.goto('/centro/avisos');
+  await expect(page.getByText(/Contesta: marca de prueba/i).first()).toBeVisible();
+  expect(errs).toEqual([]);
 });
