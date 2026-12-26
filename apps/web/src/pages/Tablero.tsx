@@ -5,7 +5,7 @@ import { FORMULAS, fromFormula, saveFormula, type Formula } from '../lib/formula
 import { uid } from '../lib/mediastore';
 import { loadTakes, localDay, shotsOf, type Take } from '../lib/record';
 import { supabase } from '../lib/supabase';
-import { addBoard, changeBoard, dropBoard, isSaved, keepPhoto } from '../lib/tablero';
+import { addBoard, changeBoard, dropBoard, followCalendar, isSaved, keepPhoto } from '../lib/tablero';
 import { dayName, daysOf, dropCell, kindOf, KINDS, moveCell, newBoard, patchCell, rowOf, SEARCH, searchWords, shift, toCell, type Board, type Cell, type Row } from '../lib/tomas';
 import { useToast } from '../lib/toast';
 
@@ -46,7 +46,12 @@ export function Tablero() {
   const today = localDay();
 
   useEffect(() => {
-    loadTakes().then(setTakes).catch(() => setTakes([]));
+    loadTakes().then((l) => {
+      setTakes(l);
+      // Sin internet no se mueve nada; se intenta la próxima vez.
+      followCalendar(l).then((yes) => yes && toast('Cambiaste días de grabar: tus tableros ya están en su fecha nueva.')).catch(() => undefined);
+    }).catch(() => setTakes([]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // El que ella abrió; si no, el del próximo día de grabar.
@@ -111,7 +116,7 @@ export function Tablero() {
       <p className="lead">Una foto de referencia por toma. Míralo antes de grabar y ve marcando.</p>
       {list.length > 0 && (
         <nav className="tb-boards" aria-label="Mis tableros">
-          {list.map((b) => <button key={b.id} type="button" className={`chip-btn${b.id === board?.id ? ' on' : ''}`} aria-pressed={b.id === board?.id} onClick={() => go(b.id)}>{b.name}</button>)}
+          {[...list].sort((a, b) => (a.day ?? '9').localeCompare(b.day ?? '9')).map((b) => <button key={b.id} type="button" className={`chip-btn${b.id === board?.id ? ' on' : ''}`} aria-pressed={b.id === board?.id} onClick={() => go(b.id)}>{b.name}</button>)}
           <button type="button" className="chip-btn" onClick={() => start(newBoard('Tablero nuevo', [{ id: uid(), title: 'Fotos que me gustan', cells: [] }]))}>+ Nuevo</button>
         </nav>
       )}

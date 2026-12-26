@@ -3,7 +3,8 @@
  *  Si dos dispositivos cambian cosas, gana lo último de cada tablero. */
 import { downCloud, dropCloud, fitImage, listCloud, upCloud } from './cloudfiles';
 import { deleteFile, getFile, putFile, uid } from './mediastore';
-import { merge, parseBoards, type Board } from './tomas';
+import type { Take } from './record';
+import { followDays, merge, parseBoards, type Board } from './tomas';
 
 const DIR = 'tableros';
 const FILE = 'tableros.json';
@@ -53,6 +54,16 @@ export function changeBoard(id: string, fn: (b: Board) => Board) {
   later();
 }
 export const dropBoard = (id: string) => changeBoard(id, (b) => ({ ...b, rows: [], gone: true }));
+/** Pone los tableros al día con el calendario. Primero baja lo de la nube, para no mover una copia vieja. */
+export async function followCalendar(takes: Take[]): Promise<boolean> {
+  await syncBoards();
+  const old = new Map(all().map((b) => [b.id, b]));
+  const moved = followDays(all(), takes).map((b) => touch(b, old.get(b.id)));
+  if (!moved.length) return false;
+  put(merge(all(), moved));
+  later();
+  return true;
+}
 
 const pics = (l: Board[]) => new Set(l.flatMap((b) => b.rows.flatMap((r) => r.cells.flatMap((c) => (c.img ? [c.img] : [])))));
 const DAY = 86_400_000;
