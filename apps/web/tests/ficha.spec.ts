@@ -74,7 +74,7 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
       await expect(page.locator('.fm [role=tabpanel]')).toHaveCount(1);
       await expect(page.getByText('INV-OTRA')).toHaveCount(0);
       for (const s of await page.locator('.fm summary').all()) await s.click();
-      if (tab === 'Posts') await page.getByRole('button', { name: 'Ver las 6' }).click();
+      if (tab === 'Posts') await page.locator('.fm .card', { hasText: 'Próximas fechas' }).getByRole('button', { name: 'Siguientes' }).click();
       if (tab === 'Mensajes') await page.getByRole('button', { name: '+ Contacto' }).click();
       await shot(tab.toLowerCase());
       expect(await out(page), tab).toEqual([]);
@@ -107,6 +107,9 @@ test('un mensaje de SideShift avisa, se lee en la ficha y se marca visto; la pes
   await expect(page.getByRole('tab', { name: /Mensajes/ })).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('.fm-line .now')).toContainText('<b>Hi Dailin!</b>');
   await expect(page.locator('.fm-line li')).toHaveCount(8);
+  await page.getByRole('button', { name: 'Siguientes' }).click();
+  await expect(page.locator('.fm-line li')).toHaveCount(6);
+  await page.getByRole('button', { name: 'Anteriores' }).click();
   await expect(page.getByText(/SideShift: revisado el/)).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/ficha-mensaje-820.png`, fullPage: true });
   let sent: Record<string, unknown> = {};
@@ -121,5 +124,29 @@ test('un mensaje de SideShift avisa, se lee en la ficha y se marca visto; la pes
   await expect(page.getByRole('tab', { name: /Posts/ })).toHaveAttribute('aria-selected', 'true');
   await page.goto('/centro/avisos');
   await expect(page.getByText(/Contesta: marca de prueba/i).first()).toBeVisible();
+  expect(errs).toEqual([]);
+});
+
+test('con muchas marcas y ofertas, las listas van por páginas y la ficha se abre desde la segunda', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const many = Array.from({ length: 12 }, (_, n) => ({ id: `aaaaaaa1-0000-4000-8000-0000000000${10 + n}`, name: `Marca ${n + 1}`, category: null, website: null, stage: 'contacted', notes: null }));
+  await fake(context, { ...DATA, brands: many, interactions: [], opportunities: many.map((b, n) => ({ id: `of${n}`, title: `Oferta ${n + 1}`, source: 'SideShift', url: null, status: 'applied', external_status: null, notes: 'PAGO\n• $25 por video', brand_id: b.id, brand: { name: b.name } })) });
+  const errs = watch(page);
+  await page.goto('/centro/marcas');
+  await page.getByRole('tab', { name: 'Lista' }).click();
+  await expect(page.locator('.bk-card')).toHaveCount(5);
+  await page.getByRole('button', { name: 'Siguientes' }).click();
+  await expect(page.locator('.bk-card').first()).toContainText('Marca 6');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/marcas-lista.png`, fullPage: true });
+  await page.locator('.bk-card').first().getByRole('link', { name: 'Abrir ficha' }).click();
+  await expect(page).toHaveURL(new RegExp(many[5].id));
+  await page.goBack();
+  await expect(page.locator('.bk-card').first()).toContainText('Marca 6');
+  await page.getByRole('tab', { name: 'Tablero' }).click();
+  await expect(page.locator('[data-stage=contacted] .bk-card')).toHaveCount(5);
+  await expect(page.locator('[data-stage=contacted] header em')).toHaveText('12');
+  await page.goto('/centro/ofertas');
+  await expect(page.locator('.of-row')).toHaveCount(5);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/ofertas-lista.png`, fullPage: true });
   expect(errs).toEqual([]);
 });

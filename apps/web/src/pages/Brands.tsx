@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Paged } from '../components/Paged';
 import { STAGES, sideshift } from '../lib/ficha';
 import { supabase } from '../lib/supabase';
 import { dayText, draftFollowUp, isDue, isOpen, loadContacts, logContact, setDue, type Contact } from '../lib/followup';
@@ -214,7 +215,7 @@ export function Brands() {
               <section key={v} data-stage={v} className={`bk-col${drag?.started && drag.over === v ? ' over' : ''}`} style={{ ['--tint' as string]: TINT[v] }}>
                 <header><span>{l}</span><em>{col.length}</em></header>
                 <div className="bk-stack">
-                  {col.map((b) => card(b, true))}
+                  <Paged list={col} id={`bk-${v}-${onlyDue}`} size={5}>{(xs) => xs.map((b) => card(b, true))}</Paged>
                   {col.length === 0 && <div className="bk-drop">Suelta aquí</div>}
                 </div>
               </section>
@@ -225,7 +226,7 @@ export function Brands() {
 
       {rows && rows.length > 0 && view === 'list' && (
         <div className="list">
-          {list.map((b) => <div key={b.id} className="card" style={{ padding: 0 }}>{card(b)}</div>)}
+          <Paged list={list} id={`bk-list-${onlyDue}`} size={5}>{(xs) => xs.map((b) => <div key={b.id} className="card" style={{ padding: 0 }}>{card(b)}</div>)}</Paged>
           {list.length === 0 && <div className="empty">No le toca a ninguna marca hoy.</div>}
         </div>
       )}
