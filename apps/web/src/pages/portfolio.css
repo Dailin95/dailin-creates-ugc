@@ -341,13 +341,18 @@
 @container portada (max-width:599px){
 .pfx-hero.shelf .pfx-kick{margin-top:-2px}
 .shelf .pfx-lead{font-size:clamp(17px,calc(4.7*var(--u)),23px);padding:0 18px;text-wrap:balance}
-.pfx-hero.shelf h1{flex-direction:column;align-items:center;gap:0;margin-top:10px;font-size:calc(21*var(--u)*var(--ns,1)*var(--nk,1));line-height:.84}
-.pfx-shelf{--dh:calc(82*var(--u));gap:calc(1.6*var(--u));margin-top:calc(21*var(--u)*var(--ns,1)*var(--nk,1)*-.13)}
-.pfx-side{gap:0;justify-content:space-around!important;padding-bottom:calc(5*var(--u))}
-.pfx-prod img{height:calc(var(--dh)*var(--ph)*.76);max-width:calc(14*var(--u))}
+.pfx-hero.shelf h1{flex-direction:column;align-items:center;gap:0;margin-top:8px;font-size:calc(20*var(--u)*var(--ns,1)*var(--nk,1));line-height:.84}
+/* El teléfono empieza donde termina el nombre: no le corta las letras. Los productos van grandes y juntos, y su botón de
+   ver abajo, en fila, para que ninguna etiqueta lo tape. */
+.pfx-shelf{--dh:calc(73*var(--u));gap:calc(1.2*var(--u));margin-top:calc(3*var(--u));padding:0 calc(1.2*var(--u))}
+.pfx-side{gap:0;justify-content:center!important;padding-bottom:calc(4.4*var(--u))}
+.pfx-prod+.pfx-prod:not(.far){margin-left:calc(-1*var(--u))}
+.pfx-prod img{height:calc(var(--dh)*var(--ph)*.98);max-width:calc(18*var(--u))}
+.pfx-shelf .pfx-tag{left:clamp(var(--half),var(--px,var(--x)),calc(100% - var(--half)));top:var(--py,var(--y))!important}
 .pfx-prod.far{display:none}
-.pfx-tri{width:22px;height:22px;top:-9px;right:2px}
+.pfx-tri{width:22px;height:22px;top:auto;bottom:-11px;right:auto;left:calc(50% - 11px)}
 .pfx-dev-in p{padding:44px 9px 13px;font-size:clamp(10.5px,calc(3*var(--u)),13px)}
+.pfx-dev-in b{font-size:calc(2.75*var(--u));letter-spacing:-.015em}
 .pfx-dev-in b{overflow:hidden;text-overflow:ellipsis}
 .pfx-dev-in small{font-size:inherit}
 .pfx-tap{margin-top:10px;font-size:14px}
@@ -467,3 +472,14 @@
 .pop .pfx-shot{width:204px}
 .pop .pfx-eps li,.pop #ia .pfx-phone{width:206px}
 }
+
+/* Barra de arriba en el teléfono: el dibujo va al lado del nombre para que la portada empiece más arriba. */
+@media (max-width:599px){
+.pfx-nav{padding-top:calc(env(safe-area-inset-top) + 6px);padding-bottom:6px}
+.pfx-brand{flex-direction:row;align-items:center;gap:7px}
+.pfx-mark{flex:none;width:32px;height:22px;margin:0}
+.pfx-brand b{padding-left:0;font-size:22px}
+.pfx-brand small{font-size:16px;white-space:nowrap}
+.pfx-talk{min-height:44px;padding:0 13px}
+}
+@media (max-width:374px){.pfx-mark{display:none}}
