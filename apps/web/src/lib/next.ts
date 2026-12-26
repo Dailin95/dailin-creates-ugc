@@ -57,7 +57,7 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
 
   const due = ((brands.data ?? []) as { id: string; name: string; stage: string }[]).filter((b) => isDue(b.stage, seen.get(b.id)));
   if (due.length)
-    out.push({ key: `brands-${due.length}`, score: 85, minutes: due.length > 2 ? 20 : 10, verb: 'Escríbele otra vez a', title: due.length === 1 ? due[0].name : `${due.length} marcas`, why: 'Pasó una semana sin respuesta. El correo te lo dejo preparado y tú lo apruebas.', cta: due.length === 1 ? 'Abrir marca' : 'Ver marcas', to: '/centro/marcas?ver=toca' });
+    out.push({ key: `brands-${due.length}`, score: 85, minutes: due.length > 2 ? 20 : 10, verb: 'Revisa', title: due.length === 1 ? due[0].name : `${due.length} marcas`, why: 'Ya pasó el tiempo de espera. Mira si contestaron o escríbeles otra vez.', cta: due.length === 1 ? 'Abrir marca' : 'Ver marcas', to: due.length === 1 ? `/centro/marcas/${due[0].id}` : '/centro/marcas?ver=toca' });
 
   const pieces = (pcs.data ?? []) as { id: string; title: string; status: string; series_id: string | null }[];
   const clipRows = (clips.data ?? []) as { notes: string; project_name: string | null }[];

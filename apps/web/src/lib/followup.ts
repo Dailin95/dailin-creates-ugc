@@ -1,23 +1,13 @@
 import { supabase } from './supabase';
 import { localDay } from './record';
+import { parse, workday, type Contact } from './followday';
+
+export { dayText, isDue, isOpen, workday, type Contact } from './followday';
 
 /** Seguimiento de marcas: cuándo toca volver a escribir. Solo prepara borradores; nunca envía. */
-export type Contact = { last: string | null; due: string | null; count: number };
 type Inter = { id: string; brand_id: string; kind: string; happened_at: string; follow_up_at: string | null };
 type Sent = { brand_id: string | null; sent_at: string | null };
 const WAIT_DAYS = 7;
-const OPEN = ['contacted', 'negotiating'];
-
-const parse = (d: string) => new Date(`${d}T12:00:00`);
-/** Siguiente día hábil. Del 24 de diciembre al 1 de enero casi nadie contesta: pasa a enero. */
-export function workday(d: Date): Date {
-  const x = new Date(d);
-  for (;;) {
-    const md = (x.getMonth() + 1) * 100 + x.getDate();
-    if (x.getDay() !== 0 && x.getDay() !== 6 && !(md >= 1224 || md === 101)) return x;
-    x.setDate(x.getDate() + 1);
-  }
-}
 
 export async function loadContacts(): Promise<Map<string, Contact>> {
   const [i, e] = await Promise.all([
@@ -41,10 +31,6 @@ export async function loadContacts(): Promise<Map<string, Contact>> {
   }
   return out;
 }
-
-export const isDue = (stage: string, c?: Contact): boolean => OPEN.includes(stage) && !!c?.due && c.due <= localDay();
-export const isOpen = (stage: string): boolean => OPEN.includes(stage);
-export const dayText = (d: string) => parse(d).toLocaleDateString('es', { day: 'numeric', month: 'short' });
 
 export async function logContact(brandId: string): Promise<string | null> {
   const { error } = await supabase.from('interactions').insert({ brand_id: brandId, kind: 'email', summary: 'Seguimiento enviado', happened_at: new Date().toISOString() });
