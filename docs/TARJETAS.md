@@ -14,6 +14,14 @@ Tarjetas e invitaciones digitales personalizadas de Pop & Peel. La clienta entra
 | Pago, entrega y correo | `supabase/functions/tarjetas/` |
 | Precio, venta y pedidos | `/centro/tarjetas`; tablas `card_shop` y `card_orders` (migración `0038`) |
 
+## Movimiento e interacción (`card.js`)
+- **Portada**: responde al dedo, efecto en el aire y las 8 aperturas.
+- **Tarjeta**: profundidad y brillo que siguen el dedo, foto que gira, letras que saltan, velas que parpadean y 6 stickers que flotan para atraparlos.
+- **Stickers**: entran uno por uno; las notas rebotan al tocarlas.
+- **Carta**: los stickers caen, se lanzan y rebotan; con dos toques cambian de tamaño. La foto se voltea y el corazón lanza corazones mientras se mantiene presionado.
+- **Efecto en el aire** (`fx`, en Diseño): lo escoge la clienta. Uno nuevo va en `FX` de `card.js`, en `FX` de `core.ts` y en los textos de `index.html`.
+- Todo lo que se mueve solo depende de `live`: no corre en el editor ni con «Reducir movimiento».
+
 ## La compra
 1. `checkout`: revisa la tarjeta (`cleanCard`), la guarda como pendiente y crea el pago en Stripe. Solo tarjeta de banco y billeteras; vence en una hora.
 2. Stripe avisa (`webhook`) o la clienta vuelve (`view`): el pedido se marca pagado una sola vez y sale el correo.

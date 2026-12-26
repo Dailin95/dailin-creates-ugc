@@ -3,7 +3,7 @@ export type Slot = { st: string; photo: string; cut?: boolean; note: string };
 export type Card = {
   occ: string; lang: 'es' | 'en'; kick: string; to: string; by: string; title: string; msg: string;
   slots: Slot[]; photo: string; crop: { z: number; x: number; y: number }; plate: string; paper: string; font: string;
-  song: string; audio: string; date: string; time: string; place: string; phone: string; baby: string; spots: [number, number][];
+  song: string; audio: string; date: string; time: string; place: string; phone: string; baby: string; fx: string; spots: [number, number][];
 };
 const enc = new TextEncoder();
 export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -20,6 +20,8 @@ const OCC: Record<string, { pl: string; add: string[] }> = {
 };
 const KEYS = new Set('heartcake jstar slices bowcharm puppy butterfly ringbox bouquet toast loveletter couple aros roses jbear sleepcloud bunny duck moon caballo teddycharm jcloud jheart teddyheart clover globo ginger pouch campanas disco props balloons confetti tiara perfume crownseal birrete student mariposa av1 av2 av3 av4 av5 av6 av7 av8 av9 av10'.split(' '));
 const PAPERS = new Set('marfil rosa lila cielo salvia frambuesa mantequilla lino vino noche marino'.split(' '));
+
+const FX = new Set(['petal', 'heart', 'star', 'snow', 'bubble', 'confetti', 'off']);
 
 export class Bad extends Error {}
 const str = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\r/g, '').slice(0, n) : '');
@@ -57,6 +59,7 @@ export function cleanCard(x: unknown): Card {
     audio: data(s.audio, 'audio', 5_600_000),
     date: /^\d{4}-\d{2}-\d{2}$/.test(str(s.date, 10)) ? str(s.date, 10) : '', time: /^\d{2}:\d{2}$/.test(str(s.time, 5)) ? str(s.time, 5) : '',
     place: str(s.place, 120), phone: str(s.phone, 20).replace(/[^\d+() .-]/g, ''), baby: s.baby === 'nino' ? 'nino' : 'nina',
+    fx: FX.has(str(s.fx, 10)) ? str(s.fx, 10) : '',
     spots: Array.from({ length: 6 }, (_, i) => { const p = Array.isArray(spots[i]) ? (spots[i] as unknown[]) : []; return [num(p[0], 0, 100, 50), num(p[1], 0, 100, 50)] as [number, number]; })
   };
 }

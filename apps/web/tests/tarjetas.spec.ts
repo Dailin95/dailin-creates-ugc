@@ -147,3 +147,43 @@ test('quien recibe el enlace ve la tarjeta, y un enlace malo lo dice', async ({ 
   await expect(page.locator('.pc h1')).toHaveText('Ana');
   expect(errs).toEqual([]);
 });
+
+for (const still of [false, true])
+  test(`la tarjeta responde al dedo de principio a fin${still ? ' (con movimiento reducido no corre nada solo)' : ''}`, async ({ page, context }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: still ? 'reduce' : 'no-preference' });
+    await api(context, () => [200, { open: false, price_cents: 799 }]);
+    const errs = watch(page);
+    await page.goto('/tarjetas/');
+    await page.locator('.tile').nth(1).click();
+    await page.locator('[data-k=s]').click();
+    await page.getByRole('button', { name: 'Corazones' }).click();
+    await page.locator('#see').click();
+    const tap = (q: string) => page.evaluate((x) => document.querySelector<HTMLElement>(`#full ${x}`)?.click(), q);
+    await expect(page.locator('#full .s0')).toHaveClass(/on/);
+    await tap('.op button');
+    await expect(page.locator('#full .next')).toBeVisible({ timeout: 15_000 });
+    if (!still) {
+      await expect(page.locator('#full .flo')).toHaveCount(6, { timeout: 15_000 });
+      for (let i = 1; i <= 6; i++) { await tap('.flo'); await expect(page.locator('#full .tray i.in')).toHaveCount(i); }
+      await expect(page.getByText('¡Los atrapaste todos!')).toBeVisible();
+    }
+    await page.locator('#full .next').click();
+    await expect(page.locator('#full .cell')).toHaveCount(6);
+    await page.waitForTimeout(700);
+    await page.locator('#full .next').click();
+    await expect(page.locator('#full .letter')).toBeVisible();
+    await expect(page.locator('#full .free')).toHaveCount(6);
+    if (still) { await expect(page.locator('#full .flo')).toHaveCount(0); await expect(page.locator('#full .love')).toBeHidden(); }
+    else await expect(page.getByRole('button', { name: 'Lanzar corazones' })).toBeVisible();
+    await page.locator('#quit').click();
+    await expect(page.locator('#play')).toBeHidden();
+    expect(errs).toEqual([]);
+  });
+
+test('el efecto que escoge la clienta llega a la tarjeta', () => {
+  expect(cleanCard(card({ fx: 'bubble' })).fx).toBe('bubble');
+  expect(cleanCard(card({ fx: '<b>' })).fx).toBe('');
+  expect(cleanCard(card()).fx).toBe('');
+});
