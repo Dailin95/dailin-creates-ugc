@@ -6,6 +6,8 @@ import { useToast } from '../lib/toast';
 import { AI_TAG, aboutPhotoUrl, mediaUrl, titleOf } from '../lib/portfolio';
 import { Muestras, type Into, type Item } from './Muestras';
 import { HeroEditor } from './HeroEditor';
+import { ShareRow } from '../components/ShareLinks';
+import { portfolioLink } from '../lib/share';
 import { TagStage } from '../components/TagStage';
 import { SectionsEditor } from './SectionsEditor';
 import { ProjectsEditor } from './ProjectsEditor';
@@ -380,6 +382,7 @@ export function PortfolioAdmin() {
             </button>
             <button type="button" className="btn ghost small" disabled={past.current.length === 0} onClick={undo}>Deshacer</button>
           </div>
+          {live && <ShareRow name="Portafolio" url={portfolioLink()} />}
           <details>
             <summary>Más opciones</summary>
             <div className="pa-bar">
