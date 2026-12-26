@@ -7,9 +7,10 @@ export const STAGES = [['prospect', 'Prospecto'], ['contacted', 'Contactada'], [
 
 export type Brand = { id: string; name: string; category: string | null; website: string | null; stage: string; notes: string | null };
 export type Oferta = { id: string; title: string; source: string | null; url: string | null; status: string; offered_rate: number | null; currency: string; notes?: string | null; offer?: Offer | null };
-export type Camp = { id: string; title: string; status: string; brief: string | null; fee: number | null; currency: string };
+export type Camp = { opportunity_id?: string | null; id: string; title: string; status: string; brief: string | null; fee: number | null; currency: string };
 export type Deliv = { id: string; campaign_id: string; title: string; status: string; due_on: string | null };
 export type Script = { id: string; title: string; hook: string | null; language: string; campaign_id: string };
+export type Pieza = { id: string; title: string; hook: string | null; status: string; on_hold: boolean; script_id: string | null };
 export type Cal = { id: string; title: string; kind: string; starts_at: string; campaign_id: string | null };
 export type Inter = { id: string; kind: string; summary: string; happened_at: string };
 export type Mail = { id: string; subject: string | null; status: string; sent_at: string | null; updated_at: string };
@@ -17,10 +18,13 @@ export type Person = { id: string; full_name: string | null; role: string | null
 export type Paper = { id: string; title: string; status: string; signed_on: string | null; usage_terms: string | null };
 export type Docu = { id: string; kind: string; number: string; status: string; total: number | null; currency: string; due_on: string | null };
 export type Money = { id: string; kind: string; amount: number; currency: string; status: string; description: string | null };
-export type Ficha = { brand: Brand; contact?: Contact; offers: Oferta[]; camps: Camp[]; dels: Deliv[]; scripts: Script[]; cal: Cal[]; inter: Inter[]; mails: Mail[]; people: Person[]; papers: Paper[]; docs: Docu[]; money: Money[]; accounts: Account[] };
+export type Ficha = { brand: Brand; contact?: Contact; offers: Oferta[]; camps: Camp[]; dels: Deliv[]; scripts: Script[]; pieces: Pieza[]; cal: Cal[]; inter: Inter[]; mails: Mail[]; people: Person[]; papers: Paper[]; docs: Docu[]; money: Money[]; accounts: Account[] };
 
 /** El enlace de SideShift de una oferta, si la marca llegó por ahí. */
 export const sideshift = (offers: Pick<Oferta, 'url'>[]): string | null => offers.find((o) => /^https:\/\/([a-z0-9-]+\.)*sideshift\.app\//i.test(o.url ?? ''))?.url ?? null;
+
+/** La marca todavía no te acepta en esta campaña. Es la misma regla que `campaign_waiting` en la base de datos. */
+export const isWaiting = (c: Pick<Camp, 'status' | 'opportunity_id'>, offers: Pick<Oferta, 'id' | 'status'>[]) => c.status === 'planning' && !offers.some((o) => o.id === c.opportunity_id && o.status === 'accepted');
 
 export type Next = { title: string; why: string; act?: 'mail' | 'first' | 'sideshift'; cta?: string; to?: string };
 const when = (at: string) => new Date(at).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });

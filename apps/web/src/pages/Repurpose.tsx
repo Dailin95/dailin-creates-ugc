@@ -479,7 +479,7 @@ export function Repurpose() {
   /** Lo que falta para poder crear el paquete, ahí mismo. */
   const need = (x: PackRow) =>
     x.state === 'espacios' ? (
-      <Link className="btn dark small" to={x.scriptId ? `/centro/guiones?g=${x.scriptId}` : '/centro/guiones'}>Llenar {x.slots.slice(0, 2).join(', ')}</Link>
+      <Link className="btn dark small" to={x.scriptId ? `/centro/guiones?g=${x.scriptId}&editar=1` : '/centro/guiones'}>Llenar {x.slots.slice(0, 2).join(', ')}</Link>
     ) : x.state === 'guion' ? (
       <form onSubmit={(e) => {
         e.preventDefault();

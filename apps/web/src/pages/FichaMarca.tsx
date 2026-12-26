@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ACCOUNT_STATUS, platformName, profileUrl } from '../lib/accounts';
-import { STAGES, nextOf, sideshift, type Ficha } from '../lib/ficha';
+import { STAGES, isWaiting, nextOf, sideshift, type Ficha } from '../lib/ficha';
 import { loadFicha } from '../lib/fichastore';
 import { dayText, draftFollowUp, isOpen, logContact, setDue, workday } from '../lib/followup';
 import { eachVideo, readOffer, wholePay } from '../lib/offer';
+import { STAGES as STEPS, editScript, postUrl } from '../lib/post';
 import { localDay } from '../lib/record';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -40,6 +41,8 @@ export function FichaMarca() {
   const [person, setPerson] = useState<{ full_name: string; email: string } | null>(null);
   const [notes, setNotes] = useState('');
   const [all, setAll] = useState(false);
+  const [yes, setYes] = useState('');
+  const [asks, setAsks] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -85,6 +88,7 @@ export function FichaMarca() {
     ...f.mails.map((m) => ({ key: m.id, at: m.sent_at ?? m.updated_at, what: `Correo · ${MAIL[m.status] ?? m.status}`, text: m.subject || 'Sin asunto', to: `/centro/email?d=${m.id}` }))
   ].sort((x, y) => y.at.localeCompare(x.at));
   const camp = f.camps[0];
+  const loose = f.scripts.filter((s) => !f.pieces.some((x) => x.script_id === s.id));
 
   const stage = (v: string) => run(async () => (await supabase.from('brands').update({ stage: v, updated_at: new Date().toISOString() }).eq('id', id)).error?.message);
   const wrote = () => run(() => logContact(id), `Anotado. Te aviso si ${b.name} no contesta.`);
@@ -101,6 +105,9 @@ export function FichaMarca() {
     const summary = talk.text.trim();
     if (!summary) return toast('Escribe qué pasó.', 'error');
     if (await run(async () => (await supabase.from('interactions').insert({ brand_id: id, kind: talk.kind, summary, happened_at: new Date().toISOString() })).error?.message, 'Anotado')) setTalk({ kind: talk.kind, text: '' });
+  }
+  async function activate(campaign: string) {
+    if (await run(async () => (await supabase.rpc('activate_campaign', { p_campaign: campaign, p_asks: asks })).error?.message, 'Campaña activa. Ahora ajusta cada guion a lo que piden.')) { setYes(''); setAsks(''); }
   }
   async function addPerson(e: FormEvent) {
     e.preventDefault();
@@ -148,7 +155,14 @@ export function FichaMarca() {
             const ds = f.dels.filter((d) => d.campaign_id === x.id);
             return (
               <div key={x.id}>
-                <Row title={x.title} sub={['Campaña', CAMP[x.status] ?? x.status, ds.length ? `${ds.filter((d) => ['approved', 'delivered'].includes(d.status)).length} de ${ds.length} entregas` : ''].filter(Boolean).join(' · ')} end={x.fee ? cash(Number(x.fee), x.currency) : undefined} />
+                <Row title={x.title} sub={['Campaña', isWaiting(x, f.offers) ? 'Esperando respuesta' : CAMP[x.status] ?? x.status, ds.length ? `${ds.filter((d) => ['approved', 'delivered'].includes(d.status)).length} de ${ds.length} entregas` : ''].filter(Boolean).join(' · ')} end={x.fee ? cash(Number(x.fee), x.currency) : undefined} />
+                {isWaiting(x, f.offers) && (yes === x.id ? (
+                  <form className="fm-form" onSubmit={(e) => { e.preventDefault(); void activate(x.id); }}>
+                    <label>Pega aquí lo que te piden (brief, formato, fechas)<textarea rows={6} value={asks} onChange={(e) => setAsks(e.target.value)} /></label>
+                    <p className="muted">Los posts dejan de estar en espera, pero no toman fecha hasta que ajustes y apruebes cada guion.</p>
+                    <div className="actions"><button className="btn dark small" disabled={busy}>Activar campaña</button><button type="button" className="btn ghost small" onClick={() => setYes('')}>Cancelar</button></div>
+                  </form>
+                ) : <div className="actions fm-yes"><button type="button" className="btn pink small" onClick={() => setYes(x.id)}>Me aceptaron</button></div>)}
                 {x.brief && <details><summary>Ver todo lo de la campaña</summary><p className="fm-text">{x.brief}</p></details>}
               </div>
             );
@@ -156,9 +170,11 @@ export function FichaMarca() {
           <div className="actions"><Link className="btn ghost small" to="/centro/ofertas">{f.offers.length ? 'Ir a Ofertas' : 'Pegar una oferta'}</Link></div>
         </Block>
 
-        <Block title="Guiones" n={f.scripts.length}>
-          {!f.scripts.length && <p className="muted">{camp ? 'Esta campaña no tiene guiones todavía.' : 'Los guiones salen aquí cuando la marca tiene una campaña.'}</p>}
-          {f.scripts.map((s) => <Row key={s.id} to={`/centro/guiones?g=${s.id}`} title={s.title} sub={s.hook ?? undefined} end={s.language === 'en' ? 'Inglés' : 'Español'} />)}
+        <Block title="Posts y guiones" n={f.pieces.length + loose.length}>
+          {!f.pieces.length && !loose.length && <p className="muted">{camp ? 'Esta campaña no tiene posts todavía.' : 'Los posts salen aquí cuando la marca tiene una campaña.'}</p>}
+          {f.pieces.some((x) => x.on_hold) && <p className="muted">Son borradores en espera. No salen con tus posts.</p>}
+          {f.pieces.map((x) => <Row key={x.id} to={postUrl(x.id)} title={x.title} sub={x.hook ?? undefined} end={x.on_hold ? 'Borrador' : STEPS.find(([k]) => k === x.status)?.[1]} />)}
+          {loose.map((s) => <Row key={s.id} to={editScript(s.id)} title={s.title} sub={s.hook ?? undefined} end={s.language === 'en' ? 'Inglés' : 'Español'} />)}
         </Block>
 
         <Block title="Próximas fechas" n={soon.length}>

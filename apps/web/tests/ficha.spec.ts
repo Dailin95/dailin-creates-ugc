@@ -7,7 +7,7 @@ const C = 'aaaaaaa2-0000-4000-8000-000000000000';
 const O = 'aaaaaaa3-0000-4000-8000-000000000000';
 const URL_SS = 'https://app.sideshift.app/jobs/prueba';
 const ago = (n: number) => new Date(Date.now() + n * 864e5).toISOString();
-const empty = (p: Partial<Ficha> = {}): Ficha => ({ brand: { id: B, name: 'Lumen', category: null, website: null, stage: 'contacted', notes: null }, offers: [], camps: [], dels: [], scripts: [], cal: [], inter: [], mails: [], people: [], papers: [], docs: [], money: [], accounts: [], ...p });
+const empty = (p: Partial<Ficha> = {}): Ficha => ({ brand: { id: B, name: 'Lumen', category: null, website: null, stage: 'contacted', notes: null }, offers: [], camps: [], dels: [], scripts: [], pieces: [], cal: [], inter: [], mails: [], people: [], papers: [], docs: [], money: [], accounts: [], ...p });
 const offer = { id: O, title: 'Lumen', source: 'SideShift', url: URL_SS, status: 'applied', offered_rate: 25, currency: 'USD' };
 
 test('lo que toca ahora: una sola cosa, la más urgente', () => {
@@ -50,7 +50,7 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     await page.getByRole('link', { name: 'Abrir ficha' }).click();
     await expect(page.getByRole('heading', { name: 'Mira si ya contestaron' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Abrir en SideShift' })).toHaveAttribute('href', URL_SS);
-    for (const t of ['Oferta y campaña2', 'Guiones3', 'Próximas fechas6', 'Contrato y pagos3', 'Contactos y cuentas2', 'Historial2']) await expect(page.locator('.fm h2', { hasText: t })).toBeVisible();
+    for (const t of ['Oferta y campaña2', 'Posts y guiones3', 'Próximas fechas6', 'Contrato y pagos3', 'Contactos y cuentas2', 'Historial2']) await expect(page.locator('.fm h2', { hasText: t })).toBeVisible();
     await expect(page.getByText('INV-OTRA')).toHaveCount(0);
     await expect(page.locator('.fm-sum')).toContainText('$120');
     await expect(page.locator('.fm-sum')).toContainText('$25 por video');

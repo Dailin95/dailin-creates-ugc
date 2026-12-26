@@ -6,6 +6,7 @@ import { scriptsFor, cleanTitle, tipsOf, type ScriptRow } from '../lib/eventScri
 import { parseScript, scenesOf } from '../lib/scriptSections';
 import { detectType, recipeOf } from '../lib/recipes';
 import { formulaOf } from '../lib/formulas';
+import { editScript, postUrl } from '../lib/post';
 import { findSlots } from '../lib/slots';
 import { supabase } from '../lib/supabase';
 import { scriptSaved } from '../lib/paquete';
@@ -137,7 +138,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
         <ul>{type.does.slice(0, 4).map((d) => <li key={d}>{d}</li>)}</ul>
         <div className="actions">
           {s.id && <Link className="btn pink small" to={`/centro/teleprompter?s=${s.id}&rec=1`}>Grabar con teleprompter</Link>}
-          {s.id && <Link className="btn ghost small" to={`/centro/guiones?g=${s.id}`}>Cambiar guion</Link>}
+          {s.id && <Link className="btn ghost small" to={editScript(s.id)} onClick={onClose}>Editar guion</Link>}
           {ev?.kind === 'edit' && <Link className="btn dark small" to={piece?.project_name ? `/centro/montaje?p=${encodeURIComponent(piece.project_name)}` : '/centro/montaje'}>Abrir en Montaje</Link>}
         </div>
       </details>
@@ -159,6 +160,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
         {!ev && !error && <div className="skeleton" />}
         {ev && (
           <>
+            {ev.piece_id && <Link className="btn ghost small" to={postUrl(ev.piece_id)} onClick={onClose}>Abrir su ficha</Link>}
             {tips && <div className="ev-tips">{tips.split('\n').map((l) => <p key={l}>{l}</p>)}</div>}
             {shown.map(script)}
             {shown.length === 0 && (ev.kind === 'shoot' || ev.kind === 'edit') && (

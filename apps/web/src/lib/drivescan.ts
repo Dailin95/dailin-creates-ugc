@@ -74,7 +74,7 @@ async function scan(): Promise<Found[]> {
   if (!files.length) return [];
   const [had, pcs, scs] = await Promise.all([
     supabase.from('media_assets').select('drive_file_id,filename,notes,size_bytes').not('drive_file_id', 'is', null).limit(5000),
-    supabase.from('studio_pieces').select('id,title,status,project_name').neq('status', 'published'),
+    supabase.from('studio_pieces').select('id,title,status,project_name').neq('status', 'published').eq('on_hold', false),
     supabase.from('scripts').select('title,body')
   ]);
   const bad = had.error ?? pcs.error ?? scs.error;

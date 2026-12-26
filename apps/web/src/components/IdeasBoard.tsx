@@ -36,7 +36,7 @@ export function IdeasBoard() {
 
   useEffect(() => {
     void Promise.all([
-      supabase.from('studio_pieces').select('id,title,hook,format,series_id,script,scenes,cover_text,notes').eq('status', 'idea').is('archived_at', null).order('sort_order'),
+      supabase.from('studio_pieces').select('id,title,hook,format,series_id,script,scenes,cover_text,notes').eq('status', 'idea').eq('on_hold', false).is('archived_at', null).order('sort_order'),
       supabase.from('studio_series').select('id').eq('kind', 'ai_series')
     ]).then(([p, ai]) => {
       const ids = new Set((ai.data ?? []).map((x: { id: string }) => x.id));
@@ -83,7 +83,7 @@ export function IdeasBoard() {
           })}
           {name !== POSTS && list.map((p) => (
             <div key={p.id} className="ib-i">
-              <b>{p.title}</b>
+              <b><Link to={`/centro/post/${p.id}`}>{p.title}</Link></b>
               {p.hook && p.hook !== p.title && <p>{p.hook}</p>}
             </div>
           ))}

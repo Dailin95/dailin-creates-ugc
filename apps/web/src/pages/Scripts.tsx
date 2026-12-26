@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { TypeTag } from '../components/TypeTag';
 import { scriptSaved } from '../lib/paquete';
 import { WordBox } from '../components/WordBox';
 import { FindAll } from '../components/Palette';
 import { matches } from '../lib/match';
+import { postUrl } from '../lib/post';
+import { useToast } from '../lib/toast';
 import { parseScript, SCRIPT_TEMPLATE } from '../lib/scriptSections';
 import './studio.css';
 import './scripts.css';
@@ -57,9 +59,14 @@ export function ScriptBody({ body, cta }: { body: string; cta?: string | null })
 }
 
 export function Scripts() {
+  const toast = useToast();
   const [rows, setRows] = useState<Row[]>([]);
   const [lang, setLang] = useState<'all' | 'es' | 'en'>('all');
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const nav = useNavigate();
+  // Vienes a editar un guion concreto: se abre solo su editor, y al terminar vuelves a donde estabas.
+  const only = params.get('editar') === '1';
+  const [posts, setPosts] = useState<Map<string, { id: string; hold: boolean }>>(new Map());
   const asked = params.get('g');
   const [q, setQ] = useState(() => params.get('q') ?? '');
   const [openId, setOpenId] = useState<string | null>(() => params.get('g'));
@@ -67,18 +74,28 @@ export function Scripts() {
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const began = useRef(false);
 
   const load = useCallback(async () => {
     const [{ data, error: e }, arc] = await Promise.all([
       supabase.from('scripts').select('id,title,hook,body,cta,language').order('created_at', { ascending: false }),
-      supabase.from('studio_pieces').select('title').not('archived_at', 'is', null)
+      supabase.from('studio_pieces').select('id,title,script_id,on_hold,archived_at')
     ]);
     // El guion de una pieza archivada no sale en la lista, salvo que llegues a él desde el buscador.
-    const away = new Set(((arc.data ?? []) as { title: string }[]).map((x) => x.title));
+    const ps = (arc.data ?? []) as { id: string; title: string; script_id: string | null; on_hold: boolean; archived_at: string | null }[];
+    const away = new Set(ps.filter((x) => x.archived_at).map((x) => x.title));
+    setPosts(new Map(ps.filter((x) => x.script_id && !x.archived_at).map((x) => [x.script_id as string, { id: x.id, hold: x.on_hold }])));
     if (e) setError('No se pudieron cargar los guiones.');
-    else setRows(((data ?? []) as Row[]).filter((r) => !away.has(r.title) || r.id === asked));
+    else {
+      setRows(((data ?? []) as Row[]).filter((r) => !away.has(r.title) || r.id === asked));
+      const want = only && !began.current && ((data ?? []) as Row[]).find((r) => r.id === asked);
+      if (want) {
+        began.current = true;
+        startEdit(want);
+      }
+    }
     setLoaded(true);
-  }, [asked]);
+  }, [asked, only]);
 
   useEffect(() => {
     void load();
@@ -110,8 +127,17 @@ export function Scripts() {
       return;
     }
     void scriptSaved(payload.title, payload.hook, editId === 'new');
+    if (only) toast('Guion guardado');
+    if (only) return leave();
     setEditId(null);
     await load();
+  }
+  /** Cierra el editor. Si viniste desde otra pantalla, te devuelve a ella. */
+  function leave() {
+    setEditId(null);
+    if (!only) return;
+    if (window.history.length > 1) nav(-1);
+    else setParams({ g: asked ?? '' }, { replace: true });
   }
 
   async function remove(r: Row) {
@@ -122,12 +148,13 @@ export function Scripts() {
     await load();
   }
 
+  const held = shown.filter((r) => posts.get(r.id)?.hold);
   const count = (l: 'es' | 'en') => rows.filter((r) => r.language === l).length;
 
   return (
     <>
-      <h1 className="h1">Guiones</h1>
-      <p className="lead">Cada video en bloques cortos: guion, tomas y edición. Toca uno para abrirlo.</p>
+      <h1 className="h1">{only && editId ? 'Editar guion' : 'Guiones'}</h1>
+      {only && editId ? <p className="lead">{draft.title}</p> : <p className="lead">Cada video en bloques cortos: guion, tomas y edición. Toca uno para abrirlo.</p>}
       {error && <div className="error">{error}</div>}
 
       {editId === null && (
@@ -137,7 +164,7 @@ export function Scripts() {
       )}
 
       {editId !== null && (
-        <form className="card form sc-form" onSubmit={save}>
+        <form className={`card form sc-form${only ? ' solo' : ''}`} onSubmit={save}>
           <h2>{editId === 'new' ? 'Nuevo guion' : 'Editar guion'}</h2>
           <label>
             Título del video
@@ -164,13 +191,14 @@ export function Scripts() {
           </label>
           <div className="actions">
             <button className="btn pink">Guardar</button>
-            <button type="button" className="btn ghost" onClick={() => setEditId(null)}>
+            <button type="button" className="btn ghost" onClick={leave}>
               Cancelar
             </button>
           </div>
         </form>
       )}
 
+      {!(only && (editId || !loaded)) && <>
       <input className="crud-search sc-find" type="search" placeholder="Buscar un guion" aria-label="Buscar guiones" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="st-chips" style={{ marginTop: 14 }}>
         <button className={`st-chip ${lang === 'all' ? 'on' : ''}`} onClick={() => setLang('all')}>
@@ -188,7 +216,20 @@ export function Scripts() {
       {loaded && shown.length === 0 && <div className="empty">No hay guiones en esta vista.</div>}
 
       <div className="sc-list">
-        {shown.map((r) => {
+        {shown.filter((r) => !posts.get(r.id)?.hold).map((r) => card(r))}
+      </div>
+      {held.length > 0 && (
+        <details className="card" open={held.some((r) => r.id === asked) || Boolean(q.trim())}>
+          <summary><b>De marcas que no han contestado ({held.length})</b></summary>
+          <p className="muted">Borradores guardados. No se graban hasta que te acepten, y después se ajustan a lo que pidan.</p>
+          <div className="sc-list">{held.map((r) => card(r))}</div>
+        </details>
+      )}
+      </>}
+    </>
+  );
+
+  function card(r: Row) {
           const isOpen = openId === r.id;
           return (
             <article key={r.id} className="card sc-card">
@@ -207,9 +248,10 @@ export function Scripts() {
                       <WordBox />
                     </details>
                     <div className="sc-actions">
-                      <Link className="btn pink small" to={`/centro/teleprompter?s=${r.id}&rec=1`}>
+                      {!posts.get(r.id)?.hold && <Link className="btn pink small" to={`/centro/teleprompter?s=${r.id}&rec=1`}>
                         Grabar con teleprompter
-                      </Link>
+                      </Link>}
+                      {posts.has(r.id) && <Link className="btn dark small" to={postUrl(posts.get(r.id)?.id ?? '')}>Abrir su ficha</Link>}
                       <Link className="btn ghost small" to={`/centro/teleprompter?s=${r.id}`}>
                         Solo leer
                       </Link>
@@ -225,8 +267,5 @@ export function Scripts() {
               )}
             </article>
           );
-        })}
-      </div>
-    </>
-  );
+  }
 }

@@ -14,3 +14,5 @@
 .sc-form textarea{min-height:180px}
 
 .sc-find{display:block;width:100%;max-width:520px;margin:14px 0 0}
+/* Editando un guion solo: deja aire para que el menú y los avisos no tapen «Guardar». */
+.sc-form.solo{margin-bottom:220px}

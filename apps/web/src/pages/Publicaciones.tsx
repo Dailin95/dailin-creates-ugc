@@ -2,7 +2,7 @@ import { bundleOf } from '../lib/bundle';
 import { brandText, loadBrand, newSlide, queueOpen } from '../lib/design';
 import { isPost, postDoc } from '../lib/single';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { PostFeed } from '../components/PostFeed';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -67,11 +67,20 @@ export function Publicaciones() {
     void supabase
       .from('studio_pieces')
       .select(COLS)
+      .eq('on_hold', false)
       .is('archived_at', null)
       .order('sort_order')
       .then(({ data, error }) => {
         if (error) setMsg(error.message);
-        else setRows((data ?? []) as Pub[]);
+        else {
+          setRows((data ?? []) as Pub[]);
+          // Llegas desde la ficha de un post: se abre ese.
+          const want = ((data ?? []) as Pub[]).find((r) => r.id === new URLSearchParams(window.location.search).get('p'));
+          if (want) {
+            openRow(want);
+            window.setTimeout(() => document.getElementById(`pb-${want.id}`)?.scrollIntoView({ block: 'start' }), 80);
+          }
+        }
       });
     void supabase
       .from('scripts')
@@ -178,7 +187,7 @@ export function Publicaciones() {
       {list.length === 0 && <p className="muted">No hay piezas en este filtro.</p>}
 
       {list.map((r) => (
-        <div key={r.id} className="card" style={{ padding: 14 }}>
+        <div key={r.id} id={`pb-${r.id}`} className="card" style={{ padding: 14, scrollMarginTop: 80 }}>
           <div className="row" style={{ cursor: 'pointer' }} onClick={() => openRow(r)}>
             <b><TypeTag id={r.id} title={r.title} />{r.title}</b>
             <small>{withScript.includes(r.title) ? 'con guion · ' : ''}{r.cover_done ? 'portada lista' : r.cover_text ? 'portada por hacer' : 'sin portada'}</small>
@@ -217,6 +226,7 @@ export function Publicaciones() {
                 <button className="btn pink small" disabled={busy} onClick={() => void makeCover()}>{busy ? 'Abriendo…' : isPost(r) ? 'Hacer este post' : withScript.includes(r.title) ? 'Editar el post entero' : 'Hacer portada'}</button>
                 {!isPost(r) && <button className="btn dark small" disabled={withScript.includes(r.title)} onClick={() => void toScript()}>{withScript.includes(r.title) ? 'Ya tiene guion' : 'Pasar a guion'}</button>}
                 <button className="btn ghost small" onClick={() => void save({ cover_done: !r.cover_done })}>{r.cover_done ? 'Marcar pendiente' : 'Marcar portada lista'}</button>
+                <Link className="btn ghost small" to={`/centro/post/${r.id}`}>Abrir ficha</Link>
                 <button type="button" className="btn ghost small" onClick={() => void archive(r.id)}>Archivar</button>
               </div>
             </div>

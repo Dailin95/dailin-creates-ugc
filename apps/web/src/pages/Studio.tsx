@@ -1,6 +1,8 @@
 import { shrinkImage } from '../lib/shrink';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { BrandPosts } from '../components/BrandPosts';
+import { editScript, postUrl } from '../lib/post';
 import { recorded } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -30,6 +32,9 @@ type Piece = {
   final_asset_id?: string | null;
   notes: string | null;
   drive_url: string | null;
+  script_id?: string | null;
+  campaign_id?: string | null;
+  on_hold?: boolean;
 };
 type Scene = SceneRow;
 type Stage = 'idea' | 'script' | 'shoot' | 'edit' | 'ready' | 'published';
@@ -58,6 +63,8 @@ const FIELDS: readonly (readonly [keyof Piece, string, boolean])[] = [
 
 export function Studio({ ai = false }: { ai?: boolean }) {
   const toast = useToast();
+  const nav = useNavigate();
+  const [whose, setWhose] = useState<'mine' | 'brand'>(() => (new URLSearchParams(window.location.search).get('de') === 'marcas' ? 'brand' : 'mine'));
   const [series, setSeries] = useState<Series[]>([]);
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
@@ -151,7 +158,9 @@ export function Studio({ ai = false }: { ai?: boolean }) {
   }, [load]);
 
   const seriesName = useMemo(() => new Map(series.map((s) => [s.id, s.name])), [series]);
-  const inSerie = useMemo(() => pieces.filter((p) => serie === 'all' || p.series_id === serie), [pieces, serie]);
+  const mine = useMemo(() => pieces.filter((p) => !p.campaign_id), [pieces]);
+  const brand = useMemo(() => pieces.filter((p) => p.campaign_id), [pieces]);
+  const inSerie = useMemo(() => mine.filter((p) => serie === 'all' || p.series_id === serie), [mine, serie]);
   const shown = useMemo(() => inSerie.filter((p) => stage === 'all' || p.status === stage), [inSerie, stage]);
 
   async function setStatus(p: Piece, status: Stage) {
@@ -181,7 +190,9 @@ export function Studio({ ai = false }: { ai?: boolean }) {
     if (!openId) return;
     setError(null);
     const payload: Record<string, unknown> = {};
+    const linked = pieces.find((x) => x.id === openId)?.script_id;
     for (const [k] of FIELDS) {
+      if (k === 'script' && linked) continue;
       const v = String(draft[k] ?? '').trim();
       payload[k] = k === 'title' ? v : v === '' ? null : v;
     }
@@ -283,7 +294,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
       <p className="lead">
         {ai
           ? 'Tus series animadas con IA. Por escena: copia el prompt, genera en Higgsfield, sube el clip y apruébalo.'
-          : 'Tus piezas, de la idea a publicado. Pásalas de etapa con un toque o arrastra desde ⠿. Toca el nombre para editar.'}
+          : 'Tus piezas, de la idea a publicado. Pásalas de etapa con un toque o arrastra desde ⠿. Toca el nombre para abrir su ficha.'}
       </p>
       {error && <div className="error">{error}</div>}
       {msg && (
@@ -292,14 +303,24 @@ export function Studio({ ai = false }: { ai?: boolean }) {
         </div>
       )}
 
+      {!ai && (
+        <div className="bk-bar">
+          <div className="bk-seg" role="group" aria-label="De quién son">
+            <button type="button" aria-pressed={whose === 'mine'} className={whose === 'mine' ? 'on' : ''} onClick={() => setWhose('mine')}>Mis posts</button>
+            <button type="button" aria-pressed={whose === 'brand'} className={whose === 'brand' ? 'on' : ''} onClick={() => setWhose('brand')}>De marcas{brand.length ? ` (${brand.length})` : ''}</button>
+          </div>
+        </div>
+      )}
+      {!ai && whose === 'brand' && <BrandPosts list={brand} stage={(s) => stageLabel(s as Stage)} />}
+      {whose === 'mine' && <>
       <div className="st-chips" role="tablist" aria-label="Series">
         <button className={`st-chip ${serie === 'all' ? 'on' : ''}`} onClick={() => setSerie('all')}>
-          Todo<small>{pieces.length}</small>
+          Todo<small>{mine.length}</small>
         </button>
-        {series.map((s) => (
+        {series.filter((s) => ai || !pieces.some((p) => p.series_id === s.id) || mine.some((p) => p.series_id === s.id)).map((s) => (
           <button key={s.id} className={`st-chip ${serie === s.id ? 'on' : ''}`} onClick={() => setSerie(s.id)}>
             {s.name}
-            <small>{pieces.filter((p) => p.series_id === s.id).length}</small>
+            <small>{mine.filter((p) => p.series_id === s.id).length}</small>
           </button>
         ))}
       </div>
@@ -360,13 +381,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
           stages={STAGES}
           names={seriesName}
           onMove={(p, s) => void setStatus(p, s as Stage)}
-          onOpen={(p) => {
-            setView('list');
-            setStage('all');
-            setOpenId(p.id);
-            setDraft({ ...p });
-            window.setTimeout(() => document.getElementById(`pz-${p.id}`)?.scrollIntoView({ block: 'start' }), 60);
-          }}
+          onOpen={(p) => nav(postUrl(p.id))}
         />
       )}
       {view === 'list' && shown.length === 0 && <div className="empty">No hay piezas en esta vista.</div>}
@@ -416,6 +431,8 @@ export function Studio({ ai = false }: { ai?: boolean }) {
               );
             })()}
 
+            {!ai && <Link className="btn dark small" to={postUrl(p.id)}>Abrir ficha</Link>}
+            {!ai && p.script_id && <Link className="btn ghost small" to={editScript(p.script_id)}>Editar guion</Link>}
             {!ai && ['edit', 'ready'].includes(p.status) && <Link className="btn ghost small" to={`/centro/reutilizar?p=${p.id}`}>Ver su post y carrusel</Link>}
             {!ai && p.status !== 'published' && <button type="button" className="btn ghost small" aria-label={`Archivar ${p.title}`} onClick={() => void archive(p)}>Archivar</button>}
             {p.drive_url && (
@@ -452,7 +469,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
 
             {isOpen && (
               <form className="st-body form" onSubmit={savePiece}>
-                {FIELDS.map(([k, label, long]) => (
+                {FIELDS.filter(([k]) => k !== 'script' || !p.script_id).map(([k, label, long]) => (
                   <label key={k}>
                     {label}
                     {long ? (
@@ -464,9 +481,9 @@ export function Studio({ ai = false }: { ai?: boolean }) {
                 ))}
                 <div className="actions" style={{ flexWrap: 'wrap' }}>
                   <button className="btn pink">Guardar</button>
-                  <button type="button" className="btn dark small" onClick={() => void toScripts(p)}>
+                  {!p.script_id && <button type="button" className="btn dark small" onClick={() => void toScripts(p)}>
                     Pasar a Guiones
-                  </button>
+                  </button>}
                   <button type="button" className="btn ghost small" onClick={() => void removePiece(p)}>
                     Borrar
                   </button>
@@ -476,6 +493,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
           </article>
         );
       })}
+      </>}
     </>
   );
 }

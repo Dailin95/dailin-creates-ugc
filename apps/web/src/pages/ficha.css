@@ -45,3 +45,17 @@ a.fm-row b{text-decoration:underline;text-decoration-color:rgba(22,19,15,.25);te
   .fm-talk .btn{margin-bottom:10px}
 }
 @media(min-width:760px){.fm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Ficha de un post */
+.fp-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 4px!important}
+.fp-tags .st-tag{margin:0}
+.fp-hold{background:#E6DCCB;color:#3A332A}
+.fp-top{margin:0 0 12px!important}
+.fp-date{width:100%;border-width:1px 0 0;border-style:solid;background:none;font:inherit;text-align:left;cursor:pointer}
+.fp-media{display:flex;gap:14px;align-items:flex-start}
+.fp-media>div{flex:1;min-width:0}
+.fp-media img{flex:0 0 96px;width:96px;max-height:172px;object-fit:cover;border-radius:14px}
+.fp-h3{margin:12px 0 6px;font-size:15px}
+.fm .sc-body{overflow-wrap:anywhere}
+.bp .fm-row{min-height:60px}
+.bp h2{margin-top:2px}
+.fm-yes{margin:8px 0!important}
