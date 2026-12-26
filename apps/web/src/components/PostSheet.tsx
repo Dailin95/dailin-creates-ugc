@@ -2,6 +2,7 @@ import { shrinkImage } from '../lib/shrink';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { usePieceType, useReelOf } from '../lib/piecetype';
+import { postUrl } from '../lib/post';
 import { createPortal } from 'react-dom';
 import { mediaUrl, webUrl } from '../lib/portfolio';
 import { supabase } from '../lib/supabase';
@@ -156,6 +157,7 @@ export function PostSheet({ item, onClose, onChange, onArchived }: { item: PostI
           </div>
 
           <div className="ps-info">
+            {item.piece_id && <div className="ps-row"><Link className="btn ghost small" to={postUrl(item.piece_id)} onClick={onClose}>Abrir su ficha</Link></div>}
             {reel && <div className="ps-row"><Link className="btn pink small" to={`/centro/reutilizar?p=${reel}`} onClick={onClose}>{type === 'post' ? 'Abrir el post ya hecho' : 'Abrir el carrusel ya hecho'}</Link></div>}
             {item.piece_id && type === 'reel' && <div className="ps-row"><Link className="btn pink small" to={`/centro/reutilizar?p=${item.piece_id}`} onClick={onClose}>Ver su post y su carrusel</Link></div>}
             <AccountPick accounts={accounts} value={item.account_id ?? ''} onChange={(id) => void patch({ account_id: id || null })} />

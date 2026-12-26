@@ -4,6 +4,7 @@ import { recorded as announce } from '../lib/paquete';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { archivePiece, ARCHIVED, NOT_ARCHIVED } from '../lib/archive';
+import { editScript, postUrl } from '../lib/post';
 import { findSlots } from '../lib/slots';
 import { ScriptBody } from './Scripts';
 
@@ -23,7 +24,7 @@ export function Grabar() {
 
   const load = useCallback(async () => {
     const [p, s, c, ai] = await Promise.all([
-      supabase.from('studio_pieces').select('id,series_id,title,hook,cover_text,status,sort_order').in('status', ['script', 'shoot', 'edit']).is('archived_at', null).order('sort_order'),
+      supabase.from('studio_pieces').select('id,series_id,title,hook,cover_text,status,sort_order').in('status', ['script', 'shoot', 'edit']).eq('on_hold', false).is('archived_at', null).order('sort_order'),
       supabase.from('scripts').select('id,title,hook,body,cta'),
       supabase.from('media_assets').select('id,notes,filename,drive_web_link').like('notes', 'Guion: %').order('created_at', { ascending: false }),
       supabase.from('studio_series').select('id').eq('kind', 'ai_series')
@@ -103,7 +104,8 @@ export function Grabar() {
           {sc && <Link className="btn pink small" to={`/centro/teleprompter?s=${sc.id}&rec=1`}>Grabar con teleprompter</Link>}
           {sc && <Link className="btn ghost small" to={`/centro/teleprompter?s=${sc.id}`}>Solo leer</Link>}
           {(isDone || (sc && !slots.length)) && <Link className="btn dark small" to={`/centro/reutilizar?p=${p.id}${isDone ? '' : '&v=todo'}`}>{isDone ? 'Ver su post y carrusel' : 'Ver toma por toma'}</Link>}
-          <Link className="btn ghost small" to={sc ? `/centro/guiones?g=${sc.id}` : '/centro/guiones'}>Editar guion</Link>
+          {sc ? <Link className="btn ghost small" to={editScript(sc.id)}>Editar guion</Link> : null}
+          <Link className="btn ghost small" to={postUrl(p.id)}>Abrir ficha</Link>
           {!isDone && <button type="button" className="btn ghost small" aria-label={`Archivar ${p.title}`} onClick={() => void archive(p)}>Archivar</button>}
         </div>
       </div>
