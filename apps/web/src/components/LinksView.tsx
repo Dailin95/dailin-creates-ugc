@@ -15,9 +15,10 @@ const T = {
 };
 export type LinksData = { email: string; bio: string; portrait: string; kit: boolean; price: string; works: Work[]; chapter: string; demo?: Project; ig: string; tt: string };
 
-function Go({ url, className, children }: { url: string; className?: string; children: React.ReactNode }) {
-  if (url.startsWith('/')) return <Link to={url} className={className}>{children}</Link>;
-  return <a href={url} className={className} {...(url.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>{children}</a>;
+/** `name`: cómo sale en Visitas, siempre en español. */
+function Go({ url, name, children }: { url: string; name: string; children: React.ReactNode }) {
+  if (url.startsWith('/')) return <Link to={url} data-link={name}>{children}</Link>;
+  return <a href={url} data-link={name} {...(url.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>{children}</a>;
 }
 
 /** El centro de links, igual en su página pública y en la vista previa del Centro. Lo que no abre no sale. */
@@ -57,19 +58,19 @@ export function LinksView({ page, data, lang, as: H = 'h1' }: { page: LinkPage; 
       <div className="lk-body">
         <div className="lk-col">
           <p className="lk-bio">{say(page.text, lang) || data.bio}</p>
-          <div className="lk-big">{big.map((l) => <Go key={l.id} url={l.to}><b>{l.name}</b>{l.note && <small>{l.note}</small>}</Go>)}</div>
+          <div className="lk-big">{big.map((l) => <Go key={l.id} url={l.to} name={l.es || l.en}><b>{l.name}</b>{l.note && <small>{l.note}</small>}</Go>)}</div>
           {lists.filter(([, ls]) => ls.length > 0).map(([h, ls]) => (
             <section className="lk-list" key={h}>
               <S>{h}</S>
-              <ul>{ls.map((l) => <li key={l.id}><Go url={l.to}><span><b>{l.name}</b>{l.note && <small>{l.note}</small>}</span><em aria-hidden="true">→</em></Go></li>)}</ul>
+              <ul>{ls.map((l) => <li key={l.id}><Go url={l.to} name={l.es || l.en}><span><b>{l.name}</b>{l.note && <small>{l.note}</small>}</span><em aria-hidden="true">→</em></Go></li>)}</ul>
             </section>
           ))}
           {shows('redes') && (data.ig || data.tt) && (
             <section className="lk-net">
               <S>{t.follow}</S>
               <div>
-                {data.ig && <Go url={`https://instagram.com/${data.ig}`}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" /><circle cx="12" cy="12" r="4.2" /><circle cx="17.2" cy="6.8" r=".9" fill="currentColor" /></svg>Instagram</Go>}
-                {data.tt && <Go url={`https://tiktok.com/@${data.tt}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11.5a4 4 0 1 1-4-4M14 3c.3 2.9 2.2 4.8 5 5" /></svg>TikTok</Go>}
+                {data.ig && <Go url={`https://instagram.com/${data.ig}`} name="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5.5" /><circle cx="12" cy="12" r="4.2" /><circle cx="17.2" cy="6.8" r=".9" fill="currentColor" /></svg>Instagram</Go>}
+                {data.tt && <Go url={`https://tiktok.com/@${data.tt}`} name="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v11.5a4 4 0 1 1-4-4M14 3c.3 2.9 2.2 4.8 5 5" /></svg>TikTok</Go>}
               </div>
             </section>
           )}
@@ -81,7 +82,7 @@ export function LinksView({ page, data, lang, as: H = 'h1' }: { page: LinkPage; 
               <ul className="lk-reels">
                 {videos.map((w) => (
                   <li key={w.media_path}>
-                    <button type="button" aria-label={`${t.play}: ${about[w.media_path].title}`} onClick={(e) => { back.current = e.currentTarget; setClip(w); track('video', w.title); }}>
+                    <button type="button" data-link={`Video: ${w.title}`} aria-label={`${t.play}: ${about[w.media_path].title}`} onClick={(e) => { back.current = e.currentTarget; setClip(w); track('video', w.title); }}>
                       {cover(w) ? <img src={cover(w)} alt="" loading="lazy" /> : <video src={`${mediaUrl(w.media_path)}#t=0.1`} muted playsInline preload="metadata" />}
                       <span aria-hidden="true" />
                     </button>
@@ -94,8 +95,8 @@ export function LinksView({ page, data, lang, as: H = 'h1' }: { page: LinkPage; 
           )}
           {((shows('serie') && data.chapter) || (shows('demos') && data.demo)) && (
             <section className="lk-cards">
-              {shows('serie') && data.chapter && <Link to="/#ia"><img src={data.chapter} alt="" loading="lazy" /><span><small>{t.serie}</small><b>{PARTS.serie}</b><small>{t.serieNote}</small></span></Link>}
-              {shows('demos') && data.demo && <Link to="/#web"><img src={mediaUrl(data.demo.cover)} alt="" loading="lazy" /><span><b>{t.demos}</b><small>{t.demosNote}</small></span></Link>}
+              {shows('serie') && data.chapter && <Link to="/#ia" data-link={PARTS.serie}><img src={data.chapter} alt="" loading="lazy" /><span><small>{t.serie}</small><b>{PARTS.serie}</b><small>{t.serieNote}</small></span></Link>}
+              {shows('demos') && data.demo && <Link to="/#web" data-link={PARTS.demos}><img src={mediaUrl(data.demo.cover)} alt="" loading="lazy" /><span><b>{t.demos}</b><small>{t.demosNote}</small></span></Link>}
             </section>
           )}
         </div>

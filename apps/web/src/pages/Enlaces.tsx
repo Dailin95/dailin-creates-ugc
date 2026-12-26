@@ -8,7 +8,7 @@ import { setIcon } from '../lib/favicon';
 import { readContent } from '../lib/portfolio';
 import { saveLang, startLang, textsFor, type Lang } from '../lib/portfolioText';
 import { supabase } from '../lib/supabase';
-import { startVisit, watchPage } from '../lib/visitas';
+import { startVisit, track, watchPage } from '../lib/visitas';
 import './portfolio.css';
 
 const T = {
@@ -42,7 +42,12 @@ export function Enlaces() {
     if (!page) return;
     let stop: (() => void) | undefined;
     let gone = false;
-    void startVisit(first.current).then((ok) => { if (ok && !gone && root.current) stop = watchPage(root.current); });
+    void startVisit(first.current).then((ok) => {
+      if (!ok || gone || !root.current) return;
+      // Esta marca separa las visitas de esta página de las del portafolio (`link_stats`).
+      track('seccion', 'enlaces');
+      stop = watchPage(root.current);
+    });
     return () => { gone = true; stop?.(); };
   }, [page]);
   const { data, look } = linksData(raw, lang);

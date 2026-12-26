@@ -6,7 +6,7 @@ import { supabase } from './supabase';
  * un número al azar que vive en la pestaña y se va al cerrarla.
  * No cuentan: Dailin (sesión iniciada, o un navegador donde alguna vez entró al Centro), los robots ni las pruebas.
  */
-export type Kind = 'visita' | 'seccion' | 'video' | 'foto' | 'demo' | 'cotizar' | 'correo' | 'red' | 'solicitud';
+export type Kind = 'visita' | 'seccion' | 'video' | 'foto' | 'demo' | 'cotizar' | 'correo' | 'red' | 'solicitud' | 'enlace';
 const MINE = 'pf-mio';
 const VISIT = 'pf-visita';
 const PAUSE = 30 * 60_000;
@@ -85,6 +85,9 @@ export function watchPage(root: HTMLElement): () => void {
   }), { rootMargin: '-35% 0px -35% 0px' });
   root.querySelectorAll('section[id]').forEach((s) => io.observe(s));
   const click = (e: Event) => {
+    // Los botones de la página de links llevan su nombre; un correo o una red cuenta además como siempre.
+    const hub = (e.target as Element | null)?.closest?.<HTMLElement>('[data-link]');
+    if (hub) track('enlace', hub.dataset.link);
     const a = (e.target as Element | null)?.closest?.('a');
     if (!a) return;
     const pack = a.closest('.pfx-pack');
