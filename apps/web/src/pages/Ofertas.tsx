@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Paged } from '../components/Paged';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { loadServices, type Service } from '../lib/services';
@@ -79,7 +80,7 @@ export function Ofertas() {
               return xs.length > 0 && (
                 <section key={g.label}>
                   <h2>{g.label} <span>{xs.length}</span></h2>
-                  {xs.map((o) => <Row key={o.id} o={o} mine={mine} on={o.id === id} onOpen={() => open(o.id)} />)}
+                  <Paged list={xs} id={`of-${g.label}`}>{(ys) => ys.map((o) => <Row key={o.id} o={o} mine={mine} on={o.id === id} onOpen={() => open(o.id)} />)}</Paged>
                 </section>
               );
             })}

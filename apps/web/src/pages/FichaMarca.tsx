@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Paged } from '../components/Paged';
 import { ACCOUNT_STATUS, platformName, profileUrl } from '../lib/accounts';
 import { STAGES, TABS, firstTab, isWaiting, nextOf, sideshift, type Ficha, type Tab } from '../lib/ficha';
 import { loadFicha } from '../lib/fichastore';
@@ -42,9 +43,7 @@ export function FichaMarca() {
   const [talk, setTalk] = useState({ kind: 'note', text: '' });
   const [person, setPerson] = useState<{ full_name: string; email: string } | null>(null);
   const [notes, setNotes] = useState('');
-  const [all, setAll] = useState(false);
   const [yes, setYes] = useState('');
-  const [old, setOld] = useState(false);
   const [asks, setAsks] = useState('');
 
   const load = useCallback(async () => {
@@ -169,14 +168,13 @@ export function FichaMarca() {
         <Block title="Posts y guiones" n={f.pieces.length + loose.length}>
           {!f.pieces.length && !loose.length && <p className="muted">{camp ? 'Esta campaña no tiene posts todavía.' : 'Los posts salen aquí cuando la marca tiene una campaña.'}</p>}
           {f.pieces.some((x) => x.on_hold) && <p className="muted">Son borradores en espera. No salen con tus posts.</p>}
-          {f.pieces.map((x) => <Row key={x.id} to={postUrl(x.id)} title={x.title} sub={x.hook ?? undefined} end={x.on_hold ? 'Borrador' : STEPS.find(([k]) => k === x.status)?.[1]} />)}
+          <Paged list={f.pieces} id={`fm-posts-${id}`}>{(xs) => xs.map((x) => <Row key={x.id} to={postUrl(x.id)} title={x.title} sub={x.hook ?? undefined} end={x.on_hold ? 'Borrador' : STEPS.find(([k]) => k === x.status)?.[1]} />)}</Paged>
           {loose.map((s) => <Row key={s.id} to={editScript(s.id)} title={s.title} sub={s.hook ?? undefined} end={s.language === 'en' ? 'Inglés' : 'Español'} />)}
         </Block>
 
         <Block title="Próximas fechas" n={soon.length}>
           {!soon.length && <p className="muted">No hay fechas en el calendario.</p>}
-          {(all ? soon : soon.slice(0, 4)).map((x) => <Row key={x.id} to={`/centro/calendario?d=${localDay(new Date(x.starts_at))}&e=${x.id}`} title={x.title} sub={new Date(x.starts_at).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} />)}
-          {soon.length > 4 && <button type="button" className="btn ghost small fm-more" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver las ${soon.length}`}</button>}
+          <Paged list={soon} id={`fm-soon-${id}`} size={5}>{(xs) => xs.map((x) => <Row key={x.id} to={`/centro/calendario?d=${localDay(new Date(x.starts_at))}&e=${x.id}`} title={x.title} sub={new Date(x.starts_at).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} />)}</Paged>
         </Block>
         </div>
       )}
@@ -214,8 +212,8 @@ export function FichaMarca() {
           <button className="btn dark small" disabled={busy}>Anotar</button>
         </form>
         {!line.length && <p className="muted">Todavía no hay nada anotado.</p>}
-        <ol className="fm-line">
-          {(old ? line : line.slice(0, 8)).map((x) => {
+        <Paged list={line} id={`fm-line-${id}`}>{(xs) => <ol className="fm-line">
+          {xs.map((x) => {
             const [first, ...rest] = x.text.split('\n');
             const more = rest.join('\n').trim();
             return (
@@ -226,8 +224,7 @@ export function FichaMarca() {
               </li>
             );
           })}
-        </ol>
-        {line.length > 8 && <button type="button" className="btn ghost small fm-more" onClick={() => setOld(!old)}>{old ? 'Ver menos' : `Ver los ${line.length}`}</button>}
+        </ol>}</Paged>
         {side && f.sync && <p className="muted">SideShift: revisado el {new Date(f.sync.last_at).toLocaleString('es', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}.{Date.now() - Date.parse(f.sync.last_at) > 3 * 864e5 && ' Hace días que no se revisa: mira tú el chat.'}</p>}
         <p className="muted">Lo que te contesten por Gmail no entra solo: anótalo aquí.</p>
       </Block>
