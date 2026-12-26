@@ -18,6 +18,38 @@ async function api(ctx: BrowserContext, answer: (b: Body) => [number, unknown]) 
 }
 const card = (more = {}) => ({ occ: 'boda', lang: 'es', kick: 'La boda de', to: 'Ana', by: 'Ana', title: '¡Nos casamos!', msg: 'Hola', plate: 'lirios', paper: '', font: 'script', song: 'boda', slots: ['ringbox', 'bouquet', 'toast', 'loveletter', 'couple', 'aros'].map((st) => ({ st, photo: '', note: 'x' })), spots: [[10, 9], [88, 12], [7, 37], [93, 35], [7, 77], [93, 78]], crop: { z: 1, x: 50, y: 50 }, ...more });
 
+/** Un .zip sin comprimir con la misma imagen en cada ruta. */
+function zip(paths: string[]): Buffer {
+  const files: Buffer[] = [];
+  const index: Buffer[] = [];
+  let at = 0;
+  for (const p of paths) {
+    const name = Buffer.from(p);
+    const h = Buffer.alloc(30);
+    h.writeUInt32LE(0x04034b50, 0);
+    h.writeUInt32LE(DOT.length, 18);
+    h.writeUInt32LE(DOT.length, 22);
+    h.writeUInt16LE(name.length, 26);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0);
+    c.writeUInt32LE(DOT.length, 20);
+    c.writeUInt32LE(DOT.length, 24);
+    c.writeUInt16LE(name.length, 28);
+    c.writeUInt32LE(at, 42);
+    files.push(h, name, DOT);
+    index.push(c, name);
+    at += 30 + name.length + DOT.length;
+  }
+  const dir = Buffer.concat(index);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(paths.length, 8);
+  end.writeUInt16LE(paths.length, 10);
+  end.writeUInt32LE(dir.length, 12);
+  end.writeUInt32LE(at, 16);
+  return Buffer.concat([...files, dir, end]);
+}
+
 test('en el sitio solo hay copias pequeñas de los diseños', () => {
   const have = (readdirSync('public/tarjetas/img', { recursive: true }) as string[]).filter((f) => f.endsWith('.webp')).map((f) => f.replace('/', '__')).sort();
   expect(have).toEqual([...ART].sort());
@@ -98,8 +130,10 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     await page.goto('/centro/tarjetas');
     await expect(page.getByRole('button', { name: 'Abrir la venta' })).toBeDisabled();
     await page.locator('.tj input[type=file]').setInputFiles([{ name: 'otra.webp', mimeType: 'image/webp', buffer: DOT }]);
-    await expect(page.getByText('no trae los diseños')).toBeVisible();
-    await page.locator('.tj input[type=file]').setInputFiles(ART.map((n) => ({ name: n, mimeType: 'image/webp', buffer: DOT })));
+    await expect(page.getByText('Escogiste «otra.webp» y no trae los diseños')).toBeVisible();
+    // En el teléfono entra el zip de los diseños; en la computadora, el de la primera versión de la app.
+    const paths = ART.map((n) => (width < 700 ? `tarjetas/${n}` : `pop-peel-card-studio/public/img/${n.replace('__', '/')}`));
+    await page.locator('.tj input[type=file]').setInputFiles([{ name: 'diseños 2.zip', mimeType: 'application/zip', buffer: zip(paths) }]);
     await expect(page.getByText('Falta subir tus diseños')).toHaveCount(0);
     expect([...cloud.keys()].filter((k) => k.includes('/tarjetas/')).length).toBe(109);
     await expect(page.getByText('1 venta · $7.99')).toBeVisible();
@@ -186,4 +220,29 @@ test('el efecto que escoge la clienta llega a la tarjeta', () => {
   expect(cleanCard(card({ fx: 'bubble' })).fx).toBe('bubble');
   expect(cleanCard(card({ fx: '<b>' })).fx).toBe('');
   expect(cleanCard(card()).fx).toBe('');
+});
+
+test('en el iPhone suena aunque esté en silencio y la tarjeta llena la pantalla', async ({ page, context }) => {
+  await page.setViewportSize({ width: 393, height: 793 });
+  await fake(context, {});
+  await api(context, () => [200, { open: false, price_cents: 799, currency: 'USD' }]);
+  await page.addInitScript(() => {
+    const set = (o: object, k: string, v: unknown) => Object.defineProperty(o, k, { value: v, configurable: true, writable: true });
+    set(navigator, 'standalone', true);
+    set(navigator, 'audioSession', { type: 'auto' });
+    set(screen, 'width', 393);
+    set(screen, 'height', 852);
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real { constructor() { super(); (window as unknown as { ctx: AudioContext }).ctx = this; } };
+  });
+  await page.goto('/tarjetas/');
+  const sound = () => page.evaluate(() => ({ type: (navigator as unknown as { audioSession: { type: string } }).audioSession.type, state: (window as unknown as { ctx?: AudioContext }).ctx?.state }));
+  expect(await sound()).toEqual({ type: 'auto', state: undefined });
+  await page.evaluate(() => { (window as unknown as { PPCard: { listen: (d: object) => void } }).PPCard.listen({ occ: 'boda' }); });
+  await expect.poll(async () => (await sound()).type).toBe('playback');
+  // Una llamada o un toque a medias lo deja detenido: el siguiente toque lo devuelve.
+  await page.evaluate(() => (window as unknown as { ctx: AudioContext }).ctx.suspend());
+  await page.mouse.click(200, 300);
+  await expect.poll(async () => (await sound()).state).toBe('running');
+  expect(await page.evaluate(() => { const p = document.getElementById('play') as HTMLElement; p.hidden = false; return p.getBoundingClientRect().height; })).toBe(852);
 });

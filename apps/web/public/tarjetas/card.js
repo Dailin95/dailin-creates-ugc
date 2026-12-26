@@ -63,7 +63,11 @@ nuevo:[.46,J('C4:1 F4:1.5 F4:.5 F4:1 A4:1 G4:1.5 F4:.5 G4:1 A4:1 F4:1.5 F4:.5 A4
 quince:[.36,J('D4:1 D4:1 F#4:1 A4:1 A4:1 A5:1 A5:1 r:1 F#5:1 F#5+D4:1 D4:1 F#4:1 A4:1 A4:1 A5:1 A5:1 r:1 G5:1 G5+C#4:1 C#4:1 E4:1 B4:1 B4:1 B5:1 B5:1 r:1 G5:1 G5+C#4:1 C#4:1 E4:1 B4:1 B4:1 B5:1 B5:1 r:1 F#5:1 F#5:1')],
 grado:[.5,J('C5:2 B4:.5 C5:.5 D5:1 A4:2 G4:2 F4:2 E4:.5 F4:.5 G4:1 D4:4 E4:2 F#4:.5 G4:.5 C5:1 B4:2 A4:2 G4:4')]};
 let ac,out,noiseT=0;
-const boot=()=>{try{if(ac){ac.resume();return}ac=new(window.AudioContext||window.webkitAudioContext);out=ac.createGain();out.connect(ac.destination);out.gain.value=.8;ac.resume()}catch{}};
+/* iPhone: con el teléfono en silencio, una página solo suena si se declara «playback», como un video. */
+const loud=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}};
+/* iPhone solo deja arrancar el sonido al soltar el dedo, no al apoyarlo; también vuelve después de una llamada. */
+for(const e of['touchend','click'])document.addEventListener(e,()=>{if(ac&&ac.state!='running'&&!document.hidden)ac.resume().catch(()=>{})},{capture:true,passive:true});
+const boot=()=>{loud();try{if(ac){ac.resume();return}ac=new(window.AudioContext||window.webkitAudioContext);out=ac.createGain();out.connect(ac.destination);out.gain.value=.8;ac.resume()}catch{}};
 const env=(n,t,v,d,to)=>{const a=ac.createGain();a.gain.setValueAtTime(.0001,t);a.gain.linearRampToValueAtTime(v,t+.006);a.gain.exponentialRampToValueAtTime(.0001,t+d);n.connect(a).connect(to||out)};
 const tone=(f,t,v,d,ty='triangle',e,to)=>{if(!ac)return;const o=ac.createOscillator();o.type=ty;o.frequency.setValueAtTime(f,t);if(e)o.frequency.exponentialRampToValueAtTime(e,t+d*.6);env(o,t,v,d,to);o.start(t);o.stop(t+d+.05)};
 const rip=(d=.12,f=2600,v=.16)=>{if(!ac)return;const n=ac.sampleRate*d|0,b=ac.createBuffer(1,n,ac.sampleRate),q=b.getChannelData(0);for(let i=0;i<n;i++)q[i]=(Math.random()*2-1)*(Math.random()<.35?1:.2);const s=ac.createBufferSource(),l=ac.createBiquadFilter();s.buffer=b;l.type='bandpass';l.frequency.value=f;l.Q.value=.8;s.connect(l);env(l,ac.currentTime,v,d);s.start()};
