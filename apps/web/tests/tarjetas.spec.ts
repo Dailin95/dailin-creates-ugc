@@ -221,3 +221,28 @@ test('el efecto que escoge la clienta llega a la tarjeta', () => {
   expect(cleanCard(card({ fx: '<b>' })).fx).toBe('');
   expect(cleanCard(card()).fx).toBe('');
 });
+
+test('en el iPhone suena aunque esté en silencio y la tarjeta llena la pantalla', async ({ page, context }) => {
+  await page.setViewportSize({ width: 393, height: 793 });
+  await fake(context, {});
+  await api(context, () => [200, { open: false, price_cents: 799, currency: 'USD' }]);
+  await page.addInitScript(() => {
+    const set = (o: object, k: string, v: unknown) => Object.defineProperty(o, k, { value: v, configurable: true, writable: true });
+    set(navigator, 'standalone', true);
+    set(navigator, 'audioSession', { type: 'auto' });
+    set(screen, 'width', 393);
+    set(screen, 'height', 852);
+    const Real = window.AudioContext;
+    window.AudioContext = class extends Real { constructor() { super(); (window as unknown as { ctx: AudioContext }).ctx = this; } };
+  });
+  await page.goto('/tarjetas/');
+  const sound = () => page.evaluate(() => ({ type: (navigator as unknown as { audioSession: { type: string } }).audioSession.type, state: (window as unknown as { ctx?: AudioContext }).ctx?.state }));
+  expect(await sound()).toEqual({ type: 'auto', state: undefined });
+  await page.evaluate(() => { (window as unknown as { PPCard: { listen: (d: object) => void } }).PPCard.listen({ occ: 'boda' }); });
+  await expect.poll(async () => (await sound()).type).toBe('playback');
+  // Una llamada o un toque a medias lo deja detenido: el siguiente toque lo devuelve.
+  await page.evaluate(() => (window as unknown as { ctx: AudioContext }).ctx.suspend());
+  await page.mouse.click(200, 300);
+  await expect.poll(async () => (await sound()).state).toBe('running');
+  expect(await page.evaluate(() => { const p = document.getElementById('play') as HTMLElement; p.hidden = false; return p.getBoundingClientRect().height; })).toBe(852);
+});

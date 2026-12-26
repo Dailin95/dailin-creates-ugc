@@ -35,6 +35,7 @@ Tarjetas e invitaciones digitales personalizadas de Pop & Peel. La clienta entra
 
 ## Al cambiar algo
 - «Subir mis diseños» acepta `disenos-tarjetas.zip` y el zip de la primera versión de la app (mismos originales en `img/p/…`); si el archivo no sirve, el aviso dice cuál se escogió.
+- Sonido en iPhone: `loud()` en `card.js` declara la página como reproductor (`audioSession` «playback») para que suene con el teléfono en silencio; el botón de volumen sigue apagándolo. `--full` corrige la franja vacía de abajo cuando corre como app. Sin probar en un iPhone real.
 - Diseño nuevo: original al `.zip` (`p__`, `s__`, `o__` o `t__` + nombre), copia pequeña con marca de agua en `img/`, `ART` en `src/lib/cardlist.ts`, y tablas de `card.js` y `core.ts`. Las pruebas comparan las cuatro cosas.
 - Para publicar: primero la migración, después la función (sin verificar JWT) y al final la app.
 - Con `vite dev` no se puede comprar: la dirección de la función se escribe en el build.
