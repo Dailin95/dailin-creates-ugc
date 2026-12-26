@@ -53,6 +53,7 @@ import { Skills } from './pages/Skills';
 import { Settings } from './pages/Settings';
 import { Resources } from './pages/Resources';
 import { MediaKit } from './pages/MediaKit';
+import { MediaKitPublico } from './pages/MediaKitPublico';
 import { EmailStudio } from './pages/EmailStudio';
 import { More } from './pages/More';
 import { CalendarMonth } from './pages/CalendarMonth';
@@ -87,6 +88,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Portfolio />} />
           <Route path="/legal/:doc?" element={<Legal />} />
+          <Route path="/media-kit" element={<MediaKitPublico />} />
           <Route path="/contrato/:token" element={<ContratoPublico />} />
           <Route path="/centro/login" element={<Login />} />
           <Route

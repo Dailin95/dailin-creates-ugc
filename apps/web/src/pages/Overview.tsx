@@ -7,6 +7,7 @@ import { NowCard } from '../components/NowCard';
 import { WeekCard } from '../components/WeekCard';
 import { Wins } from '../components/Wins';
 import { AGENTS, AgentFace } from '../components/AgentFace';
+import { ShareLinks } from '../components/ShareLinks';
 import { Icon } from '../components/Icon';
 import './equipo.css';
 import './overview.css';
@@ -114,6 +115,8 @@ export function Overview() {
 
         <div>
           <WeekCard rev={rev} onChange={changed} />
+
+          <ShareLinks />
 
           <section className="card">
             <div className="in-head"><h2>Accesos rápidos</h2></div>

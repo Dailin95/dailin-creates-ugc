@@ -16,14 +16,14 @@ export default defineConfig({
   plugins: [
     react(),
     { name: 'version', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build }) }); } },
-    // Pages no conoce las rutas de la app: cada página legal lleva su index.html para que su enlace abra sin error 404.
+    // Pages no conoce las rutas de la app: cada página legal y el media kit llevan su index.html para que su enlace abra sin error 404.
     {
       name: 'legal',
       apply: 'build',
       writeBundle(o) {
-        for (const d of ['', 'privacidad', 'terminos', 'ia']) {
-          mkdirSync(resolve(o.dir!, 'legal', d), { recursive: true });
-          cpSync(resolve(o.dir!, 'index.html'), resolve(o.dir!, 'legal', d, 'index.html'));
+        for (const d of ['legal', 'legal/privacidad', 'legal/terminos', 'legal/ia', 'media-kit']) {
+          mkdirSync(resolve(o.dir!, d), { recursive: true });
+          cpSync(resolve(o.dir!, 'index.html'), resolve(o.dir!, d, 'index.html'));
         }
       }
     },

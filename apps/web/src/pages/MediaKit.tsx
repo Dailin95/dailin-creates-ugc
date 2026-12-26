@@ -2,28 +2,11 @@ import { shrinkImage } from '../lib/shrink';
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { EMPTY, T, isVideo, lines, pubUrl, type Kit, type Lang } from '../lib/mediakit';
+import { mediaKitLink } from '../lib/share';
+import { KitView } from '../components/KitView';
+import { ShareRow } from '../components/ShareLinks';
 import './mediakit.css';
-
-type Lang = 'es' | 'en';
-type Kit = {
-  intro: string;
-  niches: string;
-  services: string;
-  languages: string;
-  audience: string;
-  rates: string;
-  email: string;
-  instagram: string;
-  tiktok: string;
-  media: string[];
-};
-
-const EMPTY: Kit = { intro: '', niches: '', services: '', languages: '', audience: '', rates: '', email: '', instagram: '', tiktok: '', media: [] };
-
-const T: Record<Lang, Record<string, string>> = {
-  es: { kit: 'Media kit', niches: 'Nichos', services: 'Servicios', languages: 'Idiomas', audience: 'Audiencia', rates: 'Tarifas', contact: 'Contacto' },
-  en: { kit: 'Media kit', niches: 'Niches', services: 'Services', languages: 'Languages', audience: 'Audience', rates: 'Rates', contact: 'Contact' }
-};
 
 const SUGGEST: Record<Lang, Partial<Kit>> = {
   es: {
@@ -39,10 +22,6 @@ const SUGGEST: Record<Lang, Partial<Kit>> = {
 };
 
 const MAX_MB = 50;
-const pubUrl = (path: string) => supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
-const isVideo = (path: string) => /\.(mp4|mov|m4v|webm)$/i.test(path);
-
-const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
 
 export function MediaKit() {
   const toast = useToast();
@@ -50,23 +29,26 @@ export function MediaKit() {
   const [name, setName] = useState('Dailin Creates UGC');
   const [kit, setKit] = useState<Kit>(EMPTY);
   const [id, setId] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async (l: Lang) => {
     setReady(false);
     const [k, p] = await Promise.all([
-      supabase.from('media_kits').select('id,title,content').eq('language', l).maybeSingle(),
+      supabase.from('media_kits').select('id,title,content,is_published').eq('language', l).maybeSingle(),
       supabase.from('portfolio_settings').select('display_name,headline,bio,contact_email').maybeSingle()
     ]);
     const port = p.data as { display_name: string | null; headline: string | null; bio: string | null; contact_email: string | null } | null;
     if (k.data) {
-      const row = k.data as { id: string; title: string; content: Partial<Kit> };
+      const row = k.data as { id: string; title: string; content: Partial<Kit>; is_published: boolean };
       setId(row.id);
+      setLive(row.is_published);
       setName(row.title);
       setKit({ ...EMPTY, ...row.content });
     } else {
       setId(null);
+      setLive(false);
       setName(port?.display_name || 'Dailin Creates UGC');
       setKit({
         ...EMPTY,
@@ -121,18 +103,25 @@ export function MediaKit() {
     toast('Quitado. Toca Guardar para confirmar.');
   }
 
-  async function save(e: FormEvent) {
-    e.preventDefault();
+  /** Guarda el kit. `show` lo publica (true), lo oculta (false) o lo deja como estaba. */
+  async function store(show = live) {
     setBusy(true);
-    const payload = { title: name.trim() || 'Media kit', language: lang, content: kit };
+    const payload = { title: name.trim() || 'Media kit', language: lang, content: kit, is_published: show };
     const res = id ? await supabase.from('media_kits').update(payload).eq('id', id).select('id').single() : await supabase.from('media_kits').insert(payload).select('id').single();
     setBusy(false);
-    if (res.error) {
-      toast('No se pudo guardar', 'error');
-      return;
-    }
+    if (res.error) return toast('No se pudo guardar', 'error');
     setId((res.data as { id: string }).id);
-    toast('Media kit guardado');
+    setLive(show);
+    toast(show !== live ? (show ? 'Publicado. Ya puedes copiar tu link.' : 'Tu media kit ya no es público.') : show ? 'Guardado. Ya se ve en tu link.' : 'Media kit guardado');
+  }
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    void store();
+  }
+
+  function hide() {
+    if (window.confirm('¿Ocultar este media kit? El link que ya mandaste dejará de mostrarlo.')) void store(false);
   }
 
   function asText(): string {
@@ -159,18 +148,6 @@ export function MediaKit() {
     }
   }
 
-  const t = T[lang];
-  const Block = ({ h, body, list }: { h: string; body: string; list?: boolean }) => {
-    const ls = lines(body);
-    if (!ls.length) return null;
-    return (
-      <section>
-        <h3>{h}</h3>
-        {list ? <ul>{ls.map((x) => <li key={x}>{x}</li>)}</ul> : ls.map((x) => <p key={x}>{x}</p>)}
-      </section>
-    );
-  };
-
   return (
     <>
       <h1 className="h1">Media Kit</h1>
@@ -186,6 +163,21 @@ export function MediaKit() {
       </div>
 
       {!ready && <div className="skeleton" />}
+      {ready && (
+        <section className="card" aria-label="Link del media kit">
+          {live ? (
+            <>
+              <ShareRow name="Media kit" url={mediaKitLink()} />
+              <button type="button" className="btn ghost small" disabled={busy} onClick={hide}>Ocultar {lang === 'es' ? 'la versión en español' : 'la versión en inglés'}</button>
+            </>
+          ) : (
+            <>
+              <p style={{ marginTop: 0 }}>{lang === 'es' ? 'Tu versión en español' : 'Tu versión en inglés'} todavía no es pública. Al publicarla, cualquiera con el link verá lo que está en la vista previa, también tu correo y tus tarifas si las pones.</p>
+              <button type="button" className={`btn pink${busy ? ' busy' : ''}`} disabled={busy} onClick={() => void store(true)}>Publicar y tener mi link</button>
+            </>
+          )}
+        </section>
+      )}
       {ready && (
         <form className="card form" onSubmit={save}>
           <label>
@@ -258,22 +250,7 @@ export function MediaKit() {
       )}
 
       <h2 className="mk-h">Vista previa</h2>
-      <article className="mk-preview">
-        <small>{t.kit}</small>
-        <h2>{name}</h2>
-        {kit.intro && <p className="mk-intro">{kit.intro}</p>}
-        <Block h={t.niches} body={kit.niches} list />
-        <Block h={t.services} body={kit.services} list />
-        <Block h={t.languages} body={kit.languages} />
-        <Block h={t.audience} body={kit.audience} />
-        <Block h={t.rates} body={kit.rates} />
-        {(kit.media ?? []).length > 0 && (
-          <div className="mk-gallery">
-            {(kit.media ?? []).map((m) => (isVideo(m) ? <video key={m} src={pubUrl(m)} controls playsInline preload="metadata" /> : <img key={m} src={pubUrl(m)} alt="" />))}
-          </div>
-        )}
-        <Block h={t.contact} body={[kit.email, kit.instagram && `Instagram ${kit.instagram}`, kit.tiktok && `TikTok ${kit.tiktok}`].filter(Boolean).join('\n')} />
-      </article>
+      <KitView name={name} kit={kit} lang={lang} />
     </>
   );
 }
