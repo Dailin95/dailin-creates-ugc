@@ -1,0 +1,4 @@
+Letras de Card Studio. Todas permiten uso comercial.
+
+SIL Open Font License 1.1 (https://openfontlicense.org): Great Vibes, Playfair Display, Bowlby One, Cormorant Garamond, Nunito, Parisienne, Pinyon Script, Dancing Script, Sacramento, Kaushan Script, Bodoni Moda, Cinzel Decorative, Abril Fatface, Limelight, Monoton, Lobster, Pacifico, Fredoka, Caveat.
+Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0): Mountains of Christmas, Special Elite.

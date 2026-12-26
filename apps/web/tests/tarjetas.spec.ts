@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { expect, test, type BrowserContext } from '@playwright/test';
 import { ART } from '../src/lib/cardlist';
 import { Bad, cardMail, cleanCard, filesOf, sessionParams, validSignature } from '../../../supabase/functions/tarjetas/core';
@@ -192,6 +192,9 @@ for (const still of [false, true])
     await page.locator('.tile').nth(1).click();
     await page.locator('[data-k=s]').click();
     await page.getByRole('button', { name: 'Corazones' }).click();
+    await expect(page.locator('#mini .air')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Lobster' }).click();
+    await page.getByRole('button', { name: 'A mano' }).click();
     await page.locator('#see').click();
     const tap = (q: string) => page.evaluate((x) => document.querySelector<HTMLElement>(`#full ${x}`)?.click(), q);
     await expect(page.locator('#full .s0')).toHaveClass(/on/);
@@ -222,6 +225,30 @@ test('el efecto que escoge la clienta llega a la tarjeta', () => {
   expect(cleanCard(card({ fx: 'bubble' })).fx).toBe('bubble');
   expect(cleanCard(card({ fx: '<b>' })).fx).toBe('');
   expect(cleanCard(card()).fx).toBe('');
+});
+
+test('las letras que escoge la clienta llegan a la tarjeta, y todas están en el sitio', () => {
+  const js = readFileSync('public/tarjetas/card.js', 'utf8'), css = readFileSync('public/tarjetas/fonts.css', 'utf8');
+  const table = (n: string) => [...js.slice(js.indexOf(`const ${n}={`), js.indexOf('};', js.indexOf(`const ${n}={`))).matchAll(/([\w']+):\['([^']+)',(\d+)/g)].map((m) => [m[1].replaceAll("'", ''), m[2], m[3]]);
+  const titles = table('FONTS'), letters = table('LETS');
+  expect(titles.length).toBe(18);
+  expect(letters.length).toBe(4);
+  for (const [k] of titles) expect(cleanCard(card({ font: k })).font).toBe(k);
+  for (const [k] of letters) expect((cleanCard(card({ let: k })) as { let: string }).let).toBe(k);
+  expect(cleanCard(card({ font: 'x"}', let: '<i>' }))).toMatchObject({ font: 'script', let: '' });
+  for (const [, family, weight] of [...titles, ...letters]) {
+    const face = css.split('\n').find((l) => l.includes(`"${family}"`) && l.includes(`font-weight:${weight}`)) ?? css.split('\n').find((l) => l.includes(`font-family:${family};font-weight:${weight}`));
+    expect(face, family).toBeTruthy();
+    expect(existsSync(`public/tarjetas/${/url\(([^)]+)\)/.exec(face!)![1]}`), family).toBe(true);
+  }
+});
+
+test('cada efecto que ofrece la tienda lo conoce la función', () => {
+  const html = readFileSync('public/tarjetas/index.html', 'utf8');
+  const keys = [...html.slice(html.indexOf('fxs:{'), html.indexOf('}', html.indexOf('fxs:{'))).matchAll(/(\w+):'/g)].map((m) => m[1]);
+  expect(keys.length).toBe(11);
+  for (const k of keys) expect(cleanCard(card({ fx: k })).fx).toBe(k);
+  expect(filesOf(cleanCard(card({ fx: 'mariposas' })))).toContain('s/butterfly.webp');
 });
 
 test('el sobre que escoge la clienta llega a la tarjeta, y uno inventado no', () => {
@@ -268,6 +295,8 @@ test('en el iPhone suena aunque esté en silencio y la tarjeta llena la pantalla
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/volumen.png` });
   await page.mouse.click(200, 120);
   await expect(page.locator('#full .vol')).toBeHidden();
+  // El editor también llena la pantalla: antes quedaba una franja vacía abajo.
+  expect(await page.evaluate(() => document.getElementById('ed')!.getBoundingClientRect().height)).toBe(852);
   expect(await page.evaluate(() => { const p = document.getElementById('play') as HTMLElement; p.hidden = false; return p.getBoundingClientRect().height; })).toBe(852);
 });
 
