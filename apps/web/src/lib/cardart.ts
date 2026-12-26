@@ -40,12 +40,12 @@ export async function uploadArt(files: File[], step: (n: number, of: number) => 
   const known = new Set(ART);
   const found = new Map<string, () => Promise<Blob>>();
   for (const f of files) {
-    if (isZip(f)) for (const x of await openZip(f)) { const n = artName(x.path); if (known.has(n)) found.set(n, x.get); }
+    if (isZip(f)) for (const x of await openZip(f, { mp4: 'video/mp4' })) { const n = artName(x.path); if (known.has(n)) found.set(n, x.get); }
     else if (known.has(f.name)) found.set(f.name, async () => f);
   }
   if (!found.size) throw new Error(`Escogiste ${files.length === 1 ? `«${files[0].name}»` : `${files.length} archivos`} y no trae los diseños de Card Studio. Escoge «disenos-tarjetas.zip».`);
   const list = [...found];
-  await each(list, async ([name, get]) => upCloud(`${DIR}/${name}`, new Blob([await get()], { type: 'image/webp' })), (n) => step(n, list.length));
+  await each(list, async ([name, get]) => upCloud(`${DIR}/${name}`, new Blob([await get()], { type: name.endsWith('.mp4') ? 'video/mp4' : 'image/webp' })), (n) => step(n, list.length));
   return list.length;
 }
 

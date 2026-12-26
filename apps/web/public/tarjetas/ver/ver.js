@@ -8,7 +8,7 @@ const say=(m,btn)=>{const e=$('wait'),b=e.querySelector('button');e.hidden=false
 const ask=async()=>{const r=await fetch(window.PP_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'view',token})});if(r.status===404)return null;if(!r.ok)throw 0;return r.json()};
 const get=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r};
 const blobs=async art=>{const o={};await Promise.all(Object.entries(art).map(async([k,u])=>{o[k]=URL.createObjectURL(await(await get(u)).blob())}));return o};
-const play=(card,files)=>{$('done').hidden=true;$('wait').hidden=true;$('card').replaceChildren();window.PPCard($('card'),card,{files})};
+const play=(card,files)=>{$('done').hidden=true;$('wait').hidden=true;$('card').replaceChildren();window.PPCard($('card'),card,{files,base:'../img/'})};
 const ready=(card,files)=>{const d=document.createElement('div'),add=(t,p)=>{const e=Object.assign(document.createElement(t),p);d.append(e);return e};add('h1',{textContent:w.h});add('p',{textContent:w.p});add('input',{readOnly:true,value:link,ariaLabel:w.h,onfocus:e=>e.target.select()});
 const c=async e=>{try{await navigator.clipboard.writeText(link);e.target.textContent=w.copied}catch{d.querySelector('input').select()}};
 if(navigator.share)add('button',{type:'button',className:'k',textContent:w.send,onclick:()=>navigator.share({text:w.txt,url:link}).catch(()=>{})});add('button',{type:'button',className:navigator.share?'':'k',textContent:w.copy,onclick:c});add('button',{type:'button',textContent:w.see,onclick:()=>play(card,files)});add('small',{textContent:w.note});

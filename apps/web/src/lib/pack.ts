@@ -4,7 +4,8 @@ const TYPES: Record<string, string> = { png: 'image/png', webp: 'image/webp', jp
 export const isZip = (f: File) => /\.zip$/i.test(f.name) || /zip/i.test(f.type);
 
 /** Lee un .zip, comprimido o no, por su índice. Las imágenes se sacan de una en una para no llenar la memoria del iPad. */
-export async function openZip(file: Blob): Promise<Item[]> {
+export async function openZip(file: Blob, more: Record<string, string> = {}): Promise<Item[]> {
+  const types = { ...TYPES, ...more };
   const read = async (a: number, b: number) => {
     try {
       return await file.slice(a, b).arrayBuffer();
@@ -34,7 +35,7 @@ export async function openZip(file: Blob): Promise<Item[]> {
     const path = new TextDecoder().decode(new Uint8Array(buf, p + 46, n));
     p += 46 + n + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
     const name = path.split('/').pop() ?? '';
-    const type = TYPES[(name.split('.').pop() ?? '').toLowerCase()];
+    const type = types[(name.split('.').pop() ?? '').toLowerCase()];
     // Las copias ocultas que mete la Mac no son imágenes.
     if (!type || name.startsWith('.') || path.startsWith('__MACOSX')) continue;
     if (flags & 1) {

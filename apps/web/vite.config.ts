@@ -42,7 +42,7 @@ export default defineConfig({
         for (const f of files) hash.update(f).update(readFileSync(resolve(dir, f)));
         const code = readFileSync(resolve(import.meta.dirname, 'src/tarjetas-sw.js'), 'utf8')
           .replace('__VERSION__', hash.digest('hex').slice(0, 12))
-          .replace('__FILES__', JSON.stringify(['./', ...files.filter((f) => f !== 'index.html')]));
+          .replace('__FILES__', JSON.stringify(['./', ...files.filter((f) => f !== 'index.html' && !f.endsWith('.mp4'))]));
         writeFileSync(resolve(dir, 'sw.js'), code);
       }
     },

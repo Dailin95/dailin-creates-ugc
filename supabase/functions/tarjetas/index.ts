@@ -20,7 +20,6 @@ const VERSION = '2026-05-27.dahlia';
 const SITE = 'https://creates.thelaunchera.com';
 const FROM = 'Pop & Peel Studio <creates@thelaunchera.com>';
 const REPLY = 'hello@thelaunchera.com';
-const NEED = 109; // diseños de Card Studio (apps/web/src/lib/cardlist.ts)
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
@@ -63,9 +62,11 @@ const newToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map((x) =
 async function shop(): Promise<Shop | null> {
   return must(await admin.from('card_shop').select('owner_id,price_cents,is_open').limit(1).maybeSingle()) as Shop | null;
 }
-async function artCount(owner: string): Promise<number> {
+/** ¿Están en tu cuenta todos los diseños que usa esta tarjeta? Sin ellos no se cobra. */
+async function hasArt(owner: string, files: string[]): Promise<boolean> {
   const r = must(await admin.storage.from('assets').list(`${owner}/tarjetas`, { limit: 1000 })) ?? [];
-  return r.filter((x: { name: string }) => x.name.endsWith('.webp')).length;
+  const have = new Set(r.map((x: { name: string }) => x.name));
+  return files.every((f) => have.has(f.replace('/', '__')));
 }
 
 async function saveCard(owner: string, card: Card, extra: Record<string, unknown>): Promise<Order> {
@@ -118,7 +119,7 @@ async function checkout(req: Request, b: { card?: unknown }): Promise<Response> 
     admin.from('card_orders').select('id', { count: 'exact', head: true }).eq('status', 'pending').gte('created_at', since)
   ]);
   if ((mine.count ?? 0) >= 8 || (all.count ?? 0) >= 80) throw new Fail('busy', 429);
-  if ((await artCount(s.owner_id)) < NEED) throw new Fail('closed', 403);
+  if (!(await hasArt(s.owner_id, filesOf(card)))) throw new Fail('closed', 403);
   const o = await saveCard(s.owner_id, card, { ip_hash, amount_cents: s.price_cents });
   const ses = await stripe<Session>('POST', 'checkout/sessions', sessionParams(o, s.price_cents, SITE), `card-${o.id}`);
   must(await admin.from('card_orders').update({ session_id: ses.id }).eq('id', o.id));
@@ -182,16 +183,16 @@ async function mine(req: Request, b: { action?: string; id?: string; card?: unkn
   const s = await shop();
   if (!u.user || !s || s.owner_id !== u.user.id) throw new Fail('session', 401);
   if (b.action === 'status') {
-    const art = await artCount(s.owner_id);
-    if (!KEY) return json({ connected: false, art });
+    if (!KEY) return json({ connected: false });
     const a = await stripe<{ id: string; charges_enabled?: boolean }>('GET', 'account');
     let hook = true;
     try { await ensureHook(a.id); } catch (e) { hook = false; console.error('webhook', (e as Error).message); }
-    return json({ connected: true, live: LIVE, charges: a.charges_enabled !== false, hook, art });
+    return json({ connected: true, live: LIVE, charges: a.charges_enabled !== false, hook });
   }
   if (b.action === 'gift') {
-    if ((await artCount(s.owner_id)) < NEED) throw new Fail('art', 409);
-    const o = await saveCard(s.owner_id, cleanCard(b.card), { status: 'paid', is_free: true, paid_at: new Date().toISOString() });
+    const card = cleanCard(b.card);
+    if (!(await hasArt(s.owner_id, filesOf(card)))) throw new Fail('art', 409);
+    const o = await saveCard(s.owner_id, card, { status: 'paid', is_free: true, paid_at: new Date().toISOString() });
     return json({ url: linkOf(o) });
   }
   const o = b.id ? (must(await admin.from('card_orders').select('*').eq('id', b.id).eq('owner_id', s.owner_id).maybeSingle()) as Order | null) : null;
