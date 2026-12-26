@@ -7,6 +7,8 @@ addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   const root = new URL(registration.scope).pathname;
   if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(root)) return;
+  // Safari pide los videos por pedazos: van directo a la red.
+  if (u.pathname.endsWith('.mp4')) return;
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).catch(() => (u.pathname === root ? caches.open(V).then((c) => c.match('./')) : Response.error())));
     return;

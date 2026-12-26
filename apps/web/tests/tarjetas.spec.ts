@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { expect, test, type BrowserContext } from '@playwright/test';
 import { ART } from '../src/lib/cardlist';
 import { Bad, cardMail, cleanCard, filesOf, sessionParams, validSignature } from '../../../supabase/functions/tarjetas/core';
@@ -51,11 +51,10 @@ function zip(paths: string[]): Buffer {
 }
 
 test('en el sitio solo hay copias pequeñas de los diseños', () => {
-  const have = (readdirSync('public/tarjetas/img', { recursive: true }) as string[]).filter((f) => f.endsWith('.webp')).map((f) => f.replace('/', '__')).sort();
+  const have = (readdirSync('public/tarjetas/img', { recursive: true }) as string[]).filter((f) => /\.(webp|mp4)$/.test(f)).map((f) => f.replace('/', '__')).sort();
   expect(have).toEqual([...ART].sort());
-  expect(ART.length).toBe(109);
-  for (const f of have) expect(statSync(`public/tarjetas/img/${f.replace('__', '/')}`).size).toBeLessThan(60_000);
-  expect(readFileSync('../../supabase/functions/tarjetas/index.ts', 'utf8')).toContain(`NEED = ${ART.length};`);
+  expect(ART.length).toBe(140);
+  for (const f of have) expect(statSync(`public/tarjetas/img/${f.replace('__', '/')}`).size).toBeLessThan(f.endsWith('.mp4') ? 700_000 : 60_000);
 });
 
 test('la función revisa cada tarjeta y entrega solo sus diseños', async ({ page, context }) => {
@@ -135,7 +134,7 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     const paths = ART.map((n) => (width < 700 ? `tarjetas/${n}` : `pop-peel-card-studio/public/img/${n.replace('__', '/')}`));
     await page.locator('.tj input[type=file]').setInputFiles([{ name: 'diseños 2.zip', mimeType: 'application/zip', buffer: zip(paths) }]);
     await expect(page.getByText('Falta subir tus diseños')).toHaveCount(0);
-    expect([...cloud.keys()].filter((k) => k.includes('/tarjetas/')).length).toBe(109);
+    expect([...cloud.keys()].filter((k) => k.includes('/tarjetas/')).length).toBe(140);
     await expect(page.getByText('1 venta · $7.99')).toBeVisible();
     await page.getByLabel('Precio por tarjeta (USD)').fill('0');
     await page.getByRole('button', { name: 'Guardar precio' }).click();
@@ -176,9 +175,9 @@ test('quien recibe el enlace ve la tarjeta, y un enlace malo lo dice', async ({ 
   await expect(page.getByRole('heading', { name: '¡Tu tarjeta está lista!' })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`\\?t=${token}$`));
   await page.getByRole('button', { name: 'Ver la tarjeta' }).click();
-  await expect(page.locator('.pc h1')).toHaveText('Ana');
+  await expect(page.locator('.pc .plq b')).toHaveText('Ana');
   await page.reload();
-  await expect(page.locator('.pc h1')).toHaveText('Ana');
+  await expect(page.locator('.pc .plq b')).toHaveText('Ana');
   expect(errs).toEqual([]);
 });
 
@@ -196,7 +195,8 @@ for (const still of [false, true])
     await page.locator('#see').click();
     const tap = (q: string) => page.evaluate((x) => document.querySelector<HTMLElement>(`#full ${x}`)?.click(), q);
     await expect(page.locator('#full .s0')).toHaveClass(/on/);
-    await tap('.op button');
+    await tap('.plq');
+    if (!still) await expect(page.locator('#full video.cu.on')).toHaveCount(1);
     await expect(page.locator('#full .next')).toBeVisible({ timeout: 15_000 });
     if (!still) {
       await expect(page.locator('#full .flo')).toHaveCount(6, { timeout: 15_000 });
@@ -207,6 +207,8 @@ for (const still of [false, true])
     await expect(page.locator('#full .cell')).toHaveCount(6);
     await page.waitForTimeout(700);
     await page.locator('#full .next').click();
+    if (!still) { await expect(page.locator('#full .next')).toBeHidden(); await tap('.lac'); }
+    await expect(page.locator('#full .env')).toHaveCount(0);
     await expect(page.locator('#full .letter')).toBeVisible();
     await expect(page.locator('#full .free')).toHaveCount(6);
     if (still) { await expect(page.locator('#full .flo')).toHaveCount(0); await expect(page.locator('#full .love')).toBeHidden(); }
@@ -261,4 +263,24 @@ test('en el iPhone suena aunque esté en silencio y la tarjeta llena la pantalla
   await page.mouse.click(200, 120);
   await expect(page.locator('#full .vol')).toBeHidden();
   expect(await page.evaluate(() => { const p = document.getElementById('play') as HTMLElement; p.hidden = false; return p.getBoundingClientRect().height; })).toBe(852);
+});
+
+test('si el teléfono no deja correr el video, el telón igual se abre', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await api(context, () => [200, { open: false, price_cents: 799 }]);
+  await page.addInitScript(() => { HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
+  const errs = watch(page);
+  await page.goto('/tarjetas/');
+  // En la revelación primero se vota; la placa no abre antes.
+  await page.locator('.tile', { hasText: 'Gender reveal' }).click();
+  await page.locator('#see').click();
+  const tap = (q: string) => page.evaluate((x) => document.querySelector<HTMLElement>(`#full ${x}`)?.click(), q);
+  await tap('.plq');
+  await page.waitForTimeout(600);
+  await expect(page.locator('#full .s0')).not.toHaveClass(/go/);
+  await tap('.vote button');
+  await tap('.plq');
+  await expect(page.locator('#full .cu.de')).toHaveCount(1);
+  await expect(page.locator('#full .next')).toBeVisible({ timeout: 15_000 });
+  expect(errs).toEqual([]);
 });

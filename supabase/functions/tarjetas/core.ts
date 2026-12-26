@@ -15,9 +15,12 @@ const PAPER: Record<string, string> = { fiesta: 'rosa', dorado: 'cielo', lirios:
 const OFF = ['fiesta', 'dorado'];
 const FLY = ['lirios', 'ovalo', 'mono', 'farol'];
 const OCC: Record<string, { pl: string; add: string[] }> = {
-  cumple: { pl: 'fiesta', add: ['s/heartcake'] }, boda: { pl: 'lirios', add: ['o/aro1', 'o/aro2'] }, baby: { pl: 'osita', add: ['o/caballo'] }, genero: { pl: 'osita', add: ['o/globo'] },
-  navidad: { pl: 'navidad', add: ['o/campanas'] }, nuevo: { pl: 'medianoche', add: ['o/copa1', 'o/copa2'] }, quince: { pl: 'quince', add: ['s/tiara'] }, grado: { pl: 'birrete', add: ['o/birrete'] }
+  cumple: { pl: 'fiesta', add: ['s/heartcake'] }, boda: { pl: 'lirios', add: ['o/anillos'] }, baby: { pl: 'osita', add: ['o/caballo'] }, genero: { pl: 'osita', add: ['o/globos'] },
+  navidad: { pl: 'navidad', add: ['o/campanas'] }, nuevo: { pl: 'medianoche', add: ['o/copa1', 'o/copa2'] }, quince: { pl: 'quince', add: ['o/corona'] }, grado: { pl: 'birrete', add: ['o/birrete'] }
 };
+// El telón y el sobre van con el color del papel.
+const CUR: Record<string, string> = { marfil: 'marfil', lino: 'marfil', mantequilla: 'marfil', salvia: 'marfil', rosa: 'rosa', frambuesa: 'rosa', lila: 'lila', cielo: 'cielo', vino: 'vino', noche: 'noche', marino: 'marino' };
+const ENV: Record<string, string> = { marfil: 'encaje', lino: 'encaje', salvia: 'margarita', mantequilla: 'margarita', rosa: 'cuadros', frambuesa: 'cuadros', lila: 'lila', cielo: 'toile', vino: 'vino', noche: 'vino', marino: 'toile' };
 const KEYS = new Set('heartcake jstar slices bowcharm puppy butterfly ringbox bouquet toast loveletter couple aros roses jbear sleepcloud bunny duck moon caballo teddycharm jcloud jheart teddyheart clover globo ginger pouch campanas disco props balloons confetti tiara perfume crownseal birrete student mariposa av1 av2 av3 av4 av5 av6 av7 av8 av9 av10'.split(' '));
 const PAPERS = new Set('marfil rosa lila cielo salvia frambuesa mantequilla lino vino noche marino'.split(' '));
 
@@ -68,7 +71,9 @@ export function cleanCard(x: unknown): Card {
 export function filesOf(c: Card): string[] {
   const p = c.occ === 'genero' ? (c.baby === 'nino' ? 'osito' : 'osita') : c.plate;
   const paper = c.paper || (c.occ === 'genero' ? 'marfil' : PAPER[p]);
-  return [...new Set([`p/${p}-t`, `p/${p}-m`, `p/${p}-b`, ...(OFF.includes(p) ? [`p/${p}-off`] : []), `t/${paper}`, 't/marfil', ...OCC[c.occ].add, ...(FLY.includes(p) ? ['o/mariposa'] : []), ...c.slots.filter((s) => !s.photo).map((s) => `s/${s.st}`)])].map((f) => `${f}.webp`);
+  const env = c.occ === 'navidad' ? 'verde' : ENV[paper];
+  const img = ['o/marco', 'o/lacre', 'o/petalos', `c/${CUR[paper]}`, `e/${env}-c`, `e/${env}-f`, `p/${p}-t`, `p/${p}-m`, `p/${p}-b`, ...(OFF.includes(p) ? [`p/${p}-off`] : []), `t/${paper}`, 't/marfil', ...OCC[c.occ].add, ...(FLY.includes(p) ? ['o/mariposa'] : []), ...c.slots.filter((s) => !s.photo).map((s) => `s/${s.st}`)];
+  return [...new Set([...img.map((f) => `${f}.webp`), `c/${CUR[paper]}.mp4`])];
 }
 export const titleOf = (c: Card) => `${c.kick} ${c.to}`.trim().slice(0, 80);
 
