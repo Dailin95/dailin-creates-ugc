@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { STAGES, sideshift } from '../lib/ficha';
 import { supabase } from '../lib/supabase';
 import { dayText, draftFollowUp, isDue, isOpen, loadContacts, logContact, setDue, type Contact } from '../lib/followup';
 import { localDay } from '../lib/record';
@@ -7,14 +8,6 @@ import { useDragBoard } from '../lib/dragboard';
 import { useToast } from '../lib/toast';
 import './brands.css';
 
-const STAGES = [
-  ['prospect', 'Prospecto'],
-  ['contacted', 'Contactada'],
-  ['negotiating', 'Negociando'],
-  ['active', 'Activa'],
-  ['paused', 'En pausa'],
-  ['closed', 'Cerrada']
-] as const;
 const TINT: Record<string, string> = { prospect: 'var(--sky)', contacted: 'var(--butter)', negotiating: 'var(--pink-soft)', active: 'var(--sage)', paused: '#E6DCCB', closed: '#D9D2C6' };
 
 type Brand = { id: string; name: string; category: string | null; website: string | null; stage: string; notes: string | null };
@@ -27,6 +20,7 @@ export function Brands() {
   const toast = useToast();
   const nav = useNavigate();
   const [seen, setSeen] = useState<Map<string, Contact>>(new Map());
+  const [side, setSide] = useState<Map<string, string>>(new Map());
   const [busy, setBusy] = useState('');
   const [onlyDue, setOnlyDue] = useState(() => new URLSearchParams(window.location.search).get('ver') === 'toca');
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +42,9 @@ export function Brands() {
     const { data, error: e } = await supabase.from('brands').select('id,name,category,website,stage,notes').order('updated_at', { ascending: false });
     if (e) setError('No se pudieron cargar las marcas.');
     else setRows(data as Brand[]);
+    // Las que llegaron por SideShift se contestan allá, no por correo.
+    const { data: opps } = await supabase.from('opportunities').select('brand_id,url').not('brand_id', 'is', null);
+    setSide(new Map(((opps ?? []) as { brand_id: string; url: string | null }[]).filter((o) => sideshift([o])).map((o) => [o.brand_id, o.url as string])));
     try {
       setSeen(await loadContacts());
     } catch {
@@ -134,6 +131,7 @@ export function Brands() {
         <div className="bk-top">
           {compact && <button type="button" className="bk-grip" aria-label={`Arrastrar ${b.name}`}>⠿</button>}
           <b>{b.name}</b>
+          {side.has(b.id) && <span className="chip">SideShift</span>}
           {b.category && <span className="chip">{b.category}</span>}
         </div>
         {b.website && <a className="bk-web" href={link(b.website)} target="_blank" rel="noreferrer">{b.website}</a>}
@@ -147,19 +145,22 @@ export function Brands() {
               <p>Último contacto: {dayText(c.last)}{c.count > 1 && ` · ${c.count} veces`}</p>
               {due ? (
                 <>
-                  <p><b>{c.count >= 3 ? 'Ya le escribiste 3 veces. Puedes ponerla en pausa.' : 'Toca escribirle otra vez.'}</b></p>
+                  <p><b>{c.count >= 3 ? 'Ya le escribiste 3 veces. Puedes ponerla en pausa.' : side.has(b.id) ? 'Mira si ya contestaron.' : 'Toca escribirle otra vez.'}</b></p>
                   <div className="bk-acts">
-                    <button type="button" className="btn pink small" disabled={!!busy} onClick={() => void prepare(b)}>{busy === b.id ? 'Preparando…' : 'Preparar correo'}</button>
+                    {side.has(b.id)
+                      ? <a className="btn pink small" href={side.get(b.id)} target="_blank" rel="noreferrer">Abrir en SideShift</a>
+                      : <button type="button" className="btn pink small" disabled={!!busy} onClick={() => void prepare(b)}>{busy === b.id ? 'Preparando…' : 'Preparar correo'}</button>}
                     <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => void wrote(b)}>Ya le escribí</button>
                     {b.stage === 'contacted' && <button type="button" className="btn ghost small" disabled={!!busy} onClick={() => void setStage(b.id, 'negotiating')}>Ya respondió</button>}
                   </div>
                 </>
               ) : (
-                <label>Volver a escribir el<input type="date" min={localDay()} value={c.due ?? ''} onChange={(e) => void reschedule(b, e.target.value)} /></label>
+                <label>{side.has(b.id) ? 'Volver a revisar el' : 'Volver a escribir el'}<input type="date" min={localDay()} value={c.due ?? ''} onChange={(e) => void reschedule(b, e.target.value)} /></label>
               )}
             </div>
           );
         })()}
+        <Link className="btn dark small bk-open" to={`/centro/marcas/${b.id}`} draggable={false}>Abrir ficha</Link>
         <div className="bk-foot">
           <select aria-label={`Etapa de ${b.name}`} value={b.stage} onChange={(e) => void setStage(b.id, e.target.value)}>
             {STAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -173,7 +174,7 @@ export function Brands() {
   return (
     <>
       <h1 className="h1">Marcas</h1>
-      <p className="lead">Tu CRM de marcas: de prospecto a colaboración activa. Arrastra cada marca a su etapa.</p>
+      <p className="lead">Tu CRM de marcas: de prospecto a colaboración activa. Toca «Abrir ficha» para ver todo lo de una marca.</p>
 
       <div className="bk-bar">
         <div className="bk-seg" role="tablist" aria-label="Vista">
@@ -185,7 +186,7 @@ export function Brands() {
 
       {rows && (dueRows.length > 0 || nextDue) && (
         <div className="bk-due">
-          <span>{dueRows.length > 0 ? `Toca escribirle a ${dueRows.length} ${dueRows.length === 1 ? 'marca' : 'marcas'}.` : `Próximo seguimiento: ${dayText(nextDue)}.`}</span>
+          <span>{dueRows.length > 0 ? `Toca revisar ${dueRows.length} ${dueRows.length === 1 ? 'marca' : 'marcas'}.` : `Próximo seguimiento: ${dayText(nextDue)}.`}</span>
           {(dueRows.length > 0 || onlyDue) && <button type="button" className="btn dark small" onClick={() => { setOnlyDue(!onlyDue); if (!onlyDue) setView('list'); }}>{onlyDue ? 'Ver todas' : 'Ver cuáles'}</button>}
         </div>
       )}

@@ -10,6 +10,7 @@ import { Legal } from './pages/Legal';
 import { Login } from './pages/Login';
 import { Overview } from './pages/Overview';
 import { Brands } from './pages/Brands';
+import { FichaMarca } from './pages/FichaMarca';
 import { Cuentas } from './pages/Cuentas';
 import { Teleprompter } from './pages/Teleprompter';
 import { Develop } from './pages/Develop';
@@ -104,6 +105,7 @@ export function App() {
           >
             <Route index element={<Overview />} />
             <Route path="marcas" element={<Brands />} />
+            <Route path="marcas/:id" element={<FichaMarca />} />
             <Route path="cuentas" element={<Cuentas />} />
             <Route path="ofertas" element={<Ofertas />} />
             <Route path="oportunidades" element={<Opportunities />} />
