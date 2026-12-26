@@ -20,7 +20,7 @@ export const LEGAL: Record<Lang, Record<LegalId, Page>> = {
       title: 'Aviso de privacidad',
       short: 'Uso tus datos para responderte y trabajar contigo. No los vendo.',
       parts: [
-        ['Qué datos recibo', ['- Lo que escribes en el formulario o en tus mensajes: nombre, correo, marca e idea.', '- Si trabajamos juntos, los datos de contratos, facturas y pagos. Al firmar en línea se guardan tu nombre, la fecha, la hora y la dirección IP.', '- Datos generales de las visitas, como las secciones que se abren, el sitio de donde llegas, el tipo de equipo y el idioma. No incluyen tu nombre, tu correo ni tu IP, y se borran a los 13 meses.']],
+        ['Qué datos recibo', ['- Lo que escribes en el formulario o en tus mensajes: nombre, correo, marca e idea.', '- Si trabajamos juntos, los datos de contratos, facturas y pagos. Al firmar en línea se guardan tu nombre, la fecha, la hora y la dirección IP.', '- Datos generales de las visitas, como las secciones y los botones que se abren, el sitio de donde llegas, el tipo de equipo y el idioma. No incluyen tu nombre, tu correo ni tu IP, y se borran a los 13 meses.']],
         ['Para qué los uso', ['Para responderte, cotizar, entregar el proyecto, guardar los registros y mejorar el sitio. No te agrego a listas de publicidad.']],
         ['Con quién los comparto', ['Solo con los servicios que necesito para trabajar: alojamiento del sitio, correo, almacenamiento, pagos y herramientas digitales, incluida la IA. Pueden procesar datos técnicos, como tu dirección IP, en Estados Unidos y otros países. No veo ni guardo el número de tu tarjeta.']],
         ['Cookies', ['No uso cookies de publicidad. Tu navegador guarda el idioma que eliges y una copia de la página para abrirla más rápido.']],
@@ -53,7 +53,7 @@ export const LEGAL: Record<Lang, Record<LegalId, Page>> = {
       title: 'Privacy notice',
       short: 'I use your information to reply and work with you. I don’t sell it.',
       parts: [
-        ['What I receive', ['- What you write in the form or your messages: name, email, brand and idea.', '- If we work together, the details for contracts, invoices and payments. When you sign online, your name, the date, the time and your IP address are kept.', '- General visit data, such as the sections opened, the site you came from, your type of device and the language. It doesn’t include your name, email or IP, and it is deleted after 13 months.']],
+        ['What I receive', ['- What you write in the form or your messages: name, email, brand and idea.', '- If we work together, the details for contracts, invoices and payments. When you sign online, your name, the date, the time and your IP address are kept.', '- General visit data, such as the sections and buttons opened, the site you came from, your type of device and the language. It doesn’t include your name, email or IP, and it is deleted after 13 months.']],
         ['How I use it', ['To reply, prepare quotes, deliver the project, keep records and improve the site. I don’t add you to marketing lists.']],
         ['Who I share it with', ['Only the services I need to work: site hosting, email, storage, payments and digital tools, including AI. They may process technical data, such as your IP address, in the United States and other countries. I never see or store your card number.']],
         ['Cookies', ['I don’t use advertising cookies. Your browser stores the language you choose and a copy of the page so it opens faster.']],

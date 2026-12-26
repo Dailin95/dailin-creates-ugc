@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext } from '@playwright/test';
 import { sourceOf } from '../src/lib/origen';
-import { fake, watch } from './fake';
+import { fake, watch, type Tables } from './fake';
 
 const DATA = {
   portfolio_settings: [{ display_name: 'Dailin Creates UGC', headline: 'UGC', bio: 'Hola', contact_email: 'prueba@example.com', socials: { instagram: 'prueba' }, sections: [], is_published: true }],
@@ -8,8 +8,8 @@ const DATA = {
 };
 type Hit = { visit: string; kind: string; label: string | null; source?: string };
 /** `visitor`: alguien de fuera, sin sesión. Playwright se anuncia como robot, así que aquí se disimula. */
-async function open(ctx: BrowserContext, visitor: boolean) {
-  await fake(ctx, DATA);
+async function open(ctx: BrowserContext, visitor: boolean, more: Tables = {}) {
+  await fake(ctx, { ...DATA, ...more });
   await ctx.addInitScript((out) => {
     Object.defineProperty(navigator, 'webdriver', { get: () => false });
     const ua = navigator.userAgent.replace('Headless', '');
@@ -40,6 +40,20 @@ test('una visita de fuera cuenta una vez, con lo que abre', async ({ context }) 
   expect(errs).toEqual([]);
 });
 
+test('en la página de links cuenta la visita y cada botón que tocan', async ({ context }) => {
+  const { page, hits } = await open(context, true, { link_pages: [{ content: {}, is_published: true }] });
+  await page.goto('/links?lang=en&utm_source=instagram');
+  await expect.poll(() => hits.filter((h) => h.kind === 'visita').length).toBe(1);
+  await expect.poll(() => hits.some((h) => h.kind === 'seccion' && h.label === 'enlaces')).toBe(true);
+  await page.getByRole('button', { name: /^Play: Rutina/ }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: 'Work with me' }).click();
+  // El nombre se guarda en español aunque la página esté en inglés.
+  await expect.poll(() => hits.filter((h) => h.kind === 'enlace').map((h) => h.label)).toEqual(['Video: Rutina', 'Trabaja conmigo']);
+  await page.waitForTimeout(800);
+  expect(hits.filter((h) => h.kind === 'visita')).toHaveLength(1);
+});
+
 test('Dailin no cuenta: con sesión, después de cerrarla, ni con ?yo=1', async ({ browser }) => {
   const a = await browser.newContext({ serviceWorkers: 'block' });
   const one = await open(a, false);
@@ -68,7 +82,7 @@ const STATS = { total: 62, previous: 0, today: 2, contacted: 4, since: '2026-12-
 for (const [width, height] of [[390, 844], [820, 1180], [1280, 800]] as const) {
   test(`la pantalla de visitas muestra los números (${width})`, async ({ page, context }) => {
     await page.setViewportSize({ width, height });
-    await fake(context, { portfolio_stats: [STATS] });
+    await fake(context, { portfolio_stats: [STATS], link_stats: [{ ...STATS, total: 40, contacted: 26, sections: [], contacts: [], opened: [{ t: 'enlace', k: 'Mira mi trabajo', n: 19 }, { t: 'enlace', k: 'Instagram', n: 8 }] }] });
     const errs = watch(page);
     await page.goto('/centro/visitas');
     await expect(page.locator('.vi-tiles')).toContainText('62');
@@ -77,6 +91,13 @@ for (const [width, height] of [[390, 844], [820, 1180], [1280, 800]] as const) {
     await expect(page.getByText('Enviaron el formulario')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/vi-${width}.png`, fullPage: true });
+    await page.getByRole('button', { name: 'Página de links' }).click();
+    await expect(page.locator('.vi-tiles')).toContainText('40');
+    await expect(page.locator('.vi-tiles')).toContainText('65 de cada 100');
+    await expect(page.getByText('Mira mi trabajo')).toBeVisible();
+    await expect(page.getByText('Enviaron el formulario')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/vi-links-${width}.png`, fullPage: true });
     expect(errs).toEqual([]);
   });
 }

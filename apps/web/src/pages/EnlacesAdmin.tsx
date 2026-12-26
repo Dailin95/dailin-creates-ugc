@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { LinksView } from '../components/LinksView';
 import { ShareRow } from '../components/ShareLinks';
 import { DEFAULT_PAGE, FIXED, PARTS, linkUrl, newLink, readPage, type LinkItem, type LinkPage, type Part } from '../lib/enlaces';
@@ -62,7 +63,7 @@ export function EnlacesAdmin() {
       <h1 className="h1">Mis links</h1>
       <p className="lead">Una sola página con todo lo tuyo, para tu bio de Instagram y TikTok.</p>
       <section className="card" aria-label="Tu link">
-        {live ? <><ShareRow name="Página de links" url={linksLink()} /><button type="button" className="btn ghost small" disabled={busy} onClick={() => window.confirm('¿Ocultar tu página de links? El link de tu bio dejará de mostrarla.') && void store(false)}>Ocultar</button></>
+        {live ? <><ShareRow name="Página de links" url={linksLink()} /><Link className="btn dark small" to="/centro/visitas?de=links">Ver visitas</Link> <button type="button" className="btn ghost small" disabled={busy} onClick={() => window.confirm('¿Ocultar tu página de links? El link de tu bio dejará de mostrarla.') && void store(false)}>Ocultar</button></>
           : <><p style={{ marginTop: 0 }}>Todavía no es pública. Mira abajo cómo queda y publícala cuando te guste.</p><button type="button" className={`btn pink${busy ? ' busy' : ''}`} disabled={busy} onClick={() => void store(true)}>Publicar y tener mi link</button></>}
       </section>
       <div className="lka">
