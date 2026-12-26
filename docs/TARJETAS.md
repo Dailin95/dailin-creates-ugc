@@ -18,7 +18,9 @@ Tarjetas e invitaciones digitales personalizadas de Pop & Peel. La clienta entra
 - **Portada**: telón a pantalla completa (`c/`, siete colores según el papel) y placa dorada con los nombres (`o/marco`), que se jala o se toca. El telón es un video corto; si el teléfono no lo deja correr, la imagen se parte en dos y abre igual. En Gender reveal primero se vota.
 - **Tarjeta**: profundidad y brillo que siguen el dedo, foto que gira, letras que saltan, velas que parpadean y 6 stickers que flotan para atraparlos.
 - **Stickers**: entran uno por uno; las notas rebotan al tocarlas.
-- **Sobre** (`e/`): la carta llega en un sobre con lacre; se toca el sello y se abre.
+- **Sobre** (`e/`, 11 modelos): lo escoge la clienta en Diseño (`env`) o va con el color del papel. Los de perla o broche propio están en `SOB`; los demás llevan lacre.
+- **Stickers por tema**: cada ocasión tiene seis puestos (`st`), cada uno a juego con su nota, y más para escoger (`lib`). No meter en una ocasión algo que no va con ella (pedido de Dailin).
+- **Marco de la foto** (`o/cuadro`): dorado con perlas, en 3D, en la tarjeta y en la carta.
 - **Carta**: los stickers caen, se lanzan y rebotan; con dos toques cambian de tamaño. La foto se voltea y el corazón lanza corazones mientras se mantiene presionado.
 - **Efecto en el aire** (`fx`, en Diseño): lo escoge la clienta. Uno nuevo va en `FX` de `card.js`, en `FX` de `core.ts` y en los textos de `index.html`.
 - Todo lo que se mueve solo depende de `live`: no corre en el editor ni con «Reducir movimiento».

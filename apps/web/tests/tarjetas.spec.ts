@@ -53,7 +53,7 @@ function zip(paths: string[]): Buffer {
 test('en el sitio solo hay copias pequeñas de los diseños', () => {
   const have = (readdirSync('public/tarjetas/img', { recursive: true }) as string[]).filter((f) => /\.(webp|mp4)$/.test(f)).map((f) => f.replace('/', '__')).sort();
   expect(have).toEqual([...ART].sort());
-  expect(ART.length).toBe(140);
+  expect(ART.length).toBe(182);
   for (const f of have) expect(statSync(`public/tarjetas/img/${f.replace('__', '/')}`).size).toBeLessThan(f.endsWith('.mp4') ? 700_000 : 60_000);
 });
 
@@ -134,7 +134,7 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     const paths = ART.map((n) => (width < 700 ? `tarjetas/${n}` : `pop-peel-card-studio/public/img/${n.replace('__', '/')}`));
     await page.locator('.tj input[type=file]').setInputFiles([{ name: 'diseños 2.zip', mimeType: 'application/zip', buffer: zip(paths) }]);
     await expect(page.getByText('Falta subir tus diseños')).toHaveCount(0);
-    expect([...cloud.keys()].filter((k) => k.includes('/tarjetas/')).length).toBe(140);
+    expect([...cloud.keys()].filter((k) => k.includes('/tarjetas/')).length).toBe(182);
     await expect(page.getByText('1 venta · $7.99')).toBeVisible();
     await page.getByLabel('Precio por tarjeta (USD)').fill('0');
     await page.getByRole('button', { name: 'Guardar precio' }).click();
@@ -222,6 +222,12 @@ test('el efecto que escoge la clienta llega a la tarjeta', () => {
   expect(cleanCard(card({ fx: 'bubble' })).fx).toBe('bubble');
   expect(cleanCard(card({ fx: '<b>' })).fx).toBe('');
   expect(cleanCard(card()).fx).toBe('');
+});
+
+test('el sobre que escoge la clienta llega a la tarjeta, y uno inventado no', () => {
+  expect(filesOf(cleanCard(card({ env: 'menta' })))).toEqual(expect.arrayContaining(['e/menta-c.webp', 'e/menta-f.webp']));
+  expect(cleanCard(card({ env: '../x' })).env).toBe('');
+  expect(filesOf(cleanCard(card()))).toContain('e/perla-c.webp');
 });
 
 test('en el iPhone suena aunque esté en silencio y la tarjeta llena la pantalla', async ({ page, context }) => {

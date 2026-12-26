@@ -28,6 +28,8 @@ supabase/.branches/
 # Videos del portafolio público (cortos y aprobados por Dailin)
 !apps/web/public/colecciones/*.mp4
 !apps/web/public/estante/*.mp4
+# Telones de Card Studio: solo las copias chicas con marca de agua
+!apps/web/public/tarjetas/img/c/*.mp4
 # Pruebas
 apps/web/.smoke/
 test-results/
