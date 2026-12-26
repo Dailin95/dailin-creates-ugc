@@ -2,7 +2,7 @@
 const DB = 'dc_studio_media';
 const STORE = 'files';
 
-export type StoredKind = 'img' | 'font' | 'voice' | 'el' | 'sticker' | 'design';
+export type StoredKind = 'board' | 'img' | 'font' | 'voice' | 'el' | 'sticker' | 'design';
 export type StoredFile = { id: string; kind: StoredKind; name: string; blob: Blob; at: number };
 
 /** Una sola conexión para todo: abrir una por archivo deja cientos abiertas, y el iPad se atasca. */

@@ -7,6 +7,7 @@ import { connectDrive, driveConnected, silentDrive } from '../lib/drive';
 import { clearSaved, queueClip, retryClips, useClipQueue } from '../lib/clipqueue';
 import { isReady, loadTakes, localDay, pickFor, prepOf, projectOf, shotsOf, type Take } from '../lib/record';
 import { useToast } from '../lib/toast';
+import { ShotPics } from '../components/ShotPics';
 import { RecordStudio } from './RecordStudio';
 import '../components/now.css';
 
@@ -175,6 +176,7 @@ export function Sesion() {
         {(shots.length > 0 || prep) && (
           <section className="card">
             <h2>Tomas de este video</h2>
+            <ShotPics piece={cur.id} />
             {prep && <p className="muted">{prep}</p>}
             {shots.length > 0 && <ol className="ses-shots">{shots.map((s, i) => <li key={i}>{s}</li>)}</ol>}
           </section>
