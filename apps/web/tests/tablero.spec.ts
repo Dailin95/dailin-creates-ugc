@@ -71,7 +71,7 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 393,
     await page.getByRole('button', { name: /^Ya grabé: A cámara/ }).click();
     await expect(page.getByText('1 grabada de 10')).toBeVisible();
     await expect.poll(() => photosIn(cloud)).toBe(4);
-    expect(saved(cloud)[0].rows[0].cells[0].done).toBe(true);
+    await expect.poll(() => saved(cloud)[0].rows[0].cells[0].done).toBe(true);
     await page.waitForTimeout(500);
     await shot(page, `lleno-${width}`, true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
