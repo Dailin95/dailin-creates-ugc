@@ -24,6 +24,7 @@ import { Repurpose } from './pages/Repurpose';
 import { Publicaciones } from './pages/Publicaciones';
 import { Grabar } from './pages/Grabar';
 import { Sesion } from './pages/Sesion';
+import { Tablero } from './pages/Tablero';
 import { Plan } from './pages/Plan';
 import { Bandeja } from './pages/Bandeja';
 import { Avisos } from './pages/Avisos';
@@ -137,6 +138,7 @@ export function App() {
             <Route path="publicaciones" element={<Publicaciones />} />
             <Route path="grabar" element={<Grabar />} />
             <Route path="sesion" element={<Sesion />} />
+            <Route path="tablero" element={<Tablero />} />
             <Route path="plan" element={<Plan />} />
             <Route path="bandeja" element={<Bandeja />} />
             <Route path="avisos" element={<Avisos />} />
