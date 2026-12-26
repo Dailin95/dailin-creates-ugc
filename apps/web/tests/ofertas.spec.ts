@@ -73,8 +73,10 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     await fake(context, { scripts: [{ id: 's1', title: 'Parches', hook: '¿Skincare con acné?', body: SCRIPT, cta: '¿Tú lo usarías?', language: 'es' }] });
     const errs = watch(page);
     await page.goto('/centro/reutilizar');
+    await page.getByText('Hacer uno a mano').click();
     await page.getByLabel('Usar un guion que ya tengo').selectOption('s1');
-    await page.getByRole('button', { name: 'Crear las 6 piezas' }).click();
+    await page.getByRole('button', { name: 'Crear post y carrusel' }).click();
+    await page.getByText('Lo demás de este video').click();
     const cover = page.getByRole('group', { name: 'Versiones de Portada' }).getByRole('button');
     await cover.filter({ hasText: 'Degradado' }).click();
     await expect(cover.filter({ hasText: 'Degradado' })).toHaveAttribute('aria-pressed', 'true');
@@ -89,11 +91,12 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     await box.fill('Mi blog');
     await page.waitForTimeout(300);
     await page.reload();
+    await page.getByText('Lo demás de este video').click();
     await expect(cover.filter({ hasText: 'Degradado' })).toHaveAttribute('aria-pressed', 'true');
     await expect(box).toHaveValue('Mi blog');
     await page.getByRole('button', { name: 'Volver al original' }).click();
     await expect(box).toHaveValue(/^Antes de ponerte un parche/);
-    if (process.env.SHOT) { await page.waitForTimeout(1200); await page.locator('.card', { hasText: '1 · Reel: portada' }).last().screenshot({ path: `${process.env.SHOT}/portadas-${width}.png` }); await page.locator('.card', { hasText: '2 · Post' }).last().screenshot({ path: `${process.env.SHOT}/post-${width}.png` }); await page.locator('.pt').screenshot({ path: `${process.env.SHOT}/textos-${width}.png` }); }
+    if (process.env.SHOT) { await page.waitForTimeout(1200); await page.locator('.card', { hasText: 'Portada del reel' }).last().screenshot({ path: `${process.env.SHOT}/portadas-${width}.png` }); await page.locator('.card', { hasText: 'Post' }).last().screenshot({ path: `${process.env.SHOT}/post-${width}.png` }); await page.locator('.pt').screenshot({ path: `${process.env.SHOT}/textos-${width}.png` }); }
     const out = await page.evaluate(() => [...document.querySelectorAll('.pt *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > window.innerWidth + 1; }).length);
     expect(out).toBe(0);
     expect(errs).toEqual([]);

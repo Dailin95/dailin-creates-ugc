@@ -10,8 +10,9 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     await fake(context, DATA);
     const errs = watch(page);
     await page.goto('/centro/reutilizar');
+    await page.getByText('Hacer uno a mano').click();
     await page.getByLabel('Usar un guion que ya tengo').selectOption('s1');
-    await page.getByRole('button', { name: 'Crear las 6 piezas' }).click();
+    await page.getByRole('button', { name: 'Crear post y carrusel' }).click();
     const vers = page.getByRole('group', { name: 'Versiones de Carrusel' }).getByRole('button');
     // Sin elegir nada, abre en el estilo de siempre.
     await expect(vers.filter({ hasText: 'Tú y la cursiva' })).toHaveAttribute('aria-pressed', 'true');

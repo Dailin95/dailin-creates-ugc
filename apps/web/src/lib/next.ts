@@ -89,8 +89,8 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
   }
   // Paquetes nuevos: si la lista no carga, lo demás de Inicio sigue igual.
   for (const x of (await Promise.race([listPacks().catch(() => []), new Promise<never[]>((r) => setTimeout(() => r([]), 5000))])).filter((r) => r.status !== 'published')) {
-    if (x.fresh) out.push({ key: `pack-${x.id}`, score: 83, minutes: 10, verb: 'Revisa', title: `El paquete de ${x.title}`, why: 'Portada, post, carrusel, historias y captions ya están hechos.', cta: 'Ver el paquete', to: `/centro/reutilizar?p=${x.id}` });
-    else if (x.state === 'guion') out.push({ key: `said-${x.id}`, score: 76, minutes: 10, verb: 'Escribe lo que dices en', title: x.title, why: 'Con eso se crean solas sus 6 piezas.', cta: 'Escribirlo', to: `/centro/reutilizar?p=${x.id}` });
+    if (x.fresh) out.push({ key: `pack-${x.id}`, score: 83, minutes: 10, verb: 'Revisa', title: `El post y el carrusel de ${x.title}`, why: 'Ya están hechos. Apruébalos o pide un cambio.', cta: 'Verlos', to: `/centro/reutilizar?p=${x.id}` });
+    else if (x.state === 'guion') out.push({ key: `said-${x.id}`, score: 76, minutes: 10, verb: 'Escribe lo que dices en', title: x.title, why: 'Con eso se crean solos su post y su carrusel.', cta: 'Escribirlo', to: `/centro/reutilizar?p=${x.id}` });
   }
   const pkgs = pk.data ?? [];
   if (pkgs.length) out.push({ key: `team-${pkgs.length}`, score: 60, minutes: 10, verb: 'Aprueba', title: plural(pkgs.length, 'trabajo de tu equipo', 'trabajos de tu equipo'), why: 'No avanzan hasta que los apruebes.', cta: 'Revisar', to: '/centro/equipo' });
