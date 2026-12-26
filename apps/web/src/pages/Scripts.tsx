@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { TypeTag } from '../components/TypeTag';
+import { Pager, usePages } from '../components/Pager';
+import { groupOf, GROUPS, type Group, type ScriptPiece } from '../lib/scriptGroups';
 import { scriptSaved } from '../lib/paquete';
 import { WordBox } from '../components/WordBox';
 import { FindAll } from '../components/Palette';
@@ -15,7 +17,26 @@ import './scripts.css';
 type Row = { id: string; title: string; hook: string | null; body: string; cta: string | null; language: 'es' | 'en' };
 type Draft = { title: string; hook: string; body: string; cta: string; language: 'es' | 'en' };
 
+/** El grupo abierto: al volver de un guion sigues en el mismo. */
+let lastGroup: Group = 'grabar';
 const EMPTY: Draft = { title: '', hook: '', body: SCRIPT_TEMPLATE, cta: '', language: 'es' };
+
+/** Un guion abierto: una sección a la vez, para no bajar tanto. */
+function OneSection({ row }: { row: Row }) {
+  const { producto, sections } = parseScript(row.body);
+  const all = [...(sections.length ? sections : [{ label: 'Guion', text: row.body.trim() }]), ...(row.cta?.trim() ? [{ label: 'Caption', text: row.cta.trim() }] : [])];
+  const [on, setOn] = useState(all[0].label);
+  const s = all.find((x) => x.label === on) ?? all[0];
+  return (
+    <>
+      {all.length > 1 && <div className="st-chips sc-tabs" role="group" aria-label="Partes del guion">{all.map((x) => <button key={x.label} type="button" className={`st-chip${x === s ? ' on' : ''}`} aria-pressed={x === s} onClick={() => setOn(x.label)}>{x.label}</button>)}</div>}
+      {producto && <span className="sc-prod">Producto: {producto}</span>}
+      <div className="sc-one">
+        {s.label === 'Tomas' ? <ol>{s.text.split('\n').filter((l) => l.trim()).map((l, i) => <li key={i}>{l.replace(/^\d+[.)]\s*/, '')}</li>)}</ol> : <p>{s.text}</p>}
+      </div>
+    </>
+  );
+}
 
 // Cuerpo de un guion en bloques cortos: producto, secciones y caption/CTA.
 export function ScriptBody({ body, cta }: { body: string; cta?: string | null }) {
@@ -61,15 +82,14 @@ export function ScriptBody({ body, cta }: { body: string; cta?: string | null })
 export function Scripts() {
   const toast = useToast();
   const [rows, setRows] = useState<Row[]>([]);
-  const [lang, setLang] = useState<'all' | 'es' | 'en'>('all');
+  const [group, setGroup] = useState<Group>(lastGroup);
   const [params, setParams] = useSearchParams();
   const nav = useNavigate();
   // Vienes a editar un guion concreto: se abre solo su editor, y al terminar vuelves a donde estabas.
   const only = params.get('editar') === '1';
-  const [posts, setPosts] = useState<Map<string, { id: string; hold: boolean }>>(new Map());
+  const [posts, setPosts] = useState<Map<string, ScriptPiece>>(new Map());
   const asked = params.get('g');
   const [q, setQ] = useState(() => params.get('q') ?? '');
-  const [openId, setOpenId] = useState<string | null>(() => params.get('g'));
   const [editId, setEditId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [error, setError] = useState<string | null>(null);
@@ -77,14 +97,16 @@ export function Scripts() {
   const began = useRef(false);
 
   const load = useCallback(async () => {
-    const [{ data, error: e }, arc] = await Promise.all([
+    const [{ data, error: e }, arc, cal] = await Promise.all([
       supabase.from('scripts').select('id,title,hook,body,cta,language').order('created_at', { ascending: false }),
-      supabase.from('studio_pieces').select('id,title,script_id,on_hold,archived_at')
+      supabase.from('studio_pieces').select('id,title,script_id,on_hold,archived_at,status'),
+      supabase.from('calendar_items').select('piece_id,starts_at').eq('kind', 'shoot').eq('done', false).order('starts_at', { ascending: false })
     ]);
+    const day = new Map(((cal.data ?? []) as { piece_id: string | null; starts_at: string }[]).map((x) => [x.piece_id, x.starts_at]));
     // El guion de una pieza archivada no sale en la lista, salvo que llegues a él desde el buscador.
-    const ps = (arc.data ?? []) as { id: string; title: string; script_id: string | null; on_hold: boolean; archived_at: string | null }[];
+    const ps = (arc.data ?? []) as { id: string; title: string; script_id: string | null; on_hold: boolean; archived_at: string | null; status: string }[];
     const away = new Set(ps.filter((x) => x.archived_at).map((x) => x.title));
-    setPosts(new Map(ps.filter((x) => x.script_id && !x.archived_at).map((x) => [x.script_id as string, { id: x.id, hold: x.on_hold }])));
+    setPosts(new Map(ps.filter((x) => x.script_id && !x.archived_at).map((x) => [x.script_id as string, { id: x.id, hold: x.on_hold, status: x.status, day: day.get(x.id) ?? null }])));
     if (e) setError('No se pudieron cargar los guiones.');
     else {
       setRows(((data ?? []) as Row[]).filter((r) => !away.has(r.title) || r.id === asked));
@@ -104,9 +126,20 @@ export function Scripts() {
     return () => window.removeEventListener('dc:textos', again);
   }, [load]);
 
-  const shown = useMemo(() => {
-    return rows.filter((r) => (lang === 'all' || r.language === lang) && matches(`${r.title} ${r.hook ?? ''} ${r.body} ${r.cta ?? ''} guion grabar`, q));
-  }, [rows, lang, q]);
+  const inGroup = useMemo(() => {
+    const out = new Map<Group, Row[]>(GROUPS.map(([k]) => [k, []]));
+    for (const r of rows) out.get(groupOf(posts.get(r.id)))?.push(r);
+    out.get('grabar')?.sort((a, b) => (posts.get(a.id)?.day ?? '').localeCompare(posts.get(b.id)?.day ?? ''));
+    return out;
+  }, [rows, posts]);
+  const tabs = GROUPS.filter(([k]) => inGroup.get(k)?.length);
+  const tab = tabs.some(([k]) => k === group) ? group : tabs[0]?.[0];
+  // Al buscar se mira en todos los grupos.
+  const list = useMemo(() => (q.trim() ? rows.filter((r) => matches(`${r.title} ${r.hook ?? ''} ${r.body} ${r.cta ?? ''} guion grabar ${r.language === 'en' ? 'inglés english' : 'español'}`, q)) : (tab && inGroup.get(tab)) || []), [rows, inGroup, tab, q]);
+  const pages = usePages(list, `guiones|${tab}|${q}`);
+  const opened = asked ? rows.find((r) => r.id === asked) : undefined;
+  const open = (id: string) => { setParams({ g: id }); window.scrollTo(0, 0); };
+  const back = () => setParams({}, { replace: true });
 
   function startEdit(r: Row | null) {
     setError(null);
@@ -144,24 +177,18 @@ export function Scripts() {
     if (!window.confirm(`¿Borrar "${r.title}"? No se puede deshacer.`)) return;
     const { error: e } = await supabase.from('scripts').delete().eq('id', r.id);
     if (e) setError('No se pudo borrar.');
-    setOpenId(null);
+    else back();
     await load();
   }
 
-  const held = shown.filter((r) => posts.get(r.id)?.hold);
-  const count = (l: 'es' | 'en') => rows.filter((r) => r.language === l).length;
-
   return (
     <>
-      <h1 className="h1">{only && editId ? 'Editar guion' : 'Guiones'}</h1>
-      {only && editId ? <p className="lead">{draft.title}</p> : <p className="lead">Cada video en bloques cortos: guion, tomas y edición. Toca uno para abrirlo.</p>}
+      {!(opened && editId === null) && <div className="sc-top">
+        <h1 className="h1">{only && editId ? 'Editar guion' : 'Guiones'}</h1>
+        {editId === null && <button className="btn pink small" onClick={() => startEdit(null)}>Nuevo guion</button>}
+      </div>}
+      {only && editId && <p className="lead">{draft.title}</p>}
       {error && <div className="error">{error}</div>}
-
-      {editId === null && (
-        <button className="btn pink" onClick={() => startEdit(null)}>
-          Nuevo guion
-        </button>
-      )}
 
       {editId !== null && (
         <form className={`card form sc-form${only ? ' solo' : ''}`} onSubmit={save}>
@@ -198,74 +225,61 @@ export function Scripts() {
         </form>
       )}
 
-      {!(only && (editId || !loaded)) && <>
+      {!loaded && <div className="skeleton" />}
+      {loaded && editId === null && opened && view(opened)}
+      {loaded && editId === null && !opened && <>
       <input className="crud-search sc-find" type="search" placeholder="Buscar un guion" aria-label="Buscar guiones" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="st-chips" style={{ marginTop: 14 }}>
-        <button className={`st-chip ${lang === 'all' ? 'on' : ''}`} onClick={() => setLang('all')}>
-          Todo<small>{rows.length}</small>
-        </button>
-        <button className={`st-chip ${lang === 'es' ? 'on' : ''}`} onClick={() => setLang('es')}>
-          Español<small>{count('es')}</small>
-        </button>
-        <button className={`st-chip ${lang === 'en' ? 'on' : ''}`} onClick={() => setLang('en')}>
-          English<small>{count('en')}</small>
-        </button>
-      </div>
-
-      <FindAll q={q} />
-      {loaded && shown.length === 0 && <div className="empty">No hay guiones en esta vista.</div>}
-
-      <div className="sc-list">
-        {shown.filter((r) => !posts.get(r.id)?.hold).map((r) => card(r))}
-      </div>
-      {held.length > 0 && (
-        <details className="card" open={held.some((r) => r.id === asked) || Boolean(q.trim())}>
-          <summary><b>De marcas que no han contestado ({held.length})</b></summary>
-          <p className="muted">Borradores guardados. No se graban hasta que te acepten, y después se ajustan a lo que pidan.</p>
-          <div className="sc-list">{held.map((r) => card(r))}</div>
-        </details>
+      {!q.trim() && tabs.length > 1 && (
+        <div className="st-chips sc-groups" role="group" aria-label="Qué guiones ver">
+          {tabs.map(([k, name]) => <button key={k} type="button" className={`st-chip${k === tab ? ' on' : ''}`} aria-pressed={k === tab} onClick={() => { lastGroup = k; setGroup(k); }}>{name}<small>{inGroup.get(k)?.length}</small></button>)}
+        </div>
       )}
+      <FindAll q={q} />
+      {!q.trim() && tab === 'marcas' && <p className="muted sc-note">Marcas que no han contestado. No se graban hasta que te acepten.</p>}
+      {list.length === 0 && <div className="empty">{q.trim() ? 'Ningún guion tiene esas palabras.' : 'Todavía no tienes guiones.'}</div>}
+      {list.length > 0 && <div className="card pg-list">
+        {pages.shown.map((r) => (
+          <button key={r.id} type="button" className="pg-row" onClick={() => open(r.id)}>
+            <span><b>{r.title}</b><small>{line(r)}</small></span>
+            <TypeTag title={r.title} />
+            <i aria-hidden="true">›</i>
+          </button>
+        ))}
+      </div>}
+      <Pager {...pages} />
       </>}
     </>
   );
 
-  function card(r: Row) {
-          const isOpen = openId === r.id;
-          return (
-            <article key={r.id} className="card sc-card">
-              <button className="sc-head" onClick={() => setOpenId(isOpen ? null : r.id)} aria-expanded={isOpen}>
-                <span className="st-tag">{r.language === 'es' ? 'Español' : 'English'}</span>
-                <TypeTag title={r.title} />
-                <h3>{r.title}</h3>
-                {r.hook && <p className="sc-hook">{r.hook}</p>}
-              </button>
-              {isOpen && (
-                <>
-                  <ScriptBody body={r.body} cta={r.cta} />
-                  <div className="sc-body">
-                    <details className="wb-fold">
-                      <summary>¿Hay una palabra que no dices?</summary>
-                      <WordBox />
-                    </details>
-                    <div className="sc-actions">
-                      {!posts.get(r.id)?.hold && <Link className="btn pink small" to={`/centro/teleprompter?s=${r.id}&rec=1`}>
-                        Grabar con teleprompter
-                      </Link>}
-                      {posts.has(r.id) && <Link className="btn dark small" to={postUrl(posts.get(r.id)?.id ?? '')}>Abrir su ficha</Link>}
-                      <Link className="btn ghost small" to={`/centro/teleprompter?s=${r.id}`}>
-                        Solo leer
-                      </Link>
-                      <button className="btn ghost small" onClick={() => startEdit(r)}>
-                        Editar
-                      </button>
-                      <button className="btn ghost small" onClick={() => void remove(r)}>
-                        Borrar
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </article>
-          );
+  function line(r: Row) {
+    const p = posts.get(r.id);
+    const en = r.language === 'en' ? 'En inglés · ' : '';
+    if (p?.day && groupOf(p) === 'grabar') return `${en}Grabas el ${new Date(p.day).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' })}`;
+    return `${en}${r.hook ?? 'Sin gancho todavía'}`;
+  }
+  function view(r: Row) {
+    const p = posts.get(r.id);
+    return (
+      <article className="sc-view">
+        <button type="button" className="btn ghost small" onClick={back}>‹ Todos los guiones</button>
+        <h1 className="h1">{r.title}</h1>
+        {r.hook && <p className="lead">{r.hook}</p>}
+        <div className="sc-actions">
+          {!p?.hold && <Link className="btn pink small" to={`/centro/teleprompter?s=${r.id}&rec=1`}>Grabar</Link>}
+          <button className="btn dark small" onClick={() => startEdit(r)}>Editar</button>
+          {p && <Link className="btn ghost small" to={postUrl(p.id)}>Abrir su ficha</Link>}
+        </div>
+        <section className="card sc-read"><OneSection key={r.id} row={r} /></section>
+        <details className="wb-fold">
+          <summary>Más opciones</summary>
+          <div className="sc-actions">
+            <Link className="btn ghost small" to={`/centro/teleprompter?s=${r.id}`}>Solo leer</Link>
+            <button className="btn ghost small" onClick={() => void remove(r)}>Borrar guion</button>
+          </div>
+          <p><b>¿Hay una palabra que no dices?</b></p>
+          <WordBox />
+        </details>
+      </article>
+    );
   }
 }

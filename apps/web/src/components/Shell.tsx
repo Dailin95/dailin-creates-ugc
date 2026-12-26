@@ -97,7 +97,7 @@ function HubTabs({ hub, path }: { hub: Hub; path: string }) {
   }, [path]);
   return (
     <nav className="hub-tabs" ref={row} aria-label={hub.label}>
-      {hub.tabs.map((t) => (
+      {hub.tabs.filter((t) => !t.inner || t.to === path).map((t) => (
         <Link key={t.to} to={t.to} className={`chip-btn${t.to === path ? ' on' : ''}`} aria-current={t.to === path ? 'page' : undefined}>{t.label}</Link>
       ))}
     </nav>

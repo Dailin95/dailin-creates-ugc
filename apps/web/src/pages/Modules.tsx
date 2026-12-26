@@ -54,7 +54,8 @@ const campaigns: CrudConfig = {
 
 const ideas: CrudConfig = {
   table: 'content_ideas',
-  title: 'Ideas de contenido',
+  title: 'Ideas',
+  tight: true,
   lead: 'Todo lo que quieres grabar, en un solo lugar.',
   newLabel: 'Nueva idea',
   empty: 'Aún no tienes ideas. Anota la primera.',
