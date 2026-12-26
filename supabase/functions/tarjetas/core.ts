@@ -19,11 +19,11 @@ const OCC: Record<string, { pl: string; add: string[] }> = {
   navidad: { pl: 'navidad', add: ['o/campanas'] }, nuevo: { pl: 'medianoche', add: ['o/copa1', 'o/copa2'] }, quince: { pl: 'quince', add: ['o/corona'] }, grado: { pl: 'birrete', add: ['o/birrete'] }
 };
 // El telón y el sobre van con el color del papel.
-const CUR: Record<string, string> = { marfil: 'marfil', lino: 'marfil', mantequilla: 'marfil', salvia: 'marfil', rosa: 'rosa', frambuesa: 'rosa', lila: 'lila', cielo: 'cielo', vino: 'vino', noche: 'noche', marino: 'marino', flores: 'rosa',: 'cielo',: 'lila',: 'marfil' };
+const CUR: Record<string, string> = { marfil: 'marfil', lino: 'marfil', mantequilla: 'marfil', salvia: 'marfil', rosa: 'rosa', frambuesa: 'rosa', lila: 'lila', cielo: 'cielo', vino: 'vino', noche: 'noche', marino: 'marino', flores: 'rosa' };
 const ENV: Record<string, string> = { marfil: 'perla', lino: 'encaje', salvia: 'menta', mantequilla: 'margarita', rosa: 'concha', frambuesa: 'cuadros', lila: 'lila', cielo: 'deco', vino: 'vino', noche: 'vino', marino: 'toile', flores: 'concha' };
 const ENVS = new Set(['perla', 'concha', 'deco', 'menta', 'encaje', 'cuadros', 'lila', 'margarita', 'toile', 'vino', 'verde']);
 const KEYS = new Set('patines slices disco telefono amigas pastelito heartcake balloons confetti props jstar puppy butterfly bowcharm unicornio regalos couple votos novio novia baile bouquet ringbox aros velo toast loveletter abuelos roses perfume mariposa pouch bunny duck caballo jbear papa sleepcloud moon teddycharm teddyheart arcoiris jcloud jheart globo casita cocoa arbol jengibre buzon santa reno pinguino osonieve elfo raton nieve bota ositonavidad corona pascua bola tren chimenea campanas maleta camara clover cafe carroza zapatilla varita tiara crownseal libros logro birrete student lectora zorro'.split(' '));
-const PAPERS = new Set('marfil rosa lila cielo salvia frambuesa mantequilla lino vino noche marino flores nubes puntos rayas'.split(' '));
+const PAPERS = new Set('marfil rosa lila cielo salvia frambuesa mantequilla lino vino noche marino flores'.split(' '));
 
 const FX = new Set(['petal', 'heart', 'star', 'snow', 'bubble', 'confetti', 'off']);
 
