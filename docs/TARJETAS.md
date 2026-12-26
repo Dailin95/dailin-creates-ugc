@@ -46,3 +46,8 @@ Telones: videos «Birds opening curtains» y «Curtains opening» del Drive de P
 - Diseño nuevo: original al `.zip` (`p__`, `s__`, `o__`, `t__`, `c__` o `e__` + nombre), copia pequeña con marca de agua en `img/`, `ART` en `src/lib/cardlist.ts`, y tablas de `card.js` y `core.ts`. Las pruebas comparan las cuatro cosas.
 - Para publicar: primero la migración, después la función (sin verificar JWT) y al final la app.
 - Con `vite dev` no se puede comprar: la dirección de la función se escribe en el build.
+
+## Letras y efectos (2026-12-26)
+- **Letras**: 18 para el título (`FONTS` en `card.js`) y 4 para la carta y las notas (`LETS`, campo `let`). Se ven con el nombre de la clienta. Para sumar una: archivo en `fonts/`, línea en `fonts.css`, tabla en `card.js`, `GR` en `index.html` y la lista en `core.ts`. Solo con licencia para uso comercial (`fonts/LICENCIAS.txt`).
+- **Efectos** (`fx.js` + `fx.webp`): 10, dibujados con piezas en 3D hechas en Blender, a tres distancias (lejos, enfocado y cerca), con viento y respuesta al dedo. El mismo archivo dibuja la tarjeta, la vista previa y las muestras del editor. `moodOf` decide el de «Según el diseño».
+- El editor y el inicio usan `--full`: sin eso, en el iPhone como app queda una franja vacía abajo.

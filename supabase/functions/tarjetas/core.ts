@@ -2,7 +2,7 @@
 export type Slot = { st: string; photo: string; cut?: boolean; note: string };
 export type Card = {
   occ: string; lang: 'es' | 'en'; kick: string; to: string; by: string; title: string; msg: string;
-  slots: Slot[]; photo: string; crop: { z: number; x: number; y: number }; plate: string; paper: string; font: string;
+  slots: Slot[]; photo: string; crop: { z: number; x: number; y: number }; plate: string; paper: string; font: string; let: string;
   song: string; audio: string; date: string; time: string; place: string; phone: string; baby: string; fx: string; env: string; spots: [number, number][];
 };
 const enc = new TextEncoder();
@@ -25,7 +25,9 @@ const ENVS = new Set(['perla', 'concha', 'deco', 'menta', 'encaje', 'cuadros', '
 const KEYS = new Set('patines slices disco telefono amigas pastelito heartcake balloons confetti props jstar puppy butterfly bowcharm unicornio regalos couple votos novio novia baile bouquet ringbox aros velo toast loveletter abuelos roses perfume mariposa pouch bunny duck caballo jbear papa sleepcloud moon teddycharm teddyheart arcoiris jcloud jheart globo casita cocoa arbol jengibre buzon santa reno pinguino osonieve elfo raton nieve bota ositonavidad corona pascua bola tren chimenea campanas maleta camara clover cafe carroza zapatilla varita tiara crownseal libros logro birrete student lectora zorro'.split(' '));
 const PAPERS = new Set('marfil rosa lila cielo salvia frambuesa mantequilla lino vino noche marino flores'.split(' '));
 
-const FX = new Set(['petal', 'heart', 'star', 'snow', 'bubble', 'confetti', 'off']);
+const FX = new Set(['petal', 'heart', 'star', 'snow', 'bubble', 'confetti', 'globos', 'mariposas', 'fuegos', 'oro', 'off']);
+const FONTS = new Set('script parisienne pinyon dancing sacramento kaushan clas bodoni cinzel abril limelight monoton fun lobster pacifico fredoka navidad caveat'.split(' '));
+const LETS = new Set(['mano', 'limpia', 'maquina']);
 
 export class Bad extends Error {}
 const str = (v: unknown, n: number) => (typeof v === 'string' ? v.replace(/\r/g, '').slice(0, n) : '');
@@ -59,12 +61,12 @@ export function cleanCard(x: unknown): Card {
     }),
     photo: data(s.photo, 'image', 3_000_000), crop: { z: num(crop.z, 1, 3, 1), x: num(crop.x, 0, 100, 50), y: num(crop.y, 0, 100, 50) },
     plate: Object.hasOwn(PAPER, str(s.plate, 20)) ? str(s.plate, 20) : OCC[occ].pl, paper: PAPERS.has(str(s.paper, 20)) ? str(s.paper, 20) : '',
-    font: ['script', 'clas', 'fun'].includes(str(s.font, 10)) ? str(s.font, 10) : 'script', song: str(s.song, 10) === 'off' || Object.hasOwn(OCC, str(s.song, 10)) ? str(s.song, 10) : occ,
+    font: FONTS.has(str(s.font, 12)) ? str(s.font, 12) : 'script', let: LETS.has(str(s.let, 12)) ? str(s.let, 12) : '', song: str(s.song, 10) === 'off' || Object.hasOwn(OCC, str(s.song, 10)) ? str(s.song, 10) : occ,
     audio: data(s.audio, 'audio', 5_600_000),
     date: /^\d{4}-\d{2}-\d{2}$/.test(str(s.date, 10)) ? str(s.date, 10) : '', time: /^\d{2}:\d{2}$/.test(str(s.time, 5)) ? str(s.time, 5) : '',
     place: str(s.place, 120), phone: str(s.phone, 20).replace(/[^\d+() .-]/g, ''), baby: s.baby === 'nino' ? 'nino' : 'nina',
     env: ENVS.has(str(s.env, 12)) ? str(s.env, 12) : '',
-    fx: FX.has(str(s.fx, 10)) ? str(s.fx, 10) : '',
+    fx: FX.has(str(s.fx, 12)) ? str(s.fx, 12) : '',
     spots: Array.from({ length: 6 }, (_, i) => { const p = Array.isArray(spots[i]) ? (spots[i] as unknown[]) : []; return [num(p[0], 0, 100, 50), num(p[1], 0, 100, 50)] as [number, number]; })
   };
 }
@@ -74,7 +76,7 @@ export function filesOf(c: Card): string[] {
   const p = c.occ === 'genero' ? (c.baby === 'nino' ? 'osito' : 'osita') : c.plate;
   const paper = c.paper || (c.occ === 'genero' ? 'marfil' : PAPER[p]);
   const env = c.env || (c.occ === 'navidad' ? 'verde' : ENV[paper]);
-  const img = ['o/marco', 'o/cuadro', 'o/lacre', 'o/petalos', `c/${CUR[paper]}`, `e/${env}-c`, `e/${env}-f`, `p/${p}-t`, `p/${p}-m`, `p/${p}-b`, ...(OFF.includes(p) ? [`p/${p}-off`] : []), `t/${paper}`, 't/marfil', ...OCC[c.occ].add, ...(FLY.includes(p) ? ['o/mariposa'] : []), ...c.slots.filter((s) => !s.photo).map((s) => `s/${s.st}`)];
+  const img = ['o/marco', 'o/cuadro', 'o/lacre', 'o/petalos', `c/${CUR[paper]}`, `e/${env}-c`, `e/${env}-f`, `p/${p}-t`, `p/${p}-m`, `p/${p}-b`, ...(OFF.includes(p) ? [`p/${p}-off`] : []), `t/${paper}`, 't/marfil', ...OCC[c.occ].add, ...(FLY.includes(p) ? ['o/mariposa'] : []), ...(c.fx === 'mariposas' ? ['s/butterfly'] : []), ...c.slots.filter((s) => !s.photo).map((s) => `s/${s.st}`)];
   return [...new Set([...img.map((f) => `${f}.webp`), `c/${CUR[paper]}.mp4`])];
 }
 export const titleOf = (c: Card) => `${c.kick} ${c.to}`.trim().slice(0, 80);
