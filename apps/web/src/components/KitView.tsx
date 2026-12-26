@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { handle, mediaUrl } from '../lib/portfolio';
 import { T, isVideo, lines, type About, type Kit, type Lang } from '../lib/mediakit';
 import '../pages/mediakit.css';
@@ -28,10 +28,12 @@ export function KitView({ name, kit, lang, about = {}, as: H = 'h2' }: { name: s
   };
   const ig = handle(kit.instagram);
   const tt = handle(kit.tiktok);
-  const contact: ReactNode[] = [];
-  if (kit.email) contact.push(<p key="m"><a href={`mailto:${kit.email}`}>{kit.email}</a></p>);
-  if (ig) contact.push(<p key="i">Instagram <a href={`https://instagram.com/${ig}`} target="_blank" rel="noreferrer">@{ig}</a></p>);
-  if (tt) contact.push(<p key="t">TikTok <a href={`https://tiktok.com/@${tt}`} target="_blank" rel="noreferrer">@{tt}</a></p>);
+  // El usuario y el correo van detrás de botones; al imprimir se escriben, porque en papel no se toca nada.
+  const links = [
+    kit.email && { href: `mailto:${kit.email}`, label: t.mail, print: kit.email },
+    ig && { href: `https://instagram.com/${ig}`, label: 'Instagram', print: `Instagram @${ig}` },
+    tt && { href: `https://tiktok.com/@${tt}`, label: 'TikTok', print: `TikTok @${tt}` }
+  ].filter((x) => !!x);
   return (
     <article className="mk-preview">
       <small>{t.kit}</small>
@@ -43,7 +45,12 @@ export function KitView({ name, kit, lang, about = {}, as: H = 'h2' }: { name: s
       {block(t.audience, kit.audience)}
       {block(t.rates, kit.rates)}
       {kit.media.length > 0 && <div className="mk-gallery">{kit.media.map((m) => <Media key={m} path={m} about={about[m]} />)}</div>}
-      {contact.length > 0 && <section><S>{t.contact}</S>{contact}</section>}
+      {links.length > 0 && (
+        <section>
+          <S>{t.contact}</S>
+          <div className="mk-links">{links.map((l) => <a key={l.href} href={l.href} data-print={l.print} {...(l.href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}><span>{l.label}</span></a>)}</div>
+        </section>
+      )}
     </article>
   );
 }

@@ -17,8 +17,8 @@ export type Kit = {
 export const EMPTY: Kit = { intro: '', niches: '', services: '', languages: '', audience: '', rates: '', email: '', instagram: '', tiktok: '', media: [] };
 
 export const T: Record<Lang, Record<string, string>> = {
-  es: { kit: 'Media kit', niches: 'Nichos', services: 'Servicios', languages: 'Idiomas', audience: 'Audiencia', rates: 'Tarifas', contact: 'Contacto' },
-  en: { kit: 'Media kit', niches: 'Niches', services: 'Services', languages: 'Languages', audience: 'Audience', rates: 'Rates', contact: 'Contact' }
+  es: { kit: 'Media kit', niches: 'Nichos', services: 'Servicios', languages: 'Idiomas', audience: 'Audiencia', rates: 'Tarifas', contact: 'Contacto', mail: 'Escríbeme' },
+  en: { kit: 'Media kit', niches: 'Niches', services: 'Services', languages: 'Languages', audience: 'Audience', rates: 'Rates', contact: 'Contact', mail: 'Email me' }
 };
 
 /** Título y aviso de un video que viene del portafolio. El aviso («Muestra propia», «con IA») no se quita: sale también aquí. */

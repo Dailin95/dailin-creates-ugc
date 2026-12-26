@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { fake, watch, type Tables } from './fake';
 
-const kit = (over: object = {}) => ({ id: 'k1', title: 'Dailin Creates UGC', language: 'es', is_published: true, content: { intro: 'Presentación de prueba', niches: 'Skincare\nTech', services: 'Videos', email: 'prueba@example.com', media: ['x/mediakit/no-existe.mp4', 'site/colecciones/reel-curology.mp4'] }, ...over });
+const kit = (over: object = {}) => ({ id: 'k1', title: 'Dailin Creates UGC', language: 'es', is_published: true, content: { intro: 'Presentación de prueba', niches: 'Skincare\nTech', services: 'Videos', email: 'prueba@example.com', instagram: '@prueba', tiktok: '@prueba', media: ['x/mediakit/no-existe.mp4', 'site/colecciones/reel-curology.mp4'] }, ...over });
 const data = (kits: object[]): Tables => ({
   portfolio_settings: [{ display_name: 'Dailin Creates UGC', headline: 'UGC', bio: 'Hola', contact_email: 'prueba@example.com', socials: {}, sections: [], is_published: true }],
   portfolio_items: [{ title: 'Curology: parches y gel', title_en: 'Curology: patches & gel', description: 'Muestra propia, no pagada', media_path: 'site/colecciones/reel-curology.mp4', media_kind: 'video', is_published: true }],
@@ -30,6 +30,11 @@ for (const width of [320, 390, 820, 1280]) {
     await expect(page.getByText('Presentación de prueba')).toBeVisible();
     // Un archivo que ya no existe no deja un hueco.
     await expect(page.locator('.mk-gallery video')).toHaveCount(1);
+    // Las redes van detrás de botones, sin el usuario escrito.
+    const nets = page.locator('.mk-links');
+    await expect(nets.getByRole('link', { name: 'Instagram' })).toHaveAttribute('href', 'https://instagram.com/prueba');
+    await expect(nets.getByRole('link', { name: 'TikTok' })).toHaveAttribute('href', 'https://tiktok.com/@prueba');
+    await expect(nets).not.toContainText('prueba');
     // Una muestra del portafolio lleva siempre su aviso.
     await expect(page.locator('.mk-gallery')).toContainText('Muestra propia, no pagada');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
