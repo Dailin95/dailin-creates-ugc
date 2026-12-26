@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { KitView } from '../components/KitView';
 import { PfFooter } from '../components/PfFooter';
 import { setIcon } from '../lib/favicon';
-import { EMPTY, type Kit } from '../lib/mediakit';
+import { EMPTY, aboutOf, loadWorks, type Kit, type Work } from '../lib/mediakit';
 import { EMPTY_CONTENT, handle, localize, readContent, type Socials } from '../lib/portfolio';
 import { saveLang, startLang, textsFor, type Lang } from '../lib/portfolioText';
 import { PAGE_LOOK, lastLook, onColor, typeVars } from '../lib/site';
@@ -23,11 +23,17 @@ export function MediaKitPublico() {
   const [want, setWant] = useState<Lang>(() => startLang(params.get('lang')));
   const [kits, setKits] = useState<KitRow[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [works, setWorks] = useState<Work[]>([]);
   const [row, setRow] = useState<Row | null>(null);
   useEffect(() => {
     setIcon('portafolio');
     document.querySelector('link[rel="manifest"]')?.remove();
-    void supabase.from('media_kits').select('title,language,content').eq('is_published', true).then(({ data, error }) => (error ? setFailed(true) : setKits((data ?? []) as KitRow[])));
+    // El kit espera a los títulos y avisos de sus videos: nunca sale una muestra sin decir qué es.
+    void Promise.all([supabase.from('media_kits').select('title,language,content').eq('is_published', true), loadWorks()]).then(([{ data, error }, w]) => {
+      if (error) return setFailed(true);
+      setWorks(w);
+      setKits((data ?? []) as KitRow[]);
+    });
     void supabase.from('portfolio_settings').select('headline,bio,contact_email,socials,sections').eq('is_published', true).maybeSingle().then(({ data }) => setRow(data as Row | null));
   }, []);
   const kit = kits?.find((k) => k.language === want) ?? kits?.[0];
@@ -54,7 +60,7 @@ export function MediaKitPublico() {
         )}
       </header>
       <main className="mk-public">
-        {kit ? <KitView as="h1" name={kit.title} kit={{ ...EMPTY, ...kit.content }} lang={lang} /> : <p role="status">{failed ? t.err : kits ? t.none : t.wait}</p>}
+        {kit ? <KitView as="h1" name={kit.title} kit={{ ...EMPTY, ...kit.content }} lang={lang} about={aboutOf(works, lang)} /> : <p role="status">{failed ? t.err : kits ? t.none : t.wait}</p>}
       </main>
       <PfFooter lang={lang} line="" email={row?.contact_email ?? ''} ig={handle(row?.socials?.instagram)} tt={handle(row?.socials?.tiktok)} role={textsFor(c.site, lang).footRole} />
     </div>

@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { fake, watch, type Tables } from './fake';
 
-const kit = (over: object = {}) => ({ id: 'k1', title: 'Dailin Creates UGC', language: 'es', is_published: true, content: { intro: 'Presentación de prueba', niches: 'Skincare\nTech', services: 'Videos', email: 'prueba@example.com', media: ['x/mediakit/no-existe.mp4'] }, ...over });
+const kit = (over: object = {}) => ({ id: 'k1', title: 'Dailin Creates UGC', language: 'es', is_published: true, content: { intro: 'Presentación de prueba', niches: 'Skincare\nTech', services: 'Videos', email: 'prueba@example.com', media: ['x/mediakit/no-existe.mp4', 'site/colecciones/reel-curology.mp4'] }, ...over });
 const data = (kits: object[]): Tables => ({
   portfolio_settings: [{ display_name: 'Dailin Creates UGC', headline: 'UGC', bio: 'Hola', contact_email: 'prueba@example.com', socials: {}, sections: [], is_published: true }],
+  portfolio_items: [{ title: 'Curology: parches y gel', title_en: 'Curology: patches & gel', description: 'Muestra propia, no pagada', media_path: 'site/colecciones/reel-curology.mp4', media_kind: 'video', is_published: true }],
   media_kits: kits as Tables[string]
 });
 
@@ -28,7 +29,9 @@ for (const width of [320, 390, 820, 1280]) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Dailin Creates UGC');
     await expect(page.getByText('Presentación de prueba')).toBeVisible();
     // Un archivo que ya no existe no deja un hueco.
-    await expect(page.locator('.mk-gallery video')).toHaveCount(0);
+    await expect(page.locator('.mk-gallery video')).toHaveCount(1);
+    // Una muestra del portafolio lleva siempre su aviso.
+    await expect(page.locator('.mk-gallery')).toContainText('Muestra propia, no pagada');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/kit-${width}.png`, fullPage: true });
     expect(errs).toEqual([]);
@@ -54,4 +57,13 @@ test('sin nada publicado, el enlace lo dice', async ({ page, context }) => {
   await fake(context, data([]));
   await page.goto('/media-kit?lang=es');
   await expect(page.getByText('no está disponible por ahora')).toBeVisible();
+});
+
+test('cada idioma sale con sus textos', async ({ page, context }) => {
+  await fake(context, data([kit(), kit({ id: 'k2', language: 'en', content: { intro: 'Test intro', media: ['site/colecciones/reel-curology.mp4'] } })]));
+  await page.goto('/media-kit?lang=en');
+  await expect(page.getByText('Test intro')).toBeVisible();
+  await expect(page.locator('.mk-gallery')).toContainText('Self-made sample, not sponsored');
+  await page.getByRole('button', { name: 'ES' }).click();
+  await expect(page.getByText('Presentación de prueba')).toBeVisible();
 });

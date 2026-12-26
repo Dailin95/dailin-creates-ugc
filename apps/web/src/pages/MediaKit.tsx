@@ -2,7 +2,8 @@ import { shrinkImage } from '../lib/shrink';
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
-import { EMPTY, T, isVideo, lines, pubUrl, type Kit, type Lang } from '../lib/mediakit';
+import { EMPTY, T, aboutOf, isVideo, lines, loadWorks, type Kit, type Lang, type Work } from '../lib/mediakit';
+import { mediaUrl } from '../lib/portfolio';
 import { mediaKitLink } from '../lib/share';
 import { KitView } from '../components/KitView';
 import { ShareRow } from '../components/ShareLinks';
@@ -29,6 +30,8 @@ export function MediaKit() {
   const [name, setName] = useState('Dailin Creates UGC');
   const [kit, setKit] = useState<Kit>(EMPTY);
   const [id, setId] = useState<string | null>(null);
+  const [works, setWorks] = useState<Work[]>([]);
+  useEffect(() => { void loadWorks().then(setWorks); }, []);
   const [live, setLive] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -99,7 +102,8 @@ export function MediaKit() {
   async function removeMedia(path: string) {
     if (!window.confirm('¿Quitar este archivo del media kit?')) return;
     setKit((k) => ({ ...k, media: (k.media ?? []).filter((m) => m !== path) }));
-    await supabase.storage.from('portfolio').remove([path]);
+    // Los del portafolio siguen allá: solo se quitan del kit.
+    if (path.includes('/mediakit/')) await supabase.storage.from('portfolio').remove([path]);
     toast('Quitado. Toca Guardar para confirmar.');
   }
 
@@ -225,13 +229,22 @@ export function MediaKit() {
             <div className="mk-thumbs">
               {(kit.media ?? []).map((m) => (
                 <figure key={m}>
-                  {isVideo(m) ? <video src={pubUrl(m)} muted playsInline preload="metadata" /> : <img src={pubUrl(m)} alt="" />}
+                  {isVideo(m) ? <video src={mediaUrl(m)} muted playsInline preload="metadata" /> : <img src={mediaUrl(m)} alt="" />}
                   <button type="button" className="btn ghost small" onClick={() => void removeMedia(m)}>
                     Quitar
                   </button>
                 </figure>
               ))}
             </div>
+            {works.some((w) => !kit.media.includes(w.media_path)) && (
+              <label>
+                Poner un video de tu portafolio
+                <select value="" onChange={(e) => up({ media: [...kit.media, e.target.value] })}>
+                  <option value="" disabled>Escoge un video</option>
+                  {works.filter((w) => !kit.media.includes(w.media_path)).map((w) => <option key={w.media_path} value={w.media_path}>{w.title}</option>)}
+                </select>
+              </label>
+            )}
             <label className={`btn ghost small${uploading ? ' busy' : ''}`}>
               {uploading ? 'Subiendo…' : 'Subir foto o video'}
               <input type="file" accept="image/*,video/*" multiple hidden disabled={uploading} onChange={(e) => void addMedia(e)} />
@@ -250,7 +263,7 @@ export function MediaKit() {
       )}
 
       <h2 className="mk-h">Vista previa</h2>
-      <KitView name={name} kit={kit} lang={lang} />
+      <KitView name={name} kit={kit} lang={lang} about={aboutOf(works, lang)} />
     </>
   );
 }
