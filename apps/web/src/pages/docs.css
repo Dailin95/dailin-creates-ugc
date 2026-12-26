@@ -121,9 +121,13 @@
 /* PDF: solo la hoja */
 @media print{
   @page{size:letter;margin:.55in .6in}
-  body.printing-doc *{visibility:hidden!important}
+  /* Se quita todo menos la hoja, y lo que la contiene no le pone márgenes: así sale desde el borde y sin páginas vacías. */
+  html,body.printing-doc{min-height:0!important;height:auto!important;background:#fff!important}
+  body.printing-doc::before,body.printing-doc::after{display:none!important}
+  body.printing-doc *:not(:has(.doc-paper)):not(.doc-paper):not(.doc-paper *){display:none!important}
+  body.printing-doc :has(.doc-paper){display:block!important;position:static!important;width:auto!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:visible!important;transform:none!important;filter:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important;opacity:1!important;background:none!important;box-shadow:none!important;clip-path:none!important}
+  body.printing-doc :has(.doc-paper)::before,body.printing-doc :has(.doc-paper)::after{display:none!important}
   body.printing-doc .doc-paper,body.printing-doc .doc-paper *{visibility:visible!important}
-  body.printing-doc .doc-paper{position:absolute;left:0;top:0;max-width:none;width:100%;min-height:0;margin:0;border-radius:0;box-shadow:none;padding:0;font-size:11pt}
-  body.printing-doc{background:#fff!important}
+  body.printing-doc .doc-paper{position:static!important;max-width:none;width:100%;min-height:0;margin:0;border-radius:0;box-shadow:none;padding:0;font-size:11pt}
   .dp-terms{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

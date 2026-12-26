@@ -37,6 +37,20 @@ export const USAGE: Record<Usage, { es: string; en: string }> = {
   perpetual: { es: 'Uso orgánico y pagado sin límite de tiempo', en: 'Organic and paid use, in perpetuity' }
 };
 
+/** Condiciones de una cotización, tal como salen en el correo a la marca. */
+export function quoteTerms(x: ContractData, lang: Lang): [string, string][] {
+  const es = lang === 'es';
+  const dep = Number(x.deposit) || 0;
+  const days = Number(x.deliveryDays) || 0;
+  return [
+    [es ? 'Derechos de uso' : 'Usage rights', USAGE[x.usage ?? 'organic'][lang]],
+    [es ? 'Revisiones incluidas' : 'Revisions included', String(Number(x.revisions) || 0)],
+    ...(days ? [[es ? 'Entrega' : 'Delivery', es ? `${days} días hábiles después de recibir el producto y el brief aprobado` : `${days} business days after receiving the product and approved brief`] as [string, string]] : []),
+    ...(dep ? [[es ? 'Anticipo' : 'Deposit', es ? `${dep}% para reservar la fecha; el resto al entregar` : `${dep}% to book the date; balance due on delivery`] as [string, string]] : []),
+    [es ? 'Material en bruto' : 'Raw footage', x.rawFootage ? (es ? 'Incluido' : 'Included') : es ? 'No incluido' : 'Not included']
+  ];
+}
+
 /** Datos que se llenan solos dentro de las cláusulas. */
 export const CVARS: Record<string, string> = {
   creadora: 'tu nombre legal', marca: 'la marca o cliente', entregables: 'lo que entregas', total: 'el precio total', pago: 'anticipo y resto', dias_pago: 'días para pagar',

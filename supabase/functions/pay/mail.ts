@@ -15,7 +15,7 @@ export const centsOf = (d: DocRow) => Math.round(Number((subtotalOf(d) * (1 + (N
 
 
 export type Lang = 'es' | 'en';
-export type MailKind = 'contract' | 'signed' | 'invoice' | 'paid';
+export type MailKind = 'quote' | 'contract' | 'signed' | 'invoice' | 'paid';
 export type MailText = { subject: string; hello: string; message: string; button: string; closing: string; signature: string };
 export type MailLook = { accent: string; bg: string; photo: string };
 /** Lo que guarda settings.pay_mails: solo lo que Dailin cambió; lo demás usa el texto original. */
@@ -24,6 +24,10 @@ export type PayMails = { look?: Partial<MailLook> } & Partial<Record<MailKind, P
 export const LOOK: MailLook = { accent: '#33452F', bg: '#F9F7F2', photo: '' };
 export const VARS = ['nombre', 'numero', 'total', 'servicio', 'vence'] as const;
 export const MAIL_TEXT: Record<MailKind, Record<Lang, MailText>> = {
+  quote: {
+    es: { subject: 'Tu cotización de contenido UGC · {numero}', hello: 'Hola {nombre},', message: 'Aquí tienes la cotización con todo lo que incluye. El precio se mantiene hasta el {vence}.', button: '', closing: '¿Te parece bien o quieres cambiar algo? Responde a este correo y lo dejamos listo.', signature: 'Gracias,\nDailin' },
+    en: { subject: 'Your UGC content quote · {numero}', hello: 'Hi {nombre},', message: 'Here is your quote with everything it includes. The price is valid until {vence}.', button: '', closing: 'Does this work for you, or would you like to change something? Just reply to this email and we will get it ready.', signature: 'Thank you,\nDailin' }
+  },
   contract: {
     es: { subject: 'Tu contrato para revisar y firmar · {numero}', hello: 'Hola {nombre},', message: 'Aquí tienes el contrato de nuestro proyecto. Léelo con calma y, si todo está bien, fírmalo en línea desde el botón. Toma un par de minutos.', button: 'Leer y firmar el contrato', closing: '¿Quieres cambiar algo? Responde a este correo antes de firmar.', signature: 'Gracias,\nDailin' },
     en: { subject: 'Your contract to review and sign · {numero}', hello: 'Hi {nombre},', message: 'Here is the contract for our project. Please read it carefully and, if everything looks good, sign it online with the button below. It takes a couple of minutes.', button: 'Read and sign the contract', closing: 'Would you like to change something? Reply to this email before signing.', signature: 'Thank you,\nDailin' }
@@ -68,17 +72,18 @@ export const money = (n: number, cur: string, lang: string) => new Intl.NumberFo
 const date = (iso: string, lang: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang === 'es' ? 'es' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
 /** Factura de ejemplo para la vista previa y el correo de prueba. */
-export const sampleDoc = (lang: Lang, day: string): DocRow => ({
-  id: 'ejemplo', owner_id: '', kind: 'invoice', number: 'INV-0000-000', status: 'sent', lang, title: null, currency: 'USD',
+export const sampleDoc = (lang: Lang, day: string, kind?: MailKind): DocRow => ({
+  id: 'ejemplo', owner_id: '', kind: 'invoice', number: kind === 'quote' ? 'Q-0000-000' : 'INV-0000-000', status: 'sent', lang, title: null, currency: 'USD',
   data: { client: { name: lang === 'es' ? 'Nombre' : 'Name', email: 'cliente@ejemplo.com' }, items: [{ desc: lang === 'es' ? 'Servicio de ejemplo' : 'Sample service', qty: 1, price: 100 }] },
   issued_on: day, due_on: day, paid_on: day, brand_id: null, campaign_id: null, transaction_id: null, stripe_link_id: null, stripe_link_url: null, stripe_fingerprint: null, emailed_at: null, thanks_at: null
 });
 
 /** `url`: link de pago (factura) o del contrato. `paid`: lo que se cobró de verdad (solo gracias). `file` convierte una ruta guardada en URL pública. */
-export function payMail(kind: MailKind, d: DocRow, biz: Biz, mails: PayMails | null | undefined, o: { url?: string | null; paid?: { amount: number; currency: string }; file: (path: string) => string }): { subject: string; html: string; text: string } {
+export function payMail(kind: MailKind, d: DocRow, biz: Biz, mails: PayMails | null | undefined, o: { url?: string | null; paid?: { amount: number; currency: string }; /** Condiciones de la cotización: [nombre, texto]. */ terms?: [string, string][]; file: (path: string) => string }): { subject: string; html: string; text: string } {
   const es = d.lang === 'es';
   const deal = kind === 'contract' || kind === 'signed';
-  const url = kind === 'paid' ? null : o.url ?? null;
+  const quote = kind === 'quote';
+  const url = kind === 'paid' || quote ? null : o.url ?? null;
   const tx = mailText(kind, d.lang, mails);
   const look = mailLook(mails);
   const m = (n: number) => money(n, d.currency, d.lang);
@@ -90,13 +95,14 @@ export function payMail(kind: MailKind, d: DocRow, biz: Biz, mails: PayMails | n
   // Sin nombre de cliente, «Hola {nombre},» queda «Hola,».
   const fill = (t: string) => (first ? t : t.replace(/,?[ \t]*\{nombre\}/g, '')).replace(/\{(\w+)\}/g, (all, k: string) => vars[k] ?? all);
   const L = es
-    ? { inv: deal ? 'Contrato' : 'Factura', due: 'Vence', date: 'Fecha', paidOn: 'Pagada el', from: 'De', to: 'Para', sub: 'Subtotal', tax: 'Impuesto', total: 'Total', got: 'Total pagado', other: url ? 'Otras formas de pago' : 'Formas de pago', notes: 'Notas', link: 'Si el botón no abre, copia este enlace:', badge: deal ? 'FIRMADO' : 'PAGADA' }
-    : { inv: deal ? 'Contract' : 'Invoice', due: 'Due', date: 'Date', paidOn: 'Paid on', from: 'From', to: 'Bill to', sub: 'Subtotal', tax: 'Tax', total: 'Total', got: 'Total paid', other: url ? 'Other ways to pay' : 'How to pay', notes: 'Notes', link: 'If the button does not open, copy this link:', badge: deal ? 'SIGNED' : 'PAID' };
+    ? { inv: deal ? 'Contrato' : quote ? 'Cotización' : 'Factura', due: quote ? 'Válida hasta' : 'Vence', date: 'Fecha', paidOn: 'Pagada el', from: 'De', to: 'Para', sub: 'Subtotal', tax: 'Impuesto', total: 'Total', got: 'Total pagado', other: url ? 'Otras formas de pago' : 'Formas de pago', notes: 'Notas', terms: 'Condiciones', link: 'Si el botón no abre, copia este enlace:', badge: deal ? 'FIRMADO' : 'PAGADA' }
+    : { inv: deal ? 'Contract' : quote ? 'Quote' : 'Invoice', due: quote ? 'Valid until' : 'Due', date: 'Date', paidOn: 'Paid on', from: 'From', to: quote ? 'For' : 'Bill to', sub: 'Subtotal', tax: 'Tax', total: 'Total', got: 'Total paid', other: url ? 'Other ways to pay' : 'How to pay', notes: 'Notes', terms: 'Terms', link: 'If the button does not open, copy this link:', badge: deal ? 'SIGNED' : 'PAID' };
   const tax = Number(d.data.tax) || 0;
   const sub = subtotalOf(d);
   const from = [biz.legalName, 'Dailin Creates UGC', biz.email, biz.phone, biz.address].filter(Boolean).join('\n');
   const to = [c.company, c.name, c.email].filter(Boolean).join('\n');
-  const notes = kind === 'invoice' ? (d.data.notes ?? '').trim() : '';
+  const terms = quote ? o.terms ?? [] : [];
+  const notes = kind === 'invoice' || quote ? (d.data.notes ?? '').trim() : '';
   const other = kind === 'invoice' ? (biz.payment ?? '').trim() : '';
   const lw = Math.min(280, Math.max(60, Number(biz.logoWidth) || 140));
   const ink = on(look.bg);
@@ -120,10 +126,11 @@ ${tax ? row(L.sub, m(sub)) + row(`${L.tax} (${tax}%)`, m(centsOf(d) / 100 - Math
 </table>`}
 ${url ? `<p style="margin:18px 0 0"><a href="${esc(url)}" style="display:block;text-align:center;padding:16px 20px;border-radius:999px;background:${look.accent};color:${on(look.accent)};font-weight:700;text-decoration:none">${esc(fill(tx.button))}</a></p>` : ''}
 </div>
+${terms.length ? `<p style="margin:20px 0 0"><b>${L.terms}</b></p>${terms.map(([k, v]) => `<p style="margin:6px 0 0">${esc(k)}: ${esc(v)}</p>`).join('')}` : ''}
 ${notes ? `<p style="margin:20px 0 0"><b>${L.notes}</b><br>${br(notes)}</p>` : ''}${other ? `<p style="margin:20px 0 0"><b>${L.other}</b><br>${br(other)}</p>` : ''}
 ${url ? `<p style="margin:20px 0 0;font-size:13px">${L.link}<br><a href="${esc(url)}" style="color:${accentInk};word-break:break-all">${esc(url)}</a></p>` : ''}
 <div style="margin-top:20px">${paras(fill(tx.closing), p)}${paras(fill(tx.signature), p)}</div>
 </div></div></body></html>`;
-  const text = [fill(tx.hello), fill(tx.message), `${L.inv} ${d.number}\n${when.replace('<br>', '\n')}`, deal ? items.map((i) => `${i.qty !== 1 ? `${i.qty} × ` : ''}${i.desc}`).join('\n') : items.map((i) => `${i.qty !== 1 ? `${i.qty} × ` : ''}${i.desc}: ${m(i.qty * i.price)}`).join('\n') + (tax ? `\n${L.tax} (${tax}%)` : '') + `\n${kind === 'paid' ? L.got : L.total}: ${total}`, url ? `${fill(tx.button)}: ${url}` : '', notes, other ? `${L.other}:\n${other}` : '', fill(tx.closing), fill(tx.signature)].filter((x) => x.trim()).join('\n\n');
+  const text = [fill(tx.hello), fill(tx.message), `${L.inv} ${d.number}\n${when.replace('<br>', '\n')}`, deal ? items.map((i) => `${i.qty !== 1 ? `${i.qty} × ` : ''}${i.desc}`).join('\n') : items.map((i) => `${i.qty !== 1 ? `${i.qty} × ` : ''}${i.desc}: ${m(i.qty * i.price)}`).join('\n') + (tax ? `\n${L.tax} (${tax}%)` : '') + `\n${kind === 'paid' ? L.got : L.total}: ${total}`, url ? `${fill(tx.button)}: ${url}` : '', terms.length ? `${L.terms}:\n${terms.map(([k, v]) => `${k}: ${v}`).join('\n')}` : '', notes, other ? `${L.other}:\n${other}` : '', fill(tx.closing), fill(tx.signature)].filter((x) => x.trim()).join('\n\n');
   return { subject: fill(tx.subject).replace(/\s+/g, ' ').trim().slice(0, 200), html, text };
 }

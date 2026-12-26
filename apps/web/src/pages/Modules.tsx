@@ -24,7 +24,7 @@ const opportunities: CrudConfig = {
     { key: 'notes', label: 'Notas', type: 'textarea' }
   ],
   show: ['brand_id', 'source', 'url', 'deadline', 'offered_rate', 'notes'],
-  links: (r) => [{ label: 'Cotizar', to: `/centro/documentos?nuevo=quote&opp=${r.id}` }]
+  links: (r) => [{ label: 'Cotizar', to: `/centro/cotizar?opp=${r.id}` }]
 };
 
 const campaigns: CrudConfig = {

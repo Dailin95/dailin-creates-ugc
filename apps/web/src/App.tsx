@@ -41,6 +41,7 @@ import { Cobros } from './pages/Cobros';
 import { ContratoPublico } from './pages/ContratoPublico';
 import { Contratos } from './pages/Contratos';
 import { PlantillaContrato } from './pages/PlantillaContrato';
+import { Cotizador } from './pages/Cotizador';
 import { Tarifas } from './pages/Tarifas';
 import { CorreosCobro } from './pages/CorreosCobro';
 import { Documents } from './pages/Documents';
@@ -121,6 +122,7 @@ export function App() {
             <Route path="contratos" element={<Contratos />} />
             <Route path="contratos/plantilla/:type" element={<PlantillaContrato />} />
             <Route path="contratos/registro" element={<Contracts />} />
+            <Route path="cotizar" element={<Cotizador />} />
             <Route path="tarifas" element={<Tarifas />} />
             <Route path="finanzas" element={<Money />} />
             <Route path="teleprompter" element={<Teleprompter />} />

@@ -145,6 +145,7 @@ export function Documents() {
         </div>
         {tab === 'contract'
           ? <Link className="btn pink small" to="/centro/contratos">Ver contratos y plantillas</Link>
+          : tab === 'quote' ? <Link className="btn pink small" to="/centro/cotizar">+ Cotización</Link>
           : <button className="btn pink small" onClick={() => void create(tab)}>+ {KIND_ES[tab]}</button>}
       </div>
 

@@ -286,7 +286,7 @@ function Detail({ o, mine, camps, dels, docs, mails, onBack, patch, setDels, rel
             {!mineDocs.length && <p className="muted">Todavía no hay documentos de esta oferta.</p>}
             {mineDocs.map((d) => <Link key={d.id} className="of-doc" to={`/centro/documentos/${d.id}`}><span><b>{KIND[d.kind] ?? d.kind} {d.number}</b><small>{DOCST[d.status] ?? d.status}</small></span>{d.kind !== 'contract' && d.total !== null && <em>{usd(Number(d.total))}</em>}</Link>)}
             <div className="actions">
-              <Link className="btn dark small" to={`/centro/documentos?nuevo=quote&opp=${o.id}`}>Cotizar</Link>
+              <Link className="btn dark small" to={`/centro/cotizar?opp=${o.id}`}>Cotizar</Link>
               <Link className="btn ghost small" to={`/centro/documentos?nuevo=contract&${camp ? `camp=${camp.id}` : `opp=${o.id}`}`}>Contrato</Link>
               {camp && <Link className="btn ghost small" to={`/centro/documentos?nuevo=invoice&camp=${camp.id}`}>Factura</Link>}
             </div>

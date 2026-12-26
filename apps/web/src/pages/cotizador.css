@@ -1,0 +1,39 @@
+/* Cotizador rápido */
+.cz-grid{display:grid;gap:16px;align-items:start}
+@media (min-width:1080px){.cz .cz-mini{display:none}.cz-grid{grid-template-columns:minmax(0,1.35fr) minmax(270px,1fr)}.cz-total{position:sticky;top:20px}}
+.cz .h1{margin-bottom:14px}
+.cz-form{margin:0}
+.cz-mini{display:flex;align-items:center;justify-content:space-between;margin:6px 0 4px;padding:12px 16px;border-radius:16px;background:#17141B;color:#fff}
+.cz-mini b{font-size:24px;font-variant-numeric:tabular-nums}
+.form .cz-line,.cz-line{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;margin:0;font-size:16px;font-weight:700}
+.cz-step{display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px;background:rgba(22,19,15,.07)}
+.cz-step button{width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--ink);font-size:22px;line-height:1}
+.cz-step button:disabled{opacity:.45}
+.cz-step output{min-width:40px;text-align:center;font-size:19px;font-variant-numeric:tabular-nums}
+.cz-price,.cz-pct{display:flex;align-items:center;gap:6px;flex:none}
+.docs .cz-price input{width:104px;margin:0;text-align:right;font-size:17px;font-weight:700}
+.cz-x{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;padding:6px 0;border-top:1px solid var(--line)}
+.form label.cz-check{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:48px;margin:0;font-size:15px;cursor:pointer}
+.docs .cz-check input{flex:none;width:24px;height:24px;min-height:0;margin:0;padding:0;accent-color:var(--ink)}
+.cz-check b,.cz-check small{display:block}
+.cz-check small{font-size:13px;font-weight:500;color:var(--muted)}
+.form label.cz-pct{display:flex;margin:0;font-size:15px}
+.docs .cz-pct input{width:58px;margin:0;padding-inline:8px;text-align:center}
+.cz-amt{font-weight:700;white-space:nowrap}
+.cz-terms{margin-top:10px;border-top:1px solid var(--line)}
+.cz-terms summary{display:block;padding:12px 26px 12px 0;cursor:pointer;position:relative;list-style:none}
+.cz-terms summary::-webkit-details-marker{display:none}
+.cz-terms summary::after{position:absolute;right:6px;top:14px}
+.cz-terms summary small{display:block;font-size:13px;color:var(--muted)}
+.cz-total{padding:22px;border-radius:24px;background:#17141B;color:#fff}
+.cz-total ul{list-style:none;margin:0 0 14px;padding:0 0 6px;border-bottom:1px solid rgba(255,255,255,.2)}
+.cz-total li{display:flex;justify-content:space-between;gap:14px;padding:0 0 10px;font-size:14.5px}
+.cz-total li b{white-space:nowrap}
+.cz-total>small{color:#CFC8D6;font-size:14px}
+.cz-total strong{display:block;font-size:clamp(34px,9vw,46px);line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.cz-go{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;margin-top:18px}
+.cz-go .btn:not(.pink){background:rgba(255,255,255,.16);color:#fff}
+.cz-alt{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px}
+.cz-alt button{min-height:44px;padding:0;border:0;background:none;color:#fff;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.cz-sheet{margin-top:18px}
+@media screen{.cz-sheet:not(.on){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}}

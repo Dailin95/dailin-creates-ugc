@@ -19,6 +19,18 @@ export function problem(d: DocRow): string | null {
   return null;
 }
 
+/** Lo que impide mandar una cotización, o null. `today` = fecha de hoy (AAAA-MM-DD). */
+export function quoteProblem(d: DocRow, today: string): string | null {
+  if (d.kind !== 'quote') return 'Esto no es una cotización';
+  if (d.status === 'accepted') return 'La marca ya aceptó esta cotización';
+  if (d.status === 'declined') return 'La marca rechazó esta cotización. Haz una nueva.';
+  const items = itemsOf(d);
+  if (!items.length || items.some((i) => !i.desc)) return 'Escribe el nombre de cada servicio';
+  if (items.some((i) => i.price < 0 || i.qty <= 0) || centsOf(d) <= 0) return 'Revisa la cantidad y el precio de cada servicio';
+  if (d.due_on && d.due_on < today) return 'La fecha de esta cotización ya pasó. Cambia «Válida hasta» antes de enviarla.';
+  return null;
+}
+
 /** Cambia cuando cambia lo que se cobra: entonces hace falta un link nuevo. */
 export const fingerprint = (d: DocRow, account: string) => sha(JSON.stringify([account, d.number, d.title, d.currency, centsOf(d), itemsOf(d), d.lang]));
 

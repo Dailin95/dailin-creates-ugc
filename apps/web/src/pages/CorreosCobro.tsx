@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { MAIL_TEXT, mailLook, payMail, sampleDoc, VARS, type MailKind, type MailLook, type MailText, type PayMails } from '../../../../supabase/functions/pay/mail';
+import { quoteTerms } from '../../../../supabase/functions/pay/contracts';
 import { InvoiceBrand, toPng } from '../components/InvoiceBrand';
 import { solidLogo, uploadLogo } from '../lib/logo';
 import { EMPTY_BUSINESS, loadBusiness, logoUrl, saveBusiness, today, type Business, type Lang } from '../lib/docs';
@@ -10,8 +11,9 @@ import { useToast } from '../lib/toast';
 import './docs.css';
 import './emailstudio.css';
 
-const KINDS: [MailKind, string][] = [['contract', 'Contrato'], ['signed', 'Contrato firmado'], ['invoice', 'Factura'], ['paid', 'Gracias por el pago']];
+const KINDS: [MailKind, string][] = [['quote', 'Cotización'], ['contract', 'Contrato'], ['signed', 'Contrato firmado'], ['invoice', 'Factura'], ['paid', 'Gracias por el pago']];
 const LEAD: Record<MailKind, string> = {
+  quote: 'Lo que recibe la marca cuando le envías una cotización.',
   contract: 'El primer correo: lleva el link para leer y firmar tu contrato.',
   signed: 'Sale solo cuando tu cliente firma, con su copia.',
   invoice: 'Lo que recibe tu cliente cuando le envías una factura.',
@@ -19,7 +21,7 @@ const LEAD: Record<MailKind, string> = {
 };
 const VAR_ES: Record<(typeof VARS)[number], string> = { nombre: 'Nombre', numero: 'Número', total: 'Total', servicio: 'Servicio', vence: 'Fecha límite' };
 
-/** Editor de los dos correos de cobro. La vista previa usa el mismo código que el correo real. */
+/** Editor de los correos a clientes. La vista previa usa el mismo código que el correo real. */
 export function CorreosCobro() {
   const toast = useToast();
   const [params] = useSearchParams();
@@ -77,8 +79,8 @@ export function CorreosCobro() {
   const editLook = (p: Partial<MailLook>) => change({ ...latest.current, look: { ...latest.current?.look, ...p } });
 
   const mail = useMemo(() => {
-    const d = sampleDoc(lang, today());
-    return payMail(kind, d, biz, mails, { url: 'https://creates.thelaunchera.com', file: logoUrl });
+    const d = sampleDoc(lang, today(), kind);
+    return payMail(kind, d, biz, mails, { url: 'https://creates.thelaunchera.com', terms: quoteTerms(d.data, lang), file: logoUrl });
   }, [kind, lang, mails, biz]);
 
   async function photo(e: ChangeEvent<HTMLInputElement>) {
@@ -150,7 +152,7 @@ export function CorreosCobro() {
             <label>Asunto<input {...inp('subject')} /></label>
             <label>Saludo<input {...inp('hello')} /></label>
             <label>Mensaje (línea en blanco = nuevo párrafo)<textarea rows={5} {...inp('message')} /></label>
-            {kind !== 'paid' && <label>Botón<input {...inp('button')} /></label>}
+            {kind !== 'paid' && kind !== 'quote' && <label>Botón<input {...inp('button')} /></label>}
             <label>Despedida<textarea rows={2} {...inp('closing')} /></label>
             <label>Firma<textarea rows={2} {...inp('signature')} /></label>
             <p className="muted" style={{ marginBottom: 0 }}>Toca un dato para agregarlo donde estás escribiendo. Se llena solo en cada correo.</p>
