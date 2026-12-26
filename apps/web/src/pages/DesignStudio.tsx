@@ -1702,7 +1702,7 @@ export function DesignStudio() {
   }, [mode]);
   return (
     <div className="ds-page">
-      <div className="ds-title"><h1 className="h1">Portadas y carruseles</h1><Link to="/centro/reutilizar">1 video → 6 piezas</Link></div>
+      <div className="ds-title"><h1 className="h1">Portadas y carruseles</h1><Link to="/centro/reutilizar">Posts y carruseles</Link></div>
       <Editor key={mode} mode={mode} setMode={setMode} />
     </div>
   );

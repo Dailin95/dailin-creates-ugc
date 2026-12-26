@@ -40,11 +40,11 @@ export function PackWatch() {
     };
   }, []);
   useEffect(() => run.current(), [pathname]);
-  if (!ready.length || BUSY.test(pathname)) return null;
+  if (!ready.length || BUSY.test(pathname) || pathname.endsWith('/reutilizar')) return null;
   const one = ready.length === 1;
   return (
     <div className="upd pk-ready" role="status">
-      <span>{one ? `Tu paquete de «${ready[0].title}» está listo.` : `Tienes ${ready.length} paquetes listos.`}</span>
+      <span>{one ? `El post y el carrusel de «${ready[0].title}» están listos.` : `Tienes post y carrusel listos de ${ready.length} temas.`}</span>
       <button type="button" onClick={() => { nav(one ? `/centro/reutilizar?p=${ready[0].id}` : '/centro/reutilizar'); setReady([]); }}>Ver</button>
       <button type="button" className="x" aria-label="Cerrar aviso" onClick={() => setReady([])}>✕</button>
     </div>

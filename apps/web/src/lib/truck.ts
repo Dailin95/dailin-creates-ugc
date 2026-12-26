@@ -57,6 +57,21 @@ export function truckCover(b: Brand, title: string, sub: string, frame: string, 
   const { w: W, h: H } = SIZES[size];
   const tall = size === '916';
   const s = newSlide(b);
+  if (!frame) {
+    // Sin foto, el título llena la portada: toldo arriba, cuadritos abajo y la nota a mano.
+    s.bg = { ...s.bg, kind: 'color', color: b.bg, pattern: 'grid' };
+    const roof = ((W * 0.2) / H) * 100;
+    const t = truckHead(b, title, W, H, { top: roof + (tall ? 10 : 5), high: tall ? 46 : 54, max: 25 });
+    s.layers = [
+      shape('awning', b.accent, { y: roof / 2, w: 100, r: 0.2, z: 5 }),
+      ...t.layers,
+      shape('underline', b.accent, { x: 28, y: Math.min(84, t.end + 3), w: 40, r: 0.12, stroke: 0.9, z: 480 }),
+      note(b, sub, { x: 74, y: Math.min(87, t.end + 7), size: 6.4, wrap: 46 }),
+      brandText(b, 'handle', b.handle, { x: 25, y: 92.5, z: 520 }),
+      checks(b.accent, 98)
+    ];
+    return s;
+  }
   const h = truckHead(b, title, W, H, { top: tall ? 11 : 6, high: tall ? 30 : 31 });
   // El papel roto empieza donde termina el título, sin pisarlo.
   const photoH = ((W * 0.62) / H) * 100;
@@ -77,7 +92,7 @@ export function truckPoint(b: Brand, i: number, n: number, text: string, frame: 
   const s = newSlide(b);
   const k = i % 3;
   const body = (color: string, top: number, high: number, extra: Partial<TextL> = {}) => {
-    const l = fill(brandText(b, 'body', text, { wrap: 82, color, align: 'left', bg: 'none', lh: 1.2, z: 500, ...extra }), W, H, 9, high);
+    const l = fill(brandText(b, 'body', text, { wrap: 82, color, align: 'left', bg: 'none', lh: 1.2, z: 500, ...extra }), W, H, frame ? 9 : 11.5, high);
     return dock(l, W, H, 8, top).l;
   };
   const num = (color: string, top = 5): TextL => dock(brandText(b, 'number', String(i + 1), { size: 30, color, z: 490, lh: 0.9 }), W, H, 7, top).l;
@@ -96,7 +111,7 @@ export function truckPoint(b: Brand, i: number, n: number, text: string, frame: 
     s.layers = [
       num(PINK),
       ...(frame ? [pic(frame, { frame: 'polaroid', w: 40, x: 70, y: size === '916' ? 22 : 27, rot: 4, z: 40 })] : []),
-      body(CREAM, frame ? 55 : 40, frame ? 33 : 44),
+      body(CREAM, frame ? 55 : 36, frame ? 33 : 50),
       ...foot(CREAM)
     ];
   } else {

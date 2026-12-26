@@ -416,7 +416,7 @@ export function Studio({ ai = false }: { ai?: boolean }) {
               );
             })()}
 
-            {!ai && ['edit', 'ready'].includes(p.status) && <Link className="btn ghost small" to={`/centro/reutilizar?p=${p.id}`}>Ver su paquete</Link>}
+            {!ai && ['edit', 'ready'].includes(p.status) && <Link className="btn ghost small" to={`/centro/reutilizar?p=${p.id}`}>Ver su post y carrusel</Link>}
             {!ai && p.status !== 'published' && <button type="button" className="btn ghost small" aria-label={`Archivar ${p.title}`} onClick={() => void archive(p)}>Archivar</button>}
             {p.drive_url && (
               <a className="btn ghost small" href={p.drive_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center' }}>
