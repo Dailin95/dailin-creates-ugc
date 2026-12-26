@@ -53,9 +53,11 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     await page.getByRole('button', { name: 'Mis posts' }).click();
     await page.getByRole('button', { name: 'Mi piel no siempre coopera', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Toca grabarlo' })).toBeVisible();
-    await expect(page.locator('.fp-date')).toHaveCount(3);
-    await fits('.fm');
     await shot('ficha-post');
+    for (const t of ['Video', 'Notas', 'Fechas']) { await page.getByRole('tab', { name: t }).click(); await fits('.fm'); }
+    await expect(page.locator('.fp-date')).toHaveCount(3);
+    await page.getByRole('tab', { name: 'Guion' }).click();
+    await fits('.fm');
     await page.getByRole('link', { name: 'Editar guion' }).first().click();
     await expect(page.getByRole('heading', { name: 'Editar guion' }).first()).toBeVisible();
     await expect(page.getByLabel('Título del video')).toHaveValue('Mi piel no siempre coopera');

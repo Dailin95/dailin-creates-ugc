@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { EventSheet } from '../components/EventSheet';
 import { coverUrl } from '../components/PostSheet';
 import { TypeTag } from '../components/TypeTag';
@@ -16,6 +16,7 @@ import { useToast } from '../lib/toast';
 import { ScriptBody } from './Scripts';
 import './studio.css';
 import './scripts.css';
+import './ofertas.css';
 import './ficha.css';
 
 const WORD: Record<string, string> = { shoot: 'Grabar', edit: 'Editar', post: 'Publicar', deadline: 'Entregar', follow_up: 'Seguimiento', other: 'Pendiente' };
@@ -25,6 +26,7 @@ const nice = (at: string) => new Date(at).toLocaleDateString('es', { weekday: 'l
 export function FichaPost() {
   const { id = '' } = useParams();
   const nav = useNavigate();
+  const [q, setQ] = useSearchParams();
   const toast = useToast();
   const [f, setF] = useState<Data | null | undefined>();
   const [error, setError] = useState('');
@@ -56,6 +58,9 @@ export function FichaPost() {
   const pub = f.fechas.find((x) => x.kind === 'post');
   const cover = coverUrl(pub?.cover_path ?? null) || f.final?.thumbnail || '';
   const caption = pub?.caption?.trim() || (design ? p.notes?.trim() : '') || '';
+
+  const tabs: [string, string][] = [['guion', design ? 'Texto' : 'Guion'], ...(p.campaign ? [['marca', 'La marca'] as [string, string]] : []), ...(p.on_hold ? [] : [['fechas', 'Fechas'], ['video', design ? 'Diseño' : 'Video']] as [string, string][]), ...(design ? [] : [['notas', 'Notas'] as [string, string]])];
+  const tab = tabs.find(([k]) => k === q.get('t'))?.[0] ?? (p.on_hold || !['edit', 'ready', 'published'].includes(p.status) ? 'guion' : 'video');
 
   async function run(job: () => Promise<string | void>) {
     setBusy(true);
@@ -119,8 +124,11 @@ export function FichaPost() {
         <div className="actions">{go(next.main, 'dark')}{go(next.also, 'ghost')}</div>
       </section>
 
-      <div className="fm-grid">
-        <div>
+      <div className="of-tabs fm-tabs" role="tablist" aria-label="Partes del post">
+        {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setQ((x) => { const n = new URLSearchParams(x); n.set('t', k); return n; }, { replace: true })}>{l}</button>)}
+      </div>
+      {tab === 'guion' && (
+        <div role="tabpanel">
           {!design && (
             <section className="card">
               <h2>Guion</h2>
@@ -149,8 +157,9 @@ export function FichaPost() {
             </section>
           )}
         </div>
-
-        <div>
+      )}
+      {tab === 'marca' && (
+        <div role="tabpanel">
           {p.campaign && (
             <section className="card">
               <h2>La marca</h2>
@@ -159,6 +168,10 @@ export function FichaPost() {
               {p.campaign.brand_id && <div className="actions"><Link className="btn ghost small" to={`/centro/marcas/${p.campaign.brand_id}`}>Abrir la marca</Link></div>}
             </section>
           )}
+        </div>
+      )}
+      {tab === 'fechas' && (
+        <div role="tabpanel">
           {!p.on_hold && (
             <section className="card">
               <h2>Fechas</h2>
@@ -171,6 +184,11 @@ export function FichaPost() {
               ))}
             </section>
           )}
+          {!p.on_hold && !p.archived_at && p.status !== 'published' && <button type="button" className="btn ghost small" onClick={() => void archive()}>No lo voy a hacer: archivar</button>}
+        </div>
+      )}
+      {tab === 'video' && (
+        <div role="tabpanel">
           {!p.on_hold && (
             <section className="card">
               <h2>{design ? 'Diseño' : 'Video y post'}</h2>
@@ -190,6 +208,10 @@ export function FichaPost() {
               </div>
             </section>
           )}
+        </div>
+      )}
+      {tab === 'notas' && (
+        <div role="tabpanel">
           {!design && (
             <section className="card">
               <h2>Mis notas</h2>
@@ -199,9 +221,8 @@ export function FichaPost() {
               </div>
             </section>
           )}
-          {!p.on_hold && !p.archived_at && p.status !== 'published' && <button type="button" className="btn ghost small" onClick={() => void archive()}>No lo voy a hacer: archivar</button>}
         </div>
-      </div>
+      )}
       {open && <EventSheet id={open} onClose={() => { setOpen(''); void load(); }} />}
     </div>
   );

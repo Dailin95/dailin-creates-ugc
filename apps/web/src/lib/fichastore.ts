@@ -8,16 +8,17 @@ export async function loadFicha(id: string): Promise<Ficha | null> {
   const b = await supabase.from('brands').select('id,name,category,website,stage,notes').eq('id', id).maybeSingle();
   if (b.error) throw new Error(b.error.message);
   if (!b.data) return null;
-  const [o, c, i, m, p, k, a, t, d, seen] = await Promise.all([
-    supabase.from('opportunities').select('id,title,source,url,status,offered_rate,currency,notes,offer').eq('brand_id', id).order('created_at', { ascending: false }),
+  const [o, c, i, m, p, k, a, t, d, y, seen] = await Promise.all([
+    supabase.from('opportunities').select('id,title,source,url,status,offered_rate,currency,notes,offer,external_status').eq('brand_id', id).order('created_at', { ascending: false }),
     supabase.from('campaigns').select('id,title,status,brief,fee,currency,opportunity_id').eq('brand_id', id).order('created_at', { ascending: false }),
-    supabase.from('interactions').select('id,kind,summary,happened_at').eq('brand_id', id).order('happened_at', { ascending: false }),
+    supabase.from('interactions').select('id,kind,summary,happened_at,external_id,from_brand,seen').eq('brand_id', id).order('happened_at', { ascending: false }),
     supabase.from('email_drafts').select('id,subject,status,sent_at,updated_at').eq('brand_id', id).is('archived_at', null).order('updated_at', { ascending: false }),
     supabase.from('brand_contacts').select('id,full_name,role,email').eq('brand_id', id).order('created_at'),
-    supabase.from('contracts').select('id,title,status,signed_on,usage_terms').eq('brand_id', id).order('created_at', { ascending: false }),
+    supabase.from('contracts').select('id,title,status,signed_on,usage_terms,external_status').eq('brand_id', id).order('created_at', { ascending: false }),
     supabase.from('social_accounts').select('id,brand_id,platform,handle,display_name,bio,status,notes,brand:brands(name)').eq('brand_id', id).order('created_at'),
     supabase.from('transactions').select('id,kind,amount,currency,status,description').eq('brand_id', id).order('occurred_on', { ascending: false }),
     supabase.from('documents').select('id,kind,number,status,total,currency,due_on,brand_id,opportunity_id,campaign_id').order('created_at', { ascending: false }),
+    supabase.from('sideshift_sync').select('last_at,held').maybeSingle(),
     loadContacts()
   ]);
   const bad = [o, c, i, m, p, k, a, t, d].find((x) => x.error)?.error;
@@ -41,6 +42,7 @@ export async function loadFicha(id: string): Promise<Ficha | null> {
     dels: (e.data ?? []) as Deliv[], scripts: (s.data ?? []) as Script[], pieces: (z.data ?? []) as Pieza[], cal: (q.data ?? []) as Cal[],
     inter: (i.data ?? []) as Inter[], mails: (m.data ?? []) as Mail[], people: (p.data ?? []) as Person[],
     papers: (k.data ?? []) as Paper[], docs: ((d.data ?? []) as (Docu & Parameters<typeof mine>[0])[]).filter(mine),
+    sync: (y.data as Ficha['sync']) ?? null,
     money: (t.data ?? []) as Money[], accounts: (a.data ?? []) as unknown as Account[]
   };
 }

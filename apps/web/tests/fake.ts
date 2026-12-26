@@ -53,6 +53,9 @@ export async function fake(ctx: BrowserContext, tables: Tables = {}, cloud: Clou
     let rows = tables[path.split('/').pop() ?? ''] ?? [];
     const id = u.searchParams.get('id');
     if (id?.startsWith('eq.')) rows = rows.filter((x) => x.id === id.slice(3));
+    // Avisos de SideShift: solo lo que está sin ver o aceptado allá.
+    if (u.searchParams.get('seen') === 'eq.false') rows = rows.filter((x) => x.seen === false);
+    if (u.searchParams.get('external_status')) rows = rows.filter((x) => `eq.${x.external_status}` === u.searchParams.get('external_status'));
     // Lo archivado se separa como en la base de datos real.
     const arc = u.searchParams.get('archived_at');
     if (arc === 'is.null') rows = rows.filter((x) => !x.archived_at);

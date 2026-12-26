@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ACCOUNT_STATUS, platformName, profileUrl } from '../lib/accounts';
-import { STAGES, isWaiting, nextOf, sideshift, type Ficha } from '../lib/ficha';
+import { STAGES, TABS, firstTab, isWaiting, nextOf, sideshift, type Ficha, type Tab } from '../lib/ficha';
 import { loadFicha } from '../lib/fichastore';
 import { dayText, draftFollowUp, isOpen, logContact, setDue, workday } from '../lib/followup';
 import { eachVideo, readOffer, wholePay } from '../lib/offer';
@@ -9,6 +9,7 @@ import { STAGES as STEPS, editScript, postUrl } from '../lib/post';
 import { localDay } from '../lib/record';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import './ofertas.css';
 import './ficha.css';
 
 const OFFER: Record<string, string> = { found: 'Encontrada', applied: 'Postulada', replied: 'Por contestar', accepted: 'Aceptada', rejected: 'Rechazada', expired: 'Vencida' };
@@ -33,6 +34,7 @@ const Block = ({ title, n, children }: { title: string; n?: number; children: Re
 export function FichaMarca() {
   const { id = '' } = useParams();
   const nav = useNavigate();
+  const [q, setQ] = useSearchParams();
   const toast = useToast();
   const [f, setF] = useState<Ficha | null | undefined>();
   const [error, setError] = useState('');
@@ -42,6 +44,7 @@ export function FichaMarca() {
   const [notes, setNotes] = useState('');
   const [all, setAll] = useState(false);
   const [yes, setYes] = useState('');
+  const [old, setOld] = useState(false);
   const [asks, setAsks] = useState('');
 
   const load = useCallback(async () => {
@@ -75,7 +78,9 @@ export function FichaMarca() {
 
   const { brand: b, contact: c } = f;
   const next = nextOf(f);
-  const side = sideshift(f.offers);
+  const side = sideshift(f.offers) ?? (f.inter.some((x) => x.external_id) ? 'https://app.sideshift.app/' : null);
+  const tab: Tab = TABS.find(([k]) => k === q.get('t'))?.[0] ?? firstTab(f, next);
+  const go = (t: Tab) => setQ((x) => { const n = new URLSearchParams(x); n.set('t', t); return n; }, { replace: true });
   const open = f.offers.find((o) => !['rejected', 'expired'].includes(o.status));
   const read = open && readOffer(open.offer?.text?.trim() || open.notes?.trim() || '', open.offer?.fix);
   const pay = read ? wholePay(read) : null;
@@ -84,13 +89,18 @@ export function FichaMarca() {
   const soon = f.cal.filter((x) => localDay(new Date(x.starts_at)) >= today);
   const got = f.money.filter((m) => m.kind === 'income' && m.status === 'paid' && m.currency === 'USD').reduce((a, m) => a + Number(m.amount), 0);
   const line = [
-    ...f.inter.map((x) => ({ key: x.id, at: x.happened_at, what: TALK.find(([k]) => k === x.kind)?.[1] ?? 'Nota', text: x.summary, to: '' })),
-    ...f.mails.map((m) => ({ key: m.id, at: m.sent_at ?? m.updated_at, what: `Correo · ${MAIL[m.status] ?? m.status}`, text: m.subject || 'Sin asunto', to: `/centro/email?d=${m.id}` }))
+    ...f.inter.map((x) => ({ key: x.id, at: x.happened_at, what: x.external_id?.startsWith('msg-') ? (x.from_brand ? `${f.brand.name} por SideShift` : 'Tú por SideShift') : TALK.find(([k]) => k === x.kind)?.[1] ?? 'Nota', text: x.summary, to: '', now: x.from_brand && x.seen === false })),
+    ...f.mails.map((m) => ({ key: m.id, at: m.sent_at ?? m.updated_at, what: `Correo · ${MAIL[m.status] ?? m.status}`, text: m.subject || 'Sin asunto', to: `/centro/email?d=${m.id}`, now: false }))
   ].sort((x, y) => y.at.localeCompare(x.at));
   const camp = f.camps[0];
   const loose = f.scripts.filter((s) => !f.pieces.some((x) => x.script_id === s.id));
 
+  const count: Partial<Record<Tab, number>> = { posts: f.pieces.length + loose.length, oferta: f.offers.length + f.camps.length, chat: line.length, pagos: f.papers.length + f.docs.length + f.money.length };
+
   const stage = (v: string) => run(async () => (await supabase.from('brands').update({ stage: v, updated_at: new Date().toISOString() }).eq('id', id)).error?.message);
+  const read1 = () => run(async () => (await supabase.from('interactions').update({ seen: true }).eq('brand_id', id).eq('seen', false)).error?.message, 'Listo, visto');
+  const hold = f.camps.find((x) => isWaiting(x, f.offers) && !f.offers.some((o) => o.id === x.opportunity_id && o.status === 'rejected'));
+  const said = () => { if (hold) { go('oferta'); setYes(hold.id); } else { const o = f.offers.find((x) => x.external_status === 'Accepted'); if (o) nav(`/centro/ofertas?o=${o.id}`); } };
   const wrote = () => run(() => logContact(id), `Anotado. Te aviso si ${b.name} no contesta.`);
   const later = () => { const d = new Date(); d.setDate(d.getDate() + 7); const x = localDay(workday(d)); return run(() => setDue(id, x), `Listo. Te aviso otra vez el ${dayText(x)}.`); };
   async function prepare() {
@@ -135,27 +145,51 @@ export function FichaMarca() {
           {next.to && <Link className="btn dark small" to={next.to}>{next.cta}</Link>}
           {next.act === 'mail' && <><button type="button" className="btn dark small" disabled={busy} onClick={() => void prepare()}>Preparar correo</button><button type="button" className="btn ghost small" disabled={busy} onClick={() => void wrote()}>Ya le escribí</button></>}
           {next.act === 'first' && <><Link className="btn dark small" to="/centro/email">Escribir correo</Link><button type="button" className="btn ghost small" disabled={busy} onClick={() => void wrote()}>Ya le escribí</button></>}
-          {side && <a className={`btn small ${next.act === 'sideshift' ? 'dark' : 'ghost'}`} href={side} target="_blank" rel="noreferrer">Abrir en SideShift</a>}
+          {next.act === 'yes' && <button type="button" className="btn dark small" onClick={said}>Ver qué sigue</button>}
+          {side && <a className={`btn small ${next.act === 'sideshift' || next.act === 'seen' ? 'dark' : 'ghost'}`} href={side} target="_blank" rel="noreferrer">{next.act === 'seen' ? 'Contestar en SideShift' : 'Abrir en SideShift'}</a>}
+          {next.act === 'seen' && <><button type="button" className="btn ghost small" onClick={() => go('chat')}>Leer completo</button><button type="button" className="btn ghost small" disabled={busy} onClick={() => void read1()}>Ya lo vi</button></>}
+          {hold && next.act !== 'yes' && !(tab === 'oferta') && <button type="button" className="btn ghost small" onClick={said}>Me aceptaron</button>}
           {next.act === 'sideshift' && <button type="button" className="btn ghost small" disabled={busy} onClick={() => void later()}>Todavía nada</button>}
         </div>
       </section>
 
-      <dl className="card fm-sum">
+      <dl className={`card fm-sum${tab === 'oferta' ? ' on' : ''}`}>
         <div><dt>Te ofrecen</dt><dd>{pay ? `${cash(pay)}${read?.month && !read.total ? ' al mes' : ''}` : each ? `${cash(each[0])} por video` : read?.perThousand ? 'Por vistas' : 'Sin dato'}{!!pay && each && <small>{cash(Math.round(each[0] * 100) / 100)} por video</small>}</dd></div>
         <div><dt>Has cobrado</dt><dd>{cash(got)}</dd></div>
         <div><dt>Último contacto</dt><dd>{c?.last ? dayText(c.last) : 'Ninguno'}</dd></div>
-        <div><dt>Volver a revisar</dt><dd>{isOpen(b.stage) && c?.due ? <input type="date" aria-label="Volver a revisar el" min={today} value={c.due} disabled={busy} onChange={(e) => { const v = e.target.value; if (v) void run(() => setDue(id, v)); }} /> : 'Sin fecha'}</dd></div>
+        <div><dt>Volver a revisar</dt><dd>{isOpen(b.stage) && c?.due ? <input type="date" aria-label="Volver a revisar el" min={today} value={c.due} disabled={busy} onChange={(e) => { const v = e.target.value; if (v) void run(() => setDue(id, v)); }} /> : isOpen(b.stage) && c?.auto ? 'Se revisa solo' : 'Sin fecha'}</dd></div>
       </dl>
 
-      <div className="fm-grid">
+      <div className="of-tabs fm-tabs" role="tablist" aria-label="Partes de la ficha">
+        {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go(k)}>{l}{count[k] ? <i>{count[k]}</i> : null}</button>)}
+      </div>
+
+      {tab === 'posts' && (
+        <div className="fm-grid" role="tabpanel">
+        <Block title="Posts y guiones" n={f.pieces.length + loose.length}>
+          {!f.pieces.length && !loose.length && <p className="muted">{camp ? 'Esta campaña no tiene posts todavía.' : 'Los posts salen aquí cuando la marca tiene una campaña.'}</p>}
+          {f.pieces.some((x) => x.on_hold) && <p className="muted">Son borradores en espera. No salen con tus posts.</p>}
+          {f.pieces.map((x) => <Row key={x.id} to={postUrl(x.id)} title={x.title} sub={x.hook ?? undefined} end={x.on_hold ? 'Borrador' : STEPS.find(([k]) => k === x.status)?.[1]} />)}
+          {loose.map((s) => <Row key={s.id} to={editScript(s.id)} title={s.title} sub={s.hook ?? undefined} end={s.language === 'en' ? 'Inglés' : 'Español'} />)}
+        </Block>
+
+        <Block title="Próximas fechas" n={soon.length}>
+          {!soon.length && <p className="muted">No hay fechas en el calendario.</p>}
+          {(all ? soon : soon.slice(0, 4)).map((x) => <Row key={x.id} to={`/centro/calendario?d=${localDay(new Date(x.starts_at))}&e=${x.id}`} title={x.title} sub={new Date(x.starts_at).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} />)}
+          {soon.length > 4 && <button type="button" className="btn ghost small fm-more" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver las ${soon.length}`}</button>}
+        </Block>
+        </div>
+      )}
+      {tab === 'oferta' && (
+        <div className="fm-grid" role="tabpanel">
         <Block title="Oferta y campaña" n={f.offers.length + f.camps.length}>
           {!f.offers.length && !f.camps.length && <p className="muted">Todavía no te han ofrecido nada.</p>}
-          {f.offers.map((o) => <Row key={o.id} to={`/centro/ofertas?o=${o.id}`} title={o.title} sub={[OFFER[o.status] ?? o.status, o.source].filter(Boolean).join(' · ')} />)}
+          {f.offers.map((o) => <Row key={o.id} to={`/centro/ofertas?o=${o.id}`} title={o.title} sub={[o.status === 'applied' && o.external_status === 'Viewed' ? 'Postulada, ya la vieron' : OFFER[o.status] ?? o.status, o.source].filter(Boolean).join(' · ')} />)}
           {f.camps.map((x) => {
             const ds = f.dels.filter((d) => d.campaign_id === x.id);
             return (
               <div key={x.id}>
-                <Row title={x.title} sub={['Campaña', isWaiting(x, f.offers) ? 'Esperando respuesta' : CAMP[x.status] ?? x.status, ds.length ? `${ds.filter((d) => ['approved', 'delivered'].includes(d.status)).length} de ${ds.length} entregas` : ''].filter(Boolean).join(' · ')} end={x.fee ? cash(Number(x.fee), x.currency) : undefined} />
+                <Row title={x.title} sub={['Campaña', f.offers.some((o) => o.id === x.opportunity_id && o.status === 'rejected') ? 'No te escogieron' : isWaiting(x, f.offers) ? 'Esperando respuesta' : CAMP[x.status] ?? x.status, ds.length ? `${ds.filter((d) => ['approved', 'delivered'].includes(d.status)).length} de ${ds.length} entregas` : ''].filter(Boolean).join(' · ')} end={x.fee ? cash(Number(x.fee), x.currency) : undefined} />
                 {isWaiting(x, f.offers) && (yes === x.id ? (
                   <form className="fm-form" onSubmit={(e) => { e.preventDefault(); void activate(x.id); }}>
                     <label>Pega aquí lo que te piden (brief, formato, fechas)<textarea rows={6} value={asks} onChange={(e) => setAsks(e.target.value)} /></label>
@@ -169,36 +203,34 @@ export function FichaMarca() {
           })}
           <div className="actions"><Link className="btn ghost small" to="/centro/ofertas">{f.offers.length ? 'Ir a Ofertas' : 'Pegar una oferta'}</Link></div>
         </Block>
-
-        <Block title="Posts y guiones" n={f.pieces.length + loose.length}>
-          {!f.pieces.length && !loose.length && <p className="muted">{camp ? 'Esta campaña no tiene posts todavía.' : 'Los posts salen aquí cuando la marca tiene una campaña.'}</p>}
-          {f.pieces.some((x) => x.on_hold) && <p className="muted">Son borradores en espera. No salen con tus posts.</p>}
-          {f.pieces.map((x) => <Row key={x.id} to={postUrl(x.id)} title={x.title} sub={x.hook ?? undefined} end={x.on_hold ? 'Borrador' : STEPS.find(([k]) => k === x.status)?.[1]} />)}
-          {loose.map((s) => <Row key={s.id} to={editScript(s.id)} title={s.title} sub={s.hook ?? undefined} end={s.language === 'en' ? 'Inglés' : 'Español'} />)}
-        </Block>
-
-        <Block title="Próximas fechas" n={soon.length}>
-          {!soon.length && <p className="muted">No hay fechas en el calendario.</p>}
-          {(all ? soon : soon.slice(0, 4)).map((x) => <Row key={x.id} to={`/centro/calendario?d=${localDay(new Date(x.starts_at))}&e=${x.id}`} title={x.title} sub={new Date(x.starts_at).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })} />)}
-          {soon.length > 4 && <button type="button" className="btn ghost small fm-more" onClick={() => setAll(!all)}>{all ? 'Ver menos' : `Ver las ${soon.length}`}</button>}
-        </Block>
-
-        <Block title="Contrato y pagos" n={f.papers.length + f.docs.length + f.money.length}>
-          {!f.papers.length && !f.docs.length && !f.money.length && <p className="muted">Todavía no hay contrato ni pagos.</p>}
-          {f.papers.map((p) => (
-            <div key={p.id}>
-              <Row title={p.title} sub={[PAPER[p.status] ?? p.status, p.signed_on ? dayText(p.signed_on) : ''].filter(Boolean).join(' · ')} />
-              {p.usage_terms && <details><summary>Qué aceptaste</summary><p className="fm-text">{p.usage_terms}</p></details>}
-            </div>
-          ))}
-          {f.docs.map((d) => <Row key={d.id} to={`/centro/documentos/${d.id}`} title={`${DOC[d.kind] ?? d.kind} ${d.number}`} sub={PAPER[d.status] ?? d.status} end={d.kind !== 'contract' && d.total !== null ? cash(Number(d.total), d.currency) : undefined} />)}
-          {f.money.map((m) => <Row key={m.id} to="/centro/finanzas" title={m.description || 'Movimiento'} sub={`${m.kind === 'income' ? 'Ingreso' : 'Gasto'} · ${m.status === 'paid' ? 'Pagado' : 'Pendiente'}`} end={cash(Number(m.amount), m.currency)} />)}
-          <div className="actions">
-            {f.offers[0] && <Link className="btn ghost small" to={`/centro/documentos?nuevo=quote&opp=${f.offers[0].id}`}>Cotizar</Link>}
-            {camp && <Link className="btn ghost small" to={`/centro/documentos?nuevo=contract&camp=${camp.id}`}>Contrato</Link>}
-            {camp && <Link className="btn ghost small" to={`/centro/documentos?nuevo=invoice&camp=${camp.id}`}>Factura</Link>}
-          </div>
-        </Block>
+        </div>
+      )}
+      {tab === 'chat' && (
+        <div className="fm-grid fm-chat" role="tabpanel">
+      <Block title="Historial" n={line.length}>
+        <form className="fm-form fm-talk" onSubmit={addTalk}>
+          <label>Qué fue<select value={talk.kind} onChange={(e) => setTalk({ ...talk, kind: e.target.value })}>{TALK.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label>Qué pasó<input value={talk.text} onChange={(e) => setTalk({ ...talk, text: e.target.value })} /></label>
+          <button className="btn dark small" disabled={busy}>Anotar</button>
+        </form>
+        {!line.length && <p className="muted">Todavía no hay nada anotado.</p>}
+        <ol className="fm-line">
+          {(old ? line : line.slice(0, 8)).map((x) => {
+            const [first, ...rest] = x.text.split('\n');
+            const more = rest.join('\n').trim();
+            return (
+              <li key={x.key} className={x.now ? 'now' : undefined}>
+                <small>{day(x.at)} · {x.what}</small>
+                {x.to ? <Link to={x.to}>{x.text}</Link> : <p>{first}</p>}
+                {!x.to && more && <details><summary>Leer completo</summary><p className="fm-text">{more}</p></details>}
+              </li>
+            );
+          })}
+        </ol>
+        {line.length > 8 && <button type="button" className="btn ghost small fm-more" onClick={() => setOld(!old)}>{old ? 'Ver menos' : `Ver los ${line.length}`}</button>}
+        {side && f.sync && <p className="muted">SideShift: revisado el {new Date(f.sync.last_at).toLocaleString('es', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}.{Date.now() - Date.parse(f.sync.last_at) > 3 * 864e5 && ' Hace días que no se revisa: mira tú el chat.'}</p>}
+        <p className="muted">Lo que te contesten por Gmail no entra solo: anótalo aquí.</p>
+      </Block>
 
         <Block title="Contactos y cuentas" n={f.people.length + f.accounts.length}>
           {!f.people.length && !f.accounts.length && <p className="muted">{side ? 'Con esta marca hablas por el chat de SideShift.' : 'Todavía no hay contactos.'}</p>}
@@ -212,35 +244,37 @@ export function FichaMarca() {
             </form>
           ) : <div className="actions"><button type="button" className="btn ghost small" onClick={() => setPerson({ full_name: '', email: '' })}>+ Contacto</button><Link className="btn ghost small" to="/centro/cuentas">Cuentas</Link></div>}
         </Block>
-
+        </div>
+      )}
+      {tab === 'pagos' && (
+        <div className="fm-grid" role="tabpanel">
+        <Block title="Contrato y pagos" n={f.papers.length + f.docs.length + f.money.length}>
+          {side && f.sync?.held && <p className="fm-hold"><b>SideShift tiene tus retiros en pausa.</b> {f.sync.held}</p>}
+          {!f.papers.length && !f.docs.length && !f.money.length && <p className="muted">Todavía no hay contrato ni pagos.</p>}
+          {f.papers.map((p) => (
+            <div key={p.id}>
+              <Row title={p.title} sub={[p.external_status === 'pending' ? 'Firmado por ti, falta la marca' : PAPER[p.status] ?? p.status, p.signed_on ? dayText(p.signed_on) : ''].filter(Boolean).join(' · ')} />
+              {p.usage_terms && <details><summary>Qué aceptaste</summary><p className="fm-text">{p.usage_terms}</p></details>}
+            </div>
+          ))}
+          {f.docs.map((d) => <Row key={d.id} to={`/centro/documentos/${d.id}`} title={`${DOC[d.kind] ?? d.kind} ${d.number}`} sub={PAPER[d.status] ?? d.status} end={d.kind !== 'contract' && d.total !== null ? cash(Number(d.total), d.currency) : undefined} />)}
+          {f.money.map((m) => <Row key={m.id} to="/centro/finanzas" title={m.description || 'Movimiento'} sub={`${m.kind === 'income' ? 'Ingreso' : 'Gasto'} · ${m.status === 'paid' ? 'Pagado' : 'Pendiente'}`} end={cash(Number(m.amount), m.currency)} />)}
+          <div className="actions">
+            {f.offers[0] && <Link className="btn ghost small" to={`/centro/documentos?nuevo=quote&opp=${f.offers[0].id}`}>Cotizar</Link>}
+            {camp && <Link className="btn ghost small" to={`/centro/documentos?nuevo=contract&camp=${camp.id}`}>Contrato</Link>}
+            {camp && <Link className="btn ghost small" to={`/centro/documentos?nuevo=invoice&camp=${camp.id}`}>Factura</Link>}
+          </div>
+        </Block>
+        </div>
+      )}
+      {tab === 'notas' && (
+        <div className="fm-grid" role="tabpanel">
         <Block title="Mis notas">
           <label className="fm-form">Solo las ves tú<textarea rows={5} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
           <div className="actions"><button type="button" className="btn dark small" disabled={busy || notes.trim() === (b.notes ?? '').trim()} onClick={() => void run(async () => (await supabase.from('brands').update({ notes: notes.trim() || null }).eq('id', id)).error?.message, 'Notas guardadas')}>Guardar notas</button></div>
         </Block>
-      </div>
-
-      <Block title="Historial" n={line.length}>
-        <form className="fm-form fm-talk" onSubmit={addTalk}>
-          <label>Qué fue<select value={talk.kind} onChange={(e) => setTalk({ ...talk, kind: e.target.value })}>{TALK.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-          <label>Qué pasó<input value={talk.text} onChange={(e) => setTalk({ ...talk, text: e.target.value })} /></label>
-          <button className="btn dark small" disabled={busy}>Anotar</button>
-        </form>
-        {!line.length && <p className="muted">Todavía no hay nada anotado.</p>}
-        <ol className="fm-line">
-          {line.map((x) => {
-            const [first, ...rest] = x.text.split('\n');
-            const more = rest.join('\n').trim();
-            return (
-              <li key={x.key}>
-                <small>{day(x.at)} · {x.what}</small>
-                {x.to ? <Link to={x.to}>{x.text}</Link> : <p>{first}</p>}
-                {!x.to && more && <details><summary>Leer completo</summary><p className="fm-text">{more}</p></details>}
-              </li>
-            );
-          })}
-        </ol>
-        <p className="muted">Las respuestas que llegan a tu Gmail o al chat de SideShift no entran solas: anótalas aquí.</p>
-      </Block>
+        </div>
+      )}
     </div>
   );
 }

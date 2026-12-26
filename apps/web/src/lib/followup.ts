@@ -5,13 +5,13 @@ import { parse, workday, type Contact } from './followday';
 export { dayText, isDue, isOpen, workday, type Contact } from './followday';
 
 /** Seguimiento de marcas: cuándo toca volver a escribir. Solo prepara borradores; nunca envía. */
-type Inter = { id: string; brand_id: string; kind: string; happened_at: string; follow_up_at: string | null };
+type Inter = { id: string; brand_id: string; kind: string; happened_at: string; follow_up_at: string | null; external_id?: string | null };
 type Sent = { brand_id: string | null; sent_at: string | null };
 const WAIT_DAYS = 7;
 
 export async function loadContacts(): Promise<Map<string, Contact>> {
   const [i, e] = await Promise.all([
-    supabase.from('interactions').select('id,brand_id,kind,happened_at,follow_up_at').in('kind', ['email', 'dm', 'call', 'meeting']).order('happened_at', { ascending: false }),
+    supabase.from('interactions').select('id,brand_id,kind,happened_at,follow_up_at,external_id').in('kind', ['email', 'dm', 'call', 'meeting']).order('happened_at', { ascending: false }),
     supabase.from('email_drafts').select('brand_id,sent_at').not('sent_at', 'is', null).not('brand_id', 'is', null)
   ]);
   if (i.error ?? e.error) throw new Error((i.error ?? e.error)?.message);
@@ -25,9 +25,11 @@ export async function loadContacts(): Promise<Map<string, Contact>> {
     const last = [lastI?.happened_at, ...mails].filter((x): x is string => !!x).sort().pop() as string;
     // La fecha que Dailin eligió manda, salvo que haya un correo más nuevo.
     const own = lastI?.follow_up_at && last === lastI.happened_at ? localDay(new Date(lastI.follow_up_at)) : null;
+    // Lo de SideShift se revisa solo: no hay que acordarse de mirar.
+    const auto = !!lastI?.external_id && last === lastI.happened_at;
     const d = new Date(last);
     d.setDate(d.getDate() + WAIT_DAYS);
-    out.set(id, { last: localDay(new Date(last)), due: own ?? localDay(workday(d)), count: mine.length + mails.length });
+    out.set(id, { last: localDay(new Date(last)), due: own ?? (auto ? null : localDay(workday(d))), auto, count: mine.length + mails.length });
   }
   return out;
 }
