@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
-import { kindOf, merge, moveCell, newBoard, patchCell, searchWords, toCell, type Board } from '../src/lib/tomas';
+import { dayName, followDays, kindOf, merge, moveCell, newBoard, patchCell, searchWords, toCell, type Board } from '../src/lib/tomas';
+import type { Take } from '../src/lib/record';
 import { fake, watch, type Cloud, type Tables } from './fake';
 
 const TOMAS = (l: string[]) => ['GUION', 'Hola.', '', 'TOMAS', ...l.map((x, i) => `${i + 1}. ${x}`), '', 'EDICIÓN', 'Unos 45 segundos.'].join('\n');
@@ -142,4 +143,70 @@ test('sin internet se guarda en el teléfono y se sube después', async ({ page,
   await context.setOffline(false);
   await expect.poll(() => saved(cloud)[0].rows[0].cells[0].done).toBe(true);
   await expect(page.getByText('Falta subir')).toHaveCount(0);
+});
+
+const take = (id: string, day: string | null) => ({ id, title: id, day, script: { body: TOMAS(['Uno.', 'Dos.']) } }) as unknown as Take;
+const row = (id: string, img?: string) => ({ id: `r-${id}`, title: id, piece: id, cells: [{ id: `c-${id}`, text: 'Uno.', ...(img ? { img } : {}) }] });
+test('los tableros siguen al día de grabar', () => {
+  const A = '2026-12-26', B = '2027-01-06', C = '2027-01-09';
+  const old = { ...newBoard(dayName(A), [row('p1', 'f.jpg'), row('p2')], A), id: 'x' };
+  // Nada cambió, o ya no tiene día.
+  expect(followDays([old], [take('p1', A), take('p2', null)])).toEqual([]);
+  // Todo el día junto: el mismo tablero, y si le puso nombre se respeta.
+  expect(followDays([old], [take('p1', B), take('p2', B)])).toEqual([{ ...old, day: B, name: dayName(B) }]);
+  expect(followDays([{ ...old, name: 'Mío' }], [take('p1', B), take('p2', B)])[0].name).toBe('Mío');
+  // Repartido en dos días: cada video con sus fotos, más lo que ya se grababa ese día.
+  const out = followDays([old], [take('p1', B), take('p3', B), take('p2', C)]);
+  expect(out.find((b) => b.id === 'x')?.gone).toBe(true);
+  expect(out.find((b) => b.day === B && !b.gone)?.rows.map((r) => r.piece)).toEqual(['p1', 'p3']);
+  expect(out.find((b) => b.day === B && !b.gone)?.rows[0].cells[0].img).toBe('f.jpg');
+  expect(out.find((b) => b.day === C)?.rows.map((r) => r.piece)).toEqual(['p2']);
+  // Ya había armado el del día nuevo: no se repite el video y la foto no se pierde.
+  const ready = { ...newBoard(dayName(B), [{ ...row('p1'), cells: [{ id: 'n1', text: 'Uno.' }, { id: 'n2', text: 'Dos.' }] }], B), id: 'y' };
+  const joined = followDays([old, ready], [take('p1', B), take('p2', A)]);
+  expect(joined.find((b) => b.id === 'y')?.rows).toHaveLength(1);
+  expect(joined.find((b) => b.id === 'y')?.rows[0].cells.map((c) => c.img ?? c.text)).toEqual(['Dos.', 'f.jpg']);
+  expect(joined.find((b) => b.id === 'x')?.rows.map((r) => r.piece)).toEqual(['p2']);
+  // Dos días que se intercambian un video: ninguno pierde nada.
+  const two = followDays([{ ...old, rows: [row('p1', 'f.jpg'), row('p4')] }, { ...ready, rows: [row('p2', 'g.jpg'), row('p3')] }], [take('p1', B), take('p4', A), take('p2', A), take('p3', B)]);
+  expect(two.find((b) => b.id === 'x')?.rows.map((r) => r.piece)).toEqual(['p4', 'p2']);
+  expect(two.find((b) => b.id === 'y')?.rows.map((r) => r.piece)).toEqual(['p3', 'p1']);
+  // Repetirlo no cambia nada, y los tableros sin fecha no se tocan.
+  const end = merge([old], out.map((b) => ({ ...b, at: b.at + 9e12 })));
+  expect(followDays(end, [take('p1', B), take('p3', B), take('p2', C)])).toEqual([]);
+  expect(followDays([{ ...old, day: undefined }], [take('p1', B)])).toEqual([]);
+});
+for (const [name, width] of [['iPhone', 393], ['iPad', 820], ['computadora', 1280]] as const) test(`al cambiar la fecha, el tablero se mueve con sus fotos (${name})`, async ({ browser }) => {
+  const cloud: Cloud = new Map();
+  const open = async (db: Tables) => {
+    const ctx = await browser.newContext({ viewport: { width, height: 1000 }, locale: 'es', serviceWorkers: 'block' });
+    await fake(ctx, db, cloud);
+    const p = await ctx.newPage();
+    const errs = watch(p);
+    await p.goto('/centro/tablero');
+    return { p, errs };
+  };
+  const a = await open(DATA());
+  await a.p.getByRole('button', { name: 'Armar este tablero' }).click();
+  await a.p.getByRole('button', { name: /^Abrir La textura/ }).click();
+  await a.p.getByRole('dialog').locator('input[type=file]').setInputFiles(PICS[0]);
+  await expect.poll(() => photosIn(cloud)).toBe(1);
+  await expect.poll(() => saved(cloud)[0]?.rows[0].cells.some((c) => c.img)).toBe(true);
+  await shot(a.p, `antes-${width}`);
+  const later = DATA();
+  later.calendar_items.forEach((c, i) => { const d = new Date(); d.setDate(d.getDate() + (i ? 14 : 11)); d.setHours(10, 0, 0, 0); c.starts_at = d.toISOString(); });
+  const b = await open(later);
+  await expect(b.p.getByText('ya están en su fecha nueva')).toBeVisible();
+  await expect(b.p.locator('.tb-cell')).toHaveCount(4);
+  await expect(b.p.locator('.tb-cell img')).toHaveCount(1);
+  await expect(b.p.locator('.tb-boards button')).toHaveCount(3);
+  await expect(b.p.locator('.tb-boards button').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(b.p.getByRole('button', { name: 'Armar este tablero' })).toHaveCount(0);
+  await expect.poll(() => saved(cloud).filter((x) => !x.gone).length).toBe(2);
+  await shot(b.p, `despues-${width}`);
+  await b.p.reload();
+  await expect(b.p.locator('.tb-cell img')).toHaveCount(1);
+  await b.p.waitForTimeout(1200);
+  await expect(b.p.getByText('ya están en su fecha nueva')).toHaveCount(0);
+  expect([...a.errs, ...b.errs]).toEqual([]);
 });

@@ -75,6 +75,48 @@ export function moveCell(b: Board, id: string, row: string): Board {
   return { ...b, rows: dropCell(b, id).rows.map((r) => (r.id === row ? { ...r, cells: [...r.cells, cell] } : r)) };
 }
 
+// ---------- Cuando cambia el día de grabar ----------
+/** El video ya estaba en el tablero de ese día: solo pasan las tomas con foto o ya grabadas. */
+function joinRow(b: Board, row: Row): Board {
+  const had = b.rows.find((r) => r.piece === row.piece);
+  if (!had) return { ...b, rows: [...b.rows, row] };
+  const mine = row.cells.filter((c) => (c.img || c.done) && !had.cells.some((x) => x.id === c.id));
+  return { ...b, rows: b.rows.map((r) => (r === had ? { ...r, cells: [...r.cells.filter((c) => c.img || c.done || !mine.some((m) => m.text === c.text)), ...mine] } : r)) };
+}
+/** Cada video se va al tablero de su día nuevo, con sus fotos y marcas. Devuelve solo los tableros que cambian.
+ *  Lo que ya no tiene día, las filas propias y los tableros sin fecha se quedan donde están. */
+export function followDays(list: Board[], takes: Take[]): Board[] {
+  const day = new Map(takes.flatMap((t) => (t.day ? [[t.id, t.day] as const] : [])));
+  const now = new Map(list.filter((b) => !b.gone).map((b) => [b.id, b]));
+  const changed = new Set<string>();
+  const set = (b: Board) => { now.set(b.id, b); changed.add(b.id); };
+  const on = (d: string) => [...now.values()].find((b) => b.day === d && !b.gone);
+  for (const id of [...now.keys()]) {
+    const b = now.get(id) as Board;
+    if (!b.day || b.gone) continue;
+    const to = (r: Row) => { const d = r.piece && day.get(r.piece); return d && d !== b.day ? d : null; };
+    const going = b.rows.filter(to);
+    if (!going.length) continue;
+    const dest = new Set(going.map(to));
+    const first = to(going[0]) as string;
+    // Se movió el día completo: es el mismo tablero con otra fecha.
+    if (dest.size === 1 && !on(first) && b.rows.every((r) => !r.piece || to(r))) {
+      set({ ...b, day: first, name: b.name === dayName(b.day) ? dayName(first) : b.name });
+      continue;
+    }
+    for (const r of going) {
+      const d = to(r) as string;
+      const there = on(d);
+      // El id sale de la fecha: si dos dispositivos lo arman a la vez, queda uno.
+      if (there) set(joinRow(there, r));
+      else set({ ...newBoard(dayName(d), takes.filter((t) => t.day === d && (t.id === r.piece || (t.script && toFilm(t.script.body).length))).map((t) => (t.id === r.piece ? r : rowOf(t))), d), id: `dia-${d}` });
+    }
+    const rows = b.rows.filter((r) => !to(r));
+    set(rows.length ? { ...b, rows } : { ...b, rows, gone: true });
+  }
+  return [...changed].map((id) => now.get(id) as Board);
+}
+
 // ---------- Leer y juntar ----------
 const isBoard = (x: unknown): x is Board => {
   const b = x as Board | null;
