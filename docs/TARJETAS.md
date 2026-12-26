@@ -34,6 +34,7 @@ Tarjetas e invitaciones digitales personalizadas de Pop & Peel. La clienta entra
 - Apagar un enlace o borrar una tarjeta no devuelve dinero: los reembolsos se hacen en Stripe.
 
 ## Al cambiar algo
+- «Subir mis diseños» acepta `disenos-tarjetas.zip` y el zip de la primera versión de la app (mismos originales en `img/p/…`); si el archivo no sirve, el aviso dice cuál se escogió.
 - Diseño nuevo: original al `.zip` (`p__`, `s__`, `o__` o `t__` + nombre), copia pequeña con marca de agua en `img/`, `ART` en `src/lib/cardlist.ts`, y tablas de `card.js` y `core.ts`. Las pruebas comparan las cuatro cosas.
 - Para publicar: primero la migración, después la función (sin verificar JWT) y al final la app.
 - Con `vite dev` no se puede comprar: la dirección de la función se escribe en el build.

@@ -29,15 +29,21 @@ export async function missingArt(): Promise<string[]> {
   return ART.filter((f) => !have.has(f));
 }
 
+/** El zip de los diseños trae «p__lirios-t.webp»; el de la primera versión de la app, «img/p/lirios-t.webp». Son los mismos. */
+export const artName = (path: string) => {
+  const [dir, name] = path.split('/').slice(-2);
+  return name === undefined ? dir : name.includes('__') ? name : `${dir}__${name}`;
+};
+
 /** Sube los diseños del .zip o las imágenes sueltas. Lo que no es de Card Studio no entra. */
 export async function uploadArt(files: File[], step: (n: number, of: number) => void): Promise<number> {
   const known = new Set(ART);
   const found = new Map<string, () => Promise<Blob>>();
   for (const f of files) {
-    if (isZip(f)) for (const x of await openZip(f)) { if (known.has(x.name)) found.set(x.name, x.get); }
+    if (isZip(f)) for (const x of await openZip(f)) { const n = artName(x.path); if (known.has(n)) found.set(n, x.get); }
     else if (known.has(f.name)) found.set(f.name, async () => f);
   }
-  if (!found.size) throw new Error('Ese archivo no trae los diseños de Card Studio. Escoge «disenos-tarjetas.zip».');
+  if (!found.size) throw new Error(`Escogiste ${files.length === 1 ? `«${files[0].name}»` : `${files.length} archivos`} y no trae los diseños de Card Studio. Escoge «disenos-tarjetas.zip».`);
   const list = [...found];
   await each(list, async ([name, get]) => upCloud(`${DIR}/${name}`, new Blob([await get()], { type: 'image/webp' })), (n) => step(n, list.length));
   return list.length;
