@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { cpSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const base = process.env.VITE_BASE_PATH || '/';
@@ -26,6 +27,25 @@ export default defineConfig({
         }
       }
     },
+    // Card Studio es una app aparte con su propio service worker: su lista de archivos y su versión salen de los archivos.
+    // En `img/` solo hay copias pequeñas con marca de agua: los originales son privados y salen al pagar (función `tarjetas`).
+    {
+      name: 'tarjetas',
+      apply: 'build',
+      writeBundle(o) {
+        const dir = resolve(o.dir!, 'tarjetas');
+        writeFileSync(resolve(dir, 'config.js'), `window.PP_API=${JSON.stringify(`${process.env.VITE_SUPABASE_URL ?? ''}/functions/v1/tarjetas`)};\n`);
+        const files = (readdirSync(dir, { recursive: true, withFileTypes: true }))
+          .filter((f) => f.isFile() && f.name !== 'sw.js')
+          .map((f) => resolve(f.parentPath, f.name).slice(dir.length + 1).replaceAll('\\', '/')).sort();
+        const hash = createHash('sha256');
+        for (const f of files) hash.update(f).update(readFileSync(resolve(dir, f)));
+        const code = readFileSync(resolve(import.meta.dirname, 'src/tarjetas-sw.js'), 'utf8')
+          .replace('__VERSION__', hash.digest('hex').slice(0, 12))
+          .replace('__FILES__', JSON.stringify(['./', ...files.filter((f) => f !== 'index.html')]));
+        writeFileSync(resolve(dir, 'sw.js'), code);
+      }
+    },
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png'],
@@ -45,7 +65,7 @@ export default defineConfig({
           { src: 'icons/studio-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
-      workbox: { importScripts: ['push-sw.js'], navigateFallback: base + 'index.html', globIgnores: ['**/whisper*', '**/ort-*', '**/tesseract*', '**/worker.min*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
+      workbox: { importScripts: ['push-sw.js'], navigateFallback: base + 'index.html', navigateFallbackDenylist: [new RegExp(`^${base}tarjetas(/|$)`)], globIgnores: ['tarjetas/**', '**/whisper*', '**/ort-*', '**/tesseract*', '**/worker.min*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
     })
   ]
 });

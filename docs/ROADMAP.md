@@ -72,3 +72,8 @@ Escenarios de Make (Drive ↔ Supabase, recordatorios, avisos), centro de automa
 ## Cuentas por marca (dic 2026)
 - Hecho: `/centro/cuentas`, filtro del Calendario por cuenta y cuenta en cada fecha (migración `0031`).
 - Próximamente: resultados separados por cuenta y conexión real con cada red.
+
+## Card Studio (dic 2026)
+- Hecho: tienda pública en `/tarjetas/` con pago, enlace privado, correo y pedidos en `/centro/tarjetas` (ver `docs/TARJETAS.md`).
+- Falta: primera compra real y prueba en iPhone/iPad con sonido.
+- No construido: editar una tarjeta ya pagada, descuentos, cálculo de impuestos y enlace desde la tienda de Pop & Peel (otro repo).
