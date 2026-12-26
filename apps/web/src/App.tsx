@@ -58,6 +58,8 @@ import { EmailStudio } from './pages/EmailStudio';
 import { More } from './pages/More';
 import { CalendarMonth } from './pages/CalendarMonth';
 import { Opportunities, Campaigns, Ideas, Contracts, Money } from './pages/Modules';
+import { Enlaces } from './pages/Enlaces';
+import { EnlacesAdmin } from './pages/EnlacesAdmin';
 import { Scripts } from './pages/Scripts';
 
 function Protected({ children }: { children: ReactNode }) {
@@ -89,6 +91,7 @@ export function App() {
           <Route path="/" element={<Portfolio />} />
           <Route path="/legal/:doc?" element={<Legal />} />
           <Route path="/media-kit" element={<MediaKitPublico />} />
+          <Route path="/links" element={<Enlaces />} />
           <Route path="/contrato/:token" element={<ContratoPublico />} />
           <Route path="/centro/login" element={<Login />} />
           <Route
@@ -152,6 +155,7 @@ export function App() {
             <Route path="ajustes" element={<Settings />} />
             <Route path="recursos" element={<Resources />} />
             <Route path="media-kit" element={<MediaKit />} />
+            <Route path="links" element={<EnlacesAdmin />} />
             <Route path="email" element={<EmailStudio />} />
             <Route path="mas" element={<More />} />
           </Route>
