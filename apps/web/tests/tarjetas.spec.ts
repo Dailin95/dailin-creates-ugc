@@ -244,5 +244,21 @@ test('en el iPhone suena aunque esté en silencio y la tarjeta llena la pantalla
   await page.evaluate(() => (window as unknown as { ctx: AudioContext }).ctx.suspend());
   await page.mouse.click(200, 300);
   await expect.poll(async () => (await sound()).state).toBe('running');
+  // El volumen baja, se silencia, vuelve donde estaba y se recuerda; también con una canción propia.
+  await page.locator('.tile').nth(1).click();
+  await page.locator('#see').click();
+  await page.locator('#full .mute').click();
+  const slider = page.locator('#full .vol input');
+  await slider.fill('30');
+  const kept = () => page.evaluate(() => localStorage.getItem('pp-vol'));
+  expect(await kept()).toBe('0.3');
+  await page.getByRole('button', { name: 'Silenciar' }).click();
+  await expect(page.locator('#full .pc')).toHaveClass(/muted/);
+  expect(await kept()).toBe('0');
+  await page.getByRole('button', { name: 'Poner sonido' }).click();
+  await expect(slider).toHaveValue('30');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/volumen.png` });
+  await page.mouse.click(200, 120);
+  await expect(page.locator('#full .vol')).toBeHidden();
   expect(await page.evaluate(() => { const p = document.getElementById('play') as HTMLElement; p.hidden = false; return p.getBoundingClientRect().height; })).toBe(852);
 });
