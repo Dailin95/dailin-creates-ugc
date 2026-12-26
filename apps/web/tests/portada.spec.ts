@@ -20,6 +20,16 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     await expect(dev).toContainText('Muestra propia, no pagada');
     const out = await page.evaluate(() => [...document.querySelectorAll('.pfx-prod,.pfx-dev,.pfx-hero h1 span')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > window.innerWidth + 1); }).map((e) => e.className || e.textContent));
     expect(out).toEqual([]);
+    if (width < 600) {
+      // El teléfono no tapa el nombre y ninguna etiqueta pisa un botón de ver.
+      const hit = await page.evaluate(() => {
+        const box = (q: string) => [...document.querySelectorAll(q)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+        const cross = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        return { name: box('.pfx-hero h1')[0].bottom - box('.pfx-dev')[0].top, tags: box('.pfx-tag span').filter((t) => box('.pfx-tri').some((p) => cross(t, p))).length };
+      });
+      expect(hit.name).toBeLessThanOrEqual(0);
+      expect(hit.tags).toBe(0);
+    }
     expect(errs).toEqual([]);
   });
 }

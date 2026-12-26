@@ -78,6 +78,9 @@ export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: 
   const up = (p: Partial<HeroCfg>) => onChange({ ...h, ...p });
   const upEl = (id: string, p: Partial<HeroEl>) => up({ els: h.els.map((e) => (e.id === id ? { ...e, ...p } : e)) });
   const upTag = (id: string, p: Partial<HeroTag>) => up({ tags: h.tags.map((x) => (x.id === id ? { ...x, ...p } : x)) });
+  // En la vista de teléfono se mueve solo el lugar del teléfono; en computadora, el de computadora.
+  const spot = (x: HeroTag) => (!wide && x.p) || { x: x.x, y: x.y };
+  const placed = (x: HeroTag, at: { x: number; y: number }): HeroTag => (wide ? { ...x, p: x.p ?? { x: x.x, y: x.y }, ...at } : { ...x, p: at });
   function addTag(x: HeroTag) {
     up({ tags: [...h.tags, x] });
     setSelRaw(x.id);
@@ -131,7 +134,8 @@ export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: 
     const st = wrap.current?.querySelector('[data-stage]')?.getBoundingClientRect();
     if (!st) return;
     const it = shelf ? h.tags.find((x) => x.id === target) : h.els.find((x) => x.id === target);
-    drag.current = { id: target, sx: e.clientX, sy: e.clientY, x: it ? it.x : h.photoX, y: it ? it.y : h.photoY, w: st.width, h: st.height, moved: false };
+    const at = it && (shelf ? spot(it as HeroTag) : it);
+    drag.current = { id: target, sx: e.clientX, sy: e.clientY, x: at ? at.x : h.photoX, y: at ? at.y : h.photoY, w: st.width, h: st.height, moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function move(e: RPointerEvent<HTMLDivElement>) {
@@ -144,7 +148,7 @@ export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: 
     const nx = d.x + (dx / d.w) * 100;
     const ny = d.y + (dy / d.h) * 100;
     const r1 = (n: number, lo: number, hi: number) => Math.round(Math.min(hi, Math.max(lo, n)) * 10) / 10;
-    if (shelf) return setLive({ ...h, tags: h.tags.map((x) => (x.id === d.id ? { ...x, x: r1(nx, 0, 100), y: r1(ny, -45, 100) } : x)) });
+    if (shelf) return setLive({ ...h, tags: h.tags.map((x) => (x.id === d.id ? placed(x, { x: r1(nx, 0, 100), y: r1(ny, -45, 100) }) : x)) });
     setLive(d.id === 'foto' ? { ...h, photoX: r1(nx, -60, 60), photoY: r1(ny, -40, 60) } : { ...h, els: h.els.map((x) => (x.id === d.id ? { ...x, x: r1(nx, -15, 115), y: r1(ny, -45, 110) } : x)) });
   }
   function end() {
@@ -153,7 +157,7 @@ export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: 
     setLive(null);
   }
   function nudge(dx: number, dy: number) {
-    if (tag) upTag(tag.id, { x: Math.max(0, Math.min(100, tag.x + dx)), y: Math.max(-45, Math.min(100, tag.y + dy)) });
+    if (tag) upTag(tag.id, placed(tag, { x: Math.max(0, Math.min(100, spot(tag).x + dx)), y: Math.max(-45, Math.min(100, spot(tag).y + dy)) }));
     else if (sel === 'foto') up({ photoX: Math.max(-60, Math.min(60, h.photoX + dx)), photoY: Math.max(-40, Math.min(60, h.photoY + dy)) });
     else if (el) upEl(el.id, { x: Math.max(-15, Math.min(115, el.x + dx)), y: Math.max(-45, Math.min(110, el.y + dy)) });
   }
@@ -236,7 +240,7 @@ export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: 
           <TagPanel key={tag.id} tag={tag} onChange={(p) => upTag(tag.id, p)} />
           <div className="he-row">
             {arrows}
-            {h.tags.length < MAX_TAGS && <button type="button" className="he-link" onClick={() => addTag({ ...tag, id: newTag(tag.shape).id, y: Math.min(100, tag.y + 9) })}>Duplicar</button>}
+            {h.tags.length < MAX_TAGS && <button type="button" className="he-link" onClick={() => addTag({ ...tag, id: newTag(tag.shape).id, y: Math.min(100, tag.y + 9), ...(tag.p ? { p: { x: tag.p.x, y: Math.min(100, tag.p.y + 9) } } : {}) })}>Duplicar</button>}
             <SaveTag tag={tag} />
             <button type="button" className="he-link" onClick={() => { up({ tags: h.tags.filter((x) => x.id !== tag.id) }); setSelRaw(null); }}>Quitar</button>
           </div>
@@ -309,7 +313,7 @@ export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: 
       {shelf && (
         <section className="card form">
           <h2>Mini tags</h2>
-          <p className="muted">{h.tags.length < MAX_TAGS ? 'Agrega uno, escribe lo que quieras y arrástralo a su lugar.' : `Ya tienes ${MAX_TAGS}, el máximo. Quita uno para agregar otro.`}</p>
+          <p className="muted">{h.tags.length < MAX_TAGS ? 'Agrega uno, escribe lo que quieras y arrástralo a su lugar. En Teléfono y en Computadora pueden ir en lugares distintos.' : `Ya tienes ${MAX_TAGS}, el máximo. Quita uno para agregar otro.`}</p>
           <div className="he-add">
             {(Object.keys(TAG_SHAPES) as TagShape[]).map((k) => <button key={k} type="button" className="btn ghost small" disabled={h.tags.length >= MAX_TAGS} onClick={() => addTag(newTag(k))}>+ {TAG_SHAPES[k]}</button>)}
           </div>

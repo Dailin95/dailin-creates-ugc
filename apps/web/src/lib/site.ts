@@ -33,7 +33,8 @@ export type TagShape = keyof typeof TAG_SHAPES;
 /** Un mini tag, sin lugar todavía: así vive en «Mis tags». */
 export type Tag = { id: string; es: string; en: string; shape: TagShape; bg: string; /** Vacío = claro u oscuro, el que se lea sobre su fondo. */ color: string; /** 100 = tamaño normal. */ size: number; rot: number };
 /** En la portada: centro, en % de la caja del teléfono y los productos. */
-export type HeroTag = Tag & { x: number; y: number };
+/** Lugar en la computadora (`x`, `y`) y, si es otro, en el teléfono (`p`). */
+export type HeroTag = Tag & { x: number; y: number; p?: { x: number; y: number } };
 /** En una sección: centro, en % de esa sección. */
 export type Spot = { at: Block; x: number; y: number };
 /** `p` es su lugar en el teléfono; `w`, el de iPad y computadora, si se movió allí. */
@@ -43,9 +44,9 @@ export const TAG_ARROW = 'M3 2.5 21 10.4 12.9 13 9.8 21Z';
 export const MAX_TAGS = 10;
 /** Van en el hueco entre el nombre y los productos, sin tapar ninguno. */
 export const DEFAULT_TAGS: HeroTag[] = [
-  { id: 'tag-skin', es: 'Skincare', en: 'Skincare', shape: 'cursor2', bg: '#FF7DB8', color: '', x: 13, y: 24, size: 100, rot: -6 },
-  { id: 'tag-tech', es: 'Tech y apps', en: 'Tech & apps', shape: 'cursor', bg: '#F6D66B', color: '', x: 87, y: 20, size: 100, rot: 5 },
-  { id: 'tag-lang', es: 'ES + EN', en: 'ES + EN', shape: 'pildora', bg: '#F9F7F2', color: '', x: 85, y: 35, size: 90, rot: -4 }
+  { id: 'tag-skin', es: 'Skincare', en: 'Skincare', shape: 'cursor2', bg: '#FF7DB8', color: '', p: { x: 14, y: 17 }, x: 13, y: 24, size: 100, rot: -6 },
+  { id: 'tag-tech', es: 'Tech y apps', en: 'Tech & apps', shape: 'cursor', bg: '#F6D66B', color: '', p: { x: 86, y: 12 }, x: 87, y: 20, size: 100, rot: 5 },
+  { id: 'tag-lang', es: 'ES + EN', en: 'ES + EN', shape: 'pildora', bg: '#F9F7F2', color: '', p: { x: 90, y: 42 }, x: 85, y: 35, size: 90, rot: -4 }
 ];
 export const newTag = (shape: TagShape): HeroTag => ({ id: Math.random().toString(36).slice(2, 10), es: 'Escribe aquí', en: '', shape, bg: '#FF8A5C', color: '', x: 18, y: 32, size: 100, rot: 0 });
 export type HeroCfg = {
@@ -186,7 +187,7 @@ export function readHero(v: unknown): HeroCfg {
     style: pick(o.style, ['clasica', 'estante'] as const, 'clasica'),
     shelf: (Array.isArray(o.shelf) ? o.shelf : []).slice(0, 8).map(obj).filter((r) => str(r.path) && str(r.media)).map((r, i) => ({ id: str(r.id, `p${i}`), path: str(r.path), media: str(r.media), es: str(r.es), en: str(r.en), tag: r.ai === true ? 'ia' as const : pick(r.tag, ['ia', 'propia', ''] as const, ''), size: num(r.size, 50, 15, 95) })),
     // Sin guardar todavía, salen los de inicio; una lista vacía es que Dailin los quitó.
-    tags: Array.isArray(o.tags) ? o.tags.slice(0, MAX_TAGS).map((t, i) => ({ ...readTag(t, i), x: num(obj(t).x, 50, 0, 100), y: num(obj(t).y, 30, -45, 100) })) : DEFAULT_TAGS,
+    tags: Array.isArray(o.tags) ? o.tags.slice(0, MAX_TAGS).map((t, i) => ({ ...readTag(t, i), x: num(obj(t).x, 50, 0, 100), y: num(obj(t).y, 30, -45, 100), ...(obj(t).p ? { p: { x: num(obj(obj(t).p).x, 50, 0, 100), y: num(obj(obj(t).p).y, 30, -45, 100) } } : {}) })) : DEFAULT_TAGS,
     bg: hex(o.bg, e.bg),
     nameColor: hex(o.nameColor, e.nameColor),
     nameSize: num(o.nameSize, 100, 40, 125),
