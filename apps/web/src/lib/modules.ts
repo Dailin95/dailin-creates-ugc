@@ -36,7 +36,8 @@ export const MODULES: Module[] = [
   { group: 'Negocio', label: 'Campañas', to: '/centro/campanas', icon: 'M2 7h20v13H2zM16 7V4H8v3' },
   { group: 'Negocio', label: 'Email Studio', to: '/centro/email', icon: 'M3 5h18v14H3zM3 7l9 6 9-6' },
   { group: 'Negocio', label: 'Cobros', to: '/centro/cobros', icon: 'M2 5h20v14H2zM2 10h20M6 15h4' },
-  { group: 'Negocio', label: 'Documentos (cotizar, facturar)', to: '/centro/documentos', icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 12h6M9 16h4M9 8h2' },
+  { group: 'Negocio', label: 'Cotizar', to: '/centro/cotizar', icon: 'M5 2h14v20H5zM8 6h8v4H8zM8 14h2M14 14h2M8 18h2M14 18h2' },
+  { group: 'Negocio', label: 'Documentos (cotizaciones, facturas)', to: '/centro/documentos', icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 12h6M9 16h4M9 8h2' },
   { group: 'Negocio', label: 'Contratos', to: '/centro/contratos', icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6' },
   { group: 'Negocio', label: 'Servicios y precios', to: '/centro/tarifas', icon: 'M5 2h14v20H5zM8 6h8M8 11h2M14 11h2M8 15h2M14 15h2' },
   { group: 'Negocio', label: 'Ingresos y gastos', to: '/centro/finanzas', icon: 'M3 7h18v13H3zM3 7l2-4h14l2 4M16 13h2' },
@@ -72,7 +73,7 @@ export const HUBS: Hub[] = [
   { group: 'Mi equipo', label: 'Tu equipo', hint: 'Alma, Maya, Cleo, Nova y Vera', tabs: [c('equipo', 'Tu equipo')] },
   { group: 'Mi equipo', label: 'Mi cerebro', hint: 'Lo que tu equipo sabe de ti', tabs: [c('mi-marca', 'Mi cerebro'), c('recursos', 'Recursos')] },
   { group: 'Negocio', label: 'Marcas', hint: 'Ofertas, solicitudes y correos', tabs: [c('marcas', 'Marcas'), c('ofertas', 'Ofertas'), c('solicitudes', 'Solicitudes'), c('oportunidades', 'Oportunidades'), c('campanas', 'Campañas'), c('email', 'Correos')] },
-  { group: 'Negocio', label: 'Cobros', hint: 'Facturas, contratos y precios', tabs: [c('cobros', 'Cobros'), c('documentos', 'Documentos'), c('contratos', 'Contratos'), c('tarifas', 'Precios'), c('finanzas', 'Ingresos')] },
+  { group: 'Negocio', label: 'Cobros', hint: 'Cotizaciones, facturas y contratos', tabs: [c('cobros', 'Cobros'), c('cotizar', 'Cotizar'), c('documentos', 'Documentos'), c('contratos', 'Contratos'), c('tarifas', 'Precios'), c('finanzas', 'Ingresos')] },
   { group: 'Negocio', label: 'Portafolio', hint: 'Lo que ven las marcas', tabs: [c('portafolio', 'Portafolio'), c('visitas', 'Visitas'), c('media-kit', 'Media Kit'), c('links', 'Mis links')] },
   { group: 'Negocio', label: 'Ajustes', hint: 'Tu cuenta y tu app', tabs: [c('ajustes', 'Ajustes')] }
 ];

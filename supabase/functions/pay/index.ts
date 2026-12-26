@@ -5,6 +5,7 @@
 //  send    → lo mismo y manda la factura por correo (Resend)
 //  thanks  → manda (o reenvía) el correo de gracias de una factura pagada
 //  sample  → manda a la dueña una prueba de la plantilla guardada (kind, lang)
+//  quote-send → manda una cotización por correo (no cobra ni usa Stripe)
 //  contract-send / contract-link → copia exacta del contrato + link para firmar (con o sin correo)
 //  contract-view / contract-sign → públicas: solo con el link secreto de un contrato enviado
 //  cancel  → apaga el link (factura anulada, borrada, en borrador o pagada por otro lado)
@@ -13,8 +14,8 @@
 // verify_jwt=false porque Stripe no manda sesión: el webhook se valida con firma y lo demás exige sesión.
 // STRIPE_SECRET_KEY vive solo en los secretos de Supabase.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import { centsOf, EMAIL, fingerprint, linkParams, money, payMail, problem, sampleDoc, sha, validSignature, type Biz, type DocRow, type Lang, type MailKind, type PayMails } from './core.ts';
-import { buildSnapshot, clausesOf, contractProblem, stable, type ContractDoc, type ContractTemplates, type Snapshot } from './contracts.ts';
+import { centsOf, EMAIL, fingerprint, linkParams, money, payMail, problem, quoteProblem, sampleDoc, sha, validSignature, type Biz, type DocRow, type Lang, type MailKind, type PayMails } from './core.ts';
+import { buildSnapshot, clausesOf, contractProblem, quoteTerms, stable, type ContractDoc, type ContractTemplates, type Snapshot } from './contracts.ts';
 import { KEY, LIVE, secretNames } from './key.ts';
 import { sendPush, type VapidKeys } from './webpush.ts';
 
@@ -301,10 +302,10 @@ async function handle(req: Request): Promise<Response> {
   if (!u.user) throw new Fail('Sesión vencida', 401);
 
   if (b.action === 'sample') {
-    const kind = (['contract', 'signed', 'paid'].find((k) => k === b.kind) ?? 'invoice') as MailKind;
+    const kind = (['quote', 'contract', 'signed', 'paid'].find((k) => k === b.kind) ?? 'invoice') as MailKind;
     const lang: Lang = b.lang === 'en' ? 'en' : 'es';
     const { biz, mails } = await setup(u.user.id);
-    const mail = payMail(kind, sampleDoc(lang, nyToday()), biz, mails, { url: SITE, file });
+    const mail = payMail(kind, sampleDoc(lang, nyToday(), kind), biz, mails, { url: SITE, terms: quoteTerms(sampleDoc(lang, nyToday(), kind).data, lang), file });
     const error = await mailOut(u.user.email ?? '', biz.email && EMAIL.test(biz.email) ? biz.email : undefined, { ...mail, subject: `[PRUEBA] ${mail.subject}` }, `muestra-${crypto.randomUUID()}`);
     if (error) throw new Fail(`La prueba no salió: ${error}`, 502);
     return json({ ok: true, to: u.user.email });
@@ -314,6 +315,23 @@ async function handle(req: Request): Promise<Response> {
     const c = b.id ? (must(await sb.from('documents').select('*').eq('id', b.id).eq('kind', 'contract').maybeSingle()) as ContractRow | null) : null;
     if (!c) throw new Fail('No se encontró el contrato', 404);
     return json(await sendContract(c, u.user.email ?? '', b.action === 'contract-send'));
+  }
+
+  if (b.action === 'quote-send') {
+    // La lectura pasa por RLS: solo sus propias cotizaciones.
+    const q = b.id ? (must(await sb.from('documents').select('*').eq('id', b.id).eq('kind', 'quote').maybeSingle()) as DocRow | null) : null;
+    if (!q) throw new Fail('No se encontró la cotización', 404);
+    const bad = quoteProblem(q, nyToday());
+    if (bad) throw new Fail(bad);
+    const to = (q.data.client?.email ?? '').trim();
+    if (!EMAIL.test(to)) throw new Fail('Escribe un correo válido para la marca');
+    const { biz, mails } = await setup(q.owner_id);
+    const mail = payMail('quote', q, biz, mails, { terms: quoteTerms(q.data as ContractDoc['data'], q.lang), file });
+    const error = await mailOut(to, [biz.email, u.user.email].find((x) => x && EMAIL.test(x)), mail, `cot-${(await sha(`${q.id}|${to}|${q.emailed_at}|${mail.subject}|${mail.html}`)).slice(0, 48)}`);
+    if (error) throw new Fail(`El correo no salió: ${error}`, 502);
+    const now = new Date().toISOString();
+    must(await sb.from('documents').update({ status: 'sent', emailed_at: now, updated_at: now }).eq('id', q.id));
+    return json({ ok: true, to });
   }
 
   if (!KEY) {

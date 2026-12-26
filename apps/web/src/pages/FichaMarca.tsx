@@ -257,7 +257,7 @@ export function FichaMarca() {
           {f.docs.map((d) => <Row key={d.id} to={`/centro/documentos/${d.id}`} title={`${DOC[d.kind] ?? d.kind} ${d.number}`} sub={PAPER[d.status] ?? d.status} end={d.kind !== 'contract' && d.total !== null ? cash(Number(d.total), d.currency) : undefined} />)}
           {f.money.map((m) => <Row key={m.id} to="/centro/finanzas" title={m.description || 'Movimiento'} sub={`${m.kind === 'income' ? 'Ingreso' : 'Gasto'} · ${m.status === 'paid' ? 'Pagado' : 'Pendiente'}`} end={cash(Number(m.amount), m.currency)} />)}
           <div className="actions">
-            {f.offers[0] && <Link className="btn ghost small" to={`/centro/documentos?nuevo=quote&opp=${f.offers[0].id}`}>Cotizar</Link>}
+            {f.offers[0] && <Link className="btn ghost small" to={`/centro/cotizar?opp=${f.offers[0].id}`}>Cotizar</Link>}
             {camp && <Link className="btn ghost small" to={`/centro/documentos?nuevo=contract&camp=${camp.id}`}>Contrato</Link>}
             {camp && <Link className="btn ghost small" to={`/centro/documentos?nuevo=invoice&camp=${camp.id}`}>Factura</Link>}
           </div>

@@ -123,6 +123,19 @@ export function DocEditor() {
     setCharging(false);
   }
 
+  async function sendQuote() {
+    if (!doc || !window.confirm(`¿Enviar la cotización de ${money(totalOf(doc.data), doc.currency, 'es')} a ${doc.data.client.email || '(falta el correo)'}?`)) return;
+    setCharging(true);
+    if (timer.current) { window.clearTimeout(timer.current); timer.current = null; await persist(); }
+    try {
+      toast(`Cotización enviada a ${(await pay('quote-send', doc.id)).to}`);
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    }
+    await reload();
+    setCharging(false);
+  }
+
   async function sendContract(action: 'contract-send' | 'contract-link') {
     if (!doc) return;
     if (!window.confirm(action === 'contract-send' ? `¿Enviar el contrato a ${doc.data.client.email || '(falta el correo)'}? Al enviarlo, firmas tú.` : '¿Crear el link para firmar? Al crearlo, firmas tú.')) return;
@@ -217,7 +230,8 @@ export function DocEditor() {
           </>
         )}
         {doc.kind === 'invoice' && doc.status !== 'paid' && doc.status !== 'void' && <button className="btn pink" disabled={charging} onClick={() => void charge()}>{charging ? 'Enviando…' : `${doc.emailed_at ? 'Reenviar' : 'Enviar'} factura por correo`}</button>}
-        {step && <button className={doc.kind === 'quote' ? 'btn pink' : 'btn ghost small'} onClick={() => void setStatus(step.to)}>{step.label}</button>}
+        {doc.kind === 'quote' && ['draft', 'approved', 'sent'].includes(doc.status) && <button className="btn pink" disabled={charging} onClick={() => void sendQuote()}>{charging ? 'Enviando…' : `${doc.emailed_at ? 'Reenviar' : 'Enviar'} cotización por correo`}</button>}
+        {step && <button className="btn ghost small" onClick={() => void setStatus(step.to)}>{step.label}</button>}
         {doc.kind === 'quote' && doc.status === 'sent' && <button className="btn ghost small" onClick={() => void setStatus('declined')}>La marca rechazó</button>}
         {doc.kind === 'quote' && (doc.status === 'accepted' || doc.status === 'approved' || doc.status === 'sent') && (
           <>

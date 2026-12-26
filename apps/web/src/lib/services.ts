@@ -26,9 +26,23 @@ export function addService(items: Item[], s: Service, lang: Lang, currency: stri
   return empty >= 0 ? items.map((i, k) => (k === empty ? row : i)) : [...items, row];
 }
 
+/** «1 video UGC…» → «Video UGC…», para cuando van varios. */
+export const unitName = (name: string) => { const t = name.trim().replace(/^1\s+/, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
+/** Extras del cotizador. */
+export const EXTRAS = {
+  usage: { es: 'Derechos de uso en anuncios por 3 meses', en: 'Paid ads usage rights for 3 months' },
+  raw: { es: 'Material en bruto', en: 'Raw footage' }
+} as const;
+
 /** Al cambiar el idioma de la factura, los servicios de la lista cambian de nombre. */
 export const translateItems = (items: Item[], services: Service[], lang: Lang): Item[] =>
   items.map((i) => {
-    const s = services.find((x) => [x.name, x.inputs?.en].includes(i.desc.trim()) && i.desc.trim());
-    return s ? { ...i, desc: serviceName(s, lang) } : i;
+    const desc = i.desc.trim();
+    if (!desc) return i;
+    const extra = Object.values(EXTRAS).find((x) => x.es === desc || x.en === desc);
+    if (extra) return { ...i, desc: extra[lang] };
+    const s = services.find((x) => [x.name, x.inputs?.en].includes(desc));
+    if (s) return { ...i, desc: serviceName(s, lang) };
+    const one = services.find((x) => [x.name, x.inputs?.en ?? ''].some((n) => /^1\s/.test(n) && unitName(n) === desc));
+    return one ? { ...i, desc: unitName(serviceName(one, lang)) } : i;
   });

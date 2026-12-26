@@ -58,7 +58,9 @@ export type Doc = {
   created_at: string;
   updated_at: string;
 };
-export type Business = { legalName: string; email: string; phone: string; address: string; website: string; payment: string; logo: string; logoWidth: number };
+export type Business = { legalName: string; email: string; phone: string; address: string; website: string; payment: string; logo: string; logoWidth: number;
+  /** Extras del cotizador rápido, en % sobre los videos. */
+  quote?: { usage?: number; raw?: number } };
 
 export const EMPTY_BUSINESS: Business = { legalName: '', email: '', phone: '', address: '', website: 'creates.thelaunchera.com', payment: '', logo: '', logoWidth: 140 };
 export const logoUrl = (path: string) => supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
