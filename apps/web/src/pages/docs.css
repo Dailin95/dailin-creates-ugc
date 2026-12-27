@@ -91,8 +91,8 @@
 .dp-meta{display:grid;justify-items:end;text-align:right;gap:2px;font-size:12.5px;color:#4A4439}
 .dp-meta b{font-size:15px;color:#1B1B17}
 .dp-title{margin:26px 0 0;font-family:Fraunces,Georgia,serif;font-weight:500;font-size:26px;line-height:1.15}
-.dp-parties{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:26px 0}
-.dp-party{display:grid;gap:1px;align-content:start}
+.dp-parties{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin:26px 0}
+.dp-party{display:grid;grid-template-columns:minmax(0,1fr);gap:1px;align-content:start;overflow-wrap:anywhere}
 .dp-party small{font-size:10.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#8A8172;margin-bottom:4px}
 .dp-party b{font-size:15px}
 .dp-items{width:100%;border-collapse:collapse;margin-top:8px}
@@ -114,9 +114,11 @@
 .dp-clauses h3{margin:0 0 3px;font-size:13.5px}
 .dp-clauses p{margin:0}
 .dp-sign{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;margin-top:46px;break-inside:avoid}
-.dp-sign div{display:grid;gap:3px;align-content:start;min-width:0}
+.dp-sign div{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;align-content:start;min-width:0;overflow-wrap:anywhere}
 .dp-sign .line{display:block;height:46px;border-bottom:1.5px solid #1B1B17}
 .dp-sign small{color:#8A8172}
+/* En el teléfono, los datos y las firmas van uno debajo del otro. */
+@media screen and (max-width:640px){.dp-parties,.dp-sign{grid-template-columns:minmax(0,1fr)}.dp-parties{gap:18px}.dp-sign{gap:28px}}
 
 /* PDF: solo la hoja */
 @media print{

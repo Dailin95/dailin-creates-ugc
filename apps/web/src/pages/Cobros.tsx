@@ -26,7 +26,7 @@ export function Cobros() {
   const [client, setClient] = useState({ ...NO_CLIENT });
   const [lang, setLang] = useState<Lang>('es');
   const [currency, setCurrency] = useState('USD');
-  const [due, setDue] = useState(addDays(today(), 7));
+  const [due, setDue] = useState(today());
   const [notes, setNotes] = useState('');
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState('');
