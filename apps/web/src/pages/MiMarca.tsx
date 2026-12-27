@@ -6,6 +6,8 @@ import { WordsCard } from '../components/WordBox';
 import { isRuleNote, readRules, wordsIn } from '../lib/words';
 import { syncWords } from '../lib/wordsync';
 import { brainChanged, useBrain } from '../lib/brain';
+import { isPlanNote } from '../lib/planmes';
+import { Link } from 'react-router-dom';
 import './estratega.css';
 
 type Note = { id: string; section: string; body: string };
@@ -89,7 +91,8 @@ export function MiMarca() {
         <section key={s.id} id={`cb-${s.id}`} className="card form">
           <h2>{s.label}</h2>
           <p className="muted">{s.hint}</p>
-          {notes.filter((n) => n.section === s.id && !isRuleNote(n.body)).map((n) =>
+          {s.id === 'estrategia' && <p><Link to="/centro/plan-del-mes" className="btn pink small">Abrir mi plan del mes</Link></p>}
+          {notes.filter((n) => n.section === s.id && !isRuleNote(n.body) && !(s.id === 'estrategia' && isPlanNote(n.body))).map((n) =>
             edit?.id === n.id ? (
               <div key={n.id}>
                 <textarea rows={3} aria-label="Editar nota" value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} />

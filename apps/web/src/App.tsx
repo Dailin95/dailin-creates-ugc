@@ -27,6 +27,7 @@ import { Grabar } from './pages/Grabar';
 import { Sesion } from './pages/Sesion';
 import { Tablero } from './pages/Tablero';
 import { Plan } from './pages/Plan';
+import { PlanMes } from './pages/PlanMes';
 import { Bandeja } from './pages/Bandeja';
 import { Avisos } from './pages/Avisos';
 import { Equipo } from './pages/Equipo';
@@ -144,6 +145,7 @@ export function App() {
             <Route path="sesion" element={<Sesion />} />
             <Route path="tablero" element={<Tablero />} />
             <Route path="plan" element={<Plan />} />
+            <Route path="plan-del-mes" element={<PlanMes />} />
             <Route path="bandeja" element={<Bandeja />} />
             <Route path="avisos" element={<Avisos />} />
             <Route path="equipo" element={<Equipo />} />

@@ -21,6 +21,7 @@ export const MODULES: Module[] = [
   { group: 'Crear', label: 'Videos terminados', to: '/centro/terminados', icon: 'M3 5h18v14H3zM10 9l5 3-5 3z' },
   { group: 'Grabar y publicar', label: 'Mi agenda', to: '/centro/agenda', icon: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4' },
   { group: 'Grabar y publicar', label: 'Calendario', to: '/centro/calendario', icon: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18' },
+  { group: 'Grabar y publicar', label: 'Plan del mes (estrategia)', to: '/centro/plan-del-mes', icon: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18M7 14h4M7 17h8' },
   { group: 'Grabar y publicar', label: 'Plan de la semana', to: '/centro/plan', icon: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18M8 15l2 2 4-4' },
   { group: 'Grabar y publicar', label: 'Sesión de grabación', to: '/centro/sesion', icon: 'M2 6h14v12H2zM16 10l6-3v10l-6-3M6 10h6M6 14h4' },
   { group: 'Grabar y publicar', label: 'Tablero de tomas (inspiración)', to: '/centro/tablero', icon: 'M3 3h5v8H3zM10 3h5v8h-5zM17 3h4v8h-4zM3 13h5v8H3zM10 13h5v8h-5zM17 13h4v8h-4z' },
@@ -61,7 +62,7 @@ export const MODULES: Module[] = [
 export type Hub = { label: string; group: string; hint: string; tabs: { to: string; label: string; /** Es de este puesto, pero se llega desde adentro: no lleva pestaña. */ inner?: boolean }[] };
 const c = (path: string, label: string) => ({ to: `/centro${path && `/${path}`}`, label });
 export const HUBS: Hub[] = [
-  { group: 'Cada día', label: 'Hoy', hint: 'Qué te toca, agenda y calendario', tabs: [c('', 'Hoy'), c('agenda', 'Agenda'), c('calendario', 'Calendario'), c('plan', 'Plan'), c('avisos', 'Avisos')] },
+  { group: 'Cada día', label: 'Hoy', hint: 'Qué te toca, agenda y calendario', tabs: [c('', 'Hoy'), c('agenda', 'Agenda'), c('calendario', 'Calendario'), c('plan-del-mes', 'Mes'), c('plan', 'Semana'), c('avisos', 'Avisos')] },
   { group: 'Cada día', label: 'Grabar', hint: 'Cámara y teleprompter', tabs: [c('grabar', 'Un video'), c('tablero', 'Tablero'), c('sesion', 'Varios seguidos'), c('grabacion', 'Por día'), c('teleprompter', 'Solo leer')] },
   { group: 'Cada día', label: 'Publicar', hint: 'Posts, videos listos y resultados', tabs: [c('reutilizar', 'Posts y carruseles'), c('publicaciones', 'Publicaciones'), c('terminados', 'Videos listos'), c('resultados', 'Resultados'), c('cuentas', 'Cuentas')] },
   { group: 'Crear', label: 'Ideas y guiones', hint: 'Guiones, ideas, ganchos y estratega', tabs: [c('guiones', 'Guiones'), c('ideas', 'Ideas'), c('ganchos', 'Ganchos'), c('estratega', 'Estratega'), { ...c('bandeja', 'Bandeja'), inner: true }, { ...c('desarrollar', 'Idea a guion'), inner: true }] },
