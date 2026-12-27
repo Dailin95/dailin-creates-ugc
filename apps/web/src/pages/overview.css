@@ -77,10 +77,21 @@ html[data-motion='reduced'] .wk-confetti{display:none}
 .wins p.on{border:0}
 .wins .butter{background:var(--butter)}.wins .pink{background:var(--pink-soft)}.wins .sage{background:var(--sage)}.wins .sky{background:var(--sky)}
 /* En una columna: qué hacer, tu semana, lo pendiente y después los números */
-@media (max-width:1079px){.in-cols>div{display:contents}.in-cols>div>*{order:3}.in-cols .now{order:0}.in-cols .wk{order:1}.in-cols .in-todo,.in-cols .in-videos{order:2}}
+@media (max-width:1079px){.in-cols>div{display:contents}.in-cols>div>*{order:3}.in-cols :is(.now,.folds){order:0}.in-cols .wk{order:1}.in-cols .in-todo,.in-cols .in-videos{order:2}}
 .wins summary small{margin-right:auto}
 @media (max-width:359px){.in-faces .ag-face:nth-child(n+4){display:none}.in-cols .card{padding:18px 14px}.in-cols .in-todo{padding:4px 14px}.in-quick a{font-size:12px}.now-more .btn{padding:0 8px}}
 @media (max-width:743px){.find-bar.alone em{display:inline!important}}
 .wk-days i.live{animation:wk-live 1.4s ease-in-out infinite}
 @keyframes wk-live{50%{transform:scale(1.7);opacity:.55}}
 @media (prefers-reduced-motion:reduce){.wk-days i.live{animation:none}}
+
+/* Mis carpetas: dos grandes (cada día) y ocho chicas */
+.folds-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px}
+.folds-grid a{display:grid;align-content:start;justify-items:center;gap:5px;color:inherit;text-decoration:none;font-size:13px;font-weight:700;line-height:1.2;text-align:center;border-radius:16px}
+.folds-grid a:nth-child(-n+2){grid-column:span 2;font-size:16px}
+.folds-grid img{display:block;width:100%;height:auto;filter:drop-shadow(0 6px 8px rgba(28,46,120,.22));transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.folds-grid a:nth-child(-n+2) img{max-width:150px}
+.folds-grid span{max-width:100%;overflow-wrap:break-word}
+.folds-grid a:active img{transform:scale(.94)}
+@media (hover:hover){.folds-grid a:hover img{transform:translateY(-4px) rotate(-1.5deg)}}
+@media (prefers-reduced-motion:reduce){.folds-grid img{transition:none}}

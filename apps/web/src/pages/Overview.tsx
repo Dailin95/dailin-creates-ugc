@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { loadPrefs } from '../lib/prefs';
 import { localDay } from '../lib/record';
 import { NowCard } from '../components/NowCard';
+import { Folders } from '../components/Folders';
 import { WeekCard } from '../components/WeekCard';
 import { Wins } from '../components/Wins';
 import { AGENTS, AgentFace } from '../components/AgentFace';
@@ -90,6 +91,8 @@ export function Overview() {
       <div className="in-cols">
         <div>
           <NowCard rev={rev} onChange={changed} />
+
+          <Folders />
 
           <section className="card in-todo" aria-label="Por atender">
             <Link to="/centro/equipo">
