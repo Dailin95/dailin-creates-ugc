@@ -52,3 +52,8 @@
 .rp-mini i{position:absolute;inset:auto 6px 6px auto;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.92);color:#121A3E;font-style:normal;font-size:14px;line-height:1}
 .rp-mini:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 @media (max-width:480px){.rp-b .actions .btn{flex:1 1 100%}.rp-mini{flex-basis:92px}}
+.ps{display:grid;gap:10px;margin:12px 0;padding:12px;border-radius:16px;background:rgba(255,255,255,.6)}
+.ps p{margin:0}
+.ps-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ps-row span{min-width:0;overflow-wrap:anywhere}.ps-row small{display:block;opacity:.75}
+.ps-row .btn{flex:0 0 auto;margin:0}

@@ -10,6 +10,7 @@ import { putFile } from '../lib/mediastore';
 import { connectDrive, driveConnected } from '../lib/drive';
 import { brandSet, isPub } from '../lib/brandphotos';
 import { BgPicker } from '../components/BgPicker';
+import { ProductShots } from '../components/ProductShots';
 import { CarouselStudio, SlideView, VersionRow, type Version } from '../components/CarouselStudio';
 import { preloadFonts } from '../lib/substyle';
 import { ReelPlan } from '../components/ReelPlan';
@@ -20,7 +21,7 @@ import { bestLook } from '../lib/estudio';
 import { PieceTexts } from '../components/PieceTexts';
 import { PostList, Verdict } from '../components/PostList';
 import { askChange, dayOf, dropAsk, openAsks, postDates, type Ask, type Dates } from '../lib/postreq';
-import { addPhotos, coversIn, carLook, carouselIn, syncArt, backsOf, weekDoc, brandOfPack, early, renderClips, setPic, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
+import { addPhotos, withShot, coversIn, carLook, carouselIn, syncArt, backsOf, weekDoc, brandOfPack, early, renderClips, setPic, setWho, buildMine, changePack, finishPack, listPacks, makePacks, readCta, readPack, settle, sourceOf, writeSaid, type PackRow, type Part } from '../lib/paquete';
 
 type Script = { id: string; title: string; hook: string | null; body: string; cta: string | null };
 type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
@@ -437,6 +438,23 @@ export function Repurpose() {
     auto.current = packId;
     void photos(true);
   }, [inPack, row, packId, frames.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Pone la foto de un producto en su lámina y la guarda en este post. */
+  async function putShot(what: string, fileId: string) {
+    setBusy('Poniendo la foto…');
+    try {
+      await changePack(packId, (x) => withShot({ ...x, ...(pieces && calm.current !== pieces ? { src, frames, pieces, touched: true } : {}) }, what, fileId));
+      const p = await readPack(packId);
+      if (p) {
+        calm.current = p.pieces;
+        setSrc(p.src);
+        setPieces(p.pieces);
+      }
+    } catch {
+      toast('No pude guardar la foto. Revisa tu conexión.', 'error');
+    }
+    setBusy('');
+  }
+  const shots = (part: 'post' | 'carousel') => inPack && <ProductShots list={(src.side?.shots ?? []).filter((x) => (part === 'post' ? x.at < 0 : x.at >= 0))} pics={src.pics ?? {}} frames={frames} busy={!!busy} onPick={(w, f) => void putShot(w, f)} onError={(t) => toast(t, 'error')} />;
   const changeWho = (id: string, who: Who) => changeScene((x) => setWho(x, id, who));
   async function changeScene(fn: Parameters<typeof changePack>[1]) {
     setBusy('Guardando…');
@@ -638,6 +656,7 @@ export function Repurpose() {
           <div className="card" style={{ padding: 14 }}>
             <h2>Post</h2>
             <div className="po-post"><button type="button" aria-label="Editar el post en el lienzo" onClick={() => edit('cover', pieces.post, 'post')}><SlideView doc={pieces.post} i={0} cache={cache} w={340} fluid /></button></div>
+            {shots('post')}
             {verdict('post', 'el post')}
             <p className="muted">Cambia de estilo:</p>
             {coverRow('post', 'Post')}
@@ -652,6 +671,7 @@ export function Repurpose() {
 
           <div className="card" style={{ padding: 14 }}>
             <h2>Carrusel ({pieces.carousel.slides.length} láminas)</h2>
+            {shots('carousel')}
             {versions.length > 0 && <p className="muted" style={{ marginTop: 0 }}>El mismo texto en varios estilos. Toca el que más te guste.</p>}
             <CarouselStudio doc={pieces.carousel} cache={cache} name="Carrusel" busy={!!busy} versions={versions} now={pieces.carousel.touched ? '' : (inPack ? car : car ?? carLook(src)) ?? ''} onVersion={pickVersion} onEdit={(i) => edit('carousel', pieces.carousel, 'carousel', i)} onSave={(only) => void save(pieces.carousel, 'carrusel', only)} side={<>{verdict('carousel', 'el carrusel')}{capBox('carousel')}</>} />
             <details>

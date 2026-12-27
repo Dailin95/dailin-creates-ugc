@@ -50,8 +50,9 @@ export function spokenText(body: string): string {
   return g ? g.text : body;
 }
 
+export type Shot = { at: number; what: string };
 /** El post y el carrusel de un video: hablan del mismo tema, pero cuentan otra cosa. No repiten el guion. */
-export type Side = { post: string; postCaption: string; carousel: string[]; carouselCaption: string; /** La plantilla que pide el guion. */ look?: Look };
+export type Side = { post: string; postCaption: string; carousel: string[]; carouselCaption: string; /** Las fotos reales que hacen falta («Foto: …» en el guion). `at`: lámina, desde 0; -1 es el post. */ shots?: Shot[]; /** La plantilla que pide el guion. */ look?: Look };
 const LOOK_NAMES: [RegExp, Look][] = [[/food ?truck/i, 'truck'], [/recortes/i, 'recortes'], [/cursiva/i, 'cursiva'], [/iphone|pantalla/i, 'pantalla'], [/marcador/i, 'marcador'], [/degradado/i, 'degradado'], [/gu[ií]a/i, 'guia']];
 const lookNamed = (t: string) => LOOK_NAMES.find(([r]) => r.test(t))?.[1];
 /** Portada y cierre incluidos. */
@@ -67,14 +68,22 @@ export function sideOf(body: string): Side | undefined {
     return i < 0 ? { text: t.trim(), caption: '' } : { text: t.slice(0, i).trim(), caption: t.slice(i).replace(/^Caption:\s*/i, '').trim() };
   };
   const p = cut('Post');
+  // «Foto: …» dice qué foto va ahí; nunca sale como texto.
+  const shots: Shot[] = [];
+  const take = (t: string, at: number) => t.split('\n').filter((l) => {
+    const m = /^Foto:\s*(.+)$/i.exec(l.trim());
+    if (m) shots.push({ at, what: m[1].trim() });
+    return !m;
+  }).join('\n').trim();
+  p.text = take(p.text, -1);
   const c = cut('Carrusel');
   // «Estilo: Food truck» en la primera línea del carrusel escoge su plantilla.
   const st = /^Estilo:\s*(.+)$/im.exec(c.text);
   const look = st ? lookNamed(st[1]) : undefined;
   if (st) c.text = c.text.replace(st[0], '').trim();
-  const carousel = capSlides(c.text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean));
+  const carousel = capSlides(c.text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean)).map(take).filter(Boolean);
   if (!p.text && carousel.length < 3) return undefined;
-  return { post: p.text, postCaption: p.caption, carousel: carousel.length < 3 ? [] : carousel, carouselCaption: c.caption, ...(look ? { look } : {}) };
+  return { post: p.text, postCaption: p.caption, carousel: carousel.length < 3 ? [] : carousel, carouselCaption: c.caption, ...(shots.length ? { shots } : {}), ...(look ? { look } : {}) };
 }
 
 export const SCRIPT_TEMPLATE = `GUION

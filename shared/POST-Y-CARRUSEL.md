@@ -9,9 +9,16 @@ Regla de Dailin (2026-12-23). Cada semana tiene un tema. El reel cuenta la histo
 - Cierre: una pregunta fácil o «guárdalo para…».
 - Da lo que el reel no dio: el cómo se hace, qué mirar, un mensaje para copiar, opciones para escoger.
 
+## Si el tema es un producto (regla de Dailin, 27 dic 2026)
+- El carrusel **enseña los productos**: uno por lámina, con su foto, qué es y en qué ayuda.
+- No explica otra vez los pasos del video.
+- Cada lámina de producto lleva una línea `Foto: …` que dice qué foto va ahí. La app se la pide a ella; no sale como texto.
+- Nunca se pone una casa ni un fondo de relleno en lugar del producto.
+
 ## Post de una imagen
-- Una sola frase, máximo 14 palabras. Un chiste, una verdad o una opinión del mismo tema.
-- No es una frase sacada del reel.
+- Una sola frase, máximo 14 palabras, que se entienda sin ver el video. Dice qué se va a ver: «Mis productos para el cuidado de mi cabello, los que sí me funcionan».
+- Nunca una línea suelta del guion ni un chiste.
+- «Me funciona» o «te recomiendo» solo con productos que ella ya usa.
 
 ## Antes de guardar
 - Lee el reel, el post y el carrusel seguidos. Si dos dicen lo mismo, cambia uno.
@@ -23,12 +30,14 @@ Al final del guion, después de EDICIÓN. La app los convierte en diseño.
 ```
 POST
 Frase de la imagen
+Foto: qué foto va (si hace falta)
 Caption: texto del post
 
 CARRUSEL
 Portada
 
 Una idea
+Foto: qué producto se ve (si hace falta)
 
 Otra idea
 

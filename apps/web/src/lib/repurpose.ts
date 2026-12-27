@@ -1,14 +1,16 @@
 // «1 video → 6 piezas»: del guion de un video salen reel, post, carrusel y 3 historias con tu estilo.
 // Todo el texto sale de tu guion; no se inventan cifras ni experiencias.
 import { brandText, newSlide, photoBg, type Brand, type Doc, type ImgL, type SizeKey, type Slide, type TextL } from './design';
-import { column, fill, ideaOf, kitOf } from './estudio';
+import { column, fill, ideaOf, kitOf, productPoint } from './estudio';
 import { recCover, recEnd, recPoint, recPost } from './recortes';
 import { truckCover, truckEnd, truckPoint, truckPost } from './truck';
 import { MAX_SLIDES, spokenText, type Side } from './scriptSections';
 import { putFile, uid } from './mediastore';
 import { turn } from './brandphotos';
 
-export type Source = { title: string; hook: string; body: string; cta: string; caption?: string; /** Post y carrusel propios, si el guion los trae. */ side?: Side };
+export type Source = { title: string; hook: string; body: string; cta: string; caption?: string; /** Post y carrusel propios, si el guion los trae. */ side?: Side; /** La foto que puso ella para cada «Foto: …» del guion. */ pics?: Record<string, string> };
+/** La foto que va en esa lámina (-1: el post), si ya la puso. */
+export const picAt = (s: Source, at: number): string => s.pics?.[s.side?.shots?.find((x) => x.at === at)?.what ?? ''] ?? '';
 export type Parts = { hook: string; points: string[]; quote: string; cta: string };
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -185,12 +187,12 @@ export function buildPost(p: Parts, b: Brand, frame = ''): Doc {
 }
 
 /** Carrusel: portada + un punto por diapositiva + cierre. Cada diapositiva lleva su guion. */
-export function buildCarousel(hook: string, points: string[], cta: string, b: Brand, size: SizeKey = '45', frame = '', frames: string[] = []): Doc {
+export function buildCarousel(hook: string, points: string[], cta: string, b: Brand, size: SizeKey = '45', frame = '', frames: string[] = [], pics: string[] = []): Doc {
   const pts = points.slice(0, 18);
   const cover = coverSlide(b, hook, 'Desliza →', frame, size === '916');
   cover.script = hook;
   const pool = frames.length ? frames : frame ? [frame] : [];
-  const body = pts.map((t, i) => pointSlide(b, i, pts.length, t, pool.length ? pool[(i + 1) % pool.length] : ''));
+  const body = pts.map((t, i) => pics[i + 1] ? productPoint(b, i, t, pics[i + 1]) : pointSlide(b, i, pts.length, t, pool.length ? pool[(i + 1) % pool.length] : ''));
   return doc(size, [cover, ...body, endSlide(b, cta)]);
 }
 /** Convierte un guion escrito (un bloque por diapositiva, separados por una línea en blanco) en carrusel. */
@@ -241,8 +243,8 @@ export function buildAll(src: Source, b: Brand, frames: string[]): Pieces {
   const at = (i: number) => (frames.length ? frames[i % frames.length] : '');
   return {
     reel: buildReelCover(p, b, at(0)),
-    post: buildPost(side?.post ? { ...p, quote: side.post } : p, b, at(1)),
-    carousel: buildCarousel(cover, pts, end, b, '45', at(2), turn(frames, 2)),
+    post: buildPost(side?.post ? { ...p, quote: side.post } : p, b, picAt(src, -1) || at(1)),
+    carousel: buildCarousel(cover, pts, end, b, '45', picAt(src, 0) || at(2), turn(frames, 2), [cover, ...pts].map((_, i) => picAt(src, i))),
     stories: buildStories(p, b, turn(frames, 3)),
     captions: {
       // Si el guion ya trae su caption, ese es el del reel.
