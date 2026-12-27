@@ -1,6 +1,6 @@
 // Cotizador rápido: de unos toques salen los renglones de la cotización. Los precios vienen de «Servicios y precios».
 import type { Item, Lang } from './docs';
-import { EXTRAS, serviceName, unitName, type Service } from './services';
+import { EXTRAS, serviceName, unitName, usageName, type Service } from './services';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 /** El servicio de un solo video: «1 video…». */
@@ -10,7 +10,7 @@ export const packSize = (s: Service) => { const n = Number(/^(?:paquete|pack|bun
 /** Lo demás que ya tiene precio (fotos, guion…): se suma con un toque. */
 export const othersOf = (xs: Service[]) => xs.filter((s) => s.base_rate && s.currency === 'USD' && s !== singleOf(xs) && !packSize(s) && !/derechos|material en bruto/i.test(s.name));
 
-export type Pick = { qty: number; price: number; usage: boolean; usagePct: number; raw: boolean; rawPct: number; others: string[] };
+export type Pick = { qty: number; price: number; usage: boolean; usagePct: number; /** Meses de anuncios. El % es por cada 3. */ months: 3 | 6 | 12; raw: boolean; rawPct: number; others: string[] };
 
 /** Videos: si no cambió el precio y tiene paquetes más baratos, los usa. */
 export function videoLines(p: Pick, services: Service[], lang: Lang): Item[] {
@@ -36,7 +36,7 @@ export function quoteItems(p: Pick, services: Service[], lang: Lang): Item[] {
   const pct = (on: boolean, n: number, label: string): Item[] => (on && base > 0 && n > 0 ? [{ desc: label, qty: 1, price: cents((base * n) / 100) }] : []);
   return [
     ...videos,
-    ...pct(p.usage, p.usagePct, EXTRAS.usage[lang]),
+    ...pct(p.usage, (p.usagePct * p.months) / 3, usageName(p.months, lang)),
     ...pct(p.raw, p.rawPct, EXTRAS.raw[lang]),
     ...othersOf(services).filter((s) => p.others.includes(s.id)).map((s) => ({ desc: serviceName(s, lang), qty: 1, price: s.base_rate! }))
   ];

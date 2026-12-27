@@ -60,7 +60,9 @@ export type Doc = {
 };
 export type Business = { legalName: string; email: string; phone: string; address: string; website: string; payment: string; logo: string; logoWidth: number;
   /** Extras del cotizador rápido, en % sobre los videos. */
-  quote?: { usage?: number; raw?: number } };
+  quote?: { usage?: number; raw?: number };
+  /** Sus reglas: con ellas se comparan los contratos y se llenan las cotizaciones. */
+  rules?: { revisions?: number; deliveryDays?: number; deposit?: number } };
 
 export const EMPTY_BUSINESS: Business = { legalName: '', email: '', phone: '', address: '', website: 'creates.thelaunchera.com', payment: '', logo: '', logoWidth: 140 };
 export const logoUrl = (path: string) => supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl;

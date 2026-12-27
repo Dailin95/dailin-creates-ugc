@@ -6,6 +6,7 @@ import { DocPaper } from '../components/DocPaper';
 import { addDays, contactFromNotes, EMPTY_BUSINESS, EMPTY_DATA, loadBusiness, money, nextNumber, saveBusiness, today, totalOf, type Business, type Doc, type DocData, type Lang } from '../lib/docs';
 import { pay } from '../lib/pay';
 import { othersOf, quoteItems, singleOf, type Pick } from '../lib/quote';
+import { rulesOf } from '../lib/review';
 import { loadServices, type Service } from '../lib/services';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
@@ -16,7 +17,7 @@ type Brand = { id: string; name: string };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TERMS = { revisions: EMPTY_DATA.revisions, deliveryDays: EMPTY_DATA.deliveryDays, deposit: EMPTY_DATA.deposit, validDays: EMPTY_DATA.validDays };
 const NO_ONE = { company: '', name: '', email: '' };
-const START: Pick = { qty: 3, price: 0, usage: false, usagePct: 0, raw: false, rawPct: 0, others: [] };
+const START: Pick = { qty: 3, price: 0, usage: false, usagePct: 0, months: 3, raw: false, rawPct: 0, others: [] };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Cotizar en una pantalla: cuántos videos, extras, total al momento, y sale por correo o en PDF. */
@@ -25,6 +26,8 @@ export function Cotizador() {
   const nav = useNavigate();
   const [params] = useSearchParams();
   const opp = params.get('opp');
+  // Lo que pidió la marca, si viene de una oferta o de un contrato.
+  const asked = useRef({ q: Number(params.get('q')) || 0, m: Number(params.get('m')) || 0, raw: params.get('raw') === '1' }).current;
   const [services, setServices] = useState<Service[] | null>(null);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [biz, setBiz] = useState<Business>(EMPTY_BUSINESS);
@@ -52,7 +55,9 @@ export function Cotizador() {
         const list = (br.data ?? []) as Brand[];
         setBrands(list);
         setBiz(b);
-        setPick((p) => ({ ...p, price: singleOf(s)?.base_rate ?? 0, usagePct: b.quote?.usage ?? 0, rawPct: b.quote?.raw ?? 0 }));
+        setPick((p) => ({ ...p, price: singleOf(s)?.base_rate ?? 0, usagePct: b.quote?.usage ?? 0, rawPct: b.quote?.raw ?? 0, qty: asked.q ? Math.min(60, asked.q) : p.qty, usage: asked.m > 0, months: asked.m === 6 || asked.m === 12 ? asked.m : 3, raw: asked.raw }));
+        const r = rulesOf(b);
+        setTerms((x) => ({ ...x, revisions: r.revisions, deliveryDays: r.deliveryDays, deposit: r.deposit }));
         setServices(s);
         const row = o?.data as { brand_id: string | null; notes: string | null } | null | undefined;
         if (row) {
@@ -65,7 +70,7 @@ export function Cotizador() {
         toast((e as Error).message, 'error');
       }
     })();
-  }, [opp, toast]);
+  }, [opp, toast, asked]);
 
   /** Llena la persona y el correo con el contacto guardado de la marca. No pisa lo que ya escribió. */
   async function contact(b: Brand) {
@@ -103,7 +108,7 @@ export function Cotizador() {
   const data: DocData = {
     ...EMPTY_DATA, ...terms, notes, items,
     client: { name: client.name.trim(), company: client.company.trim(), email: client.email.trim(), address: '' },
-    usage: pick.usage ? 'paid90' : 'organic',
+    usage: !pick.usage ? 'organic' : pick.months === 12 ? 'paid365' : pick.months === 6 ? 'paid180' : 'paid90',
     rawFootage: pick.raw
   };
   const total = totalOf(data);
@@ -166,10 +171,10 @@ export function Cotizador() {
     </div>
   );
 
-  const extra = (on: 'usage' | 'raw', p: 'usagePct' | 'rawPct', title: string, sub: string) => (
+  const extra = (on: 'usage' | 'raw', p: 'usagePct' | 'rawPct', title: string, sub: string, per = '') => (
     <div className="cz-x">
       <label className="cz-check"><input type="checkbox" checked={pick[on]} onChange={(e) => set({ [on]: e.target.checked })} /><span><b>{title}</b><small>{sub}</small></span></label>
-      <label className="cz-pct"><span aria-hidden="true">+</span><input type="number" inputMode="decimal" min={0} max={500} aria-label={`Porcentaje: ${title}`} placeholder="0" value={pick[p] || ''} onChange={(e) => setPct(p, Number(e.target.value))} /><span aria-hidden="true">%</span></label>
+      <label className="cz-pct"><span aria-hidden="true">+</span><input type="number" inputMode="decimal" min={0} max={500} aria-label={`Porcentaje: ${title}${per ? ` ${per}` : ''}`} placeholder="0" value={pick[p] || ''} onChange={(e) => setPct(p, Number(e.target.value))} /><span aria-hidden="true">%</span></label>
     </div>
   );
 
@@ -189,7 +194,12 @@ export function Cotizador() {
           <label className="cz-line"><span>Precio por video</span>
             <span className="cz-price">$<input type="number" inputMode="decimal" min={0} step="0.01" value={pick.price || ''} placeholder="0" onChange={(e) => set({ price: Math.max(0, Number(e.target.value)) })} /></span>
           </label>
-          {extra('usage', 'usagePct', 'Derechos para anuncios', 'La marca usa tus videos en anuncios por 3 meses')}
+          {extra('usage', 'usagePct', 'Derechos para anuncios', `La marca usa tus videos en anuncios por ${pick.months} meses`, 'por 3 meses')}
+          {pick.usage && (
+            <div className="cz-months" role="group" aria-label="Meses de anuncios">
+              {([3, 6, 12] as const).map((m) => <button key={m} type="button" aria-pressed={pick.months === m} onClick={() => set({ months: m })}>{m} meses</button>)}
+            </div>
+          )}
           {extra('raw', 'rawPct', 'Material en bruto', 'Entregas también las tomas sin editar')}
           {more.map((s) => (
             <div key={s.id} className="cz-x">

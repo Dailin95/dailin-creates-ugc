@@ -30,15 +30,18 @@ export function addService(items: Item[], s: Service, lang: Lang, currency: stri
 export const unitName = (name: string) => { const t = name.trim().replace(/^1\s+/, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
 /** Extras del cotizador. */
 export const EXTRAS = {
-  usage: { es: 'Derechos de uso en anuncios por 3 meses', en: 'Paid ads usage rights for 3 months' },
   raw: { es: 'Material en bruto', en: 'Raw footage' }
 } as const;
+
+export const usageName = (months: number, lang: Lang) => (lang === 'es' ? `Derechos de uso en anuncios por ${months} meses` : `Paid ads usage rights for ${months} months`);
 
 /** Al cambiar el idioma de la factura, los servicios de la lista cambian de nombre. */
 export const translateItems = (items: Item[], services: Service[], lang: Lang): Item[] =>
   items.map((i) => {
     const desc = i.desc.trim();
     if (!desc) return i;
+    const ads = /^(?:Derechos de uso en anuncios por|Paid ads usage rights for) (\d+) (?:meses|months)$/.exec(desc);
+    if (ads) return { ...i, desc: usageName(Number(ads[1]), lang) };
     const extra = Object.values(EXTRAS).find((x) => x.es === desc || x.en === desc);
     if (extra) return { ...i, desc: extra[lang] };
     const s = services.find((x) => [x.name, x.inputs?.en].includes(desc));
