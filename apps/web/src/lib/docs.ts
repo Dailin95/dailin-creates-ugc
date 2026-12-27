@@ -75,7 +75,7 @@ export const EMPTY_DATA: DocData = {
   revisions: 1,
   deliveryDays: 10,
   validDays: 14,
-  netDays: 15,
+  netDays: 0,
   exclusivity: '',
   rawFootage: false,
   killFee: 50,
@@ -170,13 +170,13 @@ export const TXT = {
     from: 'De', to: 'Para', desc: 'Descripción', qty: 'Cant.', price: 'Precio', amount: 'Importe', subtotal: 'Subtotal', tax: 'Impuesto', total: 'Total',
     terms: 'Condiciones', usage: 'Derechos de uso', revisions: 'Revisiones incluidas', delivery: 'Entrega', deliveryV: (n: number) => `${n} días hábiles después de recibir el producto y el brief aprobado`,
     deposit: 'Anticipo', depositV: (p: number) => `${p}% para reservar la fecha; el resto al entregar`, raw: 'Material en bruto', rawV: (b: boolean) => (b ? 'Incluido' : 'No incluido'),
-    pay: 'Forma de pago', payTerms: (n: number) => `Pago a ${n} días desde la fecha de la factura.`, notes: 'Notas', thanks: '¡Gracias por crear conmigo!', paid: 'PAGADA'
+    pay: 'Forma de pago', payTerms: (n: number) => (n > 0 ? `Pago a ${n} ${n === 1 ? 'día' : 'días'} desde la fecha de la factura.` : 'Se paga al recibir la factura.'), notes: 'Notas', thanks: '¡Gracias por crear conmigo!', paid: 'PAGADA'
   },
   en: {
     quote: 'Quote', invoice: 'Invoice', contract: 'UGC Content Creation Agreement', number: 'No.', date: 'Date', valid: 'Valid until', due: 'Due',
     from: 'From', to: 'Bill to', desc: 'Description', qty: 'Qty', price: 'Price', amount: 'Amount', subtotal: 'Subtotal', tax: 'Tax', total: 'Total',
     terms: 'Terms', usage: 'Usage rights', revisions: 'Revisions included', delivery: 'Delivery', deliveryV: (n: number) => `${n} business days after receiving the product and approved brief`,
     deposit: 'Deposit', depositV: (p: number) => `${p}% to book the date; balance due on delivery`, raw: 'Raw footage', rawV: (b: boolean) => (b ? 'Included' : 'Not included'),
-    pay: 'Payment', payTerms: (n: number) => `Payment due within ${n} days of the invoice date.`, notes: 'Notes', thanks: 'Thank you for creating with me!', paid: 'PAID'
+    pay: 'Payment', payTerms: (n: number) => (n > 0 ? `Payment due within ${n} ${n === 1 ? 'day' : 'days'} of the invoice date.` : 'Payment due upon receipt.'), notes: 'Notes', thanks: 'Thank you for creating with me!', paid: 'PAID'
   }
 } as const;

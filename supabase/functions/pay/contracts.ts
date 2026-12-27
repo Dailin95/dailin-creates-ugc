@@ -21,9 +21,9 @@ export type Snapshot = {
 
 export const CTYPES: ContractType[] = ['project', 'monthly', 'ads', 'gift'];
 export const CTYPE: Record<ContractType, { es: string; en: string; hint: string; defaults: Partial<ContractData> }> = {
-  project: { es: 'Contrato de creación de contenido UGC', en: 'UGC Content Creation Agreement', hint: 'Un proyecto: uno o varios videos o fotos con precio fijo.', defaults: { usage: 'organic', deposit: 50, netDays: 15 } },
+  project: { es: 'Contrato de creación de contenido UGC', en: 'UGC Content Creation Agreement', hint: 'Un proyecto: uno o varios videos o fotos con precio fijo.', defaults: { usage: 'organic', deposit: 50, netDays: 0 } },
   monthly: { es: 'Contrato mensual de contenido UGC', en: 'Monthly UGC Content Agreement', hint: 'La marca te paga cada mes por una cantidad fija de contenido.', defaults: { usage: 'organic', deposit: 0, netDays: 5, months: 3 } },
-  ads: { es: 'Contrato de contenido UGC para anuncios', en: 'UGC for Paid Ads Agreement', hint: 'La marca va a usar tus videos en anuncios pagados.', defaults: { usage: 'paid30', deposit: 50, netDays: 15 } },
+  ads: { es: 'Contrato de contenido UGC para anuncios', en: 'UGC for Paid Ads Agreement', hint: 'La marca va a usar tus videos en anuncios pagados.', defaults: { usage: 'paid30', deposit: 50, netDays: 0 } },
   gift: { es: 'Acuerdo de colaboración por producto', en: 'Gifted Collaboration Agreement', hint: 'Recibes producto en vez de dinero.', defaults: { usage: 'organic', deposit: 0, netDays: 0 } }
 };
 export const CTYPE_SHORT: Record<ContractType, string> = { project: 'Proyecto UGC', monthly: 'Mensual', ads: 'Para anuncios', gift: 'Por producto' };
@@ -59,8 +59,8 @@ export const CVARS: Record<string, string> = {
 
 const ES = {
   parties: { h: 'Partes', p: 'Este acuerdo es entre {creadora} ("la Creadora") y {marca} ("la Marca").' },
-  time: { h: 'Plazos', p: 'La Creadora entregará dentro de {dias_entrega} días hábiles después de recibir el producto (si aplica) y el brief aprobado. Los retrasos en el envío del producto o en la aprobación del brief extienden el plazo.' },
-  rev: { h: 'Revisiones', p: 'Rondas de revisión incluidas por entregable: {revisiones}. Se piden dentro de 7 días después de la entrega. Las revisiones extra o los conceptos nuevos se cotizan aparte.' },
+  time: { h: 'Entrega', p: 'La Creadora entrega todo el contenido junto, en una sola entrega, dentro de {dias_entrega} días hábiles después de recibir el producto (si aplica) y el brief aprobado. Si el producto o la aprobación del brief se atrasan, la fecha de entrega se mueve los mismos días.' },
+  rev: { h: 'Revisiones', p: 'Rondas de revisión incluidas por entregable: {revisiones}. La Marca pide los cambios al recibir el contenido, en un solo mensaje. Pedir cambios no atrasa el pago. Las revisiones extra o los conceptos nuevos se cotizan aparte.' },
   raw: { h: 'Material en bruto', p: '{bruto}' },
   excl: { h: 'Exclusividad', p: '{exclusividad}' },
   disc: { h: 'Divulgación', p: 'Si la Creadora publica el contenido en sus propias redes, lo identificará claramente como patrocinado, según las normas de la FTC.' },
@@ -69,8 +69,8 @@ const ES = {
 };
 const EN = {
   parties: { h: 'Parties', p: 'This agreement is between {creadora} ("Creator") and {marca} ("Brand").' },
-  time: { h: 'Timeline', p: 'Creator will deliver within {dias_entrega} business days after receiving the product (if applicable) and the approved brief. Delays in product shipping or brief approval extend the timeline accordingly.' },
-  rev: { h: 'Revisions', p: 'Rounds of revisions included per deliverable: {revisiones}. They must be requested within 7 days of delivery. Additional revisions or new concepts are quoted separately.' },
+  time: { h: 'Delivery', p: 'Creator delivers all content together, in a single delivery, within {dias_entrega} business days after receiving the product (if applicable) and the approved brief. If the product or the brief approval is late, the delivery date moves by the same number of days.' },
+  rev: { h: 'Revisions', p: 'Rounds of revisions included per deliverable: {revisiones}. Brand requests changes upon receiving the content, in a single message. Requesting changes does not delay payment. Additional revisions or new concepts are quoted separately.' },
   raw: { h: 'Raw footage', p: '{bruto}' },
   excl: { h: 'Exclusivity', p: '{exclusividad}' },
   disc: { h: 'Disclosure', p: 'If Creator posts the content on their own channels, it will be clearly disclosed as sponsored, in line with FTC guidelines.' },
@@ -142,6 +142,10 @@ export const templateFor = (t: ContractType, lang: Lang, own: ContractTemplates 
 export const clausesOf = (d: ContractDoc, own: ContractTemplates | null | undefined): Clause[] => clean(d.data.clauses) ?? templateFor(typeOf(d.data), d.lang, own);
 
 const listOf = (d: ContractData) => (d.items ?? []).filter((i) => i.desc?.trim()).map((i) => (Number(i.qty) > 1 ? `${i.qty} × ${i.desc.trim()}` : i.desc.trim()));
+/** Cuándo se paga: 0 días = el mismo día de la entrega. */
+const dueText = (days: number, es: boolean): string =>
+  days > 0 ? (es ? `dentro de ${days} ${days === 1 ? 'día' : 'días'} después de la entrega` : `within ${days} ${days === 1 ? 'day' : 'days'} of delivery`)
+    : es ? 'el mismo día en que la Creadora entrega todo el contenido' : 'the same day Creator delivers all the content';
 export function contractVars(d: ContractDoc, biz: Biz): Record<string, string> {
   const x = d.data;
   const es = d.lang === 'es';
@@ -155,8 +159,8 @@ export function contractVars(d: ContractDoc, biz: Biz): Record<string, string> {
     entregables: listOf(x).join('; ') || blank,
     total: money(sub * (1 + (Number(x.tax) || 0) / 100), d.currency, d.lang),
     pago: dep >= 100 ? (es ? 'El total se paga al firmar.' : 'The total is due upon signing.')
-      : dep > 0 ? (es ? `Al firmar se paga un anticipo del ${dep}% para reservar la fecha de producción; el resto se paga dentro de ${days} días después de la entrega.` : `A ${dep}% deposit is due upon signing to secure the production date; the balance is due within ${days} days of delivery.`)
-        : es ? `El total se paga dentro de ${days} días después de la entrega.` : `The total is due within ${days} days of delivery.`,
+      : dep > 0 ? (es ? `Al firmar se paga un anticipo del ${dep}% para reservar la fecha de producción; el resto se paga ${dueText(days, es)}.` : `A ${dep}% deposit is due upon signing to secure the production date; the balance is due ${dueText(days, es)}.`)
+        : es ? `El total se paga ${dueText(days, es)}.` : `The total is due ${dueText(days, es)}.`,
     dias_pago: String(days), dias_entrega: String(Number(x.deliveryDays) || 0), revisiones: String(Number(x.revisions) || 0),
     uso: USAGE[x.usage ?? 'organic'][d.lang],
     bruto: x.rawFootage ? (es ? 'El material en bruto está incluido y se entrega con los archivos finales.' : 'Raw footage is included and will be delivered with the final files.') : es ? 'El material en bruto no está incluido, salvo que se compre aparte.' : 'Raw footage is not included unless purchased separately.',
