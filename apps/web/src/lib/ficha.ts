@@ -1,6 +1,7 @@
 import { dayText, isDue, isOpen, localDay, type Contact } from './followday';
 import type { Account } from './accounts';
 import type { Offer } from './offer';
+import type { Review } from './review';
 
 /** La ficha de una marca: sus datos y lo que toca ahora. Leerla está en fichastore.ts. */
 export const STAGES = [['prospect', 'Prospecto'], ['contacted', 'Contactada'], ['negotiating', 'Negociando'], ['active', 'Activa'], ['paused', 'En pausa'], ['closed', 'Cerrada']] as const;
@@ -15,7 +16,7 @@ export type Cal = { id: string; title: string; kind: string; starts_at: string; 
 export type Inter = { id: string; kind: string; summary: string; happened_at: string; external_id?: string | null; from_brand?: boolean; seen?: boolean };
 export type Mail = { id: string; subject: string | null; status: string; sent_at: string | null; updated_at: string };
 export type Person = { id: string; full_name: string | null; role: string | null; email: string | null };
-export type Paper = { id: string; title: string; status: string; signed_on: string | null; usage_terms: string | null; external_status?: string | null };
+export type Paper = { id: string; title: string; status: string; signed_on: string | null; usage_terms: string | null; external_status?: string | null; review?: Review | null };
 export type Docu = { id: string; kind: string; number: string; status: string; total: number | null; currency: string; due_on: string | null };
 export type Money = { id: string; kind: string; amount: number; currency: string; status: string; description: string | null };
 export type Ficha = { brand: Brand; contact?: Contact; offers: Oferta[]; camps: Camp[]; dels: Deliv[]; scripts: Script[]; pieces: Pieza[]; cal: Cal[]; inter: Inter[]; mails: Mail[]; people: Person[]; papers: Paper[]; docs: Docu[]; money: Money[]; accounts: Account[]; sync?: { last_at: string; held: string | null } | null };
@@ -45,6 +46,8 @@ export function nextOf(f: Ficha, today = localDay()): Next {
   if (yes) return { title: '¡Te aceptaron!', why: yes.title, act: 'yes' };
   if (b.stage === 'closed') return { title: 'Esta marca está cerrada', why: 'No tienes nada pendiente con ella.' };
   if (b.stage === 'paused') return { title: 'Está en pausa', why: 'Cuando quieras retomarla, cámbiale la etapa.' };
+  const paper = f.papers.find((p) => p.review && !p.review.signed && p.status === 'sent');
+  if (paper) return { title: 'Revisa el contrato antes de firmar', why: paper.title, cta: 'Ver la revisión', to: '?t=pagos' };
   const said = f.offers.find((o) => o.status === 'replied');
   if (said) return { title: 'Te contestaron. Te toca a ti', why: said.title, cta: 'Ver la oferta', to: `/centro/ofertas?o=${said.id}` };
   const cal = (x: Cal) => ({ title: x.title, cta: 'Ver en el calendario', to: `/centro/calendario?d=${localDay(new Date(x.starts_at))}&e=${x.id}` });

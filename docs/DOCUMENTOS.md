@@ -53,3 +53,11 @@ en cada factura. Edge Function `pay` (`verify_jwt` apagado: valida sesión o la 
 Edge Function `backup` (migración `0018`): copia JSON de todas las tablas de `public` (sin llaves ni tokens) a Drive,
 carpeta «Dailin Creates UGC / 04 Respaldos». Cron `weekly-backup` domingos 08:00 UTC; botón «Respaldar ahora» en Ajustes.
 Se quedan las últimas 12 copias. Usa `drive_tokens` + `GOOGLE_CLIENT_SECRET` como `drive-auth`.
+
+## Contratos que mandan las marcas
+
+- **Dónde:** ficha de la marca › Pagos, y Contratos › «Los que te mandan».
+- **Reglas:** Contratos › Tus reglas (revisiones, días, anticipo, % de anuncios y de material en bruto). Dos son fijas: la exclusividad siempre se paga y nada de derechos para siempre sin cobrarlo aparte.
+- **Colores:** rojo = fuera de sus reglas o con multa; amarillo = distinto, se puede negociar; azul = no lo dice, hay que preguntar; verde = igual o mejor.
+- **De dónde salen:** los de SideShift los lee la tarea programada; un PDF se sube en Ofertas y se lee en el dispositivo (uno escaneado, sin texto, no se puede leer).
+- **Límites:** es una guía, no consejo legal. No firma, no acepta y no escribe a la marca: deja el mensaje listo para copiar.

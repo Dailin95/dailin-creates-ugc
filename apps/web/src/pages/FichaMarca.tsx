@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ContractReview } from '../components/ContractReview';
 import { Paged } from '../components/Paged';
 import { ACCOUNT_STATUS, platformName, profileUrl } from '../lib/accounts';
 import { STAGES, TABS, firstTab, isWaiting, nextOf, sideshift, type Ficha, type Tab } from '../lib/ficha';
@@ -250,13 +251,15 @@ export function FichaMarca() {
           {!f.papers.length && !f.docs.length && !f.money.length && <p className="muted">Todavía no hay contrato ni pagos.</p>}
           {f.papers.map((p) => (
             <div key={p.id}>
-              <Row title={p.title} sub={[p.external_status === 'pending' ? 'Firmado por ti, falta la marca' : PAPER[p.status] ?? p.status, p.signed_on ? dayText(p.signed_on) : ''].filter(Boolean).join(' · ')} />
+              <Row title={p.title} sub={[p.external_status === 'pending' ? 'Firmado por ti, falta la marca' : p.external_status === 'received' ? 'Te lo mandaron, sin firmar' : PAPER[p.status] ?? p.status, p.signed_on ? dayText(p.signed_on) : ''].filter(Boolean).join(' · ')} />
+              {p.review && <ContractReview review={p.review} brand={b.name} brandId={id} chat={side} opp={open?.id} />}
               {p.usage_terms && <details><summary>Qué aceptaste</summary><p className="fm-text">{p.usage_terms}</p></details>}
             </div>
           ))}
           {f.docs.map((d) => <Row key={d.id} to={`/centro/documentos/${d.id}`} title={`${DOC[d.kind] ?? d.kind} ${d.number}`} sub={PAPER[d.status] ?? d.status} end={d.kind !== 'contract' && d.total !== null ? cash(Number(d.total), d.currency) : undefined} />)}
           {f.money.map((m) => <Row key={m.id} to="/centro/finanzas" title={m.description || 'Movimiento'} sub={`${m.kind === 'income' ? 'Ingreso' : 'Gasto'} · ${m.status === 'paid' ? 'Pagado' : 'Pendiente'}`} end={cash(Number(m.amount), m.currency)} />)}
           <div className="actions">
+            <Link className="btn ghost small" to={open ? `/centro/ofertas?o=${open.id}` : `/centro/ofertas?marca=${encodeURIComponent(b.name)}`}>Subir contrato</Link>
             {f.offers[0] && <Link className="btn ghost small" to={`/centro/cotizar?opp=${f.offers[0].id}`}>Cotizar</Link>}
             {camp && <Link className="btn ghost small" to={`/centro/documentos?nuevo=contract&camp=${camp.id}`}>Contrato</Link>}
             {camp && <Link className="btn ghost small" to={`/centro/documentos?nuevo=invoice&camp=${camp.id}`}>Factura</Link>}
