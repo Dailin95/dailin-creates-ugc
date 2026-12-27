@@ -23,7 +23,7 @@ import { downCloud, dropCloud, fetchFile, fitImage, isFondo, knownFondos, knownS
 import { putFile } from './mediastore';
 
 export type Part = 'reel' | 'post' | 'carousel' | 'stories' | 'clips';
-export type Pack = { id: string; title: string; at: number; src: Source; frames: string[]; pieces: Pieces; opened: boolean; touched: boolean; files: string[]; /** El reel toma por toma. */ scenes?: Scene[]; /** Ya lleva tu rosa y tu estrella. */ firma?: boolean; /** Ya pasó a «Tú y la cursiva». */ cur?: boolean; /** Su propio estilo. */ look?: Look; /** El estilo de su carrusel. */ car?: Look; /** Ya se armó con las fotos de su marca. */ own?: boolean; /** Ya lleva los fondos y stickers de su tema. */ theme?: boolean; /** Post de tech: ya estrenó la pantalla de iPhone. */ scr?: boolean; /** Sus tomas animadas ya llevan la edición nueva. */ cine?: boolean; /** Lo que ella ya aprobó. */ ok?: { post?: boolean; carousel?: boolean }; /** Guion con el que se armó: si cambia y no lo tocaste, se arma otra vez. */ from?: string };
+export type Pack = { id: string; title: string; at: number; src: Source; frames: string[]; pieces: Pieces; opened: boolean; touched: boolean; files: string[]; /** El reel toma por toma. */ scenes?: Scene[]; /** Ya lleva tu rosa y tu estrella. */ firma?: boolean; /** Ya pasó a «Tú y la cursiva». */ cur?: boolean; /** Ya no lleva casas de relleno. */ nh?: boolean; /** Su propio estilo. */ look?: Look; /** El estilo de su carrusel. */ car?: Look; /** Ya se armó con las fotos de su marca. */ own?: boolean; /** Ya lleva los fondos y stickers de su tema. */ theme?: boolean; /** Post de tech: ya estrenó la pantalla de iPhone. */ scr?: boolean; /** Sus tomas animadas ya llevan la edición nueva. */ cine?: boolean; /** Lo que ella ya aprobó. */ ok?: { post?: boolean; carousel?: boolean }; /** Guion con el que se armó: si cambia y no lo tocaste, se arma otra vez. */ from?: string };
 export type PackRow = { id: string; title: string; status: string; state: 'listo' | 'guion' | 'espacios' | 'creando'; fresh: boolean; photos: boolean; slots: string[]; scriptId: string | null; /** Trae post y carrusel propios. */ side: boolean; ok?: Pack['ok']; post?: Doc; carousel?: Doc };
 
 /** Guardaste un guion: si es nuevo y no tiene pieza, se le crea en la etapa Guion. Todo lo demás se prepara solo. */
@@ -65,7 +65,7 @@ export function sourceOf(title: string, hook: string | null, body: string, rawCt
 }
 
 /** Lo escrito para el post y el carrusel, en un solo texto. */
-const sideText = (s: Source) => (s.side ? [s.side.post, s.side.postCaption, ...s.side.carousel, s.side.carouselCaption, ...(s.side.look ? [s.side.look] : [])].join('\n') : '');
+const sideText = (s: Source) => (s.side ? [s.side.post, s.side.postCaption, ...s.side.carousel, s.side.carouselCaption, ...(s.side.look ? [s.side.look] : []), ...(s.side.shots ?? []).map((x) => `${x.at} ${x.what}`)].join('\n') : '');
 
 // ---------- Crear las piezas ----------
 const EN: Record<string, string> = {
@@ -85,7 +85,7 @@ const seen = (d: Doc, frame: string | undefined, b: Brand): Doc => (!frame || d.
 /** Tus stickers, fondos, temas y manera, al día en este dispositivo. */
 export const syncArt = () => Promise.allSettled([listStickers(), listFondos(), syncTopics(), syncManera('carousel'), syncManera('cover')]);
 /** Sin fotos propias, las casas que van con el tema del post. Una marca con sus fotos nunca las usa. */
-export const backsOf = (src: Source, frames: string[]) => (frames.length || brandSet(src.title).length ? frames : sceneFor(`${src.title} ${src.hook}`, src.body, knownFondos()));
+export const backsOf = (src: Source, frames: string[]) => (frames.length || src.side?.shots || brandSet(src.title).length ? frames : sceneFor(`${src.title} ${src.hook}`, src.body, knownFondos()));
 /** El carrusel de este post en un estilo. Solo lleva fotos de verdad (de su video): sin ellas va con color y stickers, no con cuartos de relleno. */
 export function carouselIn(src: Source, b: Brand, look: Look, photos: string[], lang = 'es'): Doc {
   const topics = topicsOf(`${src.title} ${src.hook}`, src.body);
@@ -121,7 +121,7 @@ export function buildMine(src: Source, b: Brand, photos: string[], lang = 'es', 
   const each = (d: Doc): Doc => ({ ...d, slides: d.slides.map((s) => oneSticker(s, d.size, list, used, all, topics)) });
   const out = {
     ...p,
-    carousel: car && !own ? carouselIn(src, b, car, photos, lang) : !own && maneraAuto('carousel') ? seen(autoCarousel(script, b, turn(frames, 2), list) ?? p.carousel, turn(frames, 2)[0], b) : dressUp(p.carousel, list, topics),
+    carousel: car && !own ? carouselIn(src, b, car, photos, lang) : !own && maneraAuto('carousel') && !src.side?.shots ? seen(autoCarousel(script, b, turn(frames, 2), list) ?? p.carousel, turn(frames, 2)[0], b) : dressUp(p.carousel, list, topics),
     reel: cover?.size === '916' ? seen(fromManera(cover, [p.reel.slides[0].script ?? src.hook], frames, list), frames[0], b) : each(p.reel),
     // Un post de tech va con su pantalla de iPhone, igual que su carrusel.
     // Y el que trae plantilla en su guion («Estilo: …») combina con su carrusel.
@@ -348,9 +348,32 @@ function withSide(p: Pack, src: Source, lang: string): Pack {
   const car = src.side?.look && src.side.look !== p.src.side?.look ? carLook(next, Boolean(brandLook(p.title))) : p.car;
   const now = buildMine(next, brandOfPack(p), p.frames, lang, Boolean(brandLook(p.title)), true, car);
   const note = p.frames.some(isPub) ? (t: string) => withNote(t, lang) : (t: string) => t;
-  const { post, carousel, captions } = p.pieces;
+  const { reel, post, carousel, stories, captions } = p.pieces;
+  // Elegir otro estilo no es escribir a mano: se queda su estilo y entra el texto nuevo.
+  const newPost = !post.touched ? now.post : post.ver ? { ...coversIn(next, brandOfPack(p), post.ver, backsOf(next, p.frames)).post, touched: true, ver: post.ver } : post;
+  const was = buildMine(p.src, brandOfPack(p), p.frames, lang, Boolean(brandLook(p.title)), true, p.car).captions;
+  const cap = (k: 'post' | 'carousel') => (p.touched && captions[k] !== was[k] && captions[k] !== note(was[k]) ? captions[k] : note(now.captions[k]));
   // Cambió el texto: lo aprobado se vuelve a mirar.
-  return { ...p, src: next, car, ok: undefined, pieces: { ...p.pieces, post: post.touched ? post : now.post, carousel: carousel.touched ? carousel : now.carousel, captions: p.touched ? captions : { ...captions, post: note(now.captions.post), carousel: note(now.captions.carousel) } } };
+  return { ...p, src: next, car, ok: undefined, pieces: { ...p.pieces, reel: reel.touched ? reel : now.reel, post: newPost, carousel: carousel.touched ? carousel : now.carousel, stories: stories.touched ? stories : now.stories, captions: { ...captions, post: cap('post'), carousel: cap('carousel') } } };
+}
+/** Pone la foto real de un producto donde el guion la pide. Lo que diseñó a mano solo cambia de foto. */
+export function withShot(p: Pack, what: string, fileId: string, lang = 'es'): Pack {
+  const src: Source = { ...p.src, pics: { ...p.src.pics, [what]: fileId } };
+  const b = brandOfPack(p);
+  const now = buildMine(src, b, p.frames, lang, Boolean(brandLook(p.title)), true, p.car);
+  const at = (src.side?.shots ?? []).filter((x) => x.what === what).map((x) => x.at);
+  const swap = (d: Doc, is: number[]): Doc => ({ ...d, slides: d.slides.map((s, i) => (is.includes(i) ? swapPhoto(s, fileId, b) : s)) });
+  const { post, carousel } = p.pieces;
+  const newPost = !at.includes(-1) ? post : !post.touched ? now.post : post.ver ? { ...coversIn(src, b, post.ver, p.frames).post, touched: true, ver: post.ver } : swap(post, [0]);
+  return { ...p, src, pieces: { ...p.pieces, post: newPost, carousel: !at.some((i) => i >= 0) ? carousel : carousel.touched ? swap(carousel, at) : now.carousel } };
+}
+/** Las casas de relleno se van de los posts que no hablan de la casa. Lo aprobado y lo editado a mano se queda igual. */
+const house = (d?: Doc) => Boolean(d && !d.touched && JSON.stringify(d).includes('fdo:casa'));
+const noHouse = (w: Work) => Boolean(w.pack && !w.pack.nh && w.piece.status !== 'published' && !brandSet(w.piece.title).length && [w.pack.pieces.reel, w.pack.ok?.post ? undefined : w.pack.pieces.post, w.pack.ok?.carousel ? undefined : w.pack.pieces.carousel, w.pack.pieces.stories].some(house));
+function withoutHouses(p: Pack, lang: string): Pack {
+  const now = buildMine(p.src, brandOfPack(p), p.frames, lang, Boolean(brandLook(p.title)), true, p.car);
+  const { reel, post, carousel, stories } = p.pieces;
+  return { ...p, nh: true, pieces: { ...p.pieces, reel: house(reel) ? now.reel : reel, post: house(post) && !p.ok?.post ? now.post : post, carousel: house(carousel) && !p.ok?.carousel ? now.carousel : carousel, stories: house(stories) ? now.stories : stories } };
 }
 /** Las tomas animadas. Solo llevan fotos de su propio video, de su marca o las que ella escoge: nunca una casa de relleno. */
 function filmOf(p: Pack, list: Scene[], frames: string[], had?: Doc) {
@@ -455,7 +478,7 @@ let running: Promise<Pack[]> | null = null;
 export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> {
   running ??= (async () => {
     const work = await loadWork();
-    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.slots.length && w.src.body.length >= 40 && (stale(w) || newSide(w) || noTheme(w) || noCar(w) || noScreen(w) || noFirma(w) || noCursiva(w) || noCine(w) || !w.pack.scenes)));
+    const todo = work.filter((w) => needs(w) === 'creando' || (w.pack && !w.slots.length && w.src.body.length >= 40 && (stale(w) || newSide(w) || noTheme(w) || noCar(w) || noScreen(w) || noFirma(w) || noCursiva(w) || noCine(w) || noHouse(w) || !w.pack.scenes)));
     const made: Pack[] = [];
     if (!todo.length) return made;
     // Las letras tienen que estar antes de medir: con una de respaldo el texto sale de otro tamaño.
@@ -469,19 +492,23 @@ export function makePacks(paused: () => boolean = () => false): Promise<Pack[]> 
         const screen = noScreen(w);
         const sign = noFirma(w);
         const cur = noCursiva(w);
+        const homes = noHouse(w);
         await changePack(w.piece.id, (x) => {
           const z = side ? withSide(x, w.src, w.lang) : x;
           const y = theme && !z.theme ? withTheme(z, w.lang, early(w.piece.status)) : z;
           const c = screen && !mineNow(y) ? withScreen(y, w.lang) : withCar(y, w.lang);
           const f = sign && !c.firma ? withFirma(c, w.lang) : c;
-          const v = cur && !f.cur ? withCursiva(f, w.lang) : f;
+          const u = cur && !f.cur ? withCursiva(f, w.lang) : f;
+          const v = homes && !u.nh ? withoutHouses(u, w.lang) : u;
           return v.scenes ? withCine(v) : withReel(v, bodyOf(w));
         });
         continue;
       }
       const look = brandLook(w.piece.title) ?? w.pack?.look;
       const car = (w.pack?.cur ? w.pack.car : undefined) ?? carLook(w.src, Boolean(brandLook(w.piece.title)));
-      const pack: Pack = { id: w.piece.id, title: w.piece.title, at: Date.now(), src: w.src, frames: [], pieces: buildMine(w.src, brandOfPack({ look }), [], w.lang, Boolean(brandLook(w.piece.title)), true, car), car, opened: w.pack?.opened ?? false, touched: false, files: w.pack?.files ?? [], look, own: brandSet(w.piece.title).length > 0, theme: true, scr: car === 'pantalla', firma: true, cur: true, from: stampOf(w) };
+      // Las fotos de producto que ya puso siguen en su lugar aunque cambie el guion.
+      const src: Source = w.pack?.src.pics ? { ...w.src, pics: w.pack.src.pics } : w.src;
+      const pack: Pack = { id: w.piece.id, title: w.piece.title, at: Date.now(), src, frames: [], pieces: buildMine(src, brandOfPack({ look }), [], w.lang, Boolean(brandLook(w.piece.title)), true, car), car, opened: w.pack?.opened ?? false, touched: false, files: w.pack?.files ?? [], look, own: brandSet(w.piece.title).length > 0, theme: true, scr: car === 'pantalla', firma: true, cur: true, from: stampOf(w) };
       const frames = w.pack?.frames.length && (w.pack.own || !brandSet(w.piece.title).length) ? w.pack.frames : await brandPhotos(w.piece.title).catch(() => []);
       if (w.pack) {
         const now = await readPack(w.piece.id);

@@ -469,6 +469,17 @@ const cursiva: Kit = {
   post: (b, quote, frame) => cursiva.cover(b, quote, 'guárdalo', frame, '45')
 };
 
+/** Una lámina de producto, igual en todos los estilos: su foto grande arriba, limpia, y debajo qué es y en qué ayuda. */
+export function productPoint(b: Brand, i: number, text: string, fileId: string): Slide {
+  const { head, rest, list } = ideaOf(text);
+  const more = list.length ? list.join('\n') : rest;
+  const cur = b.look === 'cursiva';
+  const room = more ? 14 : 24;
+  const title = cur ? stackOf(b, head, '45', 63, 63 + room, { sans: b.ink, key: b.accent }, { max: 13 }) : column([fill(brandText(b, 'title', head, { wrap: 86, lh: 1.04, z: 500, align: 'center' }), '45', 9, room)], '45', 63, 63 + room, 0);
+  const body = more ? column([fill(brandText(b, 'body', more, { wrap: 86, lh: 1.22, z: 500, align: 'center' }), '45', 5.2, 13)], '45', 79, 92, 0) : [];
+  return base(b, cur ? (i % 2 ? blush : milk) : {}, [photoIn(fileId, '45', 4, 61, 90), ...title, ...body, me(b, false)], text);
+}
+
 /** El estilo de un carrusel si no eligió uno: apps y tecnología, Pantalla de iPhone; todo lo demás, Tú y la cursiva. */
 export const bestLook = (head: string, body = ''): Look => (topicsOf(head, body)[0] === 't' ? 'pantalla' : 'cursiva');
 /** El que salía solo antes del 25 de diciembre de 2026: sirve para saber si un carrusel guardado lo eligió ella. */

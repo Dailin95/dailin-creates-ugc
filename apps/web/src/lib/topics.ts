@@ -122,7 +122,7 @@ export const topicList = (tags: string | undefined): Topic[] => [...(tags ?? '')
 const SEASON = () => ['invierno', 'invierno', 'primavera', 'primavera', 'primavera', 'verano', 'verano', 'verano', 'otono', 'otono', 'otono', 'invierno'][new Date().getMonth()];
 /** Habla de su propio espacio: una casa que no es la suya no puede salir de fondo. */
 const OWN_PLACE = /\b(mi|mis|este es mi|my) (casa|cuarto|ba[ñn]o|estudio|sala|cocina|vanity|espacio|rinc[oó]n|setup|home|room|bathroom|studio)\b/i;
-/** Fotos de fondo para un post sin fotos propias: cuartos que van con su tema, primero de esta estación. Vacío si no hay. */
+/** Fotos de fondo para un post sin fotos propias: las que ella puso en ese tema. Los cuartos de casas solo salen si el post habla de la casa. */
 export function sceneFor(head: string, body: string, fondos: { id: string }[]): string[] {
   if (!fondos.length || OWN_PLACE.test(plain(`${head} ${body}`))) return [];
   const topics = topicsOf(head, body);
@@ -130,7 +130,8 @@ export function sceneFor(head: string, body: string, fondos: { id: string }[]): 
   const seed = seedOf(head);
   const by = handTopics();
   const hand = shuffled(fondos.filter((x) => by[x.id]?.includes(main)), (x) => x.id, seed);
-  const now = main === 'n' ? 'invierno' : main === 'o' ? 'otono' : SEASON();
+  if (main !== 'h') return hand.map((x) => x.id).slice(0, 6);
+  const now = SEASON();
   const ok = [now, ...['primavera', 'verano'].filter((s) => s !== now)];
   const houses = fondos.flatMap((x) => {
     const m = /^fdo:casa-([a-z]+)_*-?([a-z]+)/.exec(x.id.replace('__', '-'));
