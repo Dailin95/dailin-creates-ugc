@@ -10,6 +10,7 @@ import { findSlots } from '../lib/slots';
 import '../components/now.css';
 import { ScrollText, readTime } from '../components/ScrollText';
 import { promptText } from '../lib/record';
+import { tonesOf } from '../lib/scriptSections';
 
 type Script = { id: string; idea_id: string | null; title: string; hook: string | null; body: string; teleprompter_wpm: number };
 type Job = { name: string; state: 'working' | 'done' | 'error'; progress: number; message?: string };
@@ -272,7 +273,7 @@ export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: (
       <div className="cam-box">
               <video ref={videoRef} autoPlay muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
               {current && showText && (
-                <ScrollText text={promptText(current)} running={recording} wpm={wpm} size={size} top="calc(env(safe-area-inset-top, 0px) + 72px)" />
+                <ScrollText text={promptText(current)} tones={tonesOf(current.body)} running={recording} wpm={wpm} size={size} top="calc(env(safe-area-inset-top, 0px) + 72px)" />
               )}
               {count > 0 && (
                 <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 120, fontWeight: 800, color: '#fff', textShadow: '0 2px 20px rgba(0,0,0,.6)' }}>{count}</div>

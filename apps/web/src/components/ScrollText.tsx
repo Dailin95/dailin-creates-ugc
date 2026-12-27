@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { withTones, type Tone } from '../lib/scriptSections';
 import './scrolltext.css';
 
 /** Segundos que toma leerlo: palabras a tu ritmo más un respiro en cada párrafo. */
@@ -8,10 +9,16 @@ export function readTime(text: string, wpm: number): number {
   return Math.max(3, (words / wpm) * 60 + breaks * 0.5);
 }
 
+/** Lo que se lee, con el tono de cada parte en una etiqueta rosa encima de su frase. */
+export function Said({ text, tones = [] }: { text: string; tones?: Tone[] }) {
+  if (!tones.length) return <>{text}</>;
+  return <>{withTones(text, tones).map((x, i) => <span key={i} className="sct-line">{x.how && <em className="sct-tone">{x.how}</em>}{x.line || '\u00a0'}</span>)}</>;
+}
+
 /** Texto del teleprompter sobre la cámara. Avanza por tiempo y mueve el texto con `transform`:
  *  Safari redondea `scrollTop`, así que sumarle medio píxel por cuadro lo dejaba quieto en iPhone y iPad.
  *  La primera línea empieza en la marca y la última siempre llega a ella. Se toca para pausar y se arrastra para moverlo. */
-export function ScrollText({ text, running, wpm, size, top }: { text: string; running: boolean; wpm: number; size: number; top: string }) {
+export function ScrollText({ text, tones, running, wpm, size, top }: { text: string; tones?: Tone[]; running: boolean; wpm: number; size: number; top: string }) {
   const inner = useRef<HTMLDivElement>(null);
   // Avance de 0 a 1: no depende del tamaño, así que cambiar la letra o girar el iPad no pierde el lugar.
   const at = useRef(0);
@@ -74,7 +81,7 @@ export function ScrollText({ text, running, wpm, size, top }: { text: string; ru
       onPointerCancel={() => { drag.current = null; }}
     >
       <i className="sct-mark" style={{ marginTop: size * 0.725 }} aria-hidden="true" />
-      <div ref={inner} className="sct-in">{text}</div>
+      <div ref={inner} className="sct-in"><Said text={text} tones={tones} /></div>
       {hold && <span className="sct-hold" role="status">Texto en pausa. Toca para seguir.</span>}
     </div>
   );
