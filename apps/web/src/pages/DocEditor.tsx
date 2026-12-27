@@ -331,7 +331,7 @@ export function DocEditor() {
             <label>Válida por (días)<input type="number" min={1} value={d.validDays} onChange={(e) => { const n = Number(e.target.value); update({ data: { ...d, validDays: n }, due_on: addDays(doc.issued_on, n) }); }} /></label>
           )}
           {doc.kind !== 'quote' && (
-            <label>Días para pagar{doc.kind === 'contract' ? ' el resto después de la entrega' : ''}<input type="number" min={0} value={d.netDays} onChange={(e) => { const n = Number(e.target.value); update({ data: { ...d, netDays: n }, ...(doc.kind === 'invoice' ? { due_on: addDays(doc.issued_on, n) } : {}) }); }} /></label>
+            <label>{doc.kind === 'invoice' ? 'Días para pagar (0 = al recibirla)' : ctype === 'monthly' ? 'Días para pagar al empezar cada mes' : 'Días para pagar después de la entrega (0 = el mismo día)'}<input type="number" min={0} value={d.netDays} onChange={(e) => { const n = Number(e.target.value); update({ data: { ...d, netDays: n }, ...(doc.kind === 'invoice' ? { due_on: addDays(doc.issued_on, n) } : {}) }); }} /></label>
           )}
           {doc.kind === 'invoice' && <label>Impuesto (%)<input type="number" min={0} step="0.01" value={d.tax} onChange={(e) => data({ tax: Number(e.target.value) })} /></label>}
           {doc.kind === 'contract' && (

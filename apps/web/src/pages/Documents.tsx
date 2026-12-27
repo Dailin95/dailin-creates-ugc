@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { InvoiceBrand } from '../components/InvoiceBrand';
-import { typeData, type ContractType } from '../lib/contracts';
+import { CTYPE, typeData, type ContractType } from '../lib/contracts';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import {
@@ -32,7 +32,8 @@ export async function createDoc(kind: Kind, from: { opp?: string | null; camp?: 
   if (from.src) {
     const { data: s } = await supabase.from('documents').select('*').eq('id', from.src).single();
     if (s) {
-      data = readData(s.data);
+      // Los días para pagar no se heredan: se cobra el mismo día (el contrato mensual usa los suyos).
+      data = { ...readData(s.data), netDays: kind === 'contract' ? CTYPE[from.ctype ?? 'project'].defaults.netDays ?? 0 : 0 };
       lang = s.lang; currency = s.currency; title = s.title; brand_id = s.brand_id; opportunity_id = s.opportunity_id; campaign_id = s.campaign_id;
     }
   } else if (from.opp) {
