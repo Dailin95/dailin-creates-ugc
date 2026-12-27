@@ -4,9 +4,13 @@ import { Paged } from '../components/Paged';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import { loadServices, type Service } from '../lib/services';
-import { briefOf, checksOf, eachVideo, hasOffer, mineOf, readOffer, replyOf, usd, wholePay, type Check, type Fix, type Mine } from '../lib/offer';
+import { loadBusiness } from '../lib/docs';
+import { RULES, rulesOf, type Rules } from '../lib/review';
+import { PdfButton } from '../components/PdfButton';
+import { briefOf, checksOf, eachVideo, hasOffer, mineOf, quoteUrl, readOffer, replyOf, reviewOf, usd, wholePay, type Check, type Fix, type Mine } from '../lib/offer';
 import { OPP_COLS, acceptOffer, addOffer, contactFor, draftReply, guessLang, nameOf, saveOffer, textOf, type Opp } from '../lib/offerstore';
 import './ofertas.css';
+import '../components/review.css';
 
 type Camp = { id: string; title: string; status: string; fee: number | null; opportunity_id: string | null };
 type Deliv = { id: string; campaign_id: string; title: string; status: string; due_on: string | null };
@@ -33,8 +37,10 @@ export function Ofertas() {
   const [docs, setDocs] = useState<Docu[]>([]);
   const [mails, setMails] = useState<Mail[]>([]);
   const [services, setServices] = useState<Service[]>([]);
+  const [rules, setRules] = useState<Rules>(RULES);
   const [error, setError] = useState('');
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(params.has('marca'));
+  useEffect(() => void loadBusiness().then((b) => setRules(rulesOf(b)), () => undefined), []);
 
   const load = useCallback(async () => {
     const [o, c, d, x, m, s] = await Promise.all([
@@ -80,14 +86,14 @@ export function Ofertas() {
               return xs.length > 0 && (
                 <section key={g.label}>
                   <h2>{g.label} <span>{xs.length}</span></h2>
-                  <Paged list={xs} id={`of-${g.label}`}>{(ys) => ys.map((o) => <Row key={o.id} o={o} mine={mine} on={o.id === id} onOpen={() => open(o.id)} />)}</Paged>
+                  <Paged list={xs} id={`of-${g.label}`}>{(ys) => ys.map((o) => <Row key={o.id} o={o} mine={mine} rules={rules} on={o.id === id} onOpen={() => open(o.id)} />)}</Paged>
                 </section>
               );
             })}
           </nav>
           <div className="of-main">
-            {adding ? <Add onClose={() => setAdding(false)} onDone={async (nid) => { await load(); open(nid); }} />
-              : cur ? <Detail key={cur.id} o={cur} mine={mine} camps={camps.filter((c) => c.opportunity_id === cur.id)} dels={dels} docs={docs} mails={mails.filter((m) => m.brand_id && m.brand_id === cur.brand_id)} onBack={() => open('')} patch={patch} setDels={setDels} reload={load} />
+            {adding ? <Add brand0={params.get('marca') ?? ''} onClose={() => setAdding(false)} onDone={async (nid) => { await load(); open(nid); }} />
+              : cur ? <Detail key={cur.id} o={cur} mine={mine} rules={rules} camps={camps.filter((c) => c.opportunity_id === cur.id)} dels={dels} docs={docs} mails={mails.filter((m) => m.brand_id && m.brand_id === cur.brand_id)} onBack={() => open('')} patch={patch} setDels={setDels} reload={load} />
               : <div className="of-none"><b>Elige una oferta</b><p className="muted">Verás el pago, lo que piden y las preguntas que conviene hacer antes de decir que sí.</p></div>}
           </div>
         </div>
@@ -97,11 +103,11 @@ export function Ofertas() {
   );
 }
 
-function Row({ o, mine, on, onOpen }: { o: Opp; mine: Mine; on: boolean; onOpen: () => void }) {
+function Row({ o, mine, rules, on, onOpen }: { o: Opp; mine: Mine; rules: Rules; on: boolean; onOpen: () => void }) {
   const t = readOffer(textOf(o), o.offer?.fix);
   const pay = wholePay(t);
   const each = eachVideo(t);
-  const care = hasOffer(t) ? checksOf(t, mine).filter((c) => c.level === 'ojo' || c.level === 'alto').length : 0;
+  const care = hasOffer(t) ? checksOf(t, mine, rules).filter((c) => c.level === 'ojo' || c.level === 'alto').length : 0;
   return (
     <button type="button" className={`of-row ${on ? 'on' : ''}`} aria-current={on ? 'true' : undefined} onClick={onOpen}>
       <span className="of-ini" aria-hidden="true">{nameOf(o).trim().charAt(0).toUpperCase()}</span>
@@ -111,9 +117,9 @@ function Row({ o, mine, on, onOpen }: { o: Opp; mine: Mine; on: boolean; onOpen:
   );
 }
 
-function Add({ onClose, onDone }: { onClose: () => void; onDone: (id: string) => Promise<void> }) {
+function Add({ brand0, onClose, onDone }: { brand0: string; onClose: () => void; onDone: (id: string) => Promise<void> }) {
   const toast = useToast();
-  const [brand, setBrand] = useState('');
+  const [brand, setBrand] = useState(brand0);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   async function go() {
@@ -132,6 +138,7 @@ function Add({ onClose, onDone }: { onClose: () => void; onDone: (id: string) =>
       <h2>Pegar una oferta</h2>
       <p className="muted">El correo, el mensaje o el contrato. Se lee aquí mismo, sin mandarlo a otro servicio.</p>
       <label>Marca<input value={brand} onChange={(e) => setBrand(e.target.value)} /></label>
+      <PdfButton onText={setText} />
       <label>Lo que te escribieron<textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} /></label>
       <div className="actions">
         <button type="button" className="btn pink" disabled={busy} onClick={() => void go()}>{busy ? 'Leyendo…' : 'Leer la oferta'}</button>
@@ -141,15 +148,15 @@ function Add({ onClose, onDone }: { onClose: () => void; onDone: (id: string) =>
   );
 }
 
-type DP = { o: Opp; mine: Mine; camps: Camp[]; dels: Deliv[]; docs: Docu[]; mails: Mail[]; onBack: () => void; patch: (id: string, p: Partial<Opp>) => void; setDels: React.Dispatch<React.SetStateAction<Deliv[]>>; reload: () => Promise<void> };
-function Detail({ o, mine, camps, dels, docs, mails, onBack, patch, setDels, reload }: DP) {
+type DP = { o: Opp; mine: Mine; rules: Rules; camps: Camp[]; dels: Deliv[]; docs: Docu[]; mails: Mail[]; onBack: () => void; patch: (id: string, p: Partial<Opp>) => void; setDels: React.Dispatch<React.SetStateAction<Deliv[]>>; reload: () => Promise<void> };
+function Detail({ o, mine, rules, camps, dels, docs, mails, onBack, patch, setDels, reload }: DP) {
   const toast = useToast();
   const nav = useNavigate();
   const [tab, setTab] = useState<Tab>('oferta');
   const [busy, setBusy] = useState(false);
   const text = textOf(o);
   const t = useMemo(() => readOffer(text, o.offer?.fix), [text, o.offer?.fix]);
-  const checks = useMemo(() => checksOf(t, mine), [t, mine]);
+  const checks = useMemo(() => checksOf(t, mine, rules), [t, mine, rules]);
   const [off, setOff] = useState<Record<string, boolean>>({});
   const isOn = (c: Check) => off[c.key] ?? Boolean(c.on);
   const [lang, setLang] = useState<'es' | 'en'>(() => guessLang(o));
@@ -201,7 +208,7 @@ function Detail({ o, mine, camps, dels, docs, mails, onBack, patch, setDels, rel
   const line = (c: Check) => (
     <li key={c.key} className={`of-check ${c.level}`}>
       <div className="of-top"><span><small>{c.label}</small><b>{c.value}</b></span><em>{c.chip}</em></div>
-      <p>{c.note}</p>
+      {c.note && <p>{c.note}</p>}
       {c.said && <details><summary>Dónde lo dice</summary><q>{c.said}</q></details>}
     </li>
   );
@@ -240,14 +247,16 @@ function Detail({ o, mine, camps, dels, docs, mails, onBack, patch, setDels, rel
               <div className="of-mail"><b>{mail.subject}</b><p>{mail.greeting}</p><p>{mail.body}</p></div>
               <div className="actions">
                 <button type="button" className="btn pink small" disabled={busy} onClick={() => void reply()}>Guardar en Correos</button>
+                <Link className="btn dark small" to={quoteUrl(o.id, reviewOf(t), t.videos?.value)}>Cotizar lo que piden</Link>
                 <button type="button" className="btn ghost small" onClick={() => void copy()}>Copiar</button>
-                {!camp && <button type="button" className="btn dark small" disabled={busy} onClick={accept}>Aceptar la oferta</button>}
+                {!camp && <button type="button" className="btn ghost small" disabled={busy} onClick={accept}>Aceptar la oferta</button>}
               </div>
               <p className="muted">Se guarda como borrador. Nada se envía hasta que tú lo mandes.</p>
             </section>
           )}
           <details className="card" open={!text}>
             <summary><b>{text ? 'Corregir o cambiar el texto' : 'Lo que te escribieron'}</b></summary>
+            <PdfButton onText={setDraft} />
             <label>Lo que te escribieron<textarea rows={9} value={draft} onChange={(e) => setDraft(e.target.value)} /></label>
             <div className="of-two">
               <label>Número de videos<input inputMode="numeric" placeholder={t.videos ? String(t.videos.value) : ''} value={fix.videos} onChange={(e) => setFix({ ...fix, videos: e.target.value })} /></label>

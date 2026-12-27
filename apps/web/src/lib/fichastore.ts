@@ -14,7 +14,7 @@ export async function loadFicha(id: string): Promise<Ficha | null> {
     supabase.from('interactions').select('id,kind,summary,happened_at,external_id,from_brand,seen').eq('brand_id', id).order('happened_at', { ascending: false }),
     supabase.from('email_drafts').select('id,subject,status,sent_at,updated_at').eq('brand_id', id).is('archived_at', null).order('updated_at', { ascending: false }),
     supabase.from('brand_contacts').select('id,full_name,role,email').eq('brand_id', id).order('created_at'),
-    supabase.from('contracts').select('id,title,status,signed_on,usage_terms,external_status').eq('brand_id', id).order('created_at', { ascending: false }),
+    supabase.from('contracts').select('id,title,status,signed_on,usage_terms,external_status,review').eq('brand_id', id).order('created_at', { ascending: false }),
     supabase.from('social_accounts').select('id,brand_id,platform,handle,display_name,bio,status,notes,brand:brands(name)').eq('brand_id', id).order('created_at'),
     supabase.from('transactions').select('id,kind,amount,currency,status,description').eq('brand_id', id).order('occurred_on', { ascending: false }),
     supabase.from('documents').select('id,kind,number,status,total,currency,due_on,brand_id,opportunity_id,campaign_id').order('created_at', { ascending: false }),

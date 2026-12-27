@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ContractsIn } from '../components/ContractsIn';
 import { PayLink } from '../components/PayLink';
 import { contractUrl, CTYPE, CTYPE_SHORT, CTYPES, typeOf, type ContractType } from '../lib/contracts';
 import { fmtDate, readData, STATUS_ES, type Doc } from '../lib/docs';
@@ -57,6 +58,9 @@ export function Contratos() {
   return (
     <div className="docs">
       <h1 className="h1">Contratos</h1>
+      <ContractsIn />
+
+      <h2 className="pay-h">Manda uno tuyo</h2>
       <p className="lead">Elige uno, llena los datos y envíalo. Tu cliente lo lee y lo firma desde su teléfono.</p>
       <div className="ct-grid">
         {CTYPES.map((t) => (
@@ -72,7 +76,7 @@ export function Contratos() {
       </div>
       <Link className="card doc-mails" to="/centro/cobros/correos?c=contract"><b>Correo del contrato</b><span className="muted">Edita el mensaje que acompaña el link y el que sale cuando firman</span></Link>
 
-      <h2 className="pay-h">Tus contratos</h2>
+      <h2 className="pay-h">Los que mandas tú</h2>
       {rows?.length === 0 && <div className="empty">Aquí verás a quién le enviaste contrato y quién ya firmó.</div>}
       <div className="list">
         {(rows ?? []).map((r) => (

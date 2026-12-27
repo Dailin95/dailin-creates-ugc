@@ -16,6 +16,7 @@
     "@supabase/supabase-js": "^2.49.4",
     "@tesseract.js-data/spa": "1.0.0",
     "mediabunny": "^1.66.8",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.5.0",

@@ -37,3 +37,6 @@
 .cz-alt button{min-height:44px;padding:0;border:0;background:none;color:#fff;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .cz-sheet{margin-top:18px}
 @media screen{.cz-sheet:not(.on){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}}
+.cz-months{display:flex;gap:4px;padding:4px;margin:0 0 10px;border-radius:14px;background:rgba(22,19,15,.07)}
+.cz-months button{flex:1;min-height:44px;border:0;border-radius:11px;background:none;color:inherit;font:inherit;font-size:14px;font-weight:600}
+.cz-months [aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.14)}

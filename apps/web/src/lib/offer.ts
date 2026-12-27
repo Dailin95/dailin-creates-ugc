@@ -3,6 +3,8 @@
  * Reglas fijas en español e inglés: sin IA ni costo, y nada sale del dispositivo. Lo que el texto no dice se marca
  * como «No lo dice», nunca se adivina. Es una guía para decidir, no consejo legal.
  */
+import { judge, monthsFor, RULES, type Review, type Rules } from './review';
+
 export type Found<T> = { value: T; /** La frase de la oferta de donde salió. */ said: string };
 export type Terms = {
   total: Found<number> | null;
@@ -12,12 +14,17 @@ export type Terms = {
   videos: Found<number> | null;
   bonus: string;
   gifted: string;
-  ads: Found<{ no: boolean; days: number | null; forever: boolean; paid: boolean }> | null;
-  exclusive: Found<{ no: boolean; days: number | null }> | null;
+  ads: Found<{ no: boolean; days: number | null; forever: boolean; paid: boolean; owns?: boolean }> | null;
+  exclusive: Found<{ no: boolean; days: number | null; paid?: boolean }> | null;
   net: Found<{ days: number | null; upfront: number | null }> | null;
   due: Found<string> | null;
   raw: string;
   accounts: string;
+  /** Lo que casi siempre sale solo en un contrato. */
+  revisions: Found<number | null> | null;
+  exit: string;
+  cycle: Found<number> | null;
+  fines: string[];
   alerts: string[];
 };
 /** Lo que Dailin corrige a mano manda sobre lo leído. */
@@ -41,7 +48,7 @@ const perViews = (l: string) => /(\bcpm\b|(?:por cada|per|cada)\s*(?:1[,.]?000|1
 
 export function readOffer(text: string, fix: Fix = {}): Terms {
   const ls = linesOf(text);
-  const t: Terms = { total: null, perVideo: null, month: null, perThousand: null, videos: null, bonus: '', gifted: '', ads: null, exclusive: null, net: null, due: null, raw: '', accounts: '', alerts: [] };
+  const t: Terms = { total: null, perVideo: null, month: null, perThousand: null, videos: null, bonus: '', gifted: '', ads: null, exclusive: null, net: null, due: null, raw: '', accounts: '', revisions: null, exit: '', cycle: null, fines: [], alerts: [] };
   const hand = 'Lo corregiste tú';
   for (const l of ls) {
     const bonus = isBonus(l);
@@ -70,25 +77,45 @@ export function readOffer(text: string, fix: Fix = {}): Terms {
     }
     if (!t.gifted && /\b(gifted|product (?:only|exchange)|in exchange for (?:free )?product|free product|producto gratis|a cambio de(?:l)? producto|canje|solo producto|no monetary)\b/i.test(l)) t.gifted = l;
     // Uso en anuncios
-    if (/\b(paid (?:usage|ads?|media|social)|usage rights|whitelist\w*|allowlist\w*|spark ads?|partnership ads?|boost\w*|derechos? de uso|anuncios?|pauta|publicidad pagada|in perpetuity|perpetu\w+|a perpetuidad|para siempre|full (?:ownership|rights)|all rights|work[- ]for[- ]hire|cesi[oó]n)\b/i.test(l)) {
+    if (/\b(paid (?:usage|ads?|advertis\w*|media|social)|usage rights|whitelist\w*|allowlist\w*|spark ads?|partnership ads?|boost(?:ed|ing)|derechos? de uso|anuncios?|pauta|publicidad pagada|in perpetuity|perpetu\w+|a perpetuidad|para siempre|full (?:ownership|rights)|all rights|work[- ]for[- ]hire|cesi[oó]n|(?:own|assigns?)\b.{0,60}\ball (?:right|deliverables|content|intellectual)\w*)\b/i.test(l)) {
       const d = new RegExp(DAYS, 'i').exec(l);
       const v = {
-        no: /\b(no|sin|without|not|ning[uú]n)\s+(?:\w+\s){0,2}?(paid|usage|ads?|anuncios?|publicidad|pauta|derechos)/i.test(l),
+        no: /\b(no|sin|without|not|ning[uú]n)\s+(?:\w+\s){0,2}?(paid|usage|ads?|anuncios?|publicidad|pauta|derechos)/i.test(l) || /\b(?:shall|will|may|can)\s?not use\b.{0,60}\bpaid (?:ad|social|media)/i.test(l) || /\bno (?:usar[aá]n?|podr[aá]n?) .{0,50}(?:anuncios|publicidad)/i.test(l),
         days: d ? toDays(d[1], d[2]) : null,
-        forever: /(perpetu|para siempre|forever|indefinid|unlimited|ilimitad|full (?:ownership|rights)|all rights|work[- ]for[- ]hire|cesi[oó]n)/i.test(l),
+        // El permiso para sus redes puede ser para siempre sin que lo sea el de anuncios.
+        owns: !/licen[cs]e|\baccounts?\b/i.test(l) && /(work[- ]for[- ]hire|cesi[oó]n|full ownership|all rights|\bowns? all\b|\bassigns?\b.{0,60}\ball (?:right|intellectual)\w*)/i.test(l),
+        forever: !(/\borganic|org[aá]nic/i.test(l) && !/paid ad|anuncio/i.test(l)) && /(perpetu|para siempre|forever|indefinid|unlimited|ilimitad|full (?:ownership|rights)|all rights|work[- ]for[- ]hire|cesi[oó]n|\bowns? all\b|\bassigns?\b.{0,60}\ball (?:right|intellectual)\w*)/i.test(l),
         paid: new RegExp(AMOUNT).test(l) && !/\b(no|without|sin)\s+(?:\w+\s)?(?:extra|additional|cost\w*)/i.test(l)
       };
       const old = t.ads?.value;
-      if (!old || (!old.forever && v.forever) || (old.days === null && v.days !== null)) t.ads = { value: { ...v, paid: v.paid || Boolean(old?.paid) }, said: l };
+      // Si ya dice «sin anuncios», un permiso largo que no habla de anuncios no lo cambia (y al revés).
+      const ADS = /\b(paid|ads?|advertis\w*|anuncios?|pauta|publicidad|spark|boost\w*|whitelist\w*)\b/i;
+      if (old?.no && !v.no && !v.owns && !ADS.test(l)) { /* sigue siendo «sin anuncios» */ }
+      else if (v.no && old && !old.no && !old.owns && !ADS.test(t.ads!.said)) t.ads = { value: v, said: l };
+      else if (!old || (!old.forever && v.forever) || (!old.owns && v.owns) || (old.days === null && v.days !== null)) t.ads = { value: { ...v, paid: v.paid || Boolean(old?.paid) }, said: l };
       else if (v.paid) t.ads = { ...t.ads!, value: { ...old, paid: true } };
     }
-    if (/exclusiv/i.test(l) && !/\b(exclusive (?:offer|content|access|deal|discount)|oferta exclusiva|contenido exclusivo)/i.test(l) && !t.exclusive) {
+    // «Non-exclusive license» habla del permiso, no de con quién puede trabajar.
+    if ((/exclusiv/i.test(l) && !/exclusiv\w*\b.{0,80}\b(?:licen[cs]\w*|licencia|right to use)/i.test(l) || /\b(?:not|no)\b.{0,30}\b(?:work|create|promote|endorse|collaborat\w*|appear|trabaj\w*|promocion\w*|colabor\w*)\b.{0,60}\b(?:competitor|competing|competidor|competencia)/i.test(l)) && !/\b(exclusive (?:of|use|benefit)|exclusivity arrangement|exclusive (?:offer|content|access|deal|discount)|oferta exclusiva|contenido exclusivo)/i.test(l) && !t.exclusive) {
       const d = new RegExp(DAYS, 'i').exec(l);
-      t.exclusive = { value: { no: /(non-?exclusiv|no (?:hay )?exclusiv|not exclusiv|sin exclusiv)/i.test(l), days: d ? toDays(d[1], d[2]) : null }, said: l };
+      t.exclusive = { value: { no: /(non-?exclusiv|no (?:hay )?exclusiv|not exclusiv|sin exclusiv)/i.test(l), days: d ? toDays(d[1], d[2]) : null, paid: new RegExp(AMOUNT).test(l) }, said: l };
     }
+    if (!t.revisions) {
+      const m = new RegExp(`(?:\\b(\\d{1,2})|\\b(${Object.keys(WORDS).join('|')}))\\s*(?:\\(\\d+\\)\\s*)?(?:free\\s|included\\s)?(?:rounds? of\\s|rondas? de\\s)?(?:revisions?|revisi[oó]n(?:es)?|edits)\\b`, 'i').exec(l);
+      if (m) t.revisions = { value: m[1] ? Number(m[1]) : WORDS[m[2].toLowerCase()], said: l };
+      else if (/\b(unlimited (?:rounds? of )?(?:revisions?|edits)|(?:revisiones|cambios) ilimitad\w+|until (?:fully )?(?:approved|satisfied))\b/i.test(l)) t.revisions = { value: null, said: l };
+    }
+    if (!t.exit && /\b(?:either party|cualquiera de las partes)\b.{0,60}\b(?:end|terminate|terminar|cancelar)\b.{0,60}\b(?:at any time|with or without cause|days'? (?:written )?notice|en cualquier momento|d[ií]as de aviso)/i.test(l)) t.exit = l;
+    if (t.fines.length < 3 && /\b(penalty|liquidated damages|multa|penalidad|penalizaci[oó]n)\b/i.test(l) && new RegExp(AMOUNT).test(l)) t.fines.push(l);
     // Cuándo pagan
-    const net = /\bnet[\s-]?(\d{1,3})\b/i.exec(l) ?? (/\b(pag\w*|pay\w*|cobr\w*|invoice|factura)\b/i.test(l) ? /(\d{1,3})\s*(?:business\s|calendar\s)?(?:days?|d[ií]as?)(?:\s\w+){0,2}\s(?:after|from|of|despu[eé]s|de(?:l)?|tras|following)/i.exec(l) : null);
+    const net = /\b(unpaid|breach|terminat\w*|dispute|objection)\b/i.test(l) ? null : /\bnet[\s-]?(\d{1,3})\b/i.exec(l) ?? (/\b(pag\w*|pay\w*|cobr\w*|invoice|factura)\b/i.test(l) ? /(\d{1,3})\s*(?:business\s|calendar\s)?(?:days?|d[ií]as?)(?:\s\w+){0,2}\s(?:after|from|of|despu[eé]s|de(?:l)?|tras|following)/i.exec(l) : null);
     const up = /(\d{1,3})\s?%\s*(?:\w+\s){0,2}?(?:upfront|up front|in advance|deposit|por adelantado|adelanto|al (?:empezar|firmar)|on signing)/i.exec(l);
+    // Cada cuánto pagan, si el contrato va por ciclos.
+    if (!t.cycle && /\b(pay\w*|paid|pag\w*)\b/i.test(l) && !/\b(unpaid|breach|report|post\w* per)\b/i.test(l)) {
+      const c = /\bevery (\d{1,2}) days\b|\bcada (\d{1,2}) d[ií]as\b/i.exec(l);
+      const d = c ? Number(c[1] ?? c[2]) : /\b(weekly|every week|per week|cada semana|semanal\w*)\b/i.test(l) ? 7 : /\b(every two weeks|bi-?weekly|cada dos semanas|quincenal\w*)\b/i.test(l) ? 14 : /\b(each calendar month|every month|cada mes)\b/i.test(l) ? 30 : 0;
+      if (d) t.cycle = { value: d, said: l };
+    }
     if (net || up) t.net = { value: { days: net ? Number(net[1]) : t.net?.value.days ?? null, upfront: up ? Number(up[1]) : t.net?.value.upfront ?? null }, said: t.net?.said && !net ? `${t.net.said} ${l}` : l };
     // Fecha
     if (!t.due) {
@@ -119,14 +146,13 @@ export function eachVideo(t: Terms): [number, number] | null {
 export const wholePay = (t: Terms): number | null => t.total?.value ?? t.month?.value ?? (t.perVideo && t.videos ? t.perVideo.value[0] * t.videos.value : null);
 
 /** Precios de Dailin. `null` = todavía no lo ha decidido. */
-export type Mine = { video: number | null; three: number | null; ads30: number | null };
+export type Mine = { video: number | null; three: number | null };
 export function mineOf(services: { name: string; base_rate: number | null; inputs?: { en?: string } | null }[]): Mine {
   const all = services.map((s) => ({ n: `${s.name} ${s.inputs?.en ?? ''}`.toLowerCase(), r: s.base_rate }));
   const get = (yes: RegExp, no = /^$/) => all.find((s) => yes.test(s.n) && !no.test(s.n))?.r ?? null;
   return {
     video: get(/\b1 (?:vertical )?(?:ugc )?video\b/, /guion|script|edici|editing|gancho|hook|versi/),
-    three: get(/\b3 (?:ugc )?videos?\b/),
-    ads30: get(/anuncios|paid ads|usage rights/)
+    three: get(/\b3 (?:ugc )?videos?\b/)
   };
 }
 
@@ -134,9 +160,33 @@ export type Level = 'bien' | 'ojo' | 'alto' | 'falta';
 export type Check = { key: string; label: string; value: string; level: Level; chip: string; note: string; said?: string; /** Lo que se le pide a la marca, listo para el correo. */ ask?: { es: string; en: string }; on?: boolean };
 export const usd = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const range = ([a, b]: [number, number]) => (a === b ? usd(Math.round(a * 100) / 100) : `${usd(a)} a ${usd(b)}`);
-const days = (n: number) => (n >= 365 && n % 365 === 0 ? `${n / 365} año${n > 365 ? 's' : ''}` : `${n} días`);
 
-export function checksOf(t: Terms, mine: Mine): Check[] {
+/** Lo que ella cobra por esos videos, sin extras. */
+export const priceOf = (mine: Mine, n?: number): number | null => (!n || n > 60 || !mine.video ? null : n === 3 && mine.three ? mine.three : mine.video * n);
+/** Lo leído del texto, en la misma forma que la revisión de un contrato. */
+export function reviewOf(t: Terms): Review {
+  const a = t.ads?.value;
+  const x = t.exclusive?.value;
+  return {
+    ...(a ? { ads: { kind: a.no && !a.forever ? 'no' : 'si', forever: a.forever, days: a.days, paid: a.paid, owns: a.owns, said: t.ads!.said } } : {}),
+    ...(x ? { exclusive: { kind: x.no ? 'no' : 'si', days: x.days, paid: x.paid, said: t.exclusive!.said } } : {}),
+    ...(t.revisions ? { revisions: { n: t.revisions.value, said: t.revisions.said } } : {}),
+    ...(t.raw ? { raw: { said: t.raw, paid: new RegExp(AMOUNT).test(t.raw) } } : {}),
+    ...(t.net ? { pay: { days: t.net.value.days, upfront: t.net.value.upfront, said: t.net.said } } : t.cycle ? { pay: { days: t.cycle.value, text: `Cada ${t.cycle.value === 30 ? 'mes' : t.cycle.value === 7 ? 'semana' : `${t.cycle.value} días`}`, said: t.cycle.said } } : {}),
+    ...(t.exit ? { exit: { text: 'Cualquiera de los dos puede terminarlo', ok: true, said: t.exit } } : {}),
+    other: t.fines.map((said) => ({ what: 'Habla de una multa', hard: true, said }))
+  };
+}
+/** El cotizador, ya lleno con lo que piden: videos, meses de anuncios y material sin editar. */
+export function quoteUrl(opp: string, r: Review, n?: number): string {
+  const q = new URLSearchParams({ opp });
+  if (n) q.set('q', String(n));
+  if (r.ads?.kind === 'si') q.set('m', String(r.ads.days && !r.ads.forever ? monthsFor(r.ads.days) : 3));
+  if (r.raw) q.set('raw', '1');
+  return `/centro/cotizar?${q}`;
+}
+
+export function checksOf(t: Terms, mine: Mine, rules: Rules = RULES): Check[] {
   const out: Check[] = [];
   if (t.alerts.length) out.push({ key: 'alerta', label: 'Señal de estafa', value: 'Léelo con cuidado', level: 'alto', chip: 'Alto', note: 'Una marca seria no te pide dinero, tarjetas de regalo ni cheques, y no te saca a otra app para pagarte. No envíes dinero ni datos.', said: t.alerts.join(' · ') });
   const each = eachVideo(t);
@@ -159,27 +209,8 @@ export function checksOf(t: Terms, mine: Mine): Check[] {
   if (t.bonus) out.push({ key: 'bono', label: 'Bono', value: 'Sí', level: 'bien', chip: 'Extra', note: 'Es un extra si el video se ve mucho. No lo cuentes como seguro.', said: t.bonus });
   out.push(n ? { key: 'videos', label: 'Trabajo', value: `${n} video${n > 1 ? 's' : ''}${t.month && !t.total ? ' al mes' : ''}`, level: n >= 15 ? 'ojo' : 'bien', chip: n >= 15 ? 'Es bastante' : 'Claro', note: n >= 15 ? 'Mira tu calendario antes de decir que sí.' : 'El número de videos está claro.', said: t.videos?.said }
     : { key: 'videos', label: 'Trabajo', value: 'No dice cuántos videos', level: 'falta', chip: 'Pregunta', note: 'El número tiene que quedar por escrito.', on: true, ask: { es: '¿Cuántos videos son en total y de qué duración?', en: 'How many videos are included in total, and how long should they be?' } });
-  const a = t.ads?.value;
-  if (!a) out.push({ key: 'anuncios', label: 'Uso en anuncios', value: 'No lo dice', level: 'falta', chip: 'Pregunta', note: 'Si van a usar tu video como anuncio, es otro permiso y suele cobrarse aparte.', on: true, ask: { es: '¿Usarán el video como anuncio pagado? Si es así, ¿por cuánto tiempo y en qué plataformas?', en: 'Will the video run as a paid ad? If so, for how long and on which platforms?' } });
-  else if (a.no) out.push({ key: 'anuncios', label: 'Uso en anuncios', value: 'No lo usarán en anuncios', level: 'bien', chip: 'Bien', note: 'Que quede igual en el contrato.', said: t.ads?.said });
-  else {
-    const value = a.forever ? 'Para siempre' : a.days ? days(a.days) : 'Sí, sin decir hasta cuándo';
-    const fee = mine.ads30 ? { es: ` Mi tarifa es de ${usd(mine.ads30)} por 30 días.`, en: ` My rate is ${usd(mine.ads30)} per 30 days.` } : { es: '', en: '' };
-    if (a.forever || (!a.days && !a.paid)) out.push({ key: 'anuncios', label: 'Uso en anuncios', value, level: 'alto', chip: 'Pide un límite', note: 'Podrían usar tu cara y tu video sin fecha de fin.', said: t.ads?.said, on: true, ask: { es: `¿Podemos limitar el uso en anuncios a 30 días, con opción de renovar?${fee.es}`, en: `Could we limit paid usage to 30 days, with the option to renew?${fee.en}` } });
-    else if (!a.paid) out.push({ key: 'anuncios', label: 'Uso en anuncios', value: `${value}, sin pago aparte`, level: 'ojo', chip: 'Pide el pago', note: `Los anuncios son un permiso aparte.${mine.ads30 ? '' : ' Todavía no tienes precio para esto en Cobros › Precios.'}`, said: t.ads?.said, on: true, ask: { es: `El uso en anuncios lo cobro aparte de la creación del video.${fee.es || ' ¿Qué presupuesto tienen para eso?'}`, en: `I charge paid usage separately from creating the video.${fee.en || ' What budget do you have for it?'}` } });
-    else out.push({ key: 'anuncios', label: 'Uso en anuncios', value: `${value}, con pago`, level: 'bien', chip: 'Bien', note: 'Tiene fecha y se paga aparte.', said: t.ads?.said });
-  }
-  const x = t.exclusive?.value;
-  if (x && x.no) out.push({ key: 'exclusiva', label: 'Exclusividad', value: 'No hay', level: 'bien', chip: 'Bien', note: 'Puedes trabajar con marcas parecidas.', said: t.exclusive?.said });
-  else if (x) out.push({ key: 'exclusiva', label: 'Exclusividad', value: x.days ? days(x.days) : 'Sí, sin decir hasta cuándo', level: x.days && x.days <= 30 ? 'ojo' : 'alto', chip: 'Pide menos', note: 'Mientras dure, no puedes trabajar con marcas parecidas.', said: t.exclusive?.said, on: true, ask: x.days && x.days <= 30 ? { es: '¿Podemos bajar la exclusividad a 14 días y dejar por escrito qué marcas cuentan como competencia?', en: 'Could we reduce exclusivity to 14 days and list which brands count as competitors?' } : { es: '¿Podemos limitar la exclusividad a 30 días y dejar por escrito qué marcas cuentan como competencia?', en: 'Could we limit exclusivity to 30 days and list which brands count as competitors?' } });
-  const p = t.net?.value;
-  if (!p) out.push({ key: 'cobro', label: 'Cuándo pagan', value: 'No lo dice', level: 'falta', chip: 'Pregunta', note: 'Pide la fecha y la forma de pago por escrito.', on: true, ask: { es: '¿Cuándo y cómo se hace el pago?', en: 'When and how is payment made?' } });
-  else {
-    const value = [p.upfront ? `${p.upfront} % al empezar` : '', p.days !== null ? `a los ${p.days} días` : ''].filter(Boolean).join(' · ');
-    out.push((p.days ?? 0) > 30 && !p.upfront ? { key: 'cobro', label: 'Cuándo pagan', value, level: 'ojo', chip: 'Tarda', note: 'Vas a esperar más de un mes después de entregar.', said: t.net?.said, on: true, ask: { es: '¿Es posible recibir el 50 % al empezar y el resto al entregar?', en: 'Would it be possible to receive 50% upfront and the rest on delivery?' } } : { key: 'cobro', label: 'Cuándo pagan', value, level: 'bien', chip: 'Claro', note: 'Anota la fecha para no perderla.', said: t.net?.said });
-  }
+  out.push(...judge(reviewOf(t), rules, priceOf(mine, n)));
   out.push(t.due ? { key: 'fecha', label: 'Fecha', value: t.due.value, level: 'bien', chip: 'Clara', note: 'Compárala con tu calendario antes de aceptar.', said: t.due.said } : { key: 'fecha', label: 'Fecha', value: 'No la dice', level: 'falta', chip: 'Pregunta', note: 'Sin fecha es difícil organizarte.', on: true, ask: { es: '¿Para qué fecha necesitan los videos?', en: 'When do you need the videos delivered?' } });
-  if (t.raw) out.push({ key: 'bruto', label: 'Material sin editar', value: 'Lo piden', level: 'ojo', chip: 'Se cobra aparte', note: 'Entregar tus tomas sin editar es un trabajo distinto.', said: t.raw, on: true, ask: { es: 'El material sin editar lo entrego como un servicio aparte. ¿Lo necesitan?', en: 'I provide raw footage as a separate service. Do you need it?' } });
   if (t.accounts) out.push({ key: 'cuentas', label: 'Dónde se publica', value: 'En una cuenta tuya', level: 'ojo', chip: 'Más trabajo', note: 'Publicar, y a veces abrir una cuenta nueva, también toma tiempo.', said: t.accounts });
   return out;
 }
