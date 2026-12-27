@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { findSlots } from '../lib/slots';
 import { promptText } from '../lib/record';
-import { readTime } from '../components/ScrollText';
+import { tonesOf } from '../lib/scriptSections';
+import { Said, readTime } from '../components/ScrollText';
 import { RecordStudio } from './RecordStudio';
 import { supabase } from '../lib/supabase';
 
@@ -135,7 +136,7 @@ export function Teleprompter() {
             transform: mirror ? 'scaleX(-1)' : undefined
           }}
         >
-          {said}
+          <Said text={said} tones={tonesOf(current.body)} />
         </div>
       )}
     </>

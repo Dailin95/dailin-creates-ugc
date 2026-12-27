@@ -6,8 +6,9 @@ import { EventSheet } from '../components/EventSheet';
 import { TypeTag } from '../components/TypeTag';
 import { FindAll } from '../components/Palette';
 import { cleanTitle, scriptsFor, type ScriptRow } from '../lib/eventScripts';
-import { parseScript, spokenText } from '../lib/scriptSections';
+import { parseScript, spokenText, tonesOf, withTones } from '../lib/scriptSections';
 import { localDay, promptText } from '../lib/record';
+import '../components/scrolltext.css';
 import { matches } from '../lib/match';
 import './agenda.css';
 
@@ -164,7 +165,7 @@ function Reader({ list, at, onClose }: { list: Script[]; at: number; onClose: ()
       <main key={`${s.id}${now}`}>
         <h2>{s.title}</h2>
         <div className="rd-parts" role="group" aria-label="Partes del guion">{parts.map((p) => <button key={p} type="button" aria-pressed={p === now} onClick={() => setPart(p)}>{p}</button>)}</div>
-        <div className="rd-text" style={{ fontSize: size }}>{text.split(/\n+/).map((l) => l.trim()).filter(Boolean).map((l, k) => <p key={k}>{l}</p>)}</div>
+        <div className="rd-text" style={{ fontSize: size }}>{withTones(text, now === parts[0] ? tonesOf(s.body) : []).filter((x) => x.line.trim()).map((x, k) => <p key={k}>{x.how && <em className="sct-tone">{x.how}</em>}{x.line.trim()}</p>)}</div>
         <Link className="btn pink" to={`/centro/teleprompter?s=${s.id}&rec=1`}>Grabar con teleprompter</Link>
       </main>
       {list.length > 1 && (

@@ -2,10 +2,10 @@ import type { Look } from './design';
 
 export type ScriptSection = { label: string; text: string };
 
-const HEAD = /^(GUION|PREPARACIÓN|TOMAS|EDICIÓN|POST|CARRUSEL)\s*(\(.*\))?:?\s*$/;
-const NICE: Record<string, string> = { GUION: 'Guion', 'PREPARACIÓN': 'Preparación', TOMAS: 'Tomas', 'EDICIÓN': 'Edición', POST: 'Post', CARRUSEL: 'Carrusel' };
+const HEAD = /^(GUION|PREPARACIÓN|TOMAS|EDICIÓN|VOZ|POST|CARRUSEL)\s*(\(.*\))?:?\s*$/;
+const NICE: Record<string, string> = { GUION: 'Guion', 'PREPARACIÓN': 'Preparación', TOMAS: 'Tomas', 'EDICIÓN': 'Edición', VOZ: 'Tono', POST: 'Post', CARRUSEL: 'Carrusel' };
 
-// Separa un guion en secciones (GUION, PREPARACIÓN, TOMAS, EDICIÓN, POST, CARRUSEL). Un guion sin esos encabezados
+// Separa un guion en secciones (GUION, PREPARACIÓN, TOMAS, EDICIÓN, VOZ, POST, CARRUSEL). Un guion sin esos encabezados
 // (por ejemplo, uno pasado desde Publicaciones) devuelve cero secciones y se muestra tal cual.
 export function parseScript(body: string): { producto: string | null; sections: ScriptSection[] } {
   const sections: ScriptSection[] = [];
@@ -48,6 +48,28 @@ export function spokenText(body: string): string {
   if (sc.length > 1) return sc.filter((x) => x.say).map((x) => x.text).join('\n\n');
   const g = parseScript(body).sections.find((s) => s.label === 'Guion');
   return g ? g.text : body;
+}
+
+export type Tone = { from: string; how: string };
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9$]+/g, ' ').trim();
+/** Cómo decir cada parte (sección VOZ): «principio de la frase → tono». Nunca se lee ni sale en los subtítulos. */
+export function tonesOf(body: string): Tone[] {
+  const t = parseScript(body).sections.find((s) => s.label === 'Tono')?.text ?? '';
+  return t.split('\n').flatMap((l) => {
+    const m = /^(.+?)\s*→\s*(.+)$/.exec(l.trim());
+    return m && plain(m[1]) ? [{ from: plain(m[1]), how: m[2].trim() }] : [];
+  });
+}
+/** Cada línea con su tono. Van en orden, así dos frases que empiezan igual no se confunden; si la frase cambió, su tono no sale. */
+export function withTones(text: string, tones: Tone[]): { line: string; how: string | null }[] {
+  let next = 0;
+  return text.split('\n').map((line) => {
+    const l = plain(line);
+    const i = l ? tones.findIndex((t, k) => k >= next && (l === t.from || l.startsWith(`${t.from} `))) : -1;
+    if (i < 0) return { line, how: null };
+    next = i + 1;
+    return { line, how: tones[i].how };
+  });
 }
 
 export type Shot = { at: number; what: string };
