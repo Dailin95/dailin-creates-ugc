@@ -54,7 +54,7 @@ for (const [device, width, height] of [['iPhone chico', 320, 640], ['iPhone', 39
     await expect.poll(() => sent.at(-1)?.body.notes).toBe('Nota mía');
     await two.getByLabel('Día y hora').fill(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-05T18:30`);
     await two.getByLabel('Día y hora').blur();
-    await expect.poll(() => sent.at(-1)?.body.starts_at).toBe(new Date(now.getFullYear(), now.getMonth(), 5, 18, 30).toISOString());
+    await expect.poll(() => sent.at(-1)?.body.starts_at).toBe(await page.evaluate(([y, m]) => new Date(y, m, 5, 18, 30).toISOString(), [now.getFullYear(), now.getMonth()]));
     await two.locator('.pm-open').click();
     await expect(page.getByRole('dialog', { name: 'Publicación' })).toBeVisible();
     await page.getByRole('button', { name: 'Cerrar' }).click();
