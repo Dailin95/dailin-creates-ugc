@@ -2,6 +2,12 @@
 export const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 export const TOKEN = /^[0-9a-f]{64}$/;
 export const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+/** Seis números al azar, cada uno sacado de un byte menor de 250 para que todos salgan igual de seguido. */
+export function newCode(): string {
+  let c = '';
+  while (c.length < 6) for (const b of crypto.getRandomValues(new Uint8Array(12))) if (b < 250 && c.length < 6) c += String(b)[String(b).length - 1];
+  return c;
+}
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const page = (h: string, body: string) => `<div style="background:#eaded5;padding:28px 14px"><div style="max-width:500px;margin:0 auto;background:#fffaf3;border-radius:20px;padding:30px 26px;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:17px;line-height:1.55;color:#3b2430"><h1 style="margin:0 0 14px;font-family:Georgia,serif;font-weight:400;font-size:29px;line-height:1.15">${h}</h1>${body}</div></div>`;
 const p = (t: string) => `<p style="margin:0 0 16px">${t}</p>`;

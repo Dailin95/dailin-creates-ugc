@@ -139,7 +139,7 @@ $$;
 do $do$ declare f text; begin
   foreach f in array array['planner_ask(text,text,boolean,text,text)','planner_enter(text,text,text)','planner_who(text)','planner_load(text)','planner_save(text,jsonb,integer)','planner_news(text,boolean)','planner_out(text)','planner_erase(text)','planner_clean()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
-    execute format('grant execute on function public.%s to service_role', f);
+    if exists (select 1 from pg_roles where rolname = 'service_role') then execute format('grant execute on function public.%s to service_role', f); end if;
   end loop;
   if exists (select 1 from pg_namespace where nspname = 'cron') then
     perform cron.unschedule('limpiar-planner') where exists (select 1 from cron.job where jobname = 'limpiar-planner');

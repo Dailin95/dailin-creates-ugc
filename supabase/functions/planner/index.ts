@@ -3,7 +3,7 @@
 // load, save, news, out, erase → con el token; cada uno toca solo lo de esa persona (funciones de la migración 0045)
 // Responde lo mismo si el correo ya existía o no.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { codeMail, EMAIL, helloMail, sha, TOKEN } from './core.ts';
+import { codeMail, EMAIL, helloMail, newCode, sha, TOKEN } from './core.ts';
 
 const SITE = 'https://creates.thelaunchera.com';
 const url = Deno.env.get('SUPABASE_URL') ?? '';
@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
       const email = text(b.email, 254).toLowerCase();
       if (!EMAIL.test(email)) return out({ error: 'email' }, 400);
       if (b.action === 'ask') {
-        const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
+        const code = newCode();
         const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
         const r = await call<string>('planner_ask', { p_email: email, p_name: text(b.name, 30), p_news: b.news === true, p_ip: await sha(`ip|${ip}|${secret}`), p_code: await sha(`${email}|${code}|${secret}`) });
         if (r === 'wait') return out({ error: 'wait' }, 429);
