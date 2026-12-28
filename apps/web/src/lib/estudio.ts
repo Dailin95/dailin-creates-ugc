@@ -6,6 +6,7 @@
 import { SIZES, brandText, layoutText, measureCtx, newSlide, type Bg, type Brand, type ImgL, type Layer, type Look, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL } from './design';
 import { uid } from './mediastore';
 import { seedOf, topicsOf } from './topics';
+import { PAPEL, isNight, nichoOf } from './nicho';
 
 const WHITE = '#FFFFFF';
 const shape = (kind: ShapeKind, color: string, at: Partial<ShapeL>): ShapeL => ({ id: uid(), type: 'shape', kind, color, x: 50, y: 50, w: 40, r: 1, rot: 0, opacity: 1, stroke: 0, ...at });
@@ -469,10 +470,122 @@ const cursiva: Kit = {
   post: (b, quote, frame) => cursiva.cover(b, quote, 'guárdalo', frame, '45')
 };
 
+// ---------- Limpio ----------
+/**
+ * El rebrand de Dailin (28 dic 2026): un papel de color por nicho, un producto y un título con la palabra clave en cursiva.
+ * El papel llega en `b.bg` (lo pone `conPapel`). Sin degradados, sin stickers y sin dibujos de fondo: solo su estrella, que la pone la firma.
+ */
+const flat = (color: string): Partial<Bg> => ({ kind: 'color', color, clean: true });
+const EDGE = 7.4;
+/** Las tres partes de la frase. Un nombre con «Dr.» y dos opciones con «/» no se parten. */
+function keyed(text: string): { t: string; key: boolean }[] {
+  let [pre, key, post] = trio(text.replace(/\s+\/\s+/g, '/'));
+  const m = /^(.*?)\s*((?:Dra?|Sra?)\.)$/.exec(pre);
+  if (m) [pre, key] = [m[1], `${m[2]} ${key}`];
+  return [{ t: pre, key: false }, { t: key, key: true }, { t: post, key: false }].filter((x) => x.t);
+}
+/** Empieza recto, la clave en cursiva y termina recto, todo del mismo tamaño y a la izquierda. */
+function serif(b: Brand, text: string, size: SizeKey, top: number, bottom: number, max: number, o: { wrap?: number; low?: boolean } = {}): TextL[] {
+  const { w: W, h: H } = SIZES[size];
+  const wrap = o.wrap ?? 85;
+  const parts = keyed(text);
+  let ls: TextL[] = [];
+  for (let s = max; s > 4; s = Math.round((s - 0.3) * 10) / 10) {
+    ls = parts.map((x) => brandText(b, x.key ? 'label' : 'title', x.t, { size: s, wrap, align: 'left', z: 500 }));
+    const q = ls.map((l) => sizeOf(l, W, H));
+    if (q.every((x) => x.w <= wrap + 0.1) && q.reduce((n, x) => n + x.h, 0) <= bottom - top) break;
+  }
+  const used = ls.reduce((n, l) => n + sizeOf(l, W, H).h, 0);
+  const y0 = o.low ? bottom - used : top;
+  return column(ls, size, y0, y0 + used, 0).map((l) => ({ ...left(l, size, EDGE), y: l.y }));
+}
+const endOf = (ls: TextL[], size: SizeKey) => { const l = ls[ls.length - 1]; return l.y + sizeOf(l, SIZES[size].w, SIZES[size].h).h / 2; };
+const say = (b: Brand, t: string, y: number, size: SizeKey, at: Partial<TextL> = {}) => ({ ...left(brandText(b, 'small', t, { z: 500, wrap: 70, ...at }), size, EDGE), y });
+const limpio: Kit = {
+  cover(b, title, sub, frame, size) {
+    const tall = size === '916';
+    // En vertical todo empieza más abajo: así entra en el recorte del perfil y no lo tapan los botones.
+    const y0 = tall ? 15 : 6.5;
+    const name = PAPEL[nichoOf(title)].bg === b.bg ? PAPEL[nichoOf(title)].label : '';
+    const from0 = y0 + (tall ? 3 : 4);
+    const phone = isNight(b);
+    if (!frame && !phone) {
+      const t = serif(b, title, size, from0, tall ? 74 : 82, 19, { wrap: 80 });
+      return base(b, flat(b.bg), [...(name ? [say(b, name, y0, size)] : []), ...t, say(b, sub, tall ? 79 : 93, size, { size: 4 })], title);
+    }
+    const t = serif(b, title, size, from0, tall ? 40 : 37, 14, { wrap: 74 });
+    const top = endOf(t, size) + (tall ? 3 : 4);
+    const w = tall ? 62 : 52;
+    const art: Layer[] = phone
+      ? [phoneLayer(frame, { w, y: from(size, w, top), z: 60, borderColor: '#F4F1EC', screen: PAPEL.piel.bg, shadow: false }),
+        // Sin foto, la pantalla lleva el texto: nunca queda un teléfono vacío.
+        ...(frame ? [] : [{ ...oneLine(brandText({ ...b, bg: '#FFFFFF' }, 'label', sub, { wrap: w - 14, z: 510 }), size, 11, 12), y: top + (tall ? 20 : 24) }])]
+      : [pic(frame, { shape: 'tall', w: 100 - EDGE * 2, y: top + ((100 - EDGE * 2) * 1.25 * SIZES[size].w) / SIZES[size].h / 2, z: 60 })];
+    return base(b, flat(b.bg), [...(name ? [say(b, name, y0, size)] : []), ...t, ...art], title);
+  },
+  point(b, i, n, text, frame, size = '45') {
+    const tall = size === '916';
+    const { head, rest, list } = ideaOf(text);
+    const [y0, y1] = tall ? [15, 78] : [7, 93];
+    // Adentro descansa en blanco, menos en tech, que sigue de noche.
+    const p: Brand = isNight(b) ? b : { ...b, bg: PAPEL.perfume.bg };
+    const num = n > 1 ? `${i + 1} de ${n}` : '';
+    if (list.length) {
+      const t = serif(p, head, size, y0 + 4, y0 + 30, 12);
+      const top = endOf(t, size) + 5;
+      const each = Math.min(13, (y1 - top) / list.length);
+      const rows = list.map((x) => fill(brandText(p, 'title', x, { wrap: 85, align: 'left', z: 500, lh: 1.06 }), size, 7, each - 3));
+      const s = Math.min(...rows.map((l) => l.size));
+      return base(p, flat(p.bg), [
+        ...(num ? [say(p, num, y0, size)] : []), ...t,
+        ...rows.flatMap((l, k): Layer[] => [shape('line', isNight(p) ? '#FFFFFF' : p.ink, { w: 100 - EDGE * 2, r: 0.01, y: top + each * k, stroke: 0.3, z: 400 }), { ...left({ ...l, size: s }, size, EDGE), y: top + each * (k + 0.5) }])
+      ], text);
+    }
+    const body = rest ? fill(brandText(p, 'body', rest, { wrap: 84, align: 'left', z: 500 }), size, 5.8, 22) : null;
+    const bh = body ? sizeOf(body, SIZES[size].w, SIZES[size].h).h : 0;
+    const low = body ? y1 - bh - 3 : y1;
+    const pic0 = frame ? photoIn(frame, size, y0 - (tall ? 0 : 1), tall ? 44 : 50, 100 - EDGE * 2, { shadow: false, border: 0 }, 'wide') : null;
+    const photo = pic0 && { ...pic0, x: EDGE + pic0.w / 2 };
+    const roof = photo ? photo.y + (photo.w * RATIO.wide * SIZES[size].w) / SIZES[size].h / 2 + 7 : y0 + 5;
+    const t = serif(p, head, size, roof, low, photo ? 12 : 17, { low: true });
+    return base(p, flat(p.bg), [
+      ...(photo ? [photo] : []),
+      ...(num ? [say(p, num, photo ? roof - 3 : y0, size)] : []),
+      ...t, ...(body ? [{ ...left(body, size, EDGE), y: y1 - bh / 2 }] : [])
+    ], text);
+  },
+  end(b, cta, size = '45') {
+    const tall = size === '916';
+    const y1 = tall ? 74 : 87;
+    return base(b, flat(b.bg), [...serif(b, cta, size, tall ? 28 : 24, y1, 17, { low: true }), say(b, b.handle, y1 + 5, size, { size: 4 })], cta);
+  },
+  post: (b, quote, frame) => limpio.cover(b, quote, frame ? 'guárdalo' : b.handle, frame, '45')
+};
+/** El gancho de un video en etiquetas: blancas, y la clave en rosa. Arriba, para no tapar su cara. */
+export function headTags(b: Brand, text: string): TextL[] {
+  const parts = keyed(text);
+  const one = (x: { t: string; key: boolean }, s: number) => brandText(b, 'title', x.t, { font: 'intertight', color: b.ink, size: s, wrap: 72, lh: 1.12, bg: 'pill', bgColor: x.key ? b.accent : WHITE, shadow: false, align: 'left', z: 500 });
+  const { w: W, h: H } = SIZES['916'];
+  let s = 8.4;
+  while (s > 4.4 && parts.some((x) => sizeOf(one(x, s), W, H).w > 72.1)) s = Math.round((s - 0.2) * 10) / 10;
+  // Si con un poco menos cada parte cabe en su renglón, mejor: nada de palabras sueltas.
+  const oneRow = (q: number) => parts.every((x) => layoutText(measureCtx(), one(x, q), W).lines.length === 1);
+  for (let q = s; q >= 6.2; q = Math.round((q - 0.2) * 10) / 10) if (oneRow(q)) { s = q; break; }
+  while (s > 4.4 && parts.reduce((n, x) => n + sizeOf(one(x, s), W, H).h + 1.6, 0) > 23) s = Math.round((s - 0.2) * 10) / 10;
+  const ls = parts.map((x) => one(x, s));
+  const used = ls.reduce((n, l) => n + sizeOf(l, W, H).h, 0) + 1.6 * (ls.length - 1);
+  return column(ls, '916', 11, 11 + used, 1.6).map((l) => ({ ...left(l, '916', 9), y: l.y }));
+}
+
 /** Una lámina de producto, igual en todos los estilos: su foto grande arriba, limpia, y debajo qué es y en qué ayuda. */
 export function productPoint(b: Brand, i: number, text: string, fileId: string): Slide {
   const { head, rest, list } = ideaOf(text);
   const more = list.length ? list.join('\n') : rest;
+  if (b.look === 'limpio') {
+    const p: Brand = isNight(b) ? b : { ...b, bg: PAPEL.perfume.bg };
+    const t = serif(p, head, '45', 63, more ? 78 : 92, 11);
+    return base(p, flat(p.bg), [photoIn(fileId, '45', 5, 59, 85.2, { shadow: false, border: 0 }), ...t, ...(more ? [{ ...left(fill(brandText(p, 'body', more, { wrap: 85, align: 'left', z: 500 }), '45', 4.8, 13), '45', EDGE), y: endOf(t, '45') + 8 }] : [])], text);
+  }
   const cur = b.look === 'cursiva';
   const room = more ? 14 : 24;
   const title = cur ? stackOf(b, head, '45', 63, 63 + room, { sans: b.ink, key: b.accent }, { max: 13 }) : column([fill(brandText(b, 'title', head, { wrap: 86, lh: 1.04, z: 500, align: 'center' }), '45', 9, room)], '45', 63, 63 + room, 0);
@@ -480,13 +593,13 @@ export function productPoint(b: Brand, i: number, text: string, fileId: string):
   return base(b, cur ? (i % 2 ? blush : milk) : {}, [photoIn(fileId, '45', 4, 61, 90), ...title, ...body, me(b, false)], text);
 }
 
-/** El estilo de un carrusel si no eligió uno: apps y tecnología, Pantalla de iPhone; todo lo demás, Tú y la cursiva. */
-export const bestLook = (head: string, body = ''): Look => (topicsOf(head, body)[0] === 't' ? 'pantalla' : 'cursiva');
+/** El estilo de un carrusel si no eligió uno: el de su marca. El color sale del nicho (`conPapel`), y en tech lleva su iPhone. */
+export const bestLook = (_head: string, _body = ''): Look => 'limpio';
 /** El que salía solo antes del 25 de diciembre de 2026: sirve para saber si un carrusel guardado lo eligió ella. */
 export function oldLook(head: string, body = ''): Look {
   const top = topicsOf(head, body)[0];
   if (top && 'bfcm'.includes(top)) return 'guia';
   return top === 't' ? 'pantalla' : (['marcador', 'degradado', 'guia'] as const)[seedOf(head) % 3];
 }
-const KITS: Partial<Record<Look, Kit>> = { marcador, degradado, guia, pantalla, cursiva };
+const KITS: Partial<Record<Look, Kit>> = { marcador, degradado, guia, pantalla, cursiva, limpio };
 export const kitOf = (look: Look): Kit | undefined => KITS[look];

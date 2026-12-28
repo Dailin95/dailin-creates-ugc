@@ -1,3 +1,4 @@
+@font-face{font-family:'DM Serif Recta';font-weight:400;font-style:normal;font-display:swap;src:url('./assets/fonts/dm-serif-display.woff2') format('woff2')}
 :root{--cream:#FAF3E3;--ink:#14110E;--ink2:#3A332A;--muted:#5E5648;--pink:#FF3E8A;--pink-soft:#F4B6D2;--butter:#F6D66B;--sage:#B7C77A;--sky:#B9C8F0;--card:#FFFDF7;--line:rgba(22,19,15,.1)}
 *{box-sizing:border-box}
 html,body,#root{margin:0;min-height:100%}

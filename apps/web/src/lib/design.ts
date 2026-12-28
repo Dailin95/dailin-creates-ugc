@@ -5,6 +5,7 @@ import { uid } from './mediastore';
 import { fetchFile } from './cloudfiles';
 import { isTexture, texture } from './textures';
 import type { Texture } from './topics';
+import { isNight } from './nicho';
 import { firstChars, inLen, poseAt, seedOf, styleFx, type Fx, type FxStyle } from './fx';
 
 export type TextRole = 'title' | 'body' | 'small' | 'number' | 'handle' | 'label' | 'deco';
@@ -50,7 +51,7 @@ export type Layer = TextL | ImgL | ShapeL;
 export const isSticker = (id: string) => id.startsWith('stk:');
 /** Papel o textura de tu colección: es fondo, no una foto tuya. Las casas sí son fotos. */
 export const isPaper = (bg: Bg) => bg.kind === 'img' && bg.fileId.startsWith('fdo:') && !bg.fileId.startsWith('fdo:casa-');
-export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** Color que sube desde abajo y se funde con la foto. */ fade?: string; /** Lámina ya compuesta: sobre su foto no se pone ningún sticker. */ calm?: boolean; /** Luz, contraste y color de la foto de fondo. */ adj?: Adj; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' | /** Papel arrugado. */ 'paper' | /** Mesa de trabajo, color difuminado y burbujas. */ 'tapete' | 'aurora' | 'burbujas' | /** Dibujo de un tema. */ Exclude<Texture, 'cuadros'> };
+export type Bg = { kind: 'color' | 'grad' | 'img'; color: string; color2: string; fileId: string; zoom: number; ox: number; oy: number; fit?: 'cover' | 'whole' | 'blur'; /** Oscurece la foto (0 a 80) para que la letra se lea. */ dim?: number; /** Color que sube desde abajo y se funde con la foto. */ fade?: string; /** Lámina ya compuesta: sobre su foto no se pone ningún sticker. */ calm?: boolean; /** «Limpio»: sin stickers ni dibujos de fondo; solo tu estrella. */ clean?: boolean; /** Luz, contraste y color de la foto de fondo. */ adj?: Adj; /** En video, la foto se acerca o se aleja despacio. */ move?: 'in' | 'out'; dir?: 'v' | 'h'; pattern?: 'grid' | 'dots' | 'lines' | /** Papel arrugado. */ 'paper' | /** Mesa de trabajo, color difuminado y burbujas. */ 'tapete' | 'aurora' | 'burbujas' | /** Dibujo de un tema. */ Exclude<Texture, 'cuadros'> };
 /** `script`: lo que dices o explicas en esa diapositiva (guion del carrusel). */
 export type Slide = { id: string; bg: Bg; layers: Layer[]; script?: string; /** Cuánto dura como video. */ secs?: number };
 export type SizeKey = '916' | '45' | '11';
@@ -65,7 +66,7 @@ export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {
 };
 
 // ---------- Mi estilo ----------
-export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck' | 'recortes' | 'marcador' | 'degradado' | 'guia' | 'pantalla' | 'cursiva';
+export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck' | 'recortes' | 'marcador' | 'degradado' | 'guia' | 'pantalla' | 'cursiva' | 'limpio';
 export type Brand = {
   look: Look;
   script: string; // letra de acentos a mano
@@ -96,6 +97,7 @@ export const DEFAULT_BRAND: Brand = {
 };
 /** Estilos sacados de tus referencias de Pinterest. Elegir uno rellena letras y colores; luego puedes ajustarlos. */
 export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Brand, 'handle' | 'look'> }> = {
+  limpio: { label: 'Limpio', note: 'Un papel de color por nicho, un producto y un título. Rosa pelo, cielo skincare, blanco perfumes, noche tech', brand: { script: 'dmserif', star: '#FFD84D', titleFont: 'dmserifr', bodyFont: 'intertexto', bg: '#FBF8F4', bg2: '#BFDCFA', ink: '#121A3E', accent: '#FF7DB4', upper: false, textBg: 'none' } },
   cursiva: { label: 'Tú y la cursiva', note: 'Tú de fondo, letra limpia y la palabra clave gigante en cursiva', brand: { script: 'instrument', star: '#FFD84D', titleFont: 'intertight', bodyFont: 'intertight', bg: '#FFF7EE', bg2: '#FFC7DD', ink: '#121A3E', accent: '#D81E6B', upper: false, textBg: 'none' } },
   pantalla: { label: 'Pantalla de iPhone', note: 'Tu captura o tu foto dentro de un iPhone, como en tu portafolio', brand: { script: 'instrument', star: '#FFD84D', titleFont: 'barlow', bodyFont: 'dmsans', bg: '#A9CBEF', bg2: '#FFC7DD', ink: '#121A3E', accent: '#D81E6B', upper: true, textBg: 'none' } },
   marcador: { label: 'Marcador', note: 'Mesa de trabajo, hoja blanca y resaltador amarillo', brand: { script: 'caveat', star: '#FFE66B', titleFont: 'intertight', bodyFont: 'dmsans', bg: '#3B73BD', bg2: '#FFC9E0', ink: '#14110E', accent: '#E0247A', upper: false, textBg: 'none' } },
@@ -111,11 +113,11 @@ export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Bran
 };
 export const withLook = (b: Brand, look: Look): Brand => ({ ...b, ...LOOKS[look].brand, look });
 const BRAND_KEY = 'dc_brand_v1';
-/** Desde aquí el estilo de siempre es «Tú y la cursiva» (pedido de Dailin). Lo que elija después de esta fecha manda. */
-export const STYLE_AT = Date.parse('2026-12-25T13:20:00Z');
+/** Desde aquí el estilo de siempre es «Limpio», el rebrand que pidió Dailin. Lo que elija después de esta fecha manda. */
+export const STYLE_AT = Date.parse('2026-12-28T13:30:00Z');
 export function loadBrand(): Brand {
   const b = savedBrand();
-  return b.look === 'cursiva' || brandStamp() > STYLE_AT ? b : withLook(b, 'cursiva');
+  return b.look === 'limpio' || brandStamp() > STYLE_AT ? b : withLook(b, 'limpio');
 }
 function savedBrand(): Brand {
   try {
@@ -196,6 +198,14 @@ function styleFor(b: Brand, role: TextRole, onPhoto: boolean): Partial<TextL> {
   if (lk === 'guia') {
     if (role === 'title') return { font: b.titleFont, size: 12, color: '#FFFFFF', upper: false, bg: 'none', shadow: false, outline: true, outColor: b.accent, lh: 1.04 };
     if (role === 'label') return { font: b.titleFont, size: 5, color: '#FFFFFF', upper: false, bg: 'pill', bgColor: b.accent, shadow: false };
+  }
+  if (lk === 'limpio') {
+    // Sobre el papel azul noche la letra va blanca; en los demás, azul noche.
+    const ink = onPhoto || isNight(b) ? '#FFFFFF' : b.ink;
+    if (role === 'title' || role === 'label' || role === 'number') return { font: role === 'label' ? b.script : b.titleFont, size: role === 'number' ? 24 : 13, color: ink, upper: false, bg: 'none', shadow: onPhoto, lh: 0.98 };
+    if (role === 'body') return { font: b.bodyFont, size: 5, color: ink, upper: false, bg: 'none', shadow: onPhoto, lh: 1.32 };
+    if (role === 'small') return { font: 'intertight', size: 3.4, color: ink, upper: false, bg: 'none', shadow: onPhoto };
+    if (role === 'handle') return { font: 'intertight', size: 3, color: ink, upper: false, bg: 'none', shadow: onPhoto };
   }
   if (lk === 'cursiva') {
     if (role === 'title') return { font: b.titleFont, size: 8, color: light, upper: false, bg: 'none', shadow: onPhoto, lh: 1.04 };

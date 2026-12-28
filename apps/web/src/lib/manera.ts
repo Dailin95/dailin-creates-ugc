@@ -128,7 +128,7 @@ export const stickerLayer = (fileId: string, at: Partial<ImgL> = {}): ImgL => ({
 
 /** Pone un sticker solo donde no tape texto ni fotos con marco. */
 export function oneSticker(s: Slide, size: Doc['size'], list: Sticker[], used: Set<string>, text: string, mood: Topic[] = []): Slide {
-  if (s.layers.some((l) => l.type === 'img' && isSticker(l.fileId))) return s;
+  if (s.bg.clean || s.layers.some((l) => l.type === 'img' && isSticker(l.fileId))) return s;
   // Encima de ella no va ningún sticker.
   if (s.bg.calm && s.bg.kind === 'img') return s;
   const id = stickerFor(text, list, used, false, mood) || stickerFor('', list, used, true);
@@ -212,7 +212,7 @@ export function dressCollage(d: Doc, list: Sticker[] = knownStickers(), mood?: T
 }
 /** Suma pocos stickers y con motivo: portada, uno que cruza a la segunda, y donde el tema lo pide. */
 export function dressUp(d: Doc, list: Sticker[] = knownStickers(), about?: Topic[]): Doc {
-  if (!list.length) return d;
+  if (!list.length || d.slides.some((s) => s.bg.clean)) return d;
   if (isCollage(d)) return dressCollage(d, list, about);
   const used = new Set<string>();
   const say = (s: Slide) => s.script ?? s.layers.map((l) => (l.type === 'text' ? l.text : '')).join(' ');
@@ -251,7 +251,7 @@ export function dressUp(d: Doc, list: Sticker[] = knownStickers(), about?: Topic
 
 /** Los fondos lisos llevan el dibujo de su tema. Un diseño que ya trae su papel se queda como está. */
 export function textured(d: Doc, topics: Topic[]): Doc {
-  if (!topics.length || d.slides.some((s) => s.bg.pattern)) return d;
+  if (!topics.length || d.slides.some((s) => s.bg.pattern || s.bg.clean)) return d;
   return { ...d, slides: d.slides.map((s) => ({ ...s, bg: withTexture(s.bg, topics[0]) })) };
 }
 
