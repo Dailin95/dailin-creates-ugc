@@ -61,7 +61,9 @@ test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ pag
   await menu('Más');
   await page.getByRole('button', { name: /Mis ejercicios/ }).click();
   await page.getByRole('button', { name: /Pausa suave/ }).click();
-  await page.getByRole('button', { name: 'Poner en mi día' }).click();
+  await page.getByRole('button', { name: 'Poner en un día' }).click();
+  await page.getByRole('button', { name: 'Poner hoy' }).click();
+  await page.locator('.plato', { hasText: 'Pausa suave' }).click();
   await page.getByRole('button', { name: 'Empezar' }).click();
   await page.getByRole('button', { name: 'Empezar' }).click();
   await expect(page.getByRole('timer')).not.toHaveText('40', { timeout: 4000 });
@@ -144,4 +146,55 @@ test('planner gratis: la segunda entrada abre lo mismo y deja la dirección en /
   await expect(page.getByRole('button', { name: 'Abrir', exact: true })).toBeVisible();
   expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
   expect(errors).toEqual([]);
+});
+
+test('planner gratis: comidas y rutinas van al día que ella quiera, se mueven y la semana se llena sola', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-28T10:00:00-05:00'));
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('/planner/');
+  await page.evaluate(() => {
+    localStorage.setItem('planner-creadora-v1', JSON.stringify({ d: { '2026-12-28': { s: ['editar'], k: [], x: [], n: '', f: '' }, '2027-01-02': { s: ['grabar'], k: [], x: [], n: '', f: '' } } }));
+    sessionStorage.setItem('planner-creadora-v1', '1');
+  });
+  await page.reload();
+  const mas = async (n: RegExp) => { await page.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: 'Más' }).click(); await page.getByRole('button', { name: n }).click(); };
+  const guardado = () => page.evaluate(() => JSON.parse(localStorage.getItem('planner-creadora-v1')!));
+  // Una rutina en dos días, uno de ellos dentro de tres semanas.
+  await mas(/Mis ejercicios/);
+  await page.getByRole('button', { name: /Pausa suave/ }).click();
+  await page.getByRole('button', { name: 'Poner en un día' }).click();
+  await expect(page.getByText('Te sugiero el martes 29: está libre.')).toBeVisible();
+  await page.getByRole('button', { name: 'Días después' }).click();
+  await page.getByRole('button', { name: 'Lunes 18 de enero' }).click();
+  await page.getByRole('button', { name: 'Poner 2 días' }).click();
+  let d = await guardado();
+  expect(d.d['2026-12-29'].x[0].t).toBe('Ejercicio: Pausa suave'); expect(d.d['2027-01-18'].x[0].t).toBe('Ejercicio: Pausa suave');
+  // Se mueve a otro día y no queda en el de antes.
+  await page.locator('.plato', { hasText: 'Pausa suave' }).click();
+  await page.getByRole('button', { name: 'Cambiar de día' }).click();
+  await page.getByRole('button', { name: 'Martes 29 de diciembre' }).click();
+  await page.getByRole('button', { name: /^Jueves 31 de diciembre/ }).click();
+  await page.getByRole('button', { name: 'Mover a el jueves 31'.replace('a el', 'al') }).click();
+  d = await guardado(); expect(d.d['2026-12-29'].x).toEqual([]); expect(d.d['2026-12-31'].x).toHaveLength(1);
+  // La semana se llena hasta los días pedidos, sin tocar el día de grabar, y se deshace.
+  await page.getByRole('button', { name: 'Llenar mi semana' }).click();
+  d = await guardado();
+  const con = Object.keys(d.d).filter((k) => k <= '2027-01-03' && d.d[k].x.length);
+  expect(con).toHaveLength(3); expect(con).not.toContain('2027-01-02');
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  d = await guardado(); expect(Object.keys(d.d).filter((k) => k <= '2027-01-03' && d.d[k].x.length)).toEqual(['2026-12-31']);
+  // Una receta en el día que escoge, avisando de lo que cambia.
+  await mas(/Mis comidas/);
+  await page.getByRole('button', { name: 'Llenar mi semana' }).click();
+  d = await guardado(); expect(Object.keys(d.c)).toHaveLength(7);
+  expect(d.c['2026-12-28'].d).not.toBe(d.c['2026-12-29'].d);
+  await page.getByRole('radio', { name: 'Recetas' }).click();
+  await page.getByRole('button', { name: /^Yogur con plátano/ }).click();
+  await page.getByRole('button', { name: 'Poner en un día' }).click();
+  await page.getByRole('button', { name: 'Miércoles 6 de enero' }).click();
+  await page.getByRole('button', { name: /^Poner/ }).last().click();
+  expect((await guardado()).c['2027-01-06'].d).toBe('yogurt');
+  // Los días con algo puesto se ven en el calendario.
+  await page.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: 'Inicio' }).click();
+  await expect(page.getByRole('button', { name: '18 de enero, ejercicio', exact: true })).toBeVisible();
 });
