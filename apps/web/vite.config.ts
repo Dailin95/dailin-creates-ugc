@@ -65,7 +65,7 @@ export default defineConfig({
           { src: 'icons/studio-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
-      workbox: { importScripts: ['push-sw.js'], navigateFallback: base + 'index.html', navigateFallbackDenylist: [new RegExp(`^${base}tarjetas(/|$)`)], globIgnores: ['tarjetas/**', '**/whisper*', '**/ort-*', '**/tesseract*', '**/worker.min*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
+      workbox: { importScripts: ['push-sw.js'], navigateFallback: base + 'index.html', navigateFallbackDenylist: [new RegExp(`^${base}(tarjetas|planner)(/|$)`)], globIgnores: ['tarjetas/**', 'planner/**', '**/whisper*', '**/ort-*', '**/tesseract*', '**/worker.min*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
     })
   ]
 });
