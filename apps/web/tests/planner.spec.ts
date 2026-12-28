@@ -10,13 +10,22 @@ test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ pag
     await page.setViewportSize({ width, height: 850 });
     await page.goto('/planner/');
     if (width === 320) await page.getByRole('button', { name: 'Abrir', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Enero 2027');
+    await expect(page.getByRole('heading', { name: 'Enero 2027' })).toBeVisible();
     for (const t of ['Inicio', 'Mi día', 'Hábitos', 'Más']) {
       await menu(t);
-      expect(await page.evaluate(() => [...document.querySelectorAll('#vista *, header *, #idea *, #menu *')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).length)).toBe(0);
+      expect(await page.evaluate(() => [...document.querySelectorAll('#vista *, header *, #idea *, #menu *')].filter((x) => { if (x.closest('.preg')) return false; const r = x.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).length)).toBe(0);
     }
   }
   await menu('Inicio');
+  // Se llena solo con dos respuestas, y se puede deshacer.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vamos a llenarlo');
+  await page.getByRole('radio', { name: '3', exact: true }).click();
+  await page.getByRole('button', { name: 'Llenar enero' }).click();
+  await expect(page.getByRole('button', { name: '2 de enero, Grabar', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '1 de enero', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '4 de enero, Publicar', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(page.getByRole('button', { name: '2 de enero', exact: true })).toBeVisible();
   await page.getByLabel('Meta 1', { exact: true }).fill('Hacer mi portafolio');
   await page.getByRole('radio', { name: 'Grabar' }).click();
   await page.getByRole('button', { name: '9 de enero', exact: true }).click();
@@ -73,7 +82,11 @@ test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ pag
   await expect(page.getByRole('button', { name: '9 de enero, Grabar, completo' })).toBeVisible();
   await expect(page.locator('#victorias')).toHaveText('1 de 1');
   await expect(page.getByRole('region', { name: 'Hoy' })).toContainText('Descansar temprano');
-  await expect(page.getByRole('button', { name: /Mis comidas/ })).toContainText('Hoy: 1 de 4');
+  // El panel: marcar algo lo quita, y las preguntas contestan con lo guardado.
+  await menu('Inicio');
+  await expect(page.getByRole('button', { name: '¿Qué como hoy?' })).toBeVisible();
+  await page.getByRole('button', { name: '¿Qué como hoy?' }).click();
+  await expect(page.locator('.resp')).toContainText('Yogur con plátano');
   // La copia guarda todo y se puede abrir en otro dispositivo.
   await menu('Más');
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Guardar una copia' }).click()]);
@@ -96,4 +109,30 @@ test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ pag
   await expect(page.getByText('El planner de Ana')).toBeVisible();
   expect(errors).toEqual([]);
   expect(out).toEqual([]);
+});
+
+test('planner gratis: el panel dice qué toca, se tacha y lo atrasado pasa a hoy', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-28T10:00:00-05:00'));
+  await page.setViewportSize({ width: 390, height: 850 });
+  await page.goto('/planner/');
+  await page.evaluate(() => {
+    localStorage.setItem('planner-creadora-v1', JSON.stringify({ d: { '2026-12-26': { s: ['grabar'], k: [], x: [], n: '', f: '' }, '2026-12-28': { s: ['editar'], k: [], x: [], n: '', f: '' } }, m: [{ b: 'Una marca', f: '2026-12-15', s: 'Apliqué' }] }));
+    sessionStorage.setItem('planner-creadora-v1', '1');
+  });
+  await page.reload();
+  const h1 = page.getByRole('heading', { level: 1 });
+  await expect(h1).toHaveText('Te esperan 3 cosas');
+  await page.getByRole('button', { name: 'Listo: Editar' }).click();
+  await expect(h1).toHaveText('Te esperan 2 cosas');
+  await page.getByRole('button', { name: 'Pasar a hoy' }).first().click();
+  await expect(page.getByText('Lo marcaste para hoy').first()).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Listo: Escríbele a Una marca' }).click();
+  await expect(h1).toHaveText('Te espera una cosa');
+  await page.getByRole('button', { name: '¿A quién le escribo?' }).click();
+  await expect(page.locator('.resp')).toContainText('A nadie todavía');
+  await page.getByRole('button', { name: '¿Qué como hoy?' }).click();
+  await page.locator('.resp').getByRole('button', { name: 'Llenar mi semana' }).click();
+  await expect(page.locator('.resp')).toContainText('Desayuno:');
+  await page.reload();
+  await expect(h1).toHaveText('Te espera una cosa');
 });
