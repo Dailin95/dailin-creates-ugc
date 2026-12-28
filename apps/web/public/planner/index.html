@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Planner de creadora UGC, gratis · Dailin Creates</title>
+<meta name="description" content="Planner interactivo para organizar tu mes creando contenido: marca tus días, guarda tus ideas y anota dónde aplicaste. Gratis y sin registrarte.">
+<meta property="og:title" content="Mi planner de creadora, gratis"><meta property="og:description" content="Marca tus días, guarda tus ideas y anota dónde aplicaste. Sin registrarte."><meta property="og:type" content="website"><meta property="og:image" content="https://creates.thelaunchera.com/planner/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#121A3E"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mi planner">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="planner.css"></head><body>
+<header><div class="w">
+  <svg class="star" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 10 61.5 35.5 89 38.5 68.5 57 74.5 84.5 50 70.5 25.5 84.5 31.5 57 11 38.5 38.5 35.5Z"/></svg>
+  <h1>Mi planner <i id="mes">de enero</i></h1>
+  <div class="nav"><button id="ant" aria-label="Mes anterior">‹</button><span id="anio"></span><button id="sig" aria-label="Mes siguiente">›</button><span id="cuenta" aria-live="polite"></span></div>
+</div></header>
+<nav class="tabs" aria-label="Partes del planner"><div class="w" id="tabs"></div></nav>
+<main class="w"><p id="aviso" class="aviso" hidden></p><section id="vista"></section></main>
+<footer><div class="w" id="pie"></div></footer>
+<noscript>Este planner necesita JavaScript para funcionar.</noscript>
+<script src="planner.js"></script></body></html>
