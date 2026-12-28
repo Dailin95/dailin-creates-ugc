@@ -27,8 +27,8 @@ type Script = { id: string; title: string; hook: string | null; body: string; ct
 type Draft = { id: string; title: string; topic: string | null; script: string; caption: string | null; sources: string | null; week: string };
 type Saved = { car?: Look; src: Source; frames: string[]; pieces: Pieces | null };
 const KEY = 'dc_repurpose_v1';
-/** Las plantillas de cada carrusel: primero las dos que ella guardó como suyas. */
-const CARS: Look[] = ['truck', 'recortes', 'cursiva', 'pantalla', 'marcador', 'degradado', 'guia', 'editorial', 'pop'];
+/** Las plantillas de cada carrusel: primero la de su marca y las dos que ella guardó como suyas. */
+const CARS: Look[] = ['limpio', 'truck', 'recortes', 'cursiva', 'pantalla', 'marcador', 'degradado', 'guia', 'editorial', 'pop'];
 
 function loadSaved(): Saved {
   try {

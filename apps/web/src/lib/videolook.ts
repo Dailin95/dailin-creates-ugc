@@ -4,7 +4,7 @@
 import { LOOKS, brandText, renderLayers, withLook, type Brand, type Layer, type Look } from './design';
 import { truckHeadline } from './truck';
 import { starStamp } from './firma';
-import { headTrio } from './estudio';
+import { headTags, headTrio } from './estudio';
 import { HEADLINE_SECS } from './autoedit';
 import type { SubStyle } from './substyle';
 
@@ -14,6 +14,9 @@ export function captionForLook(b: Brand): SubStyle {
   switch (b.look) {
     case 'pop':
       return { ...base, font: b.titleFont, size: 5.8, hl: b.accent, effect: 'marker' };
+    case 'limpio':
+      // Etiqueta blanca y la palabra que suena en rosa.
+      return { ...base, font: 'intertight', size: 5.8, y: 69, color: b.ink, hl: b.accent, bgMode: 'pill', bgColor: '#FFFFFF', bgOp: 1, shadow: false, effect: 'marker' };
     case 'cursiva':
       return { ...base, font: b.titleFont, size: 5.2, y: 68, hl: '#FFC2DA', effect: 'cine' };
     case 'editorial':
@@ -43,6 +46,7 @@ export function headlineLayers(b: Brand, text: string): Layer[] {
   const t = text.trim();
   if (!t) return [];
   if (b.look === 'truck') return truckHeadline(b, t);
+  if (b.look === 'limpio') return [...headTags(b, t), ...starStamp({ x: 89, y: 8, w: 11 })];
   if (b.look === 'cursiva') return [...headTrio(b, t), ...starStamp({ x: 89, y: 8, w: 11 })];
   const size = Math.max(8, Math.min(b.look === 'pop' ? 12 : 10.5, 12 - (t.length - 24) * 0.09));
   const layers: Layer[] = [

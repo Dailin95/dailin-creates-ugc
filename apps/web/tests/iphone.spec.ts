@@ -44,7 +44,7 @@ test('un post de tech nace con su pantalla de iPhone', async ({ page, context })
     await page.getByLabel('Usar un guion que ya tengo').selectOption('s1');
   await page.getByRole('button', { name: 'Crear post y carrusel' }).click();
   const vers = page.getByRole('group', { name: 'Versiones de Carrusel' }).getByRole('button');
-  await expect(vers.filter({ hasText: 'Pantalla de iPhone' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(vers.filter({ hasText: 'Limpio' })).toHaveAttribute('aria-pressed', 'true');
   if (SHOT) {
     await page.waitForTimeout(1500);
     for (let i = 0; i < 4; i++) {

@@ -75,7 +75,7 @@ export function withTones(text: string, tones: Tone[]): { line: string; how: str
 export type Shot = { at: number; what: string };
 /** El post y el carrusel de un video: hablan del mismo tema, pero cuentan otra cosa. No repiten el guion. */
 export type Side = { post: string; postCaption: string; carousel: string[]; carouselCaption: string; /** Las fotos reales que hacen falta («Foto: …» en el guion). `at`: lámina, desde 0; -1 es el post. */ shots?: Shot[]; /** La plantilla que pide el guion. */ look?: Look };
-const LOOK_NAMES: [RegExp, Look][] = [[/food ?truck/i, 'truck'], [/recortes/i, 'recortes'], [/cursiva/i, 'cursiva'], [/iphone|pantalla/i, 'pantalla'], [/marcador/i, 'marcador'], [/degradado/i, 'degradado'], [/gu[ií]a/i, 'guia']];
+const LOOK_NAMES: [RegExp, Look][] = [[/limpio/i, 'limpio'], [/food ?truck/i, 'truck'], [/recortes/i, 'recortes'], [/cursiva/i, 'cursiva'], [/iphone|pantalla/i, 'pantalla'], [/marcador/i, 'marcador'], [/degradado/i, 'degradado'], [/gu[ií]a/i, 'guia']];
 const lookNamed = (t: string) => LOOK_NAMES.find(([r]) => r.test(t))?.[1];
 /** Portada y cierre incluidos. */
 export const MAX_SLIDES = 5;

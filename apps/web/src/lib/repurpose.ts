@@ -1,6 +1,7 @@
 // «1 video → 6 piezas»: del guion de un video salen reel, post, carrusel y 3 historias con tu estilo.
 // Todo el texto sale de tu guion; no se inventan cifras ni experiencias.
 import { brandText, newSlide, photoBg, type Brand, type Doc, type ImgL, type SizeKey, type Slide, type TextL } from './design';
+import { conPapel } from './nicho';
 import { column, fill, ideaOf, kitOf, productPoint } from './estudio';
 import { recCover, recEnd, recPoint, recPost } from './recortes';
 import { truckCover, truckEnd, truckPoint, truckPost } from './truck';
@@ -198,6 +199,7 @@ export function buildCarousel(hook: string, points: string[], cta: string, b: Br
 /** Convierte un guion escrito (un bloque por diapositiva, separados por una línea en blanco) en carrusel. */
 export function carouselFromScript(script: string, b: Brand, size: SizeKey = '45'): Doc | null {
   const blocks = script.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+  b = conPapel(b, blocks[0] ?? '', script);
   if (blocks.length === 0) return null;
   if (blocks.length === 1) return buildCarousel(blocks[0], [], 'Guárdalo para después.', b, size);
   if (blocks.length === 2) return buildCarousel(blocks[0], [blocks[1]], 'Guárdalo para después.', b, size);
@@ -233,6 +235,7 @@ export type Pieces = { reel: Doc; post: Doc; carousel: Doc; stories: Doc; /** La
 
 export function buildAll(src: Source, b: Brand, frames: string[]): Pieces {
   const p = extractParts(src);
+  b = conPapel(b, `${src.title} ${src.hook}`, src.body);
   const side = src.side;
   // Con texto propio, el post y el carrusel complementan el reel. Sin él salen del guion, pero nunca pasan de 5 láminas.
   const own = side?.carousel.length ? side.carousel : null;

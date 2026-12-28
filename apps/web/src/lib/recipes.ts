@@ -44,13 +44,13 @@ export const RECIPES: Recipe[] = [
     hint: 'Tú cuentas algo mirando a la cámara.',
     skills: ['dc-facecammaxxing', 'dc-herk-edit-kit', 'dc-glass-edit'],
     fx: 'auto',
-    effect: 'cine',
-    look: 'cursiva',
-    caption: { y: 68, size: 5.2 },
+    effect: 'marker',
+    look: 'limpio',
+    caption: { y: 69, size: 5.8 },
     layout: 'full',
     transition: 'none',
     texture: 'none',
-    does: ['Corta muletillas y tomas repetidas', 'Acercamiento lento y casi invisible, sin saltos entre tomas', 'Subtítulos «Cine» debajo de tu cara: palabras chicas y la importante gigante en cursiva, cada una enfocándose cuando la dices', 'Paneles de cristal en «Diseño del cuadro» (Glass Edit)', 'O texto detrás de ti en «Estilo de subtítulos» (Facecammaxxing)']
+    does: ['Corta muletillas y tomas repetidas', 'Acercamiento lento y casi invisible, sin saltos entre tomas', 'Subtítulos en etiqueta blanca debajo de tu cara, con la palabra que dices en rosa («Cine» sigue en «Estilo de subtítulos»)', 'Paneles de cristal en «Diseño del cuadro» (Glass Edit)', 'O texto detrás de ti en «Estilo de subtítulos» (Facecammaxxing)']
   },
   {
     id: 'tutorial',
@@ -75,8 +75,8 @@ export const RECIPES: Recipe[] = [
     layout: 'full',
     transition: 'none',
     texture: 'none',
-    caption: { bgMode: 'none', bgOp: 0, shadow: true, size: 6.4, y: 70, color: '#FFFFFF' },
-    look: 'cursiva',
+    caption: { size: 6, y: 70 },
+    look: 'limpio',
     does: ['Abre tu toma más llamativa y las parecidas no van seguidas', 'Corte limpio con ritmo variado; solo el cierre entra con fundido', 'Cada frase completa en pantalla, aunque cambie la imagen debajo', 'Luz y color corregidos en cada toma', 'Titular editorial al inicio y cierre sin texto encima']
   },
   {
@@ -102,7 +102,7 @@ export const RECIPES: Recipe[] = [
     layout: 'product',
     transition: 'none',
     texture: 'bokeh',
-    look: 'cursiva',
+    look: 'limpio',
     does: ['Tomas cortas con acercamiento lento al producto', 'Abre tu toma más llamativa, corte limpio, subtítulos que suben palabra por palabra y luces desenfocadas', 'El producto en una tarjeta animada sobre fondo en movimiento, con la palabra clave en etiqueta (Motion Studio)']
   },
   {
