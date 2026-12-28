@@ -27,18 +27,25 @@ test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ pag
   await menu('Hábitos');
   await page.getByRole('checkbox', { name: /^Hábito 1, Lunes/ }).click();
   await expect(page.getByLabel('Hábito 1', { exact: true })).toHaveValue('Aplicar 10 minutos');
+  await menu('Mi día');
+  await page.getByLabel('Lo más importante').fill('Descansar temprano');
   await page.getByLabel('Captura una idea').fill('<img src=x onerror=alert(1)>');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await menu('Más');
+  // Sus dos apps gratis abren aparte, y adentro no se nombra ninguna herramienta.
+  await expect(page.getByRole('link', { name: /Mis comidas/ })).toHaveAttribute('href', 'https://gym.thelaunchera.com/eating/');
+  await expect(page.getByRole('link', { name: /Mis ejercicios/ })).toHaveAttribute('href', 'https://gym.thelaunchera.com/workout/');
+  expect(await page.content()).not.toMatch(/claude/i);
   await page.getByRole('button', { name: 'Dónde apliqué' }).click();
   await page.getByRole('button', { name: 'Anotar una marca' }).click();
   await page.getByLabel('Marca 1').fill('Una marca');
   await page.getByRole('button', { name: 'Cambiar el color' }).click();
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-tema', 'verde');
+  await expect(page.locator('html')).toHaveAttribute('data-tema', 'flor');
   await expect(page.getByLabel('Meta 1', { exact: true })).toHaveValue('Hacer mi portafolio');
   await expect(page.getByRole('button', { name: '9 de enero, Grabar, completo' })).toBeVisible();
   await expect(page.locator('#victorias')).toHaveText('1 de 1');
+  await expect(page.getByRole('region', { name: 'Hoy' })).toContainText('Descansar temprano');
   // La copia guarda todo y se puede abrir en otro dispositivo.
   await menu('Más');
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Guardar una copia' }).click()]);
@@ -58,7 +65,7 @@ test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ pag
   await page.getByRole('button', { name: 'Portada', exact: true }).click();
   await page.getByLabel('Tu nombre').fill('Ana');
   await page.getByRole('button', { name: 'Abrir', exact: true }).click();
-  await expect(page.getByText('EL PLANNER DE ANA')).toBeVisible();
+  await expect(page.getByText('El planner de Ana')).toBeVisible();
   expect(errors).toEqual([]);
   expect(out).toEqual([]);
 });
