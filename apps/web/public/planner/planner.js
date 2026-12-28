@@ -1,4 +1,4 @@
-/* Planner gratis de Dailin Creates. Todo se guarda en este dispositivo; no se envía nada. */
+/* Planner gratis de Dailin Creates. Se guarda en este dispositivo y, con tu correo, en tu acceso (acceso.js). */
 'use strict';
 (() => {
   const KEY = 'planner-creadora-v1';
@@ -46,7 +46,8 @@
   }
   let st = read(null), saves = true;
   try { st = read(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { saves = false; }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { if (saves) { saves = false; warn(); } } };
+  const app = (window.PLANNER.app = {});
+  const save = () => { if (app.alGuardar) app.alGuardar(); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { if (saves) { saves = false; warn(); } } };
 
   const now = new Date(), hoy = iso(now);
   // Desde el 25 se abre el mes que viene: es cuando una se sienta a planear.
@@ -63,7 +64,7 @@
   function warn() {
     const a = $('aviso');
     if (!saves) a.textContent = 'Este navegador no deja guardar. Abre el planner en Safari o Chrome para no perder lo que escribes.';
-    else if (/Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview/i.test(navigator.userAgent)) a.textContent = 'Antes de llenarlo: toca los tres puntos y ábrelo en Safari o Chrome. Lo que escribas aquí adentro no pasa a tu navegador.';
+    else if (/Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview/i.test(navigator.userAgent)) a.textContent = 'Estás dentro de la app. Lo tuyo queda en tu acceso: otro día entra con el mismo correo desde Safari o Chrome.';
     a.hidden = !a.textContent;
   }
   function di(t) { const n = $('nota'); n.textContent = t; n.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => n.classList.remove('on'), 2200); }
@@ -362,7 +363,7 @@
       v.append(el('div', { className: 'vista' }, t('ideas', 'Mis ideas', 'Lo que quieres grabar', 'ideas'), t('marcas', 'Dónde apliqué', 'Tus marcas y cómo van', 'marcas'), ...deHoy()));
       const l = el('div', { className: 'lista' }); const f = (i, n, fn) => { const b = el('button', {}, svg(DIB[i]), n); b.onclick = fn; l.append(b); };
       f('tapa', 'Cambiar mi portada', () => $('cerrar').click()); f('copia', 'Guardar una copia', copia); f('abre', 'Abrir una copia', abre);
-      v.append(el('h2', {}, 'Mi planner'), l, el('p', { className: 'p' }), el('p', { className: 'p' }, 'Lo que escribes se queda en tu dispositivo. Agrégalo a tu pantalla de inicio (Compartir, y luego Agregar a inicio) y guarda una copia de vez en cuando: en iPhone, Safari puede borrar lo guardado si pasas días sin abrirlo.'),
+      v.append(el('h2', {}, 'Mi planner'), l, el('p', { className: 'p' }), el('p', { className: 'p' }, 'Para abrirlo más rápido, agrégalo a tu pantalla de inicio: Compartir y luego Agregar a inicio.'), el('h2', {}, 'Mi acceso'), window.PLANNER.acceso(el, btn),
         el('p', { className: 'firma' }, 'Un regalo de ', el('a', { href: '../' }, 'Dailin Creates'), ' · ', el('a', { href: 'https://www.instagram.com/dailincreatesugc/', target: '_blank', rel: 'noopener' }, '@dailincreatesugc')));
     },
     comidas(v) {
@@ -520,11 +521,15 @@
     if (ya || matchMedia('(prefers-reduced-motion:reduce)').matches) return listo();
     $('tapa').classList.add('abre'); setTimeout(listo, 1400);
   }
-  $('libro').onclick = $('abrir').onclick = () => abrir();
-  $('cerrar').onclick = () => { try { sessionStorage.removeItem(KEY); } catch { /* nada */ } $('dentro').hidden = $('menu').hidden = true; $('tapa').hidden = false; $('tapa').classList.remove('abre'); tema(); scrollTo(0, 0); };
+  $('libro').onclick = $('abrir').onclick = () => window.PLANNER.entra && window.PLANNER.entra(() => abrir());
+  const cierra = $('cerrar').onclick = () => { try { sessionStorage.removeItem(KEY); } catch { /* nada */ } $('dentro').hidden = $('menu').hidden = true; $('tapa').hidden = false; $('tapa').classList.remove('abre'); tema(); scrollTo(0, 0); };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if (!/\/planner\/?$/.test(location.pathname) || /\/tarjetas\//.test(location.pathname)) history.replaceState(null, '', document.baseURI);
   // Pone al día la copia guardada del sitio, para que la próxima vez /planner/ abra directo.
   if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
-  warn(); tema(); let vio = false; try { vio = sessionStorage.getItem(KEY) === '1'; } catch { /* nada */ } if (vio) abrir(true);
+  const pon = (v) => { st = v; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* sigue en tu acceso */ } tema(); if (!$('dentro').hidden) pinta(); };
+  Object.assign(app, { ver: () => st, lee: read, pon, di, cierra, abrir, vacia: () => { st = read(null); try { localStorage.removeItem(KEY); } catch { /* nada */ } } });
+  warn(); tema();
+  /** Si ya entró y solo recargó la página, sigue adentro. */
+  app.listo = (ya) => { let vio = false; try { vio = sessionStorage.getItem(KEY) === '1'; } catch { /* nada */ } if (vio && ya) abrir(true); };
 })();

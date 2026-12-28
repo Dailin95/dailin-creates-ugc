@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="es" data-tema="rosa"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'self' https://bapjfqrgwfullujfebis.supabase.co">
 <title>Planner de creadora UGC, gratis · Dailin Creates</title>
-<meta name="description" content="Planner interactivo para organizar tu mes creando contenido: marca tus días, tus hábitos, tus ideas y dónde aplicaste. Gratis y sin registrarte.">
-<meta property="og:title" content="Mi planner de creadora, gratis"><meta property="og:description" content="Marca tus días, tus hábitos, tus ideas y dónde aplicaste. Sin registrarte."><meta property="og:type" content="website"><meta property="og:image" content="https://creates.thelaunchera.com/planner/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Planner interactivo para organizar tu mes creando contenido: marca tus días, tus hábitos, tus ideas y dónde aplicaste. Gratis, con tu propio acceso.">
+<meta property="og:title" content="Mi planner de creadora, gratis"><meta property="og:description" content="Marca tus días, tus hábitos, tus ideas y dónde aplicaste. Gratis, con tu propio acceso."><meta property="og:type" content="website"><meta property="og:image" content="https://creates.thelaunchera.com/planner/og.jpg"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#eaded5"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mi planner">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="planner.css"></head><body>
+<link rel="stylesheet" href="planner.css?v=3"></head><body>
 <section id="tapa" aria-label="Portada">
   <p id="saludo"></p>
   <button id="libro" aria-label="Abrir mi planner">
@@ -16,7 +16,7 @@
     <span class="aros" aria-hidden="true"></span>
     <img class="broche" src="t/broche.webp" alt="">
   </button>
-  <div class="bajo"><input id="nombre" maxlength="30" placeholder="Escribe tu nombre" aria-label="Tu nombre" autocomplete="given-name"><div id="temas" role="radiogroup" aria-label="Portada y color"></div><button id="abrir" class="btn">Abrir</button></div>
+  <div class="bajo"><input id="nombre" maxlength="30" placeholder="Escribe tu nombre" aria-label="Tu nombre" autocomplete="given-name"><div id="temas" role="radiogroup" aria-label="Portada y color"></div><div id="acceso"><div id="pasocorreo"><input id="correo" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="Tu correo" aria-label="Tu correo"><label><input id="news" type="checkbox"><span>Quiero recibir ideas y novedades por correo</span></label></div><div id="pasocodigo" hidden><p>Te mandé un código a <b id="aquien"></b>. Si no lo ves, busca en Spam.</p><input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6 números" aria-label="Código de 6 números"><p class="lados"><button id="otro" type="button">Mandar otro</button><button id="cambia" type="button">Cambiar correo</button></p></div></div><button id="abrir" class="btn">Abrir</button><p id="dice" role="status"></p><button id="sin" class="btn o" type="button" hidden>Empezar solo en este teléfono</button><p class="priv">Tu correo es para tu acceso. <a href="/legal/privacidad">Privacidad</a></p></div>
 </section>
 <div id="dentro" hidden>
 <header><span id="marca"></span><button id="color" aria-label="Cambiar el color"><i></i></button><button id="cerrar" aria-label="Portada"></button></header>
@@ -27,5 +27,5 @@
 <nav id="menu" aria-label="Partes del planner" hidden></nav>
 <div id="nota" role="status" aria-live="polite"></div>
 <noscript>Este planner necesita JavaScript para funcionar.</noscript>
-<script src="datos.js"></script>
-<script src="planner.js"></script></body></html>
+<script src="datos.js?v=3"></script>
+<script src="planner.js?v=3"></script><script src="acceso.js?v=3"></script></body></html>

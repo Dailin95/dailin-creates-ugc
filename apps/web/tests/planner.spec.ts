@@ -1,6 +1,10 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Como quien ya entró, pero sin servidor: lo suyo queda en el dispositivo. */
+const solo = (page: Page) => page.addInitScript(() => localStorage.setItem('planner-creadora-acceso', '{"solo":true}'));
 
 test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ page }) => {
+  await solo(page);
   await page.clock.setFixedTime(new Date('2026-12-28T10:00:00-05:00'));
   const out: string[] = [];
   page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1')) out.push(r.url()); });
@@ -43,7 +47,7 @@ test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ pag
   await menu('Más');
   // Comidas y ejercicios viven adentro: sin enlaces, sin correo y sin volver a entrar.
   await expect(page.locator('a[href*="gym."]')).toHaveCount(0);
-  expect(await page.content()).not.toMatch(/claude|tu correo/i);
+  expect(await page.locator('#dentro').innerHTML()).not.toMatch(/claude/i);
   await page.getByRole('button', { name: /Mis comidas/ }).click();
   await page.getByRole('button', { name: 'Desayuno Escoger' }).click();
   await page.getByRole('button', { name: 'Poner Yogur con plátano' }).click();
@@ -114,6 +118,7 @@ test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ pag
 });
 
 test('planner gratis: el panel dice qué toca, se tacha y lo atrasado pasa a hoy', async ({ page }) => {
+  await solo(page);
   await page.clock.setFixedTime(new Date('2026-12-28T10:00:00-05:00'));
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto('/planner/');
@@ -140,6 +145,7 @@ test('planner gratis: el panel dice qué toca, se tacha y lo atrasado pasa a hoy
 });
 
 test('planner gratis: la segunda entrada abre lo mismo y deja la dirección en /planner/', async ({ page }) => {
+  await solo(page);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('/tarjetas/planner/');
   await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/planner\/$/);
@@ -149,6 +155,7 @@ test('planner gratis: la segunda entrada abre lo mismo y deja la dirección en /
 });
 
 test('planner gratis: comidas y rutinas van al día que ella quiera, se mueven y la semana se llena sola', async ({ page }) => {
+  await solo(page);
   await page.clock.setFixedTime(new Date('2026-12-28T10:00:00-05:00'));
   await page.setViewportSize({ width: 390, height: 850 });
   await page.goto('/planner/');
@@ -197,4 +204,127 @@ test('planner gratis: comidas y rutinas van al día que ella quiera, se mueven y
   // Los días con algo puesto se ven en el calendario.
   await page.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: 'Inicio' }).click();
   await expect(page.getByRole('button', { name: '18 de enero, ejercicio', exact: true })).toBeVisible();
+});
+
+type Fila = { data: unknown; rev: number; name: string; news: boolean };
+/** El servidor de mentira cumple lo mismo que la migración 0045: cada token abre solo lo de su persona. */
+function servidor() {
+  const gente = new Map<string, Fila>(), acceso = new Map<string, string>(), pidio = new Map<string, { name: string; news: boolean }>();
+  const est = { falla: '' };
+  const contesta = (b: Record<string, unknown>): [number, unknown] => {
+    if (est.falla && b.action === 'ask') return [502, { error: est.falla }];
+    const e = String(b.email ?? '');
+    if (b.action === 'ask') { pidio.set(e, { name: String(b.name), news: b.news === true }); return [200, { ok: true }]; }
+    if (b.action === 'enter') {
+      const p = pidio.get(e); if (!p || b.code !== '123456') return [401, { error: 'code' }];
+      const f = gente.get(e) ?? { data: null, rev: 0, ...p }; gente.set(e, f); const t = `${acceso.size}`.padStart(64, 'a'); acceso.set(t, e); return [200, { ...f, token: t }];
+    }
+    const quien = acceso.get(String(b.token)), f = quien ? gente.get(quien) : undefined;
+    if (!f || !quien) return [401, { error: 'access' }];
+    if (b.action === 'load') return [200, { ...f, email: quien }];
+    if (b.action === 'save') { if (b.rev !== f.rev) return [200, { ok: false, data: f.data, rev: f.rev }]; f.data = b.data; f.rev++; return [200, { ok: true, rev: f.rev }]; }
+    if (b.action === 'news') { f.news = b.on === true; return [200, { news: f.news }]; }
+    if (b.action === 'out') acceso.delete(String(b.token));
+    if (b.action === 'erase') { gente.delete(quien); acceso.delete(String(b.token)); }
+    return [200, { ok: true }];
+  };
+  const pon = (page: Page) => page.context().route('https://bapjfqrgwfullujfebis.supabase.co/**', (r) => { const h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }; if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h }); const [s, j] = contesta(r.request().postDataJSON() as Record<string, unknown>); return r.fulfill({ status: s, headers: h, json: j }); });
+  return { gente, est, pon };
+}
+const entra = async (page: Page, nombre: string, correo: string) => {
+  await page.goto('/planner/');
+  await page.getByLabel('Tu nombre').fill(nombre); await page.getByLabel('Tu correo', { exact: true }).fill(correo);
+  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await page.getByLabel('Código de 6 números').fill('123456');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+};
+
+test('planner: cada persona entra con su correo y solo ve lo suyo, en cualquier dispositivo', async ({ browser }) => {
+  const s = servidor(), abre = async (w = 390) => { const p = await (await browser.newContext({ viewport: { width: w, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' })).newPage(); await s.pon(p); return p; };
+  const ana = await abre();
+  await ana.goto('/planner/');
+  await ana.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await expect(ana.getByText('Escribe tu correo para darte tu acceso.')).toBeVisible();
+  await expect(ana.locator('#dentro')).toBeHidden();
+  await ana.getByLabel('Tu correo', { exact: true }).fill('Ana@x.co');
+  await ana.getByLabel('Quiero recibir ideas y novedades por correo').check();
+  await ana.getByLabel('Tu nombre').fill('Ana');
+  await ana.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await expect(ana.getByText('Te mandé un código a ana@x.co')).toBeVisible();
+  await ana.getByLabel('Código de 6 números').fill('000000');
+  await expect(ana.getByText('Ese código no es')).toBeVisible();
+  await expect(ana.locator('#dentro')).toBeHidden();
+  await ana.getByLabel('Código de 6 números').fill('123 456');
+  await ana.getByLabel('Captura una idea').fill('Idea secreta de Ana');
+  await ana.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect.poll(() => JSON.stringify(s.gente.get('ana@x.co')?.data ?? '')).toContain('Idea secreta de Ana');
+  expect(s.gente.get('ana@x.co')!.news).toBe(true);
+
+  const bea = await abre(820);
+  await entra(bea, 'Bea', 'bea@x.co');
+  await bea.getByLabel('Captura una idea').fill('Idea de Bea');
+  await bea.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect.poll(() => JSON.stringify(s.gente.get('bea@x.co')?.data ?? '')).toContain('Idea de Bea');
+  expect(await bea.evaluate(() => JSON.stringify({ ...localStorage }) + document.body.innerHTML)).not.toContain('Ana');
+  expect(s.gente.get('bea@x.co')!.news).toBe(false);
+
+  // Ana entra en su computadora y ahí está lo suyo; lo que cambia allá llega a su teléfono.
+  const compu = await abre(1280);
+  await entra(compu, '', 'ana@x.co');
+  await expect(compu.getByText('El planner de Ana')).toBeVisible();
+  await compu.getByLabel('Captura una idea').fill('Desde la compu');
+  await compu.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect.poll(() => JSON.stringify(s.gente.get('ana@x.co')!.data)).toContain('Desde la compu');
+  // El teléfono tenía algo sin guardar: se juntan, no se pierde nada.
+  await ana.getByLabel('Captura una idea').fill('Desde el teléfono');
+  await ana.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect.poll(() => JSON.stringify(s.gente.get('ana@x.co')!.data)).toMatch(/Desde el teléfono.*Desde la compu|Desde la compu.*Desde el teléfono/);
+  await compu.reload();
+  await expect.poll(() => compu.evaluate(() => localStorage.getItem('planner-creadora-v1'))).toContain('Desde el teléfono');
+
+  // Salir no deja nada en ese dispositivo, y otra persona empieza limpia.
+  await compu.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: 'Más' }).click();
+  await expect(compu.getByText('Entraste con ana@x.co')).toBeVisible();
+  await compu.getByRole('button', { name: 'Salir', exact: true }).click();
+  await expect(compu.getByLabel('Tu correo', { exact: true })).toBeVisible();
+  expect(await compu.evaluate(() => JSON.stringify({ ...localStorage }))).not.toMatch(/Ana|ana@x|secreta/);
+  await entra(compu, 'Cata', 'cata@x.co');
+  await expect.poll(() => s.gente.get('cata@x.co')?.rev ?? 0).toBeGreaterThan(0);
+  expect(JSON.stringify(s.gente.get('cata@x.co'))).not.toMatch(/Ana|secreta/);
+
+  // Borrar mi acceso borra correo y contenido.
+  ana.on('dialog', (d) => void d.accept());
+  await ana.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: 'Más' }).click();
+  await ana.getByRole('button', { name: 'Borrar mi acceso' }).click();
+  await expect(ana.getByText('Borré tu correo y tu planner.')).toBeVisible();
+  expect(s.gente.has('ana@x.co')).toBe(false);
+});
+
+test('planner: lo que ya tenías escrito entra a tu acceso, y si el correo falla puedes empezar igual', async ({ page }) => {
+  const s = servidor(); await s.pon(page);
+  await page.addInitScript(() => { if (!sessionStorage.x) { sessionStorage.x = '1'; localStorage.setItem('planner-creadora-v1', JSON.stringify({ y: 'Eva', i: [{ t: 'La de antes', f: 'Hablando' }] })); } });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const [w, h] of [[320, 568], [390, 664], [820, 1180], [1280, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto('/planner/');
+    expect(await page.evaluate(() => [...document.querySelectorAll('#tapa .bajo *')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).length)).toBe(0);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/acceso-${w}.png`, fullPage: true });
+  }
+  s.est.falla = 'mail';
+  await page.getByLabel('Tu correo', { exact: true }).fill('eva@x.co');
+  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await page.getByRole('button', { name: 'Empezar solo en este teléfono' }).click();
+  await expect(page.getByText('El planner de Eva')).toBeVisible();
+  await page.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: 'Más' }).click();
+  await page.getByRole('button', { name: 'Conectarlo a mi correo' }).click();
+  s.est.falla = '';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/acceso-codigo.png`, fullPage: true });
+  await page.getByLabel('Código de 6 números').fill('123456');
+  await expect.poll(() => JSON.stringify(s.gente.get('eva@x.co')?.data ?? '')).toContain('La de antes');
+  await page.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: 'Más' }).click();
+  await page.getByRole('checkbox', { name: 'Quiero recibir ideas y novedades por correo' }).click();
+  await expect.poll(() => s.gente.get('eva@x.co')!.news).toBe(true);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/acceso-mas.png`, fullPage: true });
 });

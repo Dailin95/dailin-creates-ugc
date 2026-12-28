@@ -36,6 +36,7 @@ import { Estratega } from './pages/Estratega';
 import { Ganchos } from './pages/Ganchos';
 import { Resultados } from './pages/Resultados';
 import { Visitas } from './pages/Visitas';
+import { PlannerGente } from './pages/PlannerGente';
 import { Solicitudes } from './pages/Solicitudes';
 import { Ofertas } from './pages/Ofertas';
 import { Cobros } from './pages/Cobros';
@@ -166,6 +167,7 @@ export function App() {
             <Route path="recursos" element={<Resources />} />
             <Route path="media-kit" element={<MediaKit />} />
             <Route path="links" element={<EnlacesAdmin />} />
+            <Route path="planner" element={<PlannerGente />} />
             <Route path="email" element={<EmailStudio />} />
             <Route path="mas" element={<More />} />
           </Route>
