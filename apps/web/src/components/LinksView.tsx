@@ -16,8 +16,10 @@ const T = {
 export type LinksData = { email: string; bio: string; portrait: string; kit: boolean; price: string; works: Work[]; chapter: string; demo?: Project; ig: string; tt: string };
 
 /** `name`: cómo sale en Visitas, siempre en español. */
+/** Páginas del sitio que no son de la app: se abren de verdad. Con `Link` la app no las conoce y manda a la portada. */
+const APART = /^\/(planner|tarjetas)(\/|\?|#|$)/;
 function Go({ url, name, children }: { url: string; name: string; children: React.ReactNode }) {
-  if (url.startsWith('/')) return <Link to={url} data-link={name}>{children}</Link>;
+  if (url.startsWith('/') && !APART.test(url)) return <Link to={url} data-link={name}>{children}</Link>;
   return <a href={url} data-link={name} {...(url.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}>{children}</a>;
 }
 

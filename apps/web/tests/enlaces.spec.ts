@@ -90,3 +90,14 @@ test('un link peligroso no sale', () => {
   for (const u of ['javascript:alert(1)', 'data:text/html,x', 'http://x.com', '', 'hola']) expect(linkUrl(u), u).toBe('');
   expect(linkUrl('hola@x.com')).toBe('mailto:hola@x.com');
 });
+
+test('tocar el planner abre el planner, no la portada', async ({ page, context }) => {
+  const item = (id: string, url: string) => ({ id, url, es: id, en: id, noteEs: '', noteEn: '', big: true, hidden: false });
+  for (const url of ['/tarjetas/planner/', '/planner/']) {
+    await fake(context, data([{ content: { items: [item('Planner gratis', url)] }, is_published: true }]));
+    await page.goto('/links?lang=es');
+    await page.locator('main').getByRole('link', { name: 'Planner gratis' }).click();
+    await expect(page.getByLabel('Tu correo', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/planner\/$/);
+  }
+});
