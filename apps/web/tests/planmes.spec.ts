@@ -24,6 +24,7 @@ for (const [device, width, height] of [['iPhone chico', 320, 640], ['iPhone', 39
     await page.goto('/centro/plan-del-mes');
     await expect(page.locator('.pm-sum')).toContainText('3 posts · 1 como trial');
     await expect(page.getByText('Una nota normal de estrategia')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Mi estrategia' }).click();
     await page.getByRole('button', { name: 'Mi horario' }).click();
     await expect(page.getByText('A las 7:00 otro ángulo.')).toBeVisible();
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/pm-plan-${width}.png` });
