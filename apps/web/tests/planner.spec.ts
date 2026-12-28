@@ -136,3 +136,12 @@ test('planner gratis: el panel dice qué toca, se tacha y lo atrasado pasa a hoy
   await page.reload();
   await expect(h1).toHaveText('Te espera una cosa');
 });
+
+test('planner gratis: la segunda entrada abre lo mismo y deja la dirección en /planner/', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/tarjetas/planner/');
+  await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/planner\/$/);
+  await expect(page.getByRole('button', { name: 'Abrir', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
+  expect(errors).toEqual([]);
+});

@@ -440,5 +440,8 @@
   $('libro').onclick = $('abrir').onclick = () => abrir();
   $('cerrar').onclick = () => { try { sessionStorage.removeItem(KEY); } catch { /* nada */ } $('dentro').hidden = $('menu').hidden = true; $('tapa').hidden = false; $('tapa').classList.remove('abre'); tema(); scrollTo(0, 0); };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if (!/\/planner\/?$/.test(location.pathname) || /\/tarjetas\//.test(location.pathname)) history.replaceState(null, '', document.baseURI);
+  // Pone al día la copia guardada del sitio, para que la próxima vez /planner/ abra directo.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
   warn(); tema(); let vio = false; try { vio = sessionStorage.getItem(KEY) === '1'; } catch { /* nada */ } if (vio) abrir(true);
 })();
