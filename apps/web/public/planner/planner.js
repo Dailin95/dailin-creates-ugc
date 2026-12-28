@@ -336,7 +336,7 @@
     const listo = () => { $('tapa').hidden = true; $('tapa').classList.remove('abre'); $('dentro').hidden = $('menu').hidden = false; pinta(); scrollTo(0, 0); };
     try { sessionStorage.setItem(KEY, '1'); } catch { /* sin memoria, se abre igual */ }
     if (ya || matchMedia('(prefers-reduced-motion:reduce)').matches) return listo();
-    $('tapa').classList.add('abre'); setTimeout(listo, 1650);
+    $('tapa').classList.add('abre'); setTimeout(listo, 1400);
   }
   $('libro').onclick = $('abrir').onclick = () => abrir();
   $('cerrar').onclick = () => { try { sessionStorage.removeItem(KEY); } catch { /* nada */ } $('dentro').hidden = $('menu').hidden = true; $('tapa').hidden = false; $('tapa').classList.remove('abre'); tema(); scrollTo(0, 0); };
