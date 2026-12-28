@@ -46,6 +46,17 @@ export default defineConfig({
         writeFileSync(resolve(dir, 'sw.js'), code);
       }
     },
+    // Segunda entrada del planner. Quien ya había visitado el portafolio tiene guardada una versión que no conoce /planner/ y lo
+    // manda a la portada; las rutas de /tarjetas sí las deja pasar. Es la misma página, y al abrir la dirección queda en /planner/.
+    {
+      name: 'planner',
+      apply: 'build',
+      writeBundle(o) {
+        const html = readFileSync(resolve(o.dir!, 'planner/index.html'), 'utf8').replace("base-uri 'none'", "base-uri 'self'").replace('<title>', `<base href="${base}planner/"><title>`);
+        mkdirSync(resolve(o.dir!, 'tarjetas/planner'), { recursive: true });
+        writeFileSync(resolve(o.dir!, 'tarjetas/planner/index.html'), html);
+      }
+    },
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icons/*.png'],
@@ -65,7 +76,7 @@ export default defineConfig({
           { src: 'icons/studio-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
-      workbox: { importScripts: ['push-sw.js'], navigateFallback: base + 'index.html', navigateFallbackDenylist: [new RegExp(`^${base}(tarjetas|planner)(/|$)`)], globIgnores: ['tarjetas/**', 'planner/**', '**/whisper*', '**/ort-*', '**/tesseract*', '**/worker.min*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
+      workbox: { importScripts: ['push-sw.js'], navigateFallback: base + 'index.html', navigateFallbackDenylist: [new RegExp(`^${base}(tarjetas|planner)(/|\\?|$)`)], globIgnores: ['tarjetas/**', 'planner/**', '**/whisper*', '**/ort-*', '**/tesseract*', '**/worker.min*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
     })
   ]
 });
