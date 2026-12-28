@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ page }) => {
+  // Recorre el planner entero en cuatro tamaños: unos 30 s aquí y más en el servidor de pruebas.
+  test.setTimeout(120_000);
   await page.clock.setFixedTime(new Date('2026-12-28T10:00:00-05:00'));
   const out: string[] = [];
   page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1')) out.push(r.url()); });
