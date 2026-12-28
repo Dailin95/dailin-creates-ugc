@@ -3,8 +3,8 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const dir = new URL('../../supabase/migrations/', import.meta.url);
-// Solo de Dailin: el resumen diario y Card Studio, y el planner gratis. Lo demás sirve igual para cada compradora.
-const OUT = /^(0015|0038|0045)_/;
+// Solo de Dailin: el resumen diario , Card Studio, el planner gratis y la venta de esta edición. Lo demás sirve igual para cada compradora.
+const OUT = /^(0015|0038|0045|0046)_/;
 const parts = readdirSync(dir).filter((f) => f.endsWith('.sql') && !OUT.test(f)).sort().map((f) => {
   const sql = readFileSync(new URL(f, dir), 'utf8')
     .replace(/do \$do\$ begin[\s\S]*?end \$do\$;/g, (b) => (/supabase\.co/.test(b) ? '' : b)) // tareas programadas que llaman al Centro de Dailin
