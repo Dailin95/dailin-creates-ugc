@@ -1,3 +1,4 @@
+import { me } from './yo';
 /**
  * Los textos que salen del mismo video: blog, correo para tu lista, LinkedIn o Facebook, Threads y Pinterest.
  * Se arman solo con las palabras del guion, su carrusel y sus captions: aquí no se inventa ni se agrega nada.
@@ -36,7 +37,7 @@ export function buildTexts(src: Source, caps: Pieces['captions']): Record<TextKe
   const story = paras.length ? paras : p.points;
   // El blog cuenta el video completo y después desarrolla cada idea del carrusel.
   const blog = uniq([title, p.hook, ...story, ...ideas.map((x) => [x.head.toUpperCase(), x.body].filter(Boolean).join('\n')), [end.head, end.body].filter(Boolean).join(' '), p.cta]).join('\n\n');
-  const correo = uniq([cut(p.hook, 70), 'Hola:', ...story.slice(0, 3), ideas.map((x) => `• ${x.head}`).join('\n'), p.cta, 'Dailin']).join('\n\n');
+  const correo = uniq([cut(p.hook, 70), 'Hola:', ...story.slice(0, 3), ideas.map((x) => `• ${x.head}`).join('\n'), p.cta, me().first]).join('\n\n');
   const social = uniq([p.hook, noTags(caps.carousel || caps.reel), ideas.map((x) => `• ${x.head}`).join('\n'), p.cta]).join('\n\n');
   const threads = uniq([p.hook, ...(ideas.length ? ideas.map((x) => [x.head, x.body].filter(Boolean).join('\n')) : p.points), p.cta]).map((x) => cut(x, 480)).join('\n\n');
   const tags = tagsOf(`${caps.carousel} ${caps.post} ${caps.reel}`).split(' ').filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 5).join(' ');

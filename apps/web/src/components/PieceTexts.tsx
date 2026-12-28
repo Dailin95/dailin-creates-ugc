@@ -1,3 +1,5 @@
+import { portfolioLink } from '../lib/share';
+import { me, sign } from '../lib/yo';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -32,9 +34,9 @@ export function PieceTexts({ src, pieces, onChange }: { src: Source; pieces: Pie
   async function toMail() {
     setBusy(true);
     const [subject, ...rest] = text.split('\n');
-    const site = `${window.location.origin}${import.meta.env.BASE_URL}`;
+    const site = portfolioLink();
     const { data, error } = await supabase.from('email_drafts').insert({
-      status: 'draft', language: 'es', from_name: 'Dailin Creates UGC', subject: subject.trim(), greeting: 'Hola:', body: rest.join('\n').trim().replace(/^Hola:\s*/, '').replace(/\s*Dailin$/, ''), cta_text: '', signature: 'Dailin\nDailin Creates UGC',
+      status: 'draft', language: 'es', from_name: me().brand, subject: subject.trim(), greeting: 'Hola:', body: rest.join('\n').trim().replace(/^Hola:\s*/, '').replace(new RegExp(`\\n\\n${me().first}$`), ''), cta_text: '', signature: sign(),
       design: { heroWidth: 100, heroAlign: 'left', radius: 12, accent: '#33452F', bg: '#F9F7F2', portfolioUrl: site, instagram: '', tiktok: '', showSocials: false, extras: [] }
     }).select('id').single();
     setBusy(false);

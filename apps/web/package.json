@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && vite build -c vite.venta.config.ts",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
-    "test": "VITE_SUPABASE_URL=https://mock.supabase.co VITE_SUPABASE_ANON_KEY=x vite build --base / --outDir .smoke --emptyOutDir --logLevel warn && playwright test"
+    "test": "VITE_SUPABASE_URL=https://mock.supabase.co VITE_SUPABASE_ANON_KEY=x vite build --base / --outDir .smoke --emptyOutDir --logLevel warn && VENTA_SUPABASE_URL=https://mock.supabase.co VENTA_SUPABASE_KEY=x VENTA_URL=https://mock.supabase.co/functions/v1/venta VENTA_OUT=.smoke/mi-centro/app vite build -c vite.venta.config.ts --logLevel warn && playwright test"
   },
   "dependencies": {
     "@huggingface/transformers": "^4.3.2",

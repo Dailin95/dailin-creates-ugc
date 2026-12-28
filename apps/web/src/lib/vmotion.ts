@@ -1,3 +1,4 @@
+import { me } from './yo';
 // Movimiento del Studio sacado de la Biblioteca de Motion (BrewedOps, libre para uso personal y comercial):
 // transiciones entre tomas (Page transitions), texturas y fondos (Backgrounds) y el cierre con tu usuario
 // (SVG motion: Underline draw + Success check). Código propio en canvas: igual en la vista previa y al exportar.
@@ -228,7 +229,7 @@ export function outro(g: CanvasRenderingContext2D, left: number, W: number, H: n
   g.fillStyle = '#000';
   g.fillRect(0, 0, W, H);
   g.globalAlpha = a;
-  const handle = brand.handle || '@dailincreatesugc';
+  const handle = brand.handle || me().handle;
   const fs = S * 0.07;
   g.font = `800 ${fs}px ${fontOf(brand.titleFont).css}`;
   g.textAlign = 'center';

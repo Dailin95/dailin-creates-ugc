@@ -1,3 +1,5 @@
+import { SALE } from '../lib/edicion';
+import { me } from '../lib/yo';
 import { InquiryForm } from '../components/InquiryForm';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -586,10 +588,10 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
       (c.bio || preview) && (
         <section id="sobre-mi" className="pfx-sec pfx-about-wrap">
           <Reveal className="pfx-about-grid">
-            <img className="pfx-about-photo" src={aboutPhotoUrl(c.about_photo)} alt={`${t.portrait} ${first || 'Dailin'}`} width={1000} height={1250} loading="lazy" />
+            {aboutPhotoUrl(c.about_photo) && <img className="pfx-about-photo" src={aboutPhotoUrl(c.about_photo)} alt={`${t.portrait} ${first || me().first}`} width={1000} height={1250} loading="lazy" />}
             <div>
             <p className="pfx-kick">{t.about}</p>
-            <h2>{t.hi} <i>{first || 'Dailin'}.</i></h2>
+            <h2>{t.hi} <i>{first || me().first}.</i></h2>
             {c.bio ? <p className="pfx-about">{c.bio}</p> : <div className="pfx-empty">Vacío. Se llena en Portafolio, sección Sobre mí.</div>}
             </div>
           </Reveal>
@@ -634,13 +636,13 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         </div>
       )}
       <header className="pfx-nav">
-        <a className="pfx-brand" href="#inicio" aria-label="Dailin Creates UGC">
+        <a className="pfx-brand" href="#inicio" aria-label={me().brand}>
           <svg className="pfx-mark" viewBox="0 0 64 44" aria-hidden="true">
             <rect x="4" y="12" width="40" height="28" rx="7" fill="none" stroke="currentColor" strokeWidth="3" />
             <path d="M20 19.5v13l11-6.5z" fill="currentColor" />
             <path d="M54 2l2.2 5.8L62 10l-5.8 2.2L54 18l-2.2-5.8L46 10l5.8-2.2z" fill="currentColor" />
           </svg>
-          <span><b>Dailin</b><small>Creates UGC</small></span>
+          <span>{SALE ? <b>{settings?.display_name || me().brand}</b> : <><b>Dailin</b><small>Creates UGC</small></>}</span>
         </a>
         <nav aria-label="Principal">
           {sections.map((x) => <a key={x.id} href={`#${x.id}`}>{x.name}</a>)}
@@ -655,7 +657,7 @@ export function Portfolio({ forcePreview = false }: { forcePreview?: boolean }) 
         </div>
       </header>
 
-      <PfHero cfg={c.hero} lang={lang} kicker={c.kicker || t.kickerDefault} first={first || 'Dailin'} second={rest.length > 0 ? rest.join(' ') : 'Creates'} headline={c.headline} aiNote={t.heroAi} portrait={portrait} alt={`${t.portrait} ${first || 'Dailin'}`} specs={t.specs} email={email} mail={mail(t.talk)} ig={ig} tt={tt} />
+      <PfHero cfg={c.hero} lang={lang} kicker={c.kicker || t.kickerDefault} first={first || me().first} second={rest.length > 0 ? rest.join(' ') : SALE ? '' : 'Creates'} headline={c.headline} aiNote={t.heroAi} portrait={portrait} alt={`${t.portrait} ${first || me().first}`} specs={t.specs} email={email} mail={mail(t.talk)} ig={ig} tt={tt} />
 
       {order.map((b) => <Fragment key={b}>{b === firstWork && <div id="trabajo" />}<Band at={b} tags={c.site.tags} lang={lang} sel={sel} tear={pop && filled.indexOf(b) > 0 ? filled.indexOf(b) : undefined}>{blocks[b]}</Band></Fragment>)}
 

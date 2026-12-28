@@ -1,3 +1,4 @@
+import { me } from '../lib/yo';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Paged } from '../components/Paged';
@@ -203,7 +204,7 @@ function Detail({ o, mine, rules, camps, dels, docs, mails, onBack, patch, setDe
     setDels((xs) => xs.map((x) => (x.id === d.id ? { ...x, status } : x)));
   });
   async function copy() {
-    try { await navigator.clipboard.writeText(`${mail.greeting}\n\n${mail.body}\n\nDailin`); toast('Respuesta copiada.'); } catch { toast('No pude copiar. Mantén presionado el texto.', 'error'); }
+    try { await navigator.clipboard.writeText(`${mail.greeting}\n\n${mail.body}\n\n${me().first}`); toast('Respuesta copiada.'); } catch { toast('No pude copiar. Mantén presionado el texto.', 'error'); }
   }
   const line = (c: Check) => (
     <li key={c.key} className={`of-check ${c.level}`}>

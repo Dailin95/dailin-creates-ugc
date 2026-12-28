@@ -12,7 +12,7 @@ const build = process.env.GITHUB_SHA?.slice(0, 12) || String(Date.now());
 export default defineConfig({
   base,
   worker: { format: 'es' },
-  define: { __BUILD__: JSON.stringify(build) },
+  define: { __BUILD__: JSON.stringify(build), __VENTA__: 'false' },
   plugins: [
     react(),
     { name: 'version', generateBundle() { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build }) }); } },
@@ -55,6 +55,10 @@ export default defineConfig({
         const html = readFileSync(resolve(o.dir!, 'planner/index.html'), 'utf8').replace("base-uri 'none'", "base-uri 'self'").replace('<title>', `<base href="${base}planner/"><title>`);
         mkdirSync(resolve(o.dir!, 'tarjetas/planner'), { recursive: true });
         writeFileSync(resolve(o.dir!, 'tarjetas/planner/index.html'), html);
+        // Lo mismo para la página que vende «Mi Centro». La app que se vende se construye aparte (vite.venta.config.ts).
+        writeFileSync(resolve(o.dir!, 'mi-centro/config.js'), `window.MC_API=${JSON.stringify(`${process.env.VITE_SUPABASE_URL ?? ''}/functions/v1/venta`)};\n`);
+        mkdirSync(resolve(o.dir!, 'tarjetas/mi-centro'), { recursive: true });
+        writeFileSync(resolve(o.dir!, 'tarjetas/mi-centro/index.html'), readFileSync(resolve(o.dir!, 'mi-centro/index.html'), 'utf8').replace('<title>', `<base href="${base}mi-centro/"><title>`));
       }
     },
     VitePWA({
@@ -76,7 +80,7 @@ export default defineConfig({
           { src: 'icons/studio-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
         ]
       },
-      workbox: { importScripts: ['push-sw.js'], navigateFallback: base + 'index.html', navigateFallbackDenylist: [new RegExp(`^${base}(tarjetas|planner)(/|\\?|$)`)], globIgnores: ['tarjetas/**', 'planner/**', '**/whisper*', '**/ort-*', '**/tesseract*', '**/worker.min*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
+      workbox: { importScripts: ['push-sw.js'], navigateFallback: base + 'index.html', navigateFallbackDenylist: [new RegExp(`^${base}(tarjetas|planner|mi-centro)(/|\\?|$)`)], globIgnores: ['tarjetas/**', 'planner/**', 'mi-centro/**', 'icons/centro-*', '**/whisper*', '**/ort-*', '**/tesseract*', '**/worker.min*'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 }
     })
   ]
 });

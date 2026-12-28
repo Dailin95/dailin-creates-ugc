@@ -1,7 +1,8 @@
+import { SALE } from './edicion';
 // Notificaciones push (Web Push). En iPhone/iPad solo funcionan con la app instalada en la pantalla de inicio (iOS 16.4+).
 import { supabase } from './supabase';
 
-const FN = 'inquiry';
+const FN = SALE ? 'avisos' : 'inquiry';
 
 export type PushState = 'unsupported' | 'needs-install' | 'denied' | 'off' | 'on';
 

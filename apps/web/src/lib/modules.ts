@@ -1,8 +1,12 @@
+import { SALE } from './edicion';
+
+/** Lo que es solo de Dailin: no va en la edición que se vende (cobros por Stripe, firma en línea, su tienda, sus correos y su serie). */
+const OWN = new Set(['/centro/venta', '/centro/tarjetas', '/centro/planner', '/centro/series-ia', '/centro/skills', '/centro/cobros', '/centro/contratos']);
 export type Module = { label: string; group: string; icon: string; to: string };
 
 // Orden pedido por Dailin (2026-12-22): su cerebro y su equipo primero, y cada paso de crear como un puesto del equipo.
 // Aquí están todas las pantallas (las usa el buscador). El menú enseña solo los puestos de HUBS.
-export const MODULES: Module[] = [
+const ALL: Module[] = [
   { group: 'Mi Centro', label: 'Hoy', to: '/centro', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z' },
   { group: 'Mi Centro', label: 'Notificaciones', to: '/centro/avisos', icon: 'M18 9a6 6 0 0 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9zM10 20a2.2 2.2 0 0 0 4 0' },
   { group: 'Mi Centro', label: 'Mi cerebro', to: '/centro/mi-marca', icon: 'M12 21s-8-4.6-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.4-8 11-8 11z' },
@@ -17,6 +21,7 @@ export const MODULES: Module[] = [
   { group: 'Crear', label: 'Ordenar mis tomas', to: '/centro/biblioteca', icon: 'M2 4h20v16H2zM7 4v16M17 4v16M2 12h20' },
   { group: 'Crear', label: 'Carruseles y portadas', to: '/centro/portadas', icon: 'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
   { group: 'Crear', label: 'Card Studio (tarjetas e invitaciones)', to: '/centro/tarjetas', icon: 'M3 6h18v13H3zM3 7l9 7 9-7' },
+  { group: 'Negocio', label: 'Vender Mi Centro', to: '/centro/venta', icon: 'M3 7h18v13H3zM3 7l2-4h14l2 4M12 11v6M9 14h6' },
   { group: 'Crear', label: 'Posts y carruseles', to: '/centro/reutilizar', icon: 'M4 4h7v10H4zM14 4h6v4h-6zM14 11h6v4h-6zM4 17h16v3H4z' },
   { group: 'Crear', label: 'Videos terminados', to: '/centro/terminados', icon: 'M3 5h18v14H3zM10 9l5 3-5 3z' },
   { group: 'Grabar y publicar', label: 'Mi agenda', to: '/centro/agenda', icon: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4' },
@@ -59,10 +64,14 @@ export const MODULES: Module[] = [
   { group: 'Más', label: 'Ajustes', to: '/centro/ajustes', icon: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6' },
 ];
 
+export const MODULES: Module[] = SALE
+  ? [...ALL.filter((m) => !OWN.has(m.to)), { group: 'Mi Centro', label: 'Conectar con Claude', to: '/centro/conectar', icon: 'M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2' }, { group: 'Negocio', label: 'Contratos', to: '/centro/contratos/registro', icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6' }]
+  : ALL;
+
 /** Un puesto del menú: varias pantallas que sirven para lo mismo, con pestañas arriba. */
 export type Hub = { label: string; group: string; hint: string; tabs: { to: string; label: string; /** Es de este puesto, pero se llega desde adentro: no lleva pestaña. */ inner?: boolean }[] };
 const c = (path: string, label: string) => ({ to: `/centro${path && `/${path}`}`, label });
-export const HUBS: Hub[] = [
+const HUBS_ALL: Hub[] = [
   { group: 'Cada día', label: 'Hoy', hint: 'Qué te toca, agenda y calendario', tabs: [c('', 'Hoy'), c('agenda', 'Agenda'), c('calendario', 'Calendario'), c('plan-del-mes', 'Mes'), c('plan', 'Semana'), c('avisos', 'Avisos')] },
   { group: 'Cada día', label: 'Grabar', hint: 'Cámara y teleprompter', tabs: [c('grabar', 'Un video'), c('tablero', 'Tablero'), c('sesion', 'Varios seguidos'), c('grabacion', 'Por día'), c('teleprompter', 'Solo leer')] },
   { group: 'Cada día', label: 'Publicar', hint: 'Posts, videos listos y resultados', tabs: [c('reutilizar', 'Posts y carruseles'), c('publicaciones', 'Publicaciones'), c('terminados', 'Videos listos'), c('resultados', 'Resultados'), c('cuentas', 'Cuentas')] },
@@ -70,7 +79,7 @@ export const HUBS: Hub[] = [
   { group: 'Crear', label: 'Galería', hint: 'Tus clips y tus mini tags', tabs: [c('galeria', 'Por tema'), c('biblioteca', 'Por proyecto'), c('tags', 'Mini tags')] },
   { group: 'Crear', label: 'Editor de video', hint: 'Montaje, cortes y skills', tabs: [c('montaje', 'Montaje'), c('edicion', 'Edit room'), c('skills', 'Skills')] },
   { group: 'Crear', label: 'Carruseles y portadas', hint: 'Diseña tus posts', tabs: [c('portadas', 'Carruseles y portadas')] },
-  { group: 'Crear', label: 'Card Studio', hint: 'Tarjetas e invitaciones', tabs: [c('tarjetas', 'Card Studio')] },
+  { group: 'Crear', label: 'Card Studio', hint: 'Lo que vendes: tarjetas y Mi Centro', tabs: [c('tarjetas', 'Card Studio'), c('venta', 'Mi Centro')] },
   { group: 'Crear', label: 'Series y piezas', hint: 'Tus series y las de IA', tabs: [c('studio', 'Mis series'), c('series-ia', 'Series IA'), c('archivo', 'Archivo')] },
   { group: 'Mi equipo', label: 'Tu equipo', hint: 'Alma, Maya, Cleo, Nova y Vera', tabs: [c('equipo', 'Tu equipo')] },
   { group: 'Mi equipo', label: 'Mi cerebro', hint: 'Lo que tu equipo sabe de ti', tabs: [c('mi-marca', 'Mi cerebro'), c('recursos', 'Recursos')] },
@@ -79,6 +88,13 @@ export const HUBS: Hub[] = [
   { group: 'Negocio', label: 'Portafolio', hint: 'Lo que ven las marcas', tabs: [c('portafolio', 'Portafolio'), c('visitas', 'Visitas'), c('media-kit', 'Media Kit'), c('links', 'Mis links'), c('planner', 'Planner')] },
   { group: 'Negocio', label: 'Ajustes', hint: 'Tu cuenta y tu app', tabs: [c('ajustes', 'Ajustes')] }
 ];
+/** En la edición que se vende: sin lo de Dailin, con «Conectar con Claude» y los contratos en PDF. */
+export const HUBS: Hub[] = SALE
+  ? HUBS_ALL.map((h) => ({
+    ...h, hint: h.label === 'Series y piezas' ? 'Todas tus piezas por etapa' : h.label === 'Editor de video' ? 'Montaje y cortes' : h.hint,
+    tabs: [...h.tabs.filter((t) => !OWN.has(t.to)), ...(h.label === 'Tu equipo' ? [c('conectar', 'Conectar con Claude')] : h.label === 'Cobros' ? [c('contratos/registro', 'Contratos')] : [])]
+  })).filter((h) => h.tabs.length > 0)
+  : HUBS_ALL;
 const inside = (path: string, to: string) => path === to || (to !== '/centro' && path.startsWith(`${to}/`));
 /** El puesto al que pertenece una pantalla, también si es una pantalla de adentro («Documentos › una factura»). */
 export const hubOf = (path: string) => HUBS.find((h) => h.tabs.some((t) => inside(path, t.to)));

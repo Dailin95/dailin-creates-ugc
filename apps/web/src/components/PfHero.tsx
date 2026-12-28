@@ -1,3 +1,4 @@
+import { me } from '../lib/yo';
 import { useState, type CSSProperties } from 'react';
 import { mediaUrl } from '../lib/portfolio';
 import { FONTS, SHAPES, onColor, type HeroCfg, type HeroEl, type HeroPart, type HeroTag, type ShelfItem } from '../lib/site';
@@ -92,7 +93,7 @@ export function PfHero({ cfg, lang, kicker, first, second, headline, aiNote, por
         <span>{first}</span>
         <span>{second}</span>
       </h1>
-      {shelf && <Shelf list={cfg.shelf} tags={cfg.tags} lang={lang} user={ig || tt || 'dailincreatesugc'} />}
+      {shelf && <Shelf list={cfg.shelf} tags={cfg.tags} lang={lang} user={ig || tt || me().handle.slice(1)} />}
       {!shelf && (portrait || cfg.els.length > 0) && (
         <div className={`pfx-portrait${portrait ? '' : ' bare'}`} data-stage="">
           {portrait && (

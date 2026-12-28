@@ -1,3 +1,5 @@
+import { portfolioLink } from './share';
+import { me, sign } from './yo';
 // Guardar lo que decides en Ofertas: la oferta pegada, el borrador de respuesta y la campaña al aceptar.
 import { supabase } from './supabase';
 import { contactOf, langOf, readOffer, wholePay, type Offer } from './offer';
@@ -38,10 +40,10 @@ export async function draftReply(o: Opp, mail: { subject: string; greeting: stri
     const { data } = await supabase.from('brand_contacts').select('email').eq('brand_id', o.brand_id).not('email', 'is', null).limit(1);
     to = (data?.[0] as { email: string } | undefined)?.email ?? null;
   }
-  const site = `${window.location.origin}${import.meta.env.BASE_URL}`;
+  const site = portfolioLink();
   const { data, error } = await supabase.from('email_drafts').insert({
-    status: 'draft', language: lang, brand_id: o.brand_id, brand_name: nameOf(o), to_email: to, from_name: 'Dailin Creates UGC', reply_to: set?.contact_email ?? null,
-    subject: mail.subject, greeting: mail.greeting, body: mail.body, cta_text: '', signature: 'Dailin\nDailin Creates UGC',
+    status: 'draft', language: lang, brand_id: o.brand_id, brand_name: nameOf(o), to_email: to, from_name: me().brand, reply_to: set?.contact_email ?? null,
+    subject: mail.subject, greeting: mail.greeting, body: mail.body, cta_text: '', signature: sign(),
     design: { heroWidth: 100, heroAlign: 'left', radius: 12, accent: '#33452F', bg: '#F9F7F2', portfolioUrl: site, instagram: set?.socials?.instagram ?? '', tiktok: set?.socials?.tiktok ?? '', showSocials: true, extras: [] }
   }).select('id').single();
   if (error) throw new Error(error.message);

@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useEffect, useState } from 'react';
 import { disablePush, enablePush, pushState, testPush, type PushState } from '../lib/push';
 import { useToast } from '../lib/toast';
@@ -28,7 +29,7 @@ export function PushCard({ compact = false }: { compact?: boolean }) {
   const text: Record<PushState, string> = {
     'needs-install': 'Para recibir avisos en el iPhone o iPad, primero instala la app: Safari → Compartir → "Añadir a pantalla de inicio". Ábrela desde el ícono y vuelve aquí.',
     unsupported: 'Este navegador no admite notificaciones push.',
-    denied: 'Las notificaciones están bloqueadas. Actívalas en Ajustes del iPhone/iPad → Notificaciones → Dailin Creates.',
+    denied: 'Las notificaciones están bloqueadas. Actívalas en Ajustes del iPhone/iPad → Notificaciones → ' + (SALE ? 'Mi Centro.' : 'Dailin Creates.'),
     off: 'Recibe un aviso cuando una marca te escriba desde el portafolio, y cada mañana a las 8: ideas nuevas del agente y entregas o fechas que se acercan.',
     on: 'Activas en este dispositivo. Te aviso al instante cuando llegue una solicitud, y cada mañana a las 8 con ideas nuevas y pendientes cercanos.'
   };

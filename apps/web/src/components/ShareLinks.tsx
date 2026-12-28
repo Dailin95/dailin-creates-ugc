@@ -1,6 +1,9 @@
+import { loadPageName } from '../venta/MiCuenta';
+import { SALE } from '../lib/edicion';
+import { me } from '../lib/yo';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { linksLink, mediaKitLink, portfolioLink } from '../lib/share';
+import { linksLink, mediaKitLink, pageName, portfolioLink } from '../lib/share';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 import './sharelinks.css';
@@ -24,7 +27,7 @@ export function ShareRow({ name, url }: { name: string; url: string }) {
       <div><b>{name}</b><a href={url} target="_blank" rel="noreferrer">{url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</a></div>
       <span>
         <button type="button" className="btn pink small" aria-label={`Copiar link de ${name}`} onClick={() => void copy()}>{done ? 'Copiado ✓' : 'Copiar link'}</button>
-        {'share' in navigator && <button type="button" className="btn ghost small" aria-label={`Compartir ${name}`} onClick={() => void navigator.share({ title: `${name} · Dailin Creates UGC`, url }).catch(() => undefined)}>Compartir</button>}
+        {'share' in navigator && <button type="button" className="btn ghost small" aria-label={`Compartir ${name}`} onClick={() => void navigator.share({ title: `${name} · ${me().brand}`, url }).catch(() => undefined)}>Compartir</button>}
       </span>
     </div>
   );
@@ -36,11 +39,11 @@ export function ShareLinks() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
-    void Promise.all([
+    void (SALE ? loadPageName() : Promise.resolve('')).then(() => Promise.all([
       supabase.from('portfolio_settings').select('is_published').maybeSingle(),
       supabase.from('media_kits').select('is_published'),
       supabase.from('link_pages').select('is_published').maybeSingle()
-    ]).then(([p, k, l]) => {
+    ])).then(([p, k, l]) => {
       if (!live) return;
       if (p.error || k.error || l.error) return setFailed(true);
       setOn({ pf: Boolean((p.data as { is_published: boolean } | null)?.is_published), kit: ((k.data ?? []) as { is_published: boolean }[]).some((x) => x.is_published), links: Boolean((l.data as { is_published: boolean } | null)?.is_published) });
@@ -55,9 +58,10 @@ export function ShareLinks() {
       <h2>Tus links para marcas</h2>
       {failed && <p className="muted">No cargaron. Toca el botón de actualizar, arriba.</p>}
       {!failed && !on && <div className="skeleton" />}
-      {on && (on.pf ? <ShareRow name="Portafolio" url={portfolioLink()} /> : off('Portafolio', '/centro/portafolio'))}
-      {on && (on.kit ? <ShareRow name="Media kit" url={mediaKitLink()} /> : off('Media kit', '/centro/media-kit'))}
-      {on && (on.links ? <ShareRow name="Página de links" url={linksLink()} /> : off('Página de links', '/centro/links'))}
+      {SALE && on && !pageName() && <div className="sl-row"><div><b>Tu página</b><small>Falta escoger su nombre</small></div><span><Link className="btn ghost small" to="/centro/ajustes">Escogerlo</Link></span></div>}
+      {on && (!SALE || pageName()) && (on.pf ? <ShareRow name="Portafolio" url={portfolioLink()} /> : off('Portafolio', '/centro/portafolio'))}
+      {on && (!SALE || pageName()) && (on.kit ? <ShareRow name="Media kit" url={mediaKitLink()} /> : off('Media kit', '/centro/media-kit'))}
+      {on && (!SALE || pageName()) && (on.links ? <ShareRow name="Página de links" url={linksLink()} /> : off('Página de links', '/centro/links'))}
     </section>
   );
 }

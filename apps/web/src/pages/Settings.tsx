@@ -1,3 +1,6 @@
+import { MiCuenta } from '../venta/MiCuenta';
+import { SALE } from '../lib/edicion';
+import { me } from '../lib/yo';
 import { PushCard } from '../components/PushCard';
 import { BackupCard } from '../components/BackupCard';
 import { useEffect, useState } from 'react';
@@ -66,8 +69,16 @@ export function Settings() {
         <h2>Perfil</h2>
         <label>
           Nombre
-          <input value={draft.name} onChange={(e) => up({ name: e.target.value })} placeholder="Dailin" autoComplete="name" />
+          <input value={draft.name} onChange={(e) => up({ name: e.target.value })} placeholder={me().first || 'Tu nombre'} autoComplete="name" />
         </label>
+        {SALE && <label>
+          Tu marca
+          <input value={draft.brand} onChange={(e) => up({ brand: e.target.value })} placeholder="Como quieres que salga en tus documentos y correos" />
+        </label>}
+        {SALE && <label>
+          Tu Instagram
+          <input value={draft.ig} autoCapitalize="none" autoCorrect="off" onChange={(e) => up({ ig: e.target.value })} placeholder="@tu_usuario" />
+        </label>}
         <label>
           Correo de la cuenta
           <input value={session?.user.email ?? ''} readOnly />
@@ -99,7 +110,7 @@ export function Settings() {
         </div>
       </div>
 
-      <div className="card form">
+      {!SALE && <div className="card form">
         <h2>Conexiones</h2>
         <div className="row" style={{ marginBottom: 0 }}>
           <span>
@@ -131,11 +142,11 @@ export function Settings() {
             </button>
           )}
         </div>
-      </div>
+      </div>}
 
       <PushCard />
 
-      <BackupCard />
+      {SALE ? <MiCuenta /> : <BackupCard />}
 
       <div className="card form">
         <h2>Instalar en el iPad o iPhone</h2>

@@ -1,3 +1,4 @@
+import { me } from '../lib/yo';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FIXED, PARTS, linkUrl, say, type LinkItem, type LinkPage, type Part } from '../lib/enlaces';
@@ -52,7 +53,7 @@ export function LinksView({ page, data, lang, as: H = 'h1' }: { page: LinkPage; 
             {say(page.hi, lang) && <p className="lk-hi">{say(page.hi, lang)}</p>}
             <H>{say(page.title, lang)} <br /><i>{say(page.mark, lang)}</i></H>
           </div>
-          {data.portrait && <img src={data.portrait} alt="Dailin" />}
+          {data.portrait && <img src={data.portrait} alt={me().first} />}
           {data.portrait && <p className="lk-ai">{L[lang].heroAi}</p>}
         </div>
         <svg viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path d={TORN} fill="var(--cream)" /></svg>

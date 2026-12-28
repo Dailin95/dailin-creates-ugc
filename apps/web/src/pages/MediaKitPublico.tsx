@@ -1,3 +1,4 @@
+import { me } from '../lib/yo';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { KitView } from '../components/KitView';
@@ -40,7 +41,7 @@ export function MediaKitPublico() {
   const lang = kit?.language ?? want;
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = 'Media kit · Dailin Creates UGC';
+    document.title = `Media kit · ${me().brand}`;
   }, [lang]);
   const c = localize(row ? readContent(row.sections) : EMPTY_CONTENT, row?.headline ?? null, row?.bio ?? null, lang);
   const w = row ? { accent: c.site.accent, foot: c.hero.style === 'estante' ? PAGE_LOOK.estante.foot : c.hero.bg } : lastLook();

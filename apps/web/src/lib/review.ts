@@ -1,3 +1,4 @@
+import { me } from './yo';
 /**
  * Compara el contrato de una marca con las reglas de Dailin. `Review` guarda solo lo que dice el contrato (hechos y su frase);
  * el juicio se hace aquí, con reglas fijas: si ella cambia una regla, todo se vuelve a medir. Es una guía, no consejo legal.
@@ -92,6 +93,6 @@ export const tally = (cs: Check[]) => ({ alto: cs.filter((c) => c.level === 'alt
 /** Mensaje para la marca, con solo lo que ella dejó marcado. */
 export function askText(asks: { es: string; en: string }[], lang: 'es' | 'en', brand: string, signed: boolean): string {
   const list = asks.map((a) => `• ${a[lang]}`).join('\n');
-  if (lang === 'en') return `Hi ${brand} team,\n\n${signed ? 'I reviewed the agreement again and' : 'Thank you for sending the agreement. Before I sign,'} I'd like to ask about ${asks.length > 1 ? 'a few points' : 'one point'}:\n\n${list}\n\nThank you!\nDailin`;
-  return `Hola, equipo de ${brand}:\n\n${signed ? 'Volví a revisar el contrato y' : 'Gracias por enviarme el contrato. Antes de firmar,'} quiero preguntarles por ${asks.length > 1 ? 'estos puntos' : 'este punto'}:\n\n${list}\n\n¡Gracias!\nDailin`;
+  if (lang === 'en') return `Hi ${brand} team,\n\n${signed ? 'I reviewed the agreement again and' : 'Thank you for sending the agreement. Before I sign,'} I'd like to ask about ${asks.length > 1 ? 'a few points' : 'one point'}:\n\n${list}\n\nThank you!\n${me().first}`;
+  return `Hola, equipo de ${brand}:\n\n${signed ? 'Volví a revisar el contrato y' : 'Gracias por enviarme el contrato. Antes de firmar,'} quiero preguntarles por ${asks.length > 1 ? 'estos puntos' : 'este punto'}:\n\n${list}\n\n¡Gracias!\n${me().first}`;
 }

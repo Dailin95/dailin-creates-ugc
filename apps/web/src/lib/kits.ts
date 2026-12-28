@@ -1,3 +1,4 @@
+import { me } from './yo';
 // Plantillas de carrusel sin cortes: elementos que cruzan de una diapositiva a la otra, con tu estilo y huecos para tus fotos.
 import { recCover, recEnd, recPoint } from './recortes';
 import { kitOf } from './estudio';
@@ -100,7 +101,7 @@ export function makeKit(kit: Kit, b: Brand, photos: string[], list: Sticker[], s
     ];
   } else if (kit === 'revista') {
     slides = [
-      S([photo({ shape: arch, w: 74, x: 62, y: 60 }), T('title', hook, { x: 50, y: 17, size: 13, lh: 1, wrap: 92 }), hand('por Dailin', { x: 20, y: 88, rot: -6 })]),
+      S([photo({ shape: arch, w: 74, x: 62, y: 60 }), T('title', hook, { x: 50, y: 17, size: 13, lh: 1, wrap: 92 }), hand(`por ${me().first || 'mí'}`, { x: 20, y: 88, rot: -6 })]),
       ...pts.map((t, i) => S([
         T('number', String(i + 1).padStart(2, '0'), { x: 18, y: 14, size: 18 }),
         photo({ shape: i % 2 ? 'circle' : 'tall', w: 58, x: i % 2 ? 100 : 74, y: 36, z: i }),

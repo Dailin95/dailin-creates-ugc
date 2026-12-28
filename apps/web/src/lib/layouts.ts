@@ -1,3 +1,4 @@
+import { me } from './yo';
 // Diseños del cuadro que piden las Skills de edición. Se dibujan igual en la vista previa y en el video final.
 // demo = dc-demo-pantalla · split = dc-split-card · glass = dc-glass-edit · journal = dc-split-journal · product = dc-motion-studio · data = dc-hyperframes
 import type { Shot } from './motion';
@@ -386,7 +387,7 @@ export function decorate(g: CanvasRenderingContext2D, c: Ctx, d: Deco) {
     g.font = `700 ${S * 0.036}px ${fontOf('dmsans').css}`;
     g.textBaseline = 'middle';
     g.textAlign = 'left';
-    g.fillText(brand.handle || '@dailincreatesugc', chip.x + chip.h * 0.45, chip.y + chip.h / 2, chip.w - chip.h * 0.9);
+    g.fillText(brand.handle || me().handle, chip.x + chip.h * 0.45, chip.y + chip.h / 2, chip.w - chip.h * 0.9);
     if (d.text.trim()) {
       const fs = (d.style.size / 100) * S;
       const lines = Math.min(3, Math.ceil(d.text.length / 22));

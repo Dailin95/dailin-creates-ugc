@@ -1,3 +1,5 @@
+import { portfolioLink } from './share';
+import { me, sign } from './yo';
 import { supabase } from './supabase';
 import { localDay } from './record';
 import { parse, workday, type Contact } from './followday';
@@ -60,7 +62,7 @@ export async function draftFollowUp(b: { id: string; name: string; notes: string
   const set = st.data as { contact_email: string | null; socials: { instagram?: string; tiktok?: string } | null } | null;
   const idea = /^Idea:\s*(.+)$/im.exec(b.notes ?? '')?.[1]?.trim();
   const when = last ? ` on ${parse(last).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}` : '';
-  const site = `${window.location.origin}${import.meta.env.BASE_URL}`;
+  const site = portfolioLink();
   const body = [
     `I wanted to follow up on the note I sent${when}${idea ? ` about an idea for you, “${idea}”` : ' about working together'}. I know inboxes fill up fast, so I'm bringing it back to the top in case it's useful.`,
     `If you're open to paid UGC collaborations, I'd be happy to send a short outline. You can see my portfolio of creative concepts here: ${site}`,
@@ -71,8 +73,8 @@ export async function draftFollowUp(b: { id: string; name: string; notes: string
     .from('email_drafts')
     .insert({
       status: 'draft', language: 'en', brand_id: b.id, brand_name: b.name, to_email: (c.data?.[0] as { email: string } | undefined)?.email ?? null,
-      from_name: 'Dailin Creates UGC', reply_to: set?.contact_email ?? null,
-      subject: `Following up: ${idea ?? `UGC for ${b.name}`}`, greeting: `Hi ${b.name} team,`, body, cta_text: '', signature: 'Dailin\nDailin Creates UGC',
+      from_name: me().brand, reply_to: set?.contact_email ?? null,
+      subject: `Following up: ${idea ?? `UGC for ${b.name}`}`, greeting: `Hi ${b.name} team,`, body, cta_text: '', signature: sign(),
       design: { heroWidth: 100, heroAlign: 'left', radius: 12, accent: '#33452F', bg: '#F9F7F2', portfolioUrl: site, instagram: set?.socials?.instagram ?? '', tiktok: set?.socials?.tiktok ?? '', showSocials: true, extras: [] }
     })
     .select('id')

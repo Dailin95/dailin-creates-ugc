@@ -1,3 +1,6 @@
+import { SALE } from '../lib/edicion';
+import { Primeros } from '../venta/Primeros';
+import { me } from '../lib/yo';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -85,12 +88,13 @@ export function Overview() {
   return (
     <>
       <p className="in-date">{date.charAt(0).toUpperCase() + date.slice(1)}</p>
-      <h1 className="display">{greeting()}, <i>{loadPrefs().name.trim() || 'Dailin'}</i></h1>
+      <h1 className="display">{greeting()}, <i>{loadPrefs().name.trim() || me().first || 'bienvenida'}</i></h1>
       {error && <p className="error" role="alert" style={{ marginTop: 14 }}>Algunos números no cargaron. Toca el botón de actualizar, arriba.</p>}
 
       <div className="in-cols">
         <div>
-          <NowCard rev={rev} onChange={changed} />
+          {SALE && <Primeros />}
+        <NowCard rev={rev} onChange={changed} />
 
           <Folders />
 

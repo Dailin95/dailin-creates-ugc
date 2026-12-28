@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { MAX_SITE_TAGS, TAG_SHAPES, newTag, type SiteCfg, type SiteTag, type Tag, type TagShape } from '../lib/site';
@@ -88,7 +89,7 @@ export function TagStage({ f, onChange, onClose }: { f: DraftForm; onChange: (fn
         <button type="button" onClick={onClose}>Listo</button>
       </div>
       <div className="ts-stage" ref={stage}>
-        <iframe ref={frame} title="Tu portafolio" src={`${import.meta.env.BASE_URL}?preview=1&edit=tags&lang=es`} style={{ width: design, height: box.h / scale, transform: `scale(${scale})`, left: Math.max(0, (box.w - design * scale) / 2) }} />
+        <iframe ref={frame} title="Tu portafolio" src={`${import.meta.env.BASE_URL}${SALE ? 'vista' : ''}?preview=1&edit=tags&lang=es`} style={{ width: design, height: box.h / scale, transform: `scale(${scale})`, left: Math.max(0, (box.w - design * scale) / 2) }} />
         {!ready && <p className="ts-wait" role="status">Abriendo tu página…</p>}
       </div>
       <div className="ts-low">

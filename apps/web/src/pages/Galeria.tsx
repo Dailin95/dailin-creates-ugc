@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
@@ -251,12 +252,12 @@ export function Galeria() {
         </label>
         {choosing && <p className="gal-note" role="status">Si escogiste varios, tu iPad o iPhone los prepara antes de entregarlos y puede tardar unos minutos. Espera en esta pantalla.</p>}
         {note && <p className="gal-note bad" role="alert">{note}</p>}
-        <button type="button" className="btn ghost" disabled={!target || uploading} onClick={() => pickFromDrive(place.trim() || target, target)}>Traer de Drive a este tema</button>
+        <button type="button" className="btn ghost" hidden={SALE} disabled={!target || uploading} onClick={() => pickFromDrive(place.trim() || target, target)}>Traer de Drive a este tema</button>
         {uploading && <p className="gal-note" role="status">Subiendo {jobs.filter((j) => j.state === 'ok' || j.state === 'bad').length + 1} de {jobs.length}. No cierres esta pantalla.</p>}
         {jobs.length > 0 && <ul className="gal-jobs">{jobs.map((j) => <li key={j.id} className={j.state}><span>{j.name}</span><small>{j.state === 'wait' ? 'En cola' : j.state === 'up' ? `${j.pct}%` : j.msg}</small></li>)}</ul>}
         {lost.length > 0 && !uploading && <button type="button" className="btn dark" onClick={retry}>Reintentar ({lost.length})</button>}
         {jobs.length > 0 && !uploading && <button type="button" className="btn ghost" onClick={() => setJobs([])}>Quitar la lista</button>}
-        <details className="gal-drive">
+        <details className="gal-drive" hidden={SALE}>
           <summary>Prefiero subirlos directo a Drive</summary>
           <ol>
             <li>Toca «Crear mis carpetas en Drive». Quedan en 01 Material › Galería, una por tema.</li>

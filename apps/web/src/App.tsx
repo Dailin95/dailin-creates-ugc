@@ -1,3 +1,4 @@
+import { SALE, VITRINA } from './lib/edicion';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useEffect, type ReactNode } from 'react';
 import { restoreDrive } from './lib/drive';
@@ -67,6 +68,10 @@ import { Opportunities, Campaigns, Ideas, Contracts, Money } from './pages/Modul
 import { Enlaces } from './pages/Enlaces';
 import { EnlacesAdmin } from './pages/EnlacesAdmin';
 import { Scripts } from './pages/Scripts';
+import { Conectar } from './venta/Conectar';
+import { Vitrina } from './venta/Vitrina';
+import { LegalVenta } from './venta/LegalVenta';
+import { Venta } from './pages/Venta';
 
 function Protected({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();
@@ -90,15 +95,18 @@ export function App() {
       </div>
     );
   }
+  if (VITRINA) return <Vitrina base={`${basename === '/' ? '' : basename}/c/${VITRINA}`} />;
   return (
     <BrowserRouter basename={basename}>
       <AuthProvider>
         <Routes>
-          <Route path="/" element={<Portfolio />} />
-          <Route path="/legal/:doc?" element={<Legal />} />
-          <Route path="/media-kit" element={<MediaKitPublico />} />
-          <Route path="/links" element={<Enlaces />} />
-          <Route path="/contrato/:token" element={<ContratoPublico />} />
+          <Route path="/" element={SALE ? <Navigate to="/centro" replace /> : <Portfolio />} />
+          {/* Para arrastrar los mini tags sobre la página de verdad (TagStage). */}
+          {SALE && <Route path="/vista" element={<Portfolio />} />}
+          <Route path="/legal/:doc?" element={SALE ? <LegalVenta /> : <Legal />} />
+          {!SALE && <Route path="/media-kit" element={<MediaKitPublico />} />}
+          {!SALE && <Route path="/links" element={<Enlaces />} />}
+          {!SALE && <Route path="/contrato/:token" element={<ContratoPublico />} />}
           <Route path="/centro/login" element={<Login />} />
           <Route
             path="/centro"
@@ -121,7 +129,7 @@ export function App() {
             <Route path="desarrollar" element={<Develop />} />
             <Route path="grabacion" element={<Board />} />
             <Route path="guiones" element={<Scripts />} />
-            <Route path="contratos" element={<Contratos />} />
+            {!SALE && <Route path="contratos" element={<Contratos />} />}
             <Route path="contratos/plantilla/:type" element={<PlantillaContrato />} />
             <Route path="contratos/registro" element={<Contracts />} />
             <Route path="cotizar" element={<Cotizador />} />
@@ -134,7 +142,7 @@ export function App() {
             <Route path="biblioteca" element={<Library />} />
             <Route path="galeria" element={<Galeria />} />
             <Route path="tags" element={<Tags />} />
-            <Route path="tarjetas" element={<Tarjetas />} />
+            {!SALE && <Route path="tarjetas" element={<Tarjetas />} />}
             <Route path="agenda" element={<Agenda />} />
             <Route path="terminados" element={<Terminados />} />
             <Route path="edicion" element={<EditRoom />} />
@@ -155,19 +163,24 @@ export function App() {
             <Route path="ganchos" element={<Ganchos />} />
             <Route path="resultados" element={<Resultados />} />
             <Route path="solicitudes" element={<Solicitudes />} />
-            <Route path="cobros" element={<Cobros />} />
-            <Route path="cobros/correos" element={<CorreosCobro />} />
+            {!SALE && <Route path="cobros" element={<Cobros />} />}
+            {!SALE && <Route path="cobros/correos" element={<CorreosCobro />} />}
             <Route path="documentos" element={<Documents />} />
             <Route path="documentos/:id" element={<DocEditor />} />
             <Route path="studio" element={<Studio />} />
             <Route path="archivo" element={<Archivo />} />
-            <Route path="skills" element={<Skills />} />
-            <Route path="series-ia" element={<Studio ai />} />
+            {!SALE && <Route path="skills" element={<Skills />} />}
+            {!SALE && <Route path="series-ia" element={<Studio ai />} />}
             <Route path="ajustes" element={<Settings />} />
             <Route path="recursos" element={<Resources />} />
             <Route path="media-kit" element={<MediaKit />} />
             <Route path="links" element={<EnlacesAdmin />} />
-            <Route path="planner" element={<PlannerGente />} />
+            {!SALE && <Route path="planner" element={<PlannerGente />} />}
+            {SALE
+              ? <><Route path="conectar" element={<Conectar />} />
+                {/* Lo que es solo de Dailin manda a lo más parecido. */}
+                {([['cobros', 'documentos'], ['cobros/correos', 'documentos'], ['contratos', 'documentos'], ['tarjetas', ''], ['planner', ''], ['series-ia', 'studio'], ['skills', 'montaje']] as const).map(([from, to]) => <Route key={from} path={from} element={<Navigate to={`/centro/${to}`} replace />} />)}</>
+              : <Route path="venta" element={<Venta />} />}
             <Route path="email" element={<EmailStudio />} />
             <Route path="mas" element={<More />} />
           </Route>

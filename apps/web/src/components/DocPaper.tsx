@@ -1,3 +1,5 @@
+import { BrandName } from './BrandName';
+import { me } from '../lib/yo';
 import { fmtDate, money, subtotal, logoUrl, taxAmount, totalOf, TXT, USAGE, type Business, type Doc } from '../lib/docs';
 
 /** La hoja de cotizaciones y facturas (los contratos usan ContractPaper): lo que se ve en pantalla y lo que sale en el PDF. */
@@ -6,16 +8,16 @@ export function DocPaper({ doc, biz, brandName }: { doc: Doc; biz: Business; bra
   const L = doc.lang;
   const t = TXT[L];
   const cur = doc.currency;
-  const creator = biz.legalName || 'Dailin Creates UGC';
+  const creator = biz.legalName || me().brand;
   const client = d.client.company || brandName || d.client.name;
   const items = d.items.filter((i) => i.desc.trim() || i.price);
 
-  const logo = biz.logo ? <img className="dp-img" src={logoUrl(biz.logo)} alt="Dailin Creates UGC" style={{ width: biz.logoWidth }} /> : <div className="dp-logo">Dailin <i>Creates</i> UGC</div>;
+  const logo = biz.logo ? <img className="dp-img" src={logoUrl(biz.logo)} alt={me().brand} style={{ width: biz.logoWidth }} /> : <div className="dp-logo"><BrandName /></div>;
   const fromBlock = (
     <div className="dp-party">
       <small>{t.from}</small>
       <b>{creator}</b>
-      {biz.legalName && <span>Dailin Creates UGC</span>}
+      {biz.legalName && <span>{me().brand}</span>}
       {biz.email && <span>{biz.email}</span>}
       {biz.phone && <span>{biz.phone}</span>}
       {biz.address && <span className="pre">{biz.address}</span>}

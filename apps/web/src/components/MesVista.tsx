@@ -1,3 +1,5 @@
+import { SALE } from '../lib/edicion';
+import { me } from '../lib/yo';
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { PostItem } from './PostSheet';
@@ -102,7 +104,7 @@ export function MesVista({ month, posts, extra, busy, onOpen, onReview, onMove, 
       </section>
 
       <section className="card mv-ig" aria-label="Cómo se va a ver mi Instagram">
-        <header><img src={`${import.meta.env.BASE_URL}retrato-links.webp`} alt="" /><div><b>dailincreatesugc</b><small>Así queda tu perfil con lo planeado</small></div></header>
+        <header>{!SALE && <img src={`${import.meta.env.BASE_URL}retrato-links.webp`} alt="" />}<div><b>{me().handle.slice(1) || 'tu perfil'}</b><small>Así queda tu perfil con lo planeado</small></div></header>
         <div className={`mv-feed${more ? ' all' : ''}`}>
           {grid.map((p) => <button key={p.id} type="button" disabled={!posts.includes(p)} aria-label={`${look(p).title}, ${short(p.starts_at)}`} onClick={() => onOpen(p.id)}><PostTile post={p} look={look(p)} badge={p.done ? undefined : short(p.starts_at)} /></button>)}
         </div>

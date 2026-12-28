@@ -46,6 +46,7 @@ async function limit(): Promise<number> {
 }
 
 export async function putClip(id: string, blob: Blob): Promise<void> {
+  if (id.startsWith('local-')) return; // ya vive en este dispositivo (edición que se vende)
   try {
     const max = await limit();
     if (blob.size > max) return;

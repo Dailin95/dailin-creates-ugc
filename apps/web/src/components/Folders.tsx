@@ -21,7 +21,7 @@ export function Folders() {
     <section className="card folds" aria-label="Mis carpetas">
       <div className="in-head"><h2>Mis carpetas</h2><Link to="/centro/mas">Ver todo</Link></div>
       <div className="folds-grid">
-        {FOLDERS.map(([label, art]) => {
+        {FOLDERS.filter(([l]) => HUBS.some((x) => x.label === l)).map(([label, art]) => {
           const h = HUBS.find((x) => x.label === label)!;
           return (
             <Link key={label} to={h.tabs[0].to}>
