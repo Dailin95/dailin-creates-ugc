@@ -32,10 +32,37 @@ test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ pag
   await page.getByLabel('Captura una idea').fill('<img src=x onerror=alert(1)>');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await menu('Más');
-  // Sus dos apps gratis abren aparte, y adentro no se nombra ninguna herramienta.
-  await expect(page.getByRole('link', { name: /Mis comidas/ })).toHaveAttribute('href', 'https://gym.thelaunchera.com/eating/');
-  await expect(page.getByRole('link', { name: /Mis ejercicios/ })).toHaveAttribute('href', 'https://gym.thelaunchera.com/workout/');
-  expect(await page.content()).not.toMatch(/claude/i);
+  // Comidas y ejercicios viven adentro: sin enlaces, sin correo y sin volver a entrar.
+  await expect(page.locator('a[href*="gym."]')).toHaveCount(0);
+  expect(await page.content()).not.toMatch(/claude|tu correo/i);
+  await page.getByRole('button', { name: /Mis comidas/ }).click();
+  await page.getByRole('button', { name: 'Desayuno Escoger' }).click();
+  await page.getByRole('button', { name: 'Poner Yogur con plátano' }).click();
+  await page.getByRole('button', { name: /Yogur con plátano/ }).first().click();
+  await expect(page.getByText('170 g')).toBeVisible();
+  await page.getByRole('button', { name: 'Más personas' }).click();
+  await expect(page.getByText('340 g')).toBeVisible();
+  await menu('Más');
+  await page.getByRole('button', { name: /Mis comidas/ }).click();
+  await page.getByRole('radio', { name: 'Compras' }).click();
+  await page.getByRole('checkbox', { name: 'plátano' }).click();
+  await page.getByLabel('Agregar a la lista').fill('Café');
+  await page.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'plátano' })).toHaveAttribute('aria-checked', 'true');
+  await menu('Más');
+  await page.getByRole('button', { name: /Mis ejercicios/ }).click();
+  await page.getByRole('button', { name: /Pausa suave/ }).click();
+  await page.getByRole('button', { name: 'Poner en mi día' }).click();
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await page.getByRole('button', { name: 'Empezar' }).click();
+  await expect(page.getByRole('timer')).not.toHaveText('40', { timeout: 4000 });
+  for (let i = 0; i < 9; i++) await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: 'Terminar' }).click();
+  await expect(page.getByText('Rutina completa')).toBeVisible();
+  await menu('Mi día');
+  await expect(page.getByRole('button', { name: 'Desayuno Yogur con plátano' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Listo: Tarea 1' })).toHaveAttribute('aria-checked', 'true');
+  await menu('Más');
   await page.getByRole('button', { name: 'Dónde apliqué' }).click();
   await page.getByRole('button', { name: 'Anotar una marca' }).click();
   await page.getByLabel('Marca 1').fill('Una marca');
@@ -46,6 +73,7 @@ test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ pag
   await expect(page.getByRole('button', { name: '9 de enero, Grabar, completo' })).toBeVisible();
   await expect(page.locator('#victorias')).toHaveText('1 de 1');
   await expect(page.getByRole('region', { name: 'Hoy' })).toContainText('Descansar temprano');
+  await expect(page.getByRole('button', { name: /Mis comidas/ })).toContainText('Hoy: 1 de 4');
   // La copia guarda todo y se puede abrir en otro dispositivo.
   await menu('Más');
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Guardar una copia' }).click()]);

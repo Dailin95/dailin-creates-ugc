@@ -6,7 +6,9 @@
   const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const SELLOS = { grabar: 'Grabar', editar: 'Editar', publicar: 'Publicar', aplicar: 'Aplicar' };
   const TEMAS = { rosa: 'Rosa', flor: 'Flores', vino: 'Vino', verde: 'Verde', azul: 'Azul', durazno: 'Durazno' };
-  const APPS = [['comida', 'Mis comidas', 'Recetas y lista de compras', 'https://gym.thelaunchera.com/eating/'], ['gym', 'Mis ejercicios', 'Rutinas cortas para empezar', 'https://gym.thelaunchera.com/workout/']];
+  const { recetas: RECETAS, rutinas: RUTINAS } = window.PLANNER;
+  const COMIDAS = { d: 'Desayuno', a: 'Almuerzo', c: 'Cena', s: 'Merienda' };
+  const receta = (id) => RECETAS.find((r) => r.id === id), rutina = (id) => RUTINAS.find((r) => r.id === id);
   const TIPOS = ['Hablando', 'Solo mis manos', 'Mi pantalla', 'Mi voz encima', 'Fotos'];
   const ESTADOS = ['Apliqué', 'Me contestaron', 'Me aceptaron', 'Esta vez no'];
   const GANCHOS = ['Si te pasa ___, esto te sirve para ___', 'Lo que hago antes de ___', 'Probé ___ y esto fue lo que pasó', 'Antes de comprar ___, fíjate en esto', 'Así se ve ___ de cerca', 'Tres cosas que uso para ___', 'No sabía ___ hasta que ___', 'Esto me salió mal al ___', '___ o ___: cuál escoger', 'Lo que no se ve cuando ___'];
@@ -29,12 +31,15 @@
   const okDate = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) ? v : '');
   /** Lee lo guardado o una copia: lo que no reconoce, no entra. */
   function read(v) {
-    const o = v && typeof v === 'object' ? v : {}, out = { g: {}, d: {}, h: [], i: [], m: [], y: str(o.y, 30), c: Object.keys(TEMAS).includes(o.c) ? o.c : 'rosa' };
+    const o = v && typeof v === 'object' ? v : {}, out = { g: {}, d: {}, h: [], i: [], m: [], c: {}, r: {}, b: [], y: str(o.y, 30), z: Object.keys(TEMAS).includes(o.z) ? o.z : 'rosa' };
     const line = (x) => ({ t: str(x.t, 300), k: x.k === true, z: /^\d\d:\d\d$/.test(x.z) ? x.z : '' });
     for (const [k, l] of Object.entries(o.g || {})) if (/^\d{4}-\d\d$/.test(k)) out.g[k] = arr(l, 3).map(line);
     const seals = (l) => Object.keys(SELLOS).filter((s) => Array.isArray(l) && l.includes(s));
     for (const [k, x] of Object.entries(o.d || {})) if (okDate(k) && x && typeof x === 'object') { const s = seals(x.s); out.d[k] = { s, k: seals(x.k).filter((z) => s.includes(z)), x: arr(x.x, 40).map(line), n: str(x.n), f: str(x.f, 120) }; }
     out.h = arr(o.h, 8).map((x) => ({ t: str(x.t, 80), d: (Array.isArray(x.d) ? x.d : []).filter((z) => typeof z === 'string' && okDate(z)).slice(-800) }));
+    for (const [k, x] of Object.entries(o.c || {})) if (okDate(k) && x && typeof x === 'object') { const q = {}; for (const m of Object.keys(COMIDAS)) if (receta(x[m])) q[m] = x[m]; out.c[k] = q; }
+    for (const [k, x] of Object.entries(o.r || {})) if (okDate(k) && Array.isArray(x)) out.r[k] = x.filter((q) => rutina(q)).slice(0, 15);
+    out.b = arr(o.b, 300).map((x) => ({ t: str(x.t, 120), w: okDate(str(x.w)), k: x.k === true, a: x.a === true }));
     out.i = arr(o.i, 500).map((x) => ({ t: str(x.t), f: TIPOS.includes(x.f) ? x.f : TIPOS[0], k: x.k === true }));
     out.m = arr(o.m, 500).map((x) => ({ b: str(x.b, 200), f: okDate(str(x.f)), s: ESTADOS.includes(x.s) ? x.s : ESTADOS[0] }));
     return out;
@@ -46,7 +51,7 @@
   const now = new Date(), hoy = iso(now);
   // Desde el 25 se abre el mes que viene: es cuando una se sienta a planear.
   let mes = new Date(now.getFullYear(), now.getMonth() + (now.getDate() >= 25 ? 1 : 0), 1);
-  let tab = 'inicio', sello = 'grabar', dia = hoy, hook = 0, timer = 0;
+  let tab = 'inicio', sello = 'grabar', dia = hoy, hook = 0, timer = 0, sub = '', ver = '', tipo = 'd', nivel = 'Para empezar', reloj = 0, luz = null;
   const ym = () => iso(mes).slice(0, 7);
   const get = (k) => st.d[k] || { s: [], k: [], x: [], n: '', f: '' };
   const put = (k) => (st.d[k] = get(k));
@@ -84,7 +89,23 @@
     return f;
   }
   const hoja = (v, ceja, t) => v.append(el('p', { className: 'ceja' }, ceja), el('h1', {}, t));
-  const enlaces = () => APPS.map(([i, t, n, u]) => el('a', { href: u, target: '_blank', rel: 'noopener' }, svg(DIB[i]), el('span', {}, t), el('small', {}, `${n}. Se entra con tu correo.`)));
+  const tarjeta = (i, n, x, to) => { const q = el('button', {}, svg(DIB[i]), el('span', {}, n), el('small', {}, x)); q.onclick = () => { if (to === 'comidas' || to === 'ejercicios') { dia = hoy; sub = ''; } ir(to); }; return q; };
+  const deHoy = () => { const c = Object.values(st.c[hoy] || {}).length, r = (st.r[hoy] || []).length; return [tarjeta('comida', 'Mis comidas', c ? `Hoy: ${c} de 4` : 'Recetas y compras', 'comidas'), tarjeta('gym', 'Mis ejercicios', r ? 'Hoy ya te moviste' : 'Rutinas de 8 a 15 min', 'ejercicios')]; };
+  const filtro = (nombre, l, on, fn) => { const f = el('div', { className: 'sellos', role: 'radiogroup', 'aria-label': nombre }); for (const [k, t] of l) { const b = el('button', { role: 'radio', 'aria-checked': k === on }, t); b.dataset.s = ''; b.onclick = () => fn(k); f.append(b); } return f; };
+  const foto = (r) => r.f ? el('img', { src: `r/${r.id}.webp`, alt: '', loading: 'lazy' }) : el('span', { className: 'sinfoto' }, svg(DIB.comida));
+  const tira = (va) => { const w = el('div', { className: 'semana' }); for (const k of semana(dia)) { const n = date(k), b = el('button', { 'aria-label': `${DIAS[n.getDay()]} ${n.getDate()}`, 'aria-current': k === dia }, DIAS[n.getDay()].slice(0, 3), el('strong', {}, String(n.getDate()))); b.onclick = () => va(k); w.append(b); } return w; };
+  const corre = (n) => { const x = date(dia); x.setDate(x.getDate() + n); return iso(x); };
+  const nomDia = (k) => { const n = date(k); return k === hoy ? 'hoy' : `${DIAS[n.getDay()].toLowerCase()} ${n.getDate()}`; };
+  /** Las cuatro comidas de un día: vacía, se escoge; puesta, se abre o se quita. */
+  function platos(k) {
+    const l = el('div', { className: 'platos' });
+    for (const [m, t] of Object.entries(COMIDAS)) {
+      const r = receta((st.c[k] || {})[m]), b = el('button', { className: r ? 'plato' : 'plato vac' }, r ? foto(r) : el('span', { className: 'sinfoto' }, svg(DIB.mas)), el('span', {}, el('small', {}, t), r ? r.t : 'Escoger'));
+      b.onclick = () => { dia = k; if (r) { ver = r.id; sub = 'receta'; } else { tipo = m; sub = 'recetas'; } ir('comidas', false); };
+      const f = el('div', { className: 'fplato' }, b); if (r) f.append(kill(`Quitar ${t}`, () => { delete st.c[k][m]; save(); pinta(); })); l.append(f);
+    }
+    return l;
+  }
   const aro = (a, b) => { const L = 2 * Math.PI * 33, q = 'M37 4a33 33 0 1 1 0 66a33 33 0 1 1 0-66', s = svg(q, '0 0 74 74'), o = s.firstChild.cloneNode(); o.setAttribute('stroke-dasharray', L); o.setAttribute('stroke-dashoffset', L * (1 - (b ? a / b : 0))); s.append(o); return el('div', { className: 'aro' }, s, b ? `${a}/${b}` : String(now.getDate())); };
 
   const V = {
@@ -127,10 +148,10 @@
         const dd = Object.keys(st.d).filter((k) => k.startsWith(ym()) && cuenta(k)[1]), g = dd.filter(won).length;
         const t = (i, n, x, to) => { const q = el('button', {}, svg(DIB[i]), el('span', {}, n), el('em', {}, x)); q.onclick = () => { if (to === 'dia') dia = hoy; ir(to); }; return q; };
         extra.replaceChildren(el('div', { className: 'vista' }, t('habitos', 'Hábitos', H.length ? `${hechos} de ${H.length * 7}` : 'Escoge uno', 'habitos'), t('ideas', 'Ideas', String(st.i.length), 'ideas'), t('marcas', 'Marcas', String(st.m.length), 'marcas'), t('dia', 'Días planeados', String(dd.length), 'dia')),
-          el('div', { className: 'gana' }, el('div', {}, 'Pequeñas victorias', el('span', { id: 'victorias' }, `${g} de ${dd.length}`)), barra(g, dd.length), el('span', { className: 'p' }, 'Cada día que completas se gana su flor.')), el('h2', {}, 'También para ti'), el('div', { className: 'vista par' }, ...enlaces()));
+          el('div', { className: 'gana' }, el('div', {}, 'Pequeñas victorias', el('span', { id: 'victorias' }, `${g} de ${dd.length}`)), barra(g, dd.length), el('span', { className: 'p' }, 'Cada día que completas se gana su flor.')));
       }
       const g = (st.g[ym()] ||= []); while (g.length < 3) g.push({ t: '', k: false, z: '' });
-      pintaHoy(); v.append(arriba, el('p', { className: 'p' }, 'Escoge qué vas a hacer y toca los días.'), s, c, el('h2', {}, 'Tres cosas este mes'), ...g.map((l, i) => linea(l, METAS[i], `Meta ${i + 1}`, save)), el('h2', { className: 'noimp' }, 'De un vistazo'), extra);
+      pintaHoy(); v.append(arriba, el('p', { className: 'p' }, 'Escoge qué vas a hacer y toca los días.'), s, c, el('h2', {}, 'Tres cosas este mes'), ...g.map((l, i) => linea(l, METAS[i], `Meta ${i + 1}`, save)), el('h2', { className: 'noimp' }, 'Cuidarme'), el('div', { className: 'vista par noimp' }, ...deHoy()), el('h2', { className: 'noimp' }, 'De un vistazo'), extra);
       extra.className = 'noimp'; vista();
     },
     dia(v) {
@@ -148,6 +169,8 @@
       d.x.forEach((l, i) => v.append(linea(l, '¿Qué vas a hacer?', `Tarea ${i + 1}`, after, () => { d.x.splice(i, 1); save(); pinta(); }, true)));
       v.append(acc(btn('Agregar', () => { d.x.push({ t: '', k: false, z: '' }); save(); pinta(); const q = $('vista').querySelectorAll('.fila input[type=text]'); q[q.length - 1].focus(); })));
       const t = el('textarea', { className: 'rayas', value: d.n, maxLength: 2000, placeholder: 'Qué salió bien, qué no y qué cambio la próxima.', 'aria-label': 'Notas del día' }); const alto = () => { t.style.height = 'auto'; t.style.height = `${Math.max(216, t.scrollHeight)}px`; }; t.oninput = () => { d.n = t.value; save(); alto(); };
+      const hechas = st.r[dia] || [], g = el('button', { className: 'btn o' }, 'Escoger una rutina'); g.onclick = () => { sub = ''; ir('ejercicios', false); };
+      v.append(el('h2', {}, 'Mis comidas'), platos(dia), el('h2', {}, 'Mi ejercicio'), hechas.length ? el('p', { className: 'hecho' }, svg(DIB.habitos), hechas.map((x) => rutina(x).t).join(', ')) : el('p', { className: 'p' }, 'Todavía nada para este día.'), g);
       v.append(el('h2', {}, 'Notas y reflexiones'), t); alto();
     },
     habitos(v) {
@@ -175,11 +198,60 @@
     mas(v) {
       hoja(v, 'Todo lo demás', 'Más');
       const t = (i, n, x, to) => { const q = el('button', {}, svg(DIB[i]), el('span', {}, n), el('small', {}, x)); q.onclick = () => ir(to); return q; };
-      v.append(el('div', { className: 'vista' }, t('ideas', 'Mis ideas', 'Lo que quieres grabar', 'ideas'), t('marcas', 'Dónde apliqué', 'Tus marcas y cómo van', 'marcas'), ...enlaces()));
+      v.append(el('div', { className: 'vista' }, t('ideas', 'Mis ideas', 'Lo que quieres grabar', 'ideas'), t('marcas', 'Dónde apliqué', 'Tus marcas y cómo van', 'marcas'), ...deHoy()));
       const l = el('div', { className: 'lista' }); const f = (i, n, fn) => { const b = el('button', {}, svg(DIB[i]), n); b.onclick = fn; l.append(b); };
       f('tapa', 'Cambiar mi portada', () => $('cerrar').click()); f('pdf', 'Imprimir o guardar en PDF', () => { ir('inicio'); print(); }); f('copia', 'Guardar una copia', copia); f('abre', 'Abrir una copia', abre);
       v.append(el('h2', {}, 'Mi planner'), l, el('p', { className: 'p' }), el('p', { className: 'p' }, 'Lo que escribes se queda en tu dispositivo. Agrégalo a tu pantalla de inicio (Compartir, y luego Agregar a inicio) y guarda una copia de vez en cuando: en iPhone, Safari puede borrar lo guardado si pasas días sin abrirlo.'),
         el('p', { className: 'firma' }, 'Un regalo de ', el('a', { href: '../' }, 'Dailin Creates'), ' · ', el('a', { href: 'https://www.instagram.com/dailincreatesugc/', target: '_blank', rel: 'noopener' }, '@dailincreatesugc')));
+    },
+    comidas(v) {
+      const pon = (r, k, m) => { (st.c[k] ||= {})[m] = r.id; save(); di(`${COMIDAS[m]} de ${nomDia(k)}: listo`); sub = ''; dia = k; ir('comidas', true); };
+      if (sub === 'receta') {
+        const r = receta(ver); let por = 1;
+        hoja(v, `${COMIDAS[r.k]} · ${r.m} minutos`, r.t); if (r.f) v.append(el('div', { className: 'fotogrande' }, foto(r))); v.append(el('p', { className: 'p' }, r.n));
+        const l = el('ul', { className: 'ingr' }), n = el('strong', {}), dib = () => { n.textContent = por === 1 ? 'Para 1 persona' : `Para ${por} personas`; l.replaceChildren(...r.i.map(([t, q, u]) => el('li', {}, el('span', {}, cap(t)), el('b', {}, `${q * por}${u ? ` ${u}` : ''}`)))); };
+        const mm = (t, d, a) => { const b = el('button', { className: 'mm', 'aria-label': a }, t); b.onclick = () => { por = Math.min(6, Math.max(1, por + d)); dib(); }; return b; };
+        v.append(el('h2', {}, 'Ingredientes'), el('div', { className: 'por' }, mm('−', -1, 'Menos personas'), n, mm('+', 1, 'Más personas')), l, el('h2', {}, 'Cómo se hace'), el('ol', { className: 'pasos' }, ...r.p.map((p) => el('li', {}, p)))); dib();
+        const m = el('select', { 'aria-label': 'Comida' }, ...Object.entries(COMIDAS).map(([k, t]) => el('option', { value: k }, t))), d = el('select', { 'aria-label': 'Día' }, ...semana(dia).map((k) => el('option', { value: k }, cap(nomDia(k))))); m.value = tipo && sub === 'receta' && COMIDAS[r.k] ? r.k : r.k; d.value = dia;
+        v.append(el('h2', {}, 'Ponerla en mi semana'), el('div', { className: 'pie' }, d, m), acc(btn('Poner', () => pon(r, d.value, m.value)), btn('Ver recetas', () => { tipo = r.k; sub = 'recetas'; ir('comidas', true); }, true)));
+        return;
+      }
+      hoja(v, `Semana del ${date(semana(dia)[0]).getDate()} de ${MESES[date(semana(dia)[0]).getMonth()]}`, 'Mis comidas');
+      v.append(filtro('Comidas', [['', 'Mi semana'], ['recetas', 'Recetas'], ['compras', 'Compras']], sub, (k) => { sub = k; pinta(); }));
+      if (sub === 'recetas') {
+        v.append(filtro('Tipo de comida', Object.entries(COMIDAS), tipo, (k) => { tipo = k; pinta(); }), el('p', { className: 'p' }, `Toca una para verla. «Poner» la guarda en ${nomDia(dia)}.`));
+        const g = el('div', { className: 'recetas' });
+        for (const r of RECETAS.filter((x) => x.k === tipo)) { const b = el('button', { className: 'abre' }, foto(r), el('span', {}, r.t, el('small', {}, `${r.m} min`))); b.onclick = () => { ver = r.id; sub = 'receta'; ir('comidas', false); }; const p = btn('Poner', () => pon(r, dia, tipo)); p.setAttribute('aria-label', `Poner ${r.t}`); g.append(el('div', { className: 'rec' }, b, p)); }
+        v.append(g); return;
+      }
+      if (sub === 'compras') {
+        const w = semana(dia), T = new Map(), marca = st.b.filter((x) => x.w === w[0]);
+        for (const k of w) for (const id of Object.values(st.c[k] || {})) for (const [t, q, u] of receta(id).i) { const z = `${t}|${u}`; T.set(z, (T.get(z) || 0) + q); }
+        const fila = (t, x, on, fn, quit) => { const f = el('div', { className: 'fila' + (on ? ' si' : '') }); f.append(box(on, t, (b) => { const n = fn(); b.setAttribute('aria-checked', n); f.classList.toggle('si', n); }), el('span', { className: 'liso' }, cap(t)), x); if (quit) f.append(kill(`Quitar ${t}`, quit)); return f; };
+        v.append(el('p', { className: 'p' }, 'Sale sola de las comidas de tu semana, para una persona.'));
+        if (!T.size && !marca.some((x) => x.a)) v.append(el('p', { className: 'vacio' }, 'Pon comidas en tu semana y aquí sale lo que necesitas.'));
+        for (const [z, q] of [...T].sort((a, b) => a[0].localeCompare(b[0], 'es'))) { const [t, u] = z.split('|'); v.append(fila(t, el('small', { className: 'cant' }, `${q}${u ? ` ${u}` : ''}`), marca.some((x) => x.t === z && x.k), () => { const y = st.b.find((x) => x.w === w[0] && x.t === z); if (y) y.k = !y.k; else st.b.push({ t: z, w: w[0], k: true, a: false }); save(); return y ? y.k : true; })); }
+        for (const x of marca.filter((y) => y.a)) v.append(fila(x.t, '', x.k, () => { x.k = !x.k; save(); return x.k; }, () => { st.b.splice(st.b.indexOf(x), 1); save(); pinta(); }));
+        const i = el('input', { type: 'text', maxLength: 100, placeholder: 'Agregar algo más', 'aria-label': 'Agregar a la lista' }), f = el('form', { className: 'foco masc' }, i, el('button', { className: 'btn' }, 'Agregar')); f.onsubmit = (e) => { e.preventDefault(); const t = i.value.trim().replaceAll('|', ' '); if (!t) return; st.b.push({ t, w: w[0], k: false, a: true }); save(); pinta(); };
+        v.append(f); return;
+      }
+      const va = (k) => { dia = k; pinta(); };
+      v.append(tira(va), dos(btn('Semana anterior', () => va(corre(-7)), true), btn('Semana siguiente', () => va(corre(7)), true)), el('h2', {}, cap(nomDia(dia))), platos(dia));
+      const n = semana(dia).reduce((q, k) => q + Object.keys(st.c[k] || {}).length, 0); v.append(el('div', { className: 'gana' }, el('div', {}, 'Comidas planeadas', el('span', {}, `${n} de 28`)), barra(n, 28)));
+    },
+    ejercicios(v) {
+      if (sub === 'rutina') {
+        const r = rutina(ver); hoja(v, `${r.k} · ${r.m} minutos · ${r.l}`, r.t);
+        v.append(el('p', { className: 'p' }, r.n), acc(btn('Empezar', () => { sub = 'sesion'; ir('ejercicios', false); }), btn('Poner en mi día', () => { const d = put(dia), t = `Ejercicio: ${r.t}`; if (!d.x.some((x) => x.t === t)) d.x.push({ t, k: false, z: '' }); save(); di(`Está en ${nomDia(dia)}`); }, true), btn('Otras rutinas', () => { sub = ''; ir('ejercicios', true); }, true)));
+        v.append(el('ol', { className: 'pasos mov' }, ...r.e.map(([t, c, q]) => el('li', {}, el('strong', {}, t), el('span', {}, c), el('small', {}, `${q} segundos`)))), el('p', { className: 'p' }, 'Muévete a tu ritmo. Si algo te duele o te mareas, para.'));
+        return;
+      }
+      if (sub === 'sesion') return sesion(v, rutina(ver));
+      hoja(v, 'En casa y a tu ritmo', 'Mis ejercicios');
+      const n = semana(hoy).filter((k) => (st.r[k] || []).length).length; v.append(el('div', { className: 'gana' }, el('div', {}, 'Esta semana', el('span', {}, `${n} ${n === 1 ? 'día' : 'días'}`)), barra(n, 7)), el('br'));
+      v.append(filtro('Nivel', [...new Set(RUTINAS.map((r) => r.l))].map((l) => [l, l]), nivel, (k) => { nivel = k; pinta(); }));
+      for (const r of RUTINAS.filter((x) => x.l === nivel)) { const b = el('button', { className: 'rutina' }, el('em', {}, String(r.m), el('small', {}, 'min')), el('span', {}, r.t, el('small', {}, `${r.k}. ${r.n}`))); b.onclick = () => { ver = r.id; sub = 'rutina'; ir('ejercicios', false); }; v.append(b); }
+      v.append(el('p', { className: 'p' }), el('p', { className: 'p' }, 'Son para moverte suave en casa. Si tienes una lesión o una condición, pregúntale antes a tu médico.'));
     },
     ideas(v) {
       hoja(v, 'Para grabar', 'Mis ideas');
@@ -204,6 +276,26 @@
       });
     }
   };
+  /** Un movimiento a la vez. El tiempo sale del reloj, así no se atrasa si el teléfono va lento. */
+  function sesion(v, r) {
+    let i = 0, queda = r.e[0][2] * 1000, desde = 0;
+    const NS = 'http://www.w3.org/2000/svg', c = el('p', { className: 'ceja' }), t = el('h1', { className: 'cent' }), q = el('p', { className: 'cue' }), n = el('strong', { className: 'cuenta', role: 'timer' }), f = document.createElementNS(NS, 'svg');
+    f.setAttribute('viewBox', '0 0 100 100'); f.setAttribute('aria-hidden', 'true'); f.setAttribute('class', 'flor');
+    const pe = Array.from({ length: 12 }, (_, k) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M50 50C40 34 42 5 50 3s10 31 0 47z'); p.setAttribute('transform', `rotate(${k * 30} 50 50)`); p.setAttribute('class', 'pe'); f.append(p); return p; });
+    const falta = () => (desde ? Math.max(0, queda - (performance.now() - desde)) : queda);
+    const dib = () => { const x = falta(), h = 1 - x / (r.e[i][2] * 1000); n.textContent = String(Math.ceil(x / 1000)); pe.forEach((p, k) => p.setAttribute('class', k < Math.round(h * 12) ? 'pe on' : 'pe')); if (desde && x <= 0) va(i + 1, true); };
+    const despierta = async (on) => { try { if (on) luz = await navigator.wakeLock.request('screen'); else if (luz) { await luz.release(); luz = null; } } catch { /* sin esto la pantalla se apaga normal */ } };
+    const para = () => { queda = falta(); desde = 0; clearInterval(reloj); reloj = 0; b.textContent = 'Seguir'; void despierta(false); };
+    const sigue = () => { desde = performance.now(); clearInterval(reloj); reloj = setInterval(() => { if (tab !== 'ejercicios' || sub !== 'sesion' || !f.isConnected) { clearInterval(reloj); void despierta(false); return; } dib(); }, 200); b.textContent = 'Pausa'; void despierta(true); };
+    const b = btn('Empezar', () => (desde ? para() : sigue()));
+    function va(k, solo) {
+      if (k >= r.e.length) { clearInterval(reloj); void despierta(false); const l = (st.r[hoy] ||= []); if (!l.includes(r.id)) l.push(r.id); const x = get(hoy).x.find((y) => y.t === `Ejercicio: ${r.t}`); if (x) x.k = true; save(); sub = ''; ir('ejercicios', true); di('Rutina completa. Te dedicaste tiempo.'); petalos(); return; }
+      const iba = solo || desde; i = Math.max(0, k); queda = r.e[i][2] * 1000; desde = 0; c.textContent = `${r.t} · ${i + 1} de ${r.e.length}`; t.textContent = r.e[i][0]; q.textContent = r.e[i][1]; sg.textContent = i === r.e.length - 1 ? 'Terminar' : 'Siguiente'; if (iba) sigue(); dib();
+    }
+    const sg = btn('Siguiente', () => va(i + 1), true);
+    v.append(c, t, q, el('div', { className: 'relojflor' }, f, n), el('div', { className: 'acc trio' }, btn('Anterior', () => va(i - 1), true), b, sg), el('p', { className: 'p cent' }, 'A tu ritmo. Si algo te duele o te mareas, para.'));
+    const s = btn('Salir', () => { clearInterval(reloj); void despierta(false); sub = 'rutina'; ir('ejercicios', true); }, true); v.append(el('p', { className: 'cent' }, s)); va(0);
+  }
   function copia() {
     const u = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: 'application/json' }));
     el('a', { href: u, download: `mi-planner-${hoy}.json` }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
@@ -223,22 +315,22 @@
     const m = $('meses'), b = m.children[mes.getMonth()]; if (m.scrollWidth > m.clientWidth) m.scrollLeft = b.offsetLeft - m.offsetLeft - 60;
     const v = $('vista'); v.replaceChildren(); V[tab](v);
   }
-  const ORDEN = ['inicio', 'dia', 'habitos', 'mas', 'ideas', 'marcas'];
+  const ORDEN = ['inicio', 'dia', 'habitos', 'mas', 'comidas', 'ejercicios', 'ideas', 'marcas'];
   function pasa(atras) { const v = $('vista'); v.classList.remove('pasa', 'vuelve'); void v.offsetWidth; v.classList.add(atras ? 'vuelve' : 'pasa'); }
   function ir(t, atras = ORDEN.indexOf(t) < ORDEN.indexOf(tab)) { tab = t; pinta(); pasa(atras); scrollTo(0, 0); }
   function nombre() { const y = st.y.trim(); $('tapanom').textContent = $('primnom').textContent = y; $('forronom').textContent = y || 'mí'; $('saludo').textContent = y ? `Hola, ${y}` : 'Tu mes empieza aquí'; }
   for (const a of document.querySelectorAll('.aros')) for (let i = 0; i < 11; i++) a.append(el('b'));
   $('cerrar').append(svg(DIB.tapa));
   function tema() {
-    document.documentElement.dataset.tema = st.c; $('tapaimg').src = `t/${st.c}.webp`; $('nombre').value = st.y; $('tapaanio').textContent = $('primanio').textContent = mes.getFullYear(); $('primmes').textContent = cap(MESES[mes.getMonth()]); $('primhoy').textContent = `Hoy es ${DIAS[now.getDay()].toLowerCase()} ${now.getDate()}`; nombre();
-    for (const b of $('temas').children) b.setAttribute('aria-checked', b.dataset.c === st.c);
+    document.documentElement.dataset.tema = st.z; $('tapaimg').src = `t/${st.z}.webp`; $('nombre').value = st.y; $('tapaanio').textContent = $('primanio').textContent = mes.getFullYear(); $('primmes').textContent = cap(MESES[mes.getMonth()]); $('primhoy').textContent = `Hoy es ${DIAS[now.getDay()].toLowerCase()} ${now.getDate()}`; nombre();
+    for (const b of $('temas').children) b.setAttribute('aria-checked', b.dataset.c === st.z);
     document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--f').trim();
   }
-  for (const [k, t] of Object.entries(TEMAS)) { const b = el('button', { role: 'radio', 'aria-label': `Portada ${t.toLowerCase()}` }, el('img', { src: `t/${k}.webp`, alt: '' })); b.dataset.c = k; b.onclick = () => { st.c = k; save(); tema(); }; $('temas').append(b); }
-  for (const [k, t] of Object.entries(MENU)) { const b = el('button', {}, svg(DIB[k]), t); b.dataset.t = k; b.onclick = () => { if (k !== tab) dia = hoy; ir(k); }; $('menu').append(b); }
+  for (const [k, t] of Object.entries(TEMAS)) { const b = el('button', { role: 'radio', 'aria-label': `Portada ${t.toLowerCase()}` }, el('img', { src: `t/${k}.webp`, alt: '' })); b.dataset.c = k; b.onclick = () => { st.z = k; save(); tema(); }; $('temas').append(b); }
+  for (const [k, t] of Object.entries(MENU)) { const b = el('button', {}, svg(DIB[k]), t); b.dataset.t = k; b.onclick = () => { if (k !== tab) dia = hoy; sub = ''; ir(k); }; $('menu').append(b); }
   MESES.forEach((n, i) => { const b = el('button', { 'aria-label': cap(n) }, n.slice(0, 3).toUpperCase()); b.onclick = () => { const a = i < mes.getMonth(); mes = new Date(mes.getFullYear(), i, 1); ir('inicio', a); }; $('meses').append(b); });
   $('nombre').oninput = () => { st.y = $('nombre').value; nombre(); save(); };
-  $('color').onclick = () => { const l = Object.keys(TEMAS); st.c = l[(l.indexOf(st.c) + 1) % l.length]; save(); tema(); };
+  $('color').onclick = () => { const l = Object.keys(TEMAS); st.z = l[(l.indexOf(st.z) + 1) % l.length]; save(); tema(); };
   $('idea').onsubmit = (e) => { e.preventDefault(); const i = $('ideain'), t = i.value.trim(); if (!t) return; st.i.unshift({ t, f: TIPOS[0], k: false }); save(); i.value = ''; i.blur(); di('Guardada en Mis ideas'); if (tab === 'inicio' || tab === 'ideas') pinta(); };
   function abrir(ya) {
     const listo = () => { $('tapa').hidden = true; $('tapa').classList.remove('abre'); $('dentro').hidden = $('menu').hidden = false; pinta(); scrollTo(0, 0); };
