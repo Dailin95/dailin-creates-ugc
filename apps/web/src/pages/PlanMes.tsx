@@ -7,7 +7,12 @@ import { usePieceType } from '../lib/piecetype';
 import { TypeTag } from '../components/TypeTag';
 import { PostSheet, type PostItem } from '../components/PostSheet';
 import { isTrial, monthName, monthOf, partBody, readPart, setTrial, shiftMonth, type PlanPart } from '../lib/planmes';
+import { MesVista, type NewPost } from '../components/MesVista';
+import { MesRevisar } from '../components/MesRevisar';
+import { loadExtra, type Extra } from '../lib/mesextra';
+import { own, reviewOf } from '../lib/revision';
 import './planmes.css';
+import './mesvista.css';
 
 type Edit = { id: string; title: string; text: string };
 const COLS = 'id,piece_id,title,kind,starts_at,done,notes,cover_path,video_url,caption,account_id,campaign_id';
@@ -24,7 +29,10 @@ export function PlanMes() {
   const [month, setMonth] = useState<string | null>(null);
   const [parts, setParts] = useState<PlanPart[] | null>(null);
   const [posts, setPosts] = useState<PostItem[] | null>(null);
-  const [tab, setTab] = useState<'plan' | 'posts'>('plan');
+  const [tab, setTab] = useState<'vista' | 'revisar' | 'plan' | 'posts'>('vista');
+  const [extra, setExtra] = useState<Extra | null>(null);
+  const [first, setFirst] = useState('');
+  const [undo, setUndo] = useState<{ id: string; from: string; title: string; to: string } | null>(null);
   const [open, setOpen] = useState('');
   const [edit, setEdit] = useState<Edit | null>(null);
   const [week, setWeek] = useState(0);
@@ -49,7 +57,9 @@ export function PlanMes() {
     const [y, n] = m.split('-').map(Number);
     const { data, error: e } = await supabase.from('calendar_items').select(COLS).eq('kind', 'post').gte('starts_at', new Date(y, n - 1, 1).toISOString()).lt('starts_at', new Date(y, n, 1).toISOString()).order('starts_at');
     if (e) return setError('No pude cargar los posts. Revisa tu internet y toca «Actualizar» arriba.');
-    setPosts((data ?? []) as PostItem[]);
+    const rows = ((data ?? []) as PostItem[]).filter((x) => x.kind === 'post' && localDay(new Date(x.starts_at)).startsWith(m));
+    setPosts(rows);
+    try { setExtra(await loadExtra(rows, m, COLS)); } catch { setError('No pude cargar las portadas y los guiones. Toca «Actualizar» arriba.'); }
     return undefined;
   }, []);
   useEffect(() => void loadParts(), [loadParts]);
@@ -60,6 +70,9 @@ export function PlanMes() {
     setEdit(null);
     setOpen('');
     setPosts(null);
+    setExtra(null);
+    setUndo(null);
+    setFirst('');
     setWeek(0);
     setMonth(shiftMonth(month, by));
   }
@@ -88,14 +101,45 @@ export function PlanMes() {
     setBusy(true);
     const { error: e } = await supabase.from('calendar_items').update(p).eq('id', it.id);
     setBusy(false);
-    if (e) return toast('No se pudo guardar', 'error');
+    if (e) { toast('No se pudo guardar', 'error'); return false; }
     toast(ok);
     if (month) await loadPosts(month);
-    return undefined;
+    return true;
   }
+  /** Mueve un post y deja a la vista cómo volver a ponerlo donde estaba. */
+  async function moveTo(it: PostItem, iso: string) {
+    if (await patch(it, { starts_at: iso }, 'Movido')) setUndo({ id: it.id, from: it.starts_at, title: clean(it.title), to: iso });
+  }
+  function moveDay(it: PostItem, day: string) {
+    const d = new Date(it.starts_at);
+    const [y, m, n] = day.split('-').map(Number);
+    void moveTo(it, new Date(y, m - 1, n, d.getHours(), d.getMinutes()).toISOString());
+  }
+  async function putBack() {
+    const it = undo && posts?.find((x) => x.id === undo.id);
+    // Si pasó a otro mes ya no está en esta lista, pero igual se puede devolver.
+    if (undo && await patch(it ?? ({ id: undo.id } as PostItem), { starts_at: undo.from }, 'Volvió a su día')) setUndo(null);
+  }
+  /** Un post nuevo entra como idea, con su fecha. */
+  async function add(n: NewPost): Promise<boolean> {
+    if (!n.title || !n.at) return false;
+    setBusy(true);
+    const format = { reel: 'Reel', post: 'Single post 1080 × 1350', carrusel: 'Carrusel' }[n.type];
+    const pc = await supabase.from('studio_pieces').insert({ title: n.title, format, status: 'idea' }).select('id').single();
+    const e = pc.error ?? (await supabase.from('calendar_items').insert({ title: `Publicar: ${n.title}`, kind: 'post', starts_at: new Date(n.at).toISOString(), piece_id: (pc.data as { id: string }).id })).error;
+    if (e && pc.data) await supabase.from('studio_pieces').delete().eq('id', (pc.data as { id: string }).id);
+    setBusy(false);
+    if (e) { toast('No se pudo agregar', 'error'); return false; }
+    toast('Agregado');
+    if (month) await loadPosts(month);
+    return true;
+  }
+  const openPost = (id: string) => { setFirst(id); setTab('revisar'); };
 
   const mine = (parts ?? []).filter((p) => p.month === month);
   const list = useMemo(() => posts ?? [], [posts]);
+  const mineOnly = useMemo(() => list.filter(own), [list]);
+  const okd = mineOnly.filter((p) => reviewOf(p) === 'ok').length;
   const isReel = (p: PostItem) => (typeOf({ id: p.piece_id, title: p.title }) ?? 'reel') === 'reel';
   // Por semanas de lunes a domingo, para que la lista no crezca hacia abajo.
   const weeks = useMemo(() => {
@@ -140,11 +184,17 @@ export function PlanMes() {
             <h2>{monthName(month)}</h2>
             <button type="button" className="btn ghost" aria-label="Mes siguiente" onClick={() => go(1)}>›</button>
           </div>
-          <p className="pm-sum" role="status">{posts ? `${list.length} posts · ${list.filter((p) => isTrial(p.notes)).length} como trial · ${list.filter((p) => p.done).length} publicados` : 'Cargando…'}</p>
+          <p className="pm-sum" role="status">{posts ? `${list.length} posts · ${list.filter((p) => isTrial(p.notes)).length} como trial · ${list.filter((p) => p.done).length} publicados · ${okd} aprobados` : 'Cargando…'}</p>
+          {undo && <p className="mv-undo" role="status"><span>«{undo.title}» pasó al {dayName(localDay(new Date(undo.to)))}.</span><button type="button" className="btn ghost small" disabled={busy} onClick={() => void putBack()}>Volver a ponerlo</button></p>}
           <div className="mm-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === 'vista'} className={`chip-btn${tab === 'vista' ? ' on' : ''}`} onClick={() => setTab('vista')}>Vista</button>
+            <button type="button" role="tab" aria-selected={tab === 'revisar'} className={`chip-btn${tab === 'revisar' ? ' on' : ''}`} onClick={() => { setFirst(''); setTab('revisar'); }}>Revisar</button>
             <button type="button" role="tab" aria-selected={tab === 'plan'} className={`chip-btn${tab === 'plan' ? ' on' : ''}`} onClick={() => setTab('plan')}>Mi estrategia</button>
             <button type="button" role="tab" aria-selected={tab === 'posts'} className={`chip-btn${tab === 'posts' ? ' on' : ''}`} onClick={() => setTab('posts')}>Mis posts</button>
           </div>
+
+          {tab === 'vista' && posts && <MesVista key={month} month={month} posts={mineOnly} extra={extra} busy={busy} onOpen={openPost} onReview={() => { setFirst(''); setTab('revisar'); }} onMove={moveDay} onAdd={add} />}
+          {tab === 'revisar' && posts && <MesRevisar key={month + first} posts={mineOnly} extra={extra} busy={busy} start={first} onPatch={patch} onMoveTo={(p, iso) => void moveTo(p, iso)} onSheet={setSheet} />}
 
           {tab === 'plan' && (
             <>

@@ -60,3 +60,6 @@ Al descartar, Dailin puede decir por qué. Queda en `agent_packages.feedback` co
 
 ## Lo archivado
 Al leer `studio_pieces`, usar siempre `archived_at is null`. Lo archivado es lo que Dailin decidió no hacer por ahora: no se propone, no se agenda y no se reescribe, salvo que ella lo pida.
+
+## Cambios que pide en el plan del mes
+En `calendar_items.notes`, la línea «Cambios: …» es lo que Dailin pidió para ese post. Quien lo arregle quita solo esa línea y el post vuelve a «Por revisar»; nunca escribe «Revisión: aprobado», que lo pone ella.
