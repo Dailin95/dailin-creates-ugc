@@ -1,3 +1,4 @@
+import { SALE } from './edicion';
 import { supabase } from './supabase';
 import type { VideoType } from './recipes';
 
@@ -128,7 +129,7 @@ export function fromFormula(f: Formula, subject: string, hookIndex: number): Dra
   const hook = fill(f.hooks[hookIndex] ?? f.hooks[0]);
   // En las que el gancho ya es una pregunta y su respuesta, lo que se lee sale del gancho elegido.
   const lines = f.id === 'pregunta-yo' ? [hook.replace(/\s*Yo:$/, ''), 'Yo:'] : f.lines.map(fill);
-  const body = ['GUION', ...lines, '', 'PREPARACIÓN', fill(f.prep), '', 'TOMAS', ...shots, '', 'EDICIÓN', `Unos ${num(at)} segundos.`, `Texto: ${fill(f.text)}`, `Cortes: ${fill(f.cut)}`, `Sonido: ${fill(f.sound)}`, `Palabras clave: ${f.keys}`, `Skills: ${f.skills.join(', ')}`].join('\n');
+  const body = ['GUION', ...lines, '', 'PREPARACIÓN', fill(f.prep), '', 'TOMAS', ...shots, '', 'EDICIÓN', `Unos ${num(at)} segundos.`, `Texto: ${fill(f.text)}`, `Cortes: ${fill(f.cut)}`, `Sonido: ${fill(f.sound)}`, `Palabras clave: ${f.keys}`, ...(SALE ? [] : [`Skills: ${f.skills.join(', ')}`])].join('\n');
   return { title: `${f.name}: ${x}`.slice(0, 120), hook, body, cta: `CTA: ${f.cta}` };
 }
 /** Crea el guion y su pieza (en Guion), para que salga en Grabar y en el Plan. Devuelve el id del guion. */

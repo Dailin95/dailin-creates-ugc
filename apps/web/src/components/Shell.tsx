@@ -1,3 +1,6 @@
+import { SALE } from '../lib/edicion';
+import { BrandName } from './BrandName';
+import { me } from '../lib/yo';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { HUBS, MODULES, hubOf, iconOf, type Hub } from '../lib/modules';
@@ -202,7 +205,7 @@ export function Shell() {
       <UpdateWatch />
       <PackWatch />
       <MirrorWatch />
-      <DriveWatch />
+      {!SALE && <DriveWatch />}
       <WordWatch pathname={pathname} />
       <RefreshButton onRefresh={() => { setRev((r) => r + 1); calChanged(); }} />
       <Bell />
@@ -227,11 +230,9 @@ export function Shell() {
             </svg>
           </button>
           <div className="brand">
-            <span className="logo">d</span>
+            <span className="logo">{SALE ? (me().brand[0] ?? 'm').toLowerCase() : 'd'}</span>
             <span className="brand-name">
-              Dailin
-              <br />
-              <i>Creates</i>
+              {SALE ? <BrandName /> : <>Dailin<br /><i>Creates</i></>}
             </span>
           </div>
           <Link to="/centro/ideas?nueva=1" className="side-new">+ Nueva idea</Link>

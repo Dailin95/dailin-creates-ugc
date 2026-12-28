@@ -1,3 +1,5 @@
+import { BrandName } from '../components/BrandName';
+import { me } from '../lib/yo';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { LinksView } from '../components/LinksView';
@@ -36,7 +38,7 @@ export function Enlaces() {
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = 'Links · Dailin Creates UGC';
+    document.title = `Links · ${me().brand}`;
   }, [lang]);
   useEffect(() => {
     if (!page) return;
@@ -56,7 +58,7 @@ export function Enlaces() {
   return (
     <div className="pfx pop lk-page" style={look} ref={root}>
       <header className="pfx-nav">
-        <Link className="lk-brand" to="/">Dailin <i>Creates</i></Link>
+        <Link className="lk-brand" to="/"><BrandName short /></Link>
         <div className="pfx-lang" role="group" aria-label="Language / Idioma">
           <button type="button" className={lang === 'en' ? 'on' : ''} aria-pressed={lang === 'en'} onClick={() => pick('en')}>EN</button>
           <span aria-hidden="true">/</span>

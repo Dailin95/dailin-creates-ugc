@@ -1,6 +1,7 @@
+import { SALE } from './edicion';
 /** Fotos propias de las marcas ficticias de «Behind the Business» (hechas con IA, de sus demos).
  *  Viven en el sitio, no en Supabase: el id `pub:archivo` abre la misma foto en cualquier dispositivo. */
-const SETS: Record<string, string[]> = {
+const SETS: Record<string, string[]> = SALE ? {} : {
   'red mile deli': ['hero', 'pickup', 'pastrami', 'truck', 'packaging', 'events', 'food', 'catering-packaging', 'breakfast', 'catering'].map((x) => `pub:red-mile-${x}.webp`),
   'casa brownie': ['hero-brownies', 'regalo-lazo-rosa', 'sabor-dulce-de-leche', 'regalos-bolsa-y-cajas', 'sabor-frambuesa', 'sabor-oreo', 'sabor-nuez', 'sabor-clasico'].map((x) => `pub:casa-brownie-${x}.webp`)
 };

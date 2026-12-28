@@ -1,3 +1,4 @@
+import { me } from '../lib/yo';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { EventSheet } from './EventSheet';
@@ -16,7 +17,7 @@ const DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const clean = (t: string) => t.replace(/^(Grabar|Editar|Publicar|Grabación):\s*/i, '');
 const hour = (iso: string) => new Date(iso).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit', hour12: true });
 const longDay = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric' });
-const CHEERS = ['¡Eso es! Una menos.', '¡Hecho! Se nota el avance.', '¡Bien, Dailin! Otra lista.'];
+const CHEERS = ['¡Eso es! Una menos.', '¡Hecho! Se nota el avance.', `¡Bien${me().first ? `, ${me().first}` : ''}! Otra lista.`];
 
 function Confetti({ burst }: { burst: number }) {
   const bits = useMemo(() => Array.from({ length: 34 }, (_, i) => ({ i, left: 8 + ((i * 29) % 84), dx: ((i * 53) % 160) - 80, delay: (i % 7) * 40, c: ['#FF3E8A', '#F6D66B', '#B7C77A', '#B9C8F0', '#14110E'][i % 5], r: (i * 47) % 360 })), []);

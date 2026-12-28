@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { recorded as announce } from '../lib/paquete';
@@ -86,7 +87,7 @@ export function Grabar() {
               <p>
                 <b>Video guardado:</b>{' '}
                 {clipsOf(p).map((c) => (
-                  <a key={c.id} href={c.drive_web_link ?? '#'} target="_blank" rel="noopener noreferrer" style={{ marginRight: 10 }}>
+                  SALE ? <Link key={c.id} to="/centro/biblioteca" style={{ marginRight: 10 }}>{c.filename ?? 'clip'}</Link> : <a key={c.id} href={c.drive_web_link ?? '#'} target="_blank" rel="noopener noreferrer" style={{ marginRight: 10 }}>
                     {c.filename ?? 'clip'}
                   </a>
                 ))}

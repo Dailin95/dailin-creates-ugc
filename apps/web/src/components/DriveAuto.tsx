@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useEffect, useState } from 'react';
 import { driveWide, restoreDrive, widenDrive } from '../lib/drive';
 import { scanDrive } from '../lib/drivescan';
@@ -5,6 +6,9 @@ import { useToast } from '../lib/toast';
 
 /** Permiso para que el Centro encuentre solo lo que subes a Drive por tu cuenta, y revisar ahora mismo. */
 export function DriveAuto() {
+  return SALE ? null : <Auto />;
+}
+function Auto() {
   const toast = useToast();
   const [on, setOn] = useState(driveWide());
   const [busy, setBusy] = useState(false);

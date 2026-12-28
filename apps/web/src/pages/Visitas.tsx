@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -103,11 +104,11 @@ export function Visitas() {
           </div>
         </>
       )}
-      <section className="card vi-me">
+      {!SALE && <section className="card vi-me">
         <h2>Para que nunca te cuente</h2>
         <p>Este equipo ya está fuera. Si abres tu portafolio en otro navegador, entra una vez con este botón desde ahí, o abre <b>creates.thelaunchera.com/?yo=1</b>.</p>
         <div className="actions"><a className="btn dark small" href={`${import.meta.env.BASE_URL}?yo=1`} target="_blank" rel="noreferrer">Abrir sin contarme</a><Link className="btn ghost small" to="/centro/solicitudes">Ver solicitudes</Link></div>
-      </section>
+      </section>}
     </div>
   );
 }

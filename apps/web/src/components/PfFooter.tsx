@@ -1,3 +1,5 @@
+import { BrandName } from './BrandName';
+import { me } from '../lib/yo';
 import { Link } from 'react-router-dom';
 import { LEGAL_IDS, LEGAL_NAV } from '../lib/legal';
 import type { Lang } from '../lib/portfolioText';
@@ -18,7 +20,7 @@ export function PfFooter({ lang, line, email, ig, tt, role, form = true }: Props
       <svg viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path d={TORN} transform="matrix(1 0 0 -1 0 60)" fill="var(--cream)" /></svg>
       <div className="in">
         <div className="who">
-          <p className="pfx-fname">Dailin <i>Creates</i> UGC</p>
+          <p className="pfx-fname"><BrandName /></p>
           <p>{line || role}</p>
         </div>
         <div className="how">
@@ -34,7 +36,7 @@ export function PfFooter({ lang, line, email, ig, tt, role, form = true }: Props
         </nav>
       </div>
       <div className="end">
-        <p>© {new Date().getFullYear()} Dailin Creates UGC. {t.rights}</p>
+        <p>© {new Date().getFullYear()} {me().brand}. {t.rights}</p>
         <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>{t.top} <span aria-hidden="true">↑</span></button>
       </div>
     </footer>

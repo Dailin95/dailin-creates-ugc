@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
@@ -25,10 +26,18 @@ function remember(email: string) {
   }
 }
 
+/** Edición que se vende: el código lo manda la función de la venta (otro proyecto), porque ahí están los correos. */
+async function askSale(email: string): Promise<{ error: unknown }> {
+  const r = await fetch(import.meta.env.VITE_VENTA_URL as string, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'code', email }) });
+  return { error: r.ok ? null : r.status };
+}
+/** Viene de comprar o del correo de bienvenida: lo primero es pedir su código. */
+const isNew = () => SALE && new URLSearchParams(window.location.search).has('nueva');
+
 export function Login() {
   const { session, loading, signIn } = useAuth();
   const nav = useNavigate();
-  const [mode, setMode] = useState<'in' | 'ask' | 'code'>(() => (pending() ? 'code' : 'in'));
+  const [mode, setMode] = useState<'in' | 'ask' | 'code'>(() => (pending() ? 'code' : isNew() ? 'ask' : 'in'));
   const [email, setEmail] = useState(pending);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
@@ -54,7 +63,7 @@ export function Login() {
   }
 
   async function ask() {
-    const { error: e } = await supabase.functions.invoke('recover', { body: { email: email.trim() } });
+    const { error: e } = SALE ? await askSale(email.trim()) : await supabase.functions.invoke('recover', { body: { email: email.trim() } });
     if (e) return setError('No pude pedir el código. Revisa el correo y tu internet, e inténtalo otra vez.');
     remember(email.trim());
     setCode('');
@@ -88,9 +97,10 @@ export function Login() {
     setBusy(false);
   }
 
+  const fresh = isNew();
   const TEXT = {
-    in: { lead: 'Centro de comando', btn: 'Entrar', wait: 'Entrando…' },
-    ask: { lead: 'Te envío un código para crear una contraseña nueva.', btn: 'Enviarme el código', wait: 'Enviando…' },
+    in: { lead: SALE ? 'Todo tu contenido en un solo lugar' : 'Centro de comando', btn: 'Entrar', wait: 'Entrando…' },
+    ask: { lead: fresh ? '¡Bienvenida! Escribe el correo con el que compraste. Te llega un código y creas tu contraseña.' : 'Te envío un código para crear una contraseña nueva.', btn: 'Enviarme el código', wait: 'Enviando…' },
     code: { lead: 'Si ese es el correo de tu Centro, el código te llega en un minuto. Mira también en spam.', btn: 'Guardar y entrar', wait: 'Guardando…' }
   }[mode];
 
@@ -98,9 +108,9 @@ export function Login() {
     <div className="login-wrap">
       <div className="aura" aria-hidden="true" />
       <form className="login" onSubmit={(e) => void onSubmit(e)}>
-        <span className="logo big">d</span>
+        <span className="logo big">{SALE ? 'm' : 'd'}</span>
         <h1 className="h1">
-          Dailin <i>Creates</i>
+          {SALE ? <>Mi <i>Centro</i></> : <>Dailin <i>Creates</i></>}
         </h1>
         <p className="lead">{TEXT.lead}</p>
         {!verified && (
@@ -131,7 +141,8 @@ export function Login() {
           {busy ? TEXT.wait : TEXT.btn}
         </button>
         <div className="login-links">
-          {mode === 'in' && <button type="button" disabled={busy} onClick={() => go('ask')}>Olvidé mi contraseña</button>}
+          {mode === 'in' && <button type="button" disabled={busy} onClick={() => go('ask')}>{SALE ? 'Es mi primera vez o la olvidé' : 'Olvidé mi contraseña'}</button>}
+          {SALE && mode === 'in' && <a href="/mi-centro/">Todavía no lo tengo</a>}
           {mode === 'code' && !verified && <button type="button" disabled={busy} onClick={() => go('ask')}>Pedir otro código</button>}
           {mode !== 'in' && !verified && <button type="button" disabled={busy} onClick={() => go('in')}>Volver a entrar</button>}
         </div>

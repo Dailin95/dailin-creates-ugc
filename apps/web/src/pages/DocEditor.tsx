@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { addService, loadServices, translateItems, type Service } from '../lib/services';
@@ -46,7 +47,7 @@ export function DocEditor() {
       latest.current = loaded;
       setDoc(loaded);
       setBiz(b);
-      if (loaded.kind === 'invoice') pay<PayStatus>('status').then((s) => setStripe(s.connected), () => undefined);
+      if (!SALE && loaded.kind === 'invoice') pay<PayStatus>('status').then((s) => setStripe(s.connected), () => undefined);
       if (loaded.kind === 'contract') loadTemplates().then(setTpl, (e: Error) => toast(e.message, 'error'));
       loadServices().then(setMine, () => undefined);
       setBrands((br.data ?? []) as { id: string; name: string }[]);
@@ -223,14 +224,14 @@ export function DocEditor() {
 
       <div className="doc-actions">
         <button className="btn dark" onClick={printPaper}>Guardar PDF</button>
-        {isContract && !locked && doc.status !== 'void' && (
+        {!SALE && isContract && !locked && doc.status !== 'void' && (
           <>
             <button className="btn pink" disabled={charging} onClick={() => void sendContract('contract-send')}>{charging ? 'Enviando…' : doc.emailed_at ? 'Reenviar contrato' : 'Enviar contrato por correo'}</button>
             <button className="btn ghost small" disabled={charging} onClick={() => void sendContract('contract-link')}>{doc.share_token ? 'Actualizar link' : 'Crear link para firmar'}</button>
           </>
         )}
-        {doc.kind === 'invoice' && doc.status !== 'paid' && doc.status !== 'void' && <button className="btn pink" disabled={charging} onClick={() => void charge()}>{charging ? 'Enviando…' : `${doc.emailed_at ? 'Reenviar' : 'Enviar'} factura por correo`}</button>}
-        {doc.kind === 'quote' && ['draft', 'approved', 'sent'].includes(doc.status) && <button className="btn pink" disabled={charging} onClick={() => void sendQuote()}>{charging ? 'Enviando…' : `${doc.emailed_at ? 'Reenviar' : 'Enviar'} cotización por correo`}</button>}
+        {!SALE && doc.kind === 'invoice' && doc.status !== 'paid' && doc.status !== 'void' && <button className="btn pink" disabled={charging} onClick={() => void charge()}>{charging ? 'Enviando…' : `${doc.emailed_at ? 'Reenviar' : 'Enviar'} factura por correo`}</button>}
+        {!SALE && doc.kind === 'quote' && ['draft', 'approved', 'sent'].includes(doc.status) && <button className="btn pink" disabled={charging} onClick={() => void sendQuote()}>{charging ? 'Enviando…' : `${doc.emailed_at ? 'Reenviar' : 'Enviar'} cotización por correo`}</button>}
         {step && <button className="btn ghost small" onClick={() => void setStatus(step.to)}>{step.label}</button>}
         {doc.kind === 'quote' && doc.status === 'sent' && <button className="btn ghost small" onClick={() => void setStatus('declined')}>La marca rechazó</button>}
         {doc.kind === 'quote' && (doc.status === 'accepted' || doc.status === 'approved' || doc.status === 'sent') && (
@@ -244,12 +245,13 @@ export function DocEditor() {
         <button className="btn ghost small" onClick={() => void remove()}>Borrar</button>
       </div>
       {doc.kind === 'invoice' && doc.status === 'sent' && doc.stripe_link_url && <PayLink url={doc.stripe_link_url} label={`Factura ${doc.number}`} />}
-      {doc.kind === 'invoice' && !stripe && doc.status !== 'paid' && doc.status !== 'void' && <p className="muted">Sin Stripe conectado, el correo lleva tus formas de pago en vez del botón de pagar.</p>}
+      {!SALE && doc.kind === 'invoice' && !stripe && doc.status !== 'paid' && doc.status !== 'void' && <p className="muted">Sin Stripe conectado, el correo lleva tus formas de pago en vez del botón de pagar.</p>}
+      {SALE && <p className="muted">Guarda el PDF y mándalo desde tu correo. Aquí llevas en qué va.</p>}
       <ol className="doc-flow" aria-label="Etapas">
         {flow.map((s) => <li key={s} className={s === doc.status ? 'on' : ''}>{STATUS_ES[s]}</li>)}
       </ol>
       {isContract && doc.share_token && (doc.status === 'sent' || locked) && <PayLink url={contractUrl(doc.share_token)} label={`Contrato ${doc.number}`} />}
-      {isContract && doc.status === 'sent' && <p className="muted">Tu cliente ve la versión que enviaste. Si cambias algo, reenvíalo o actualiza el link.</p>}
+      {!SALE && isContract && doc.status === 'sent' && <p className="muted">Tu cliente ve la versión que enviaste. Si cambias algo, reenvíalo o actualiza el link.</p>}
       {locked && doc.signature && <p className="card pay-note">Firmado por <b>{doc.signature.name}</b> el {new Date(doc.signature.at).toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' })}. Ya no se puede cambiar.</p>}
       {isContract && !locked && <p className="muted">Es una plantilla base, no asesoría legal. Léela completa antes de enviarla.</p>}
 

@@ -1,15 +1,16 @@
+import { SALE } from './edicion';
 import type { Two } from './site';
 
 /** Un botón del centro de links. `url`: dirección completa, o «/…» si es una página de este sitio. */
 export type LinkItem = { id: string; es: string; en: string; noteEs: string; noteEn: string; url: string; /** Botón grande de arriba; los demás van en la lista. */ big: boolean; hidden: boolean };
-export const PARTS = { videos: 'Mis videos', serie: 'The UGC Delusion', demos: 'Demos web', redes: 'Instagram y TikTok' } as const;
+export const PARTS = { videos: 'Mis videos', serie: SALE ? 'Mi serie' : 'The UGC Delusion', demos: 'Demos web', redes: 'Instagram y TikTok' } as const;
 export type Part = keyof typeof PARTS;
 export type LinkPage = { hi: Two; title: Two; /** Remate del título, resaltado en rosa. */ mark: Two; text: Two; items: LinkItem[]; hide: Part[] };
 
 const item = (id: string, url: string, es: string, en: string, big = false): LinkItem => ({ id, url, es, en, noteEs: '', noteEn: '', big, hidden: false });
 /** Los botones con estos id salen solo si lo que abren está a la vista (media kit publicado, paquetes, correo). */
 export const DEFAULT_PAGE: LinkPage = {
-  hi: { es: 'Hola, soy Dailin.', en: "Hi, I'm Dailin." },
+  hi: SALE ? { es: 'Hola.', en: 'Hi.' } : { es: 'Hola, soy Dailin.', en: "Hi, I'm Dailin." },
   title: { es: 'Aquí está', en: "Here's" },
   mark: { es: 'todo lo mío.', en: 'everything I do.' },
   text: { es: '', en: '' },

@@ -1,3 +1,4 @@
+import { SALE } from './edicion';
 import type { CSSProperties } from 'react';
 import type { LinksData } from '../components/LinksView';
 import { loadWorks, type Work } from './mediakit';
@@ -30,7 +31,7 @@ export function linksData(raw: LinksRaw | null, lang: 'es' | 'en'): { data: Link
   const hid = c.site.hide.includes('services');
   return {
     data: {
-      email: row?.contact_email ?? '', bio: c.bio, portrait: mediaUrl('site/retrato-links.webp'), kit: raw?.kit ?? false,
+      email: row?.contact_email ?? '', bio: c.bio, portrait: SALE ? (c.portrait ? mediaUrl(c.portrait) : '') : mediaUrl('site/retrato-links.webp'), kit: raw?.kit ?? false,
       price: hid ? '' : c.packages.find((p) => p.price)?.price ?? '', works: raw?.works ?? [], chapter: c.site.hide.includes('ai') ? '' : raw?.chapter ?? '',
       demo: c.site.hide.includes('web') ? undefined : c.projects.find((p) => !p.hidden && p.cover), ig: handle(row?.socials?.instagram), tt: handle(row?.socials?.tiktok)
     },

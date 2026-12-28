@@ -32,6 +32,7 @@ supabase/.branches/
 !apps/web/public/tarjetas/img/c/*.mp4
 # Pruebas
 apps/web/.smoke/
+apps/web/.smoke-venta/
 test-results/
 playwright-report/
 !apps/web/tests/media/*.mp4

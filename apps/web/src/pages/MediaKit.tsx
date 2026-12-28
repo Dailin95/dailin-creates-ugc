@@ -1,3 +1,4 @@
+import { me } from '../lib/yo';
 import { shrinkImage } from '../lib/shrink';
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { supabase } from '../lib/supabase';
@@ -27,7 +28,7 @@ const MAX_MB = 50;
 export function MediaKit() {
   const toast = useToast();
   const [lang, setLang] = useState<Lang>('es');
-  const [name, setName] = useState('Dailin Creates UGC');
+  const [name, setName] = useState(me().brand);
   const [kit, setKit] = useState<Kit>(EMPTY);
   const [id, setId] = useState<string | null>(null);
   const [works, setWorks] = useState<Work[]>([]);
@@ -52,7 +53,7 @@ export function MediaKit() {
     } else {
       setId(null);
       setLive(false);
-      setName(port?.display_name || 'Dailin Creates UGC');
+      setName(port?.display_name || me().brand);
       setKit({
         ...EMPTY,
         ...(l === 'es' ? { intro: [port?.headline, port?.bio].filter(Boolean).join(' ') } : {}),

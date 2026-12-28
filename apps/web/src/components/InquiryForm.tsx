@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -33,9 +34,15 @@ export function InquiryForm({ lang = 'es', pack = '', onDrop }: { lang?: 'es' | 
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
     setError('');
     setState('sending');
-    const { data, error: err } = await supabase.functions.invoke('inquiry', {
-      body: { action: 'submit', ...f, ...(pack ? { kind: `Cotización: ${pack}` } : {}), ms: Date.now() - opened.current, lang }
-    });
+    const p = { ...f, ...(pack ? { kind: `Cotización: ${pack}` } : {}), ms: Date.now() - opened.current, lang };
+    if (SALE) {
+      const r = await supabase.rpc('send_inquiry', { p });
+      if (r.error) { setError(r.error.code === 'P0001' ? r.error.message : t.fail); return setState('idle'); }
+      track('solicitud');
+      onDrop?.();
+      return setState('done');
+    }
+    const { data, error: err } = await supabase.functions.invoke('inquiry', { body: { action: 'submit', ...p } });
     if (err || !data?.ok) {
       let m: string = t.fail;
       try {

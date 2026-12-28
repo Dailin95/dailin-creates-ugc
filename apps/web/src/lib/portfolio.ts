@@ -1,3 +1,4 @@
+import { SALE } from './edicion';
 import type { Pack } from './packs';
 import { supabase } from './supabase';
 import { EMPTY_HERO, EMPTY_SITE, readHero, readSite, type HeroCfg, type SiteCfg } from './site';
@@ -183,7 +184,7 @@ export const titleOf = (collection: string, shot: string): string => {
 };
 
 /** Foto de «Sobre mí»: la subida desde el editor o la incluida en el sitio. */
-export const aboutPhotoUrl = (path: string): string => (path ? mediaUrl(path) : `${import.meta.env.BASE_URL}sobre-mi.jpg`);
+export const aboutPhotoUrl = (path: string): string => (path ? mediaUrl(path) : SALE ? '' : `${import.meta.env.BASE_URL}sobre-mi.jpg`);
 
 /** «site/…» = archivo incluido en el sitio (public/); lo demás vive en Storage. */
 export const mediaUrl = (path: string): string => path.startsWith('site/') ? `${import.meta.env.BASE_URL}${path.slice(5)}` : supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl;

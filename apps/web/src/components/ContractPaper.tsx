@@ -1,3 +1,5 @@
+import { BrandName } from './BrandName';
+import { me } from '../lib/yo';
 import { fmtDate, logoUrl, type Lang } from '../lib/docs';
 import type { Snapshot } from '../lib/contracts';
 
@@ -13,12 +15,12 @@ export function ContractPaper({ c, signed }: { c: Snapshot; signed?: Signature }
   return (
     <article className="doc-paper" lang={c.lang}>
       <header className="dp-head">
-        {c.logo ? <img className="dp-img" src={logoUrl(c.logo)} alt="Dailin Creates UGC" style={{ width: c.logoWidth }} /> : <div className="dp-logo">Dailin <i>Creates</i> UGC</div>}
+        {c.logo ? <img className="dp-img" src={logoUrl(c.logo)} alt={me().brand} style={{ width: c.logoWidth }} /> : <div className="dp-logo"><BrandName /></div>}
         <div className="dp-meta"><b>{es ? 'N.º' : 'No.'} {c.number}</b><span>{es ? 'Fecha' : 'Date'}: {fmtDate(c.date, c.lang)}</span></div>
       </header>
       <h1 className="dp-title">{c.title}</h1>
       <div className="dp-parties">
-        <div className="dp-party"><small>{es ? 'La Creadora' : 'Creator'}</small><b>{c.creator.name}</b><span>Dailin Creates UGC</span>{c.creator.email && <span>{c.creator.email}</span>}</div>
+        <div className="dp-party"><small>{es ? 'La Creadora' : 'Creator'}</small><b>{c.creator.name}</b><span>{me().brand}</span>{c.creator.email && <span>{c.creator.email}</span>}</div>
         <div className="dp-party"><small>{es ? 'La Marca' : 'Brand'}</small><b>{client}</b>{c.client.name && c.client.name !== client && <span>{c.client.name}</span>}{c.client.email && <span>{c.client.email}</span>}{c.client.address && <span className="pre">{c.client.address}</span>}</div>
       </div>
       <div className="dp-clauses">

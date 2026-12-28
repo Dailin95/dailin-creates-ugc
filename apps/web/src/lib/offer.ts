@@ -1,3 +1,4 @@
+import { me } from './yo';
 /**
  * Lee la oferta de una marca (correo, mensaje o contrato pegado) y la compara con los precios de Dailin.
  * Reglas fijas en español e inglés: sin IA ni costo, y nada sale del dispositivo. Lo que el texto no dice se marca
@@ -236,11 +237,11 @@ export function replyOf(asks: { es: string; en: string }[], lang: 'es' | 'en', b
   const list = asks.map((a) => `• ${a[lang]}`).join('\n');
   const who = name.split(' ')[0];
   if (lang === 'en') return {
-    subject: `Re: ${brand} x Dailin Creates UGC`, greeting: who ? `Hi ${who},` : `Hi ${brand} team,`,
+    subject: `Re: ${brand} x ${me().brand}`, greeting: who ? `Hi ${who},` : `Hi ${brand} team,`,
     body: asks.length ? `Thank you for sending this over. I like the idea of working together, and I want to make sure we're on the same page before we start.\n\nCould you help me with ${asks.length > 1 ? 'a few details' : 'one detail'}?\n\n${list}\n\nOnce that's clear, I can confirm and get started. Thank you!` : 'Thank you for sending this over. Everything looks clear on my end. What would be the next step?'
   };
   return {
-    subject: `Re: ${brand} x Dailin Creates UGC`, greeting: who ? `Hola ${who}:` : `Hola, equipo de ${brand}:`,
+    subject: `Re: ${brand} x ${me().brand}`, greeting: who ? `Hola ${who}:` : `Hola, equipo de ${brand}:`,
     body: asks.length ? `Gracias por enviarme la propuesta. Me gusta la idea de trabajar juntos y quiero que todo quede claro antes de empezar.\n\n¿Me ayudan con ${asks.length > 1 ? 'estos detalles' : 'este detalle'}?\n\n${list}\n\nCon eso les confirmo y empiezo. ¡Gracias!` : 'Gracias por enviarme la propuesta. De mi parte está todo claro. ¿Cuál sería el siguiente paso?'
   };
 }

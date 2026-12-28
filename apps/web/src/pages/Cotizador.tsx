@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -182,7 +183,7 @@ export function Cotizador() {
     <div className="docs cz">
       <h1 className="h1">Cotizar</h1>
       <div className="cz-grid">
-        <form className="card form doc-form cz-form" onSubmit={(e) => { e.preventDefault(); void run('send'); }}>
+        <form className="card form doc-form cz-form" onSubmit={(e) => { e.preventDefault(); void run(SALE ? 'pdf' : 'send'); }}>
           <div className="cz-line">
             <span id="cz-q">Videos UGC</span>
             <div className="cz-step" role="group" aria-labelledby="cz-q">
@@ -242,8 +243,8 @@ export function Cotizador() {
           <small>Total</small>
           <strong aria-live="polite">{money(total, 'USD', 'es')}</strong>
           <div className="cz-go">
-            <button type="button" className="btn pink" disabled={Boolean(busy)} onClick={() => void run('send')}>{busy === 'send' ? 'Enviando…' : 'Enviar'}</button>
-            <button type="button" className="btn" disabled={Boolean(busy)} onClick={() => void run('pdf')}>PDF</button>
+            {!SALE && <button type="button" className="btn pink" disabled={Boolean(busy)} onClick={() => void run('send')}>{busy === 'send' ? 'Enviando…' : 'Enviar'}</button>}
+            <button type="button" className={SALE ? 'btn pink' : 'btn'} disabled={Boolean(busy)} onClick={() => void run('pdf')}>{SALE ? 'Guardar PDF' : 'PDF'}</button>
           </div>
           <div className="cz-alt">
             <button type="button" aria-expanded={sheet} onClick={() => setSheet(!sheet)}>{sheet ? 'Ocultar la hoja' : 'Ver la hoja'}</button>

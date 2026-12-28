@@ -1,3 +1,4 @@
+import { SALE } from './edicion';
 // Cotizaciones, facturas y contratos: tipos, numeración, totales y textos ES/EN.
 import type { Clause, ContractType, Snapshot, Usage } from '../../../../supabase/functions/pay/contracts';
 import { supabase } from './supabase';
@@ -64,7 +65,7 @@ export type Business = { legalName: string; email: string; phone: string; addres
   /** Sus reglas: con ellas se comparan los contratos y se llenan las cotizaciones. */
   rules?: { revisions?: number; deliveryDays?: number; deposit?: number } };
 
-export const EMPTY_BUSINESS: Business = { legalName: '', email: '', phone: '', address: '', website: 'creates.thelaunchera.com', payment: '', logo: '', logoWidth: 140 };
+export const EMPTY_BUSINESS: Business = { legalName: '', email: '', phone: '', address: '', website: SALE ? '' : 'creates.thelaunchera.com', payment: '', logo: '', logoWidth: 140 };
 export const logoUrl = (path: string) => supabase.storage.from('portfolio').getPublicUrl(path).data.publicUrl;
 export const EMPTY_DATA: DocData = {
   client: { name: '', company: '', email: '', address: '' },

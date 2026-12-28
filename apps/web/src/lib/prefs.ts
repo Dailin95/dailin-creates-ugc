@@ -1,8 +1,12 @@
+import { SALE } from './edicion';
 import { supabase } from './supabase';
 import { loadStyle, saveStyle, type SubStyle } from './substyle';
 
 export type Prefs = {
   name: string;
+  /** Solo en la edición que se vende: su marca y su Instagram, para firmas, documentos y diseños. */
+  brand: string;
+  ig: string;
   lang: 'es' | 'en';
   fmtId: string;
   fit: 'cover' | 'contain';
@@ -10,7 +14,7 @@ export type Prefs = {
   look: 'cielo' | 'crema';
 };
 
-export const DEFAULT_PREFS: Prefs = { name: '', lang: 'es', fmtId: 'reels', fit: 'cover', reduceMotion: false, look: 'cielo' };
+export const DEFAULT_PREFS: Prefs = { name: '', brand: '', ig: '', lang: 'es', fmtId: 'reels', fit: 'cover', reduceMotion: false, look: 'cielo' };
 const KEY = 'dc_prefs_v1';
 
 export function loadPrefs(): Prefs {
@@ -59,7 +63,7 @@ export async function pushPrefs(p: Prefs, sub: SubStyle): Promise<string | null>
   if (!id) return 'No hay sesión iniciada.';
   const { error } = await supabase
     .from('settings')
-    .upsert({ owner_id: id, language: p.lang, preferences: { name: p.name, fmtId: p.fmtId, fit: p.fit, reduceMotion: p.reduceMotion, look: p.look, sub } }, { onConflict: 'owner_id' });
+    .upsert({ owner_id: id, language: p.lang, preferences: { name: p.name, ...(SALE ? { brand: p.brand, ig: p.ig } : {}), fmtId: p.fmtId, fit: p.fit, reduceMotion: p.reduceMotion, look: p.look, sub } }, { onConflict: 'owner_id' });
   if (error) return error.message;
   cachePrefs(p);
   saveStyle(sub);

@@ -1,0 +1,30 @@
+.cx { display: grid; gap: 16px; max-width: 760px; }
+.cx-step { display: grid; gap: 12px; justify-items: start; }
+.cx-step h2 { display: flex; align-items: center; gap: 10px; margin: 0; }
+.cx-step h2 i { font-style: normal; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--navy, #14213d); color: #fff; font-size: 16px; flex: none; }
+.cx-step p, .cx-step ol, .cx-step ul { margin: 0; }
+.cx-step ol { padding-left: 22px; display: grid; gap: 8px; }
+.cx-step a, .cx .lead a { text-decoration: underline; }
+.cx-step details, .cx-step label, .cx-step textarea { width: 100%; }
+.cx-step textarea { font-size: 16px; }
+.cx-step summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; }
+.cx-url { display: block; width: 100%; box-sizing: border-box; padding: 12px; border-radius: 12px; background: rgba(255, 255, 255, .75); overflow-wrap: anywhere; user-select: all; font-size: 14px; }
+.cx-team { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.cx-team button { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border-radius: 16px; border: 2px solid transparent; background: rgba(255, 255, 255, .6); min-height: 44px; }
+.cx-team button[aria-pressed=true] { border-color: #e0247a; }
+.cx-step pre { white-space: pre-wrap; font: inherit; background: rgba(255, 255, 255, .7); border-radius: 12px; padding: 14px; max-height: 320px; overflow: auto; }
+.cx-try { list-style: none; padding: 0; display: grid; gap: 8px; width: 100%; }
+.cx-try button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; min-height: 48px; padding: 6px 12px; border-radius: 14px; background: rgba(255, 255, 255, .65); border: 0; }
+.lv { max-width: 640px; margin: 0 auto; padding: 32px 20px 60px; line-height: 1.6; font-size: 17px; }
+.lv a { text-decoration: underline; }
+.sp-bar { height: 10px; border-radius: 9px; background: rgba(20, 33, 61, .12); overflow: hidden; }
+.sp-bar i { display: block; height: 100%; background: #e0247a; border-radius: 9px; }
+.vn-mail { width: 100%; height: 520px; border: 0; border-radius: 16px; background: #fff; }
+.pp ol { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.pp .in-head button { background: none; border: 0; text-decoration: underline; font: inherit; min-height: 44px; }
+.pp li a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 10px; border-radius: 16px; }
+.pp li.now a { background: rgba(255, 255, 255, .85); }
+.pp li i { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 2px solid currentColor; font-style: normal; font-weight: 700; }
+.pp li.ok i { background: #e0247a; border-color: #e0247a; color: #fff; }
+.pp li span { flex: 1; display: grid; }
+.pp li em { font-style: normal; font-size: 14px; }

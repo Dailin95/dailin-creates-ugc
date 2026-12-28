@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
@@ -94,7 +95,7 @@ export function Equipo() {
     setAsking(null);
     setNote('');
     setWho('');
-    toast('Listo. El equipo lo corrige en su próximo turno.');
+    toast(SALE ? 'Guardado. Dile a Claude: «revisa mis pendientes».' : 'Listo. El equipo lo corrige en su próximo turno.');
     await load();
   }
 
@@ -117,7 +118,7 @@ export function Equipo() {
     setBusy('');
     if (e) return toast(e.message, 'error');
     setIdea('');
-    toast('Pedido guardado. El equipo lo trabaja en su próximo turno.');
+    toast(SALE ? 'Pedido guardado. Dile a Claude: «revisa mis pendientes».' : 'Pedido guardado. El equipo lo trabaja en su próximo turno.');
     await load();
   }
 
@@ -128,7 +129,7 @@ export function Equipo() {
   return (
     <div className="eq">
       <h1 className="h1">Tu equipo</h1>
-      <p className="lead">Se pasan el trabajo entre ellas y te lo dejan listo. Tú solo apruebas. Para que suenen a ti, completa <Link to="/centro/mi-marca" style={{ textDecoration: 'underline' }}>Mi cerebro</Link>.</p>
+      <p className="lead">{SALE ? <>Trabajan con tu propio Claude. <Link to="/centro/conectar" style={{ textDecoration: 'underline' }}>Conéctalo aquí</Link> y te dejan el trabajo por aprobar.</> : 'Se pasan el trabajo entre ellas y te lo dejan listo. Tú solo apruebas.'} Para que suenen a ti, completa <Link to="/centro/mi-marca" style={{ textDecoration: 'underline' }}>Mi cerebro</Link>.</p>
       {error && <div className="error">{error}</div>}
 
       <div className="eq-team" role="list" aria-label="Agentes">
@@ -147,7 +148,7 @@ export function Equipo() {
 
       <h2 className="ov-h">Por aprobar{review.length > 0 ? ` (${review.length})` : ''}</h2>
       {!loaded && <div className="skeleton" />}
-      {loaded && review.length === 0 && <div className="empty">Nada por aprobar ahora. El equipo trabaja de lunes a viernes por la mañana.</div>}
+      {loaded && review.length === 0 && <div className="empty">{SALE ? 'Nada por aprobar ahora. Pídeles algo en Claude y aparece aquí.' : 'Nada por aprobar ahora. El equipo trabaja de lunes a viernes por la mañana.'}</div>}
       {review.map((p) => {
         const st = latest(p.id);
         const cur = st.find((s) => s.agent === tab[p.id]) ?? null;

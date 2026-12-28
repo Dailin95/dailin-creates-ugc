@@ -1,3 +1,6 @@
+import { SALE } from '../lib/edicion';
+import { portfolioLink } from '../lib/share';
+import { me, sign } from '../lib/yo';
 import { solidLogo, solidPath } from '../lib/logo';
 import { shrinkImage } from '../lib/shrink';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -159,7 +162,7 @@ export function EmailStudio() {
       radius: 12,
       accent: '#33452F',
       bg: '#F9F7F2',
-      portfolioUrl: `${window.location.origin}${import.meta.env.BASE_URL}`,
+      portfolioUrl: portfolioLink(),
       instagram: st?.socials?.instagram ?? '',
       tiktok: st?.socials?.tiktok ?? '',
       showSocials: true,
@@ -170,13 +173,13 @@ export function EmailStudio() {
       .insert({
         status: 'draft',
         language: 'en',
-        from_name: 'Dailin Creates UGC',
+        from_name: me().brand,
         reply_to: st?.contact_email ?? null,
         subject: '',
         greeting: 'Hi [Name],',
         body: STARTER_BODY,
         cta_text: '',
-        signature: 'Dailin\nDailin Creates UGC',
+        signature: sign(),
         design
       })
       .select(COLS)
@@ -251,6 +254,21 @@ export function EmailStudio() {
       toast(`Prueba enviada a ${String(r.to)}`);
       setD({ ...d, test_sent_at: new Date().toISOString() });
     }
+  }
+
+  /** Edición que se vende: el correo sale desde el correo de ella. Se abre ya escrito y se anota como enviado si ella lo confirma. */
+  async function byMail() {
+    if (!d) return;
+    await flush();
+    const text = [d.greeting, d.body, d.cta_text && d.cta_url ? `${d.cta_text}: ${d.cta_url}` : '', d.signature].filter(Boolean).join('\n\n');
+    window.location.href = `mailto:${encodeURIComponent(d.to_email ?? '')}?subject=${encodeURIComponent(d.subject ?? '')}&body=${encodeURIComponent(text)}`;
+    await new Promise((r) => setTimeout(r, 1200));
+    if (!window.confirm('¿Ya lo enviaste desde tu correo? Así lo anoto y te recuerdo dar seguimiento.')) return;
+    const at = new Date().toISOString();
+    const { error } = await supabase.from('email_drafts').update({ status: 'sent', sent_at: at }).eq('id', d.id);
+    if (error) return toast('No se pudo anotar. Prueba otra vez.', 'error');
+    setD({ ...d, status: 'sent' });
+    toast('Anotado como enviado.');
   }
 
   async function sendNow() {
@@ -393,9 +411,9 @@ export function EmailStudio() {
         <p className="lead">Todo empieza como borrador. Nada se envía sin que lo apruebes tú.</p>
         <div className="actions" style={{ marginBottom: 12 }}>
           <button className="btn pink" onClick={() => void create()}>Nuevo borrador</button>
-          <button className={`btn ghost${busy === 'sync' ? ' busy' : ''}`} onClick={() => void syncStates()}>Actualizar estados</button>
+          {!SALE && <button className={`btn ghost${busy === 'sync' ? ' busy' : ''}`} onClick={() => void syncStates()}>Actualizar estados</button>}
         </div>
-        <Link className="card doc-mails" to="/centro/cobros/correos"><b>Correos a clientes</b><span className="muted">Contrato, factura y gracias por el pago</span></Link>
+        {!SALE && <Link className="card doc-mails" to="/centro/cobros/correos"><b>Correos a clientes</b><span className="muted">Contrato, factura y gracias por el pago</span></Link>}
         <div className="es-filter">
           {([['open', 'Activos'], ['all', 'Todos'], ['archived', 'Archivados']] as const).map(([k, l]) => (
             <button key={k} className={filter === k ? 'on' : ''} onClick={() => setFilter(k)}>{l}</button>
@@ -463,7 +481,7 @@ export function EmailStudio() {
           <details open className="card">
             <summary>Remitente y asunto</summary>
             <label>Nombre del remitente<input value={d.from_name ?? ''} onChange={(e) => edit({ from_name: e.target.value })} /></label>
-            <label>Correo del remitente (el dominio verificado en Resend)<input type="email" inputMode="email" value={d.from_email ?? ''} onChange={(e) => edit({ from_email: e.target.value.trim() })} /></label>
+            <label hidden={SALE}>Correo del remitente (el dominio verificado en Resend)<input type="email" inputMode="email" value={d.from_email ?? ''} onChange={(e) => edit({ from_email: e.target.value.trim() })} /></label>
             <label>Reply-to (donde te contestan)<input type="email" inputMode="email" value={d.reply_to ?? ''} onChange={(e) => edit({ reply_to: e.target.value.trim() })} /></label>
             <label>Asunto<input value={d.subject ?? ''} onChange={(e) => edit({ subject: e.target.value })} /></label>
             <label>Preheader (línea que se ve junto al asunto)<input value={d.preheader ?? ''} onChange={(e) => edit({ preheader: e.target.value })} /></label>
@@ -572,11 +590,11 @@ export function EmailStudio() {
       {!locked && pr.block.length > 0 && <p className="es-note muted">Para aprobar falta: {pr.block.join(' · ')}.</p>}
 
       <div className="actions es-actions">
-        {EDITABLE.includes(d.status) && (
+        {!SALE && EDITABLE.includes(d.status) && (
           <button className={`btn ghost${busy === 'test' ? ' busy' : ''}`} onClick={() => void sendTest()}>Enviar prueba a mi correo</button>
         )}
         {d.status === 'approved' && (
-          <button className={`btn pink${busy === 'send' ? ' busy' : ''}`} onClick={() => void sendNow()}>Enviar ahora</button>
+          <button className={`btn pink${busy === 'send' ? ' busy' : ''}`} onClick={() => (SALE ? void byMail() : void sendNow())}>{SALE ? 'Abrir en mi correo' : 'Enviar ahora'}</button>
         )}
         {['sent', 'delivered', 'opened'].includes(d.status) && <button className="btn ghost" onClick={() => void markReplied()}>Marcar respondido</button>}
         {d.status === 'draft' && <button className="btn dark" onClick={() => void setStatus('pending_review')}>Listo para revisar</button>}
@@ -589,7 +607,7 @@ export function EmailStudio() {
         <button className="btn ghost" onClick={() => void loadVersions()}>Versiones anteriores</button>
         {d.status !== 'archived' && <button className="btn ghost" onClick={() => { if (window.confirm('¿Archivar? Ya no saldrá como pendiente ni tendrá seguimiento.')) void setStatus('archived'); }}>Archivar</button>}
       </div>
-      {d.status === 'approved' && <p className="es-note">Aprobado. No sale nada hasta que toques "Enviar ahora".</p>}
+      {d.status === 'approved' && <p className="es-note">{SALE ? 'Aprobado. Ábrelo en tu correo y envíalo desde ahí; después se marca como enviado.' : 'Aprobado. No sale nada hasta que toques "Enviar ahora".'}</p>}
       {d.test_sent_at && <p className="es-note muted">Última prueba enviada: {stamp(d.test_sent_at)}</p>}
 
       {versions && (

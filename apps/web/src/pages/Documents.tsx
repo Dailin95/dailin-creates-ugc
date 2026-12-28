@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { InvoiceBrand } from '../components/InvoiceBrand';
@@ -144,7 +145,7 @@ export function Documents() {
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{KIND_PLURAL[k]}</button>
           ))}
         </div>
-        {tab === 'contract'
+        {!SALE && tab === 'contract'
           ? <Link className="btn pink small" to="/centro/contratos">Ver contratos y plantillas</Link>
           : tab === 'quote' ? <Link className="btn pink small" to="/centro/cotizar">+ Cotización</Link>
           : <button className="btn pink small" onClick={() => void create(tab)}>+ {KIND_ES[tab]}</button>}

@@ -1,3 +1,5 @@
+import { SALE } from '../lib/edicion';
+import { me } from '../lib/yo';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { PfHero } from '../components/PfHero';
@@ -28,7 +30,7 @@ export function TypePicker({ value, onChange }: { value: TypeKey; onChange: (k: 
     <div className="he-types" role="group" aria-label="Letra del portafolio">
       {(Object.keys(TYPES) as TypeKey[]).map((k) => (
         <button key={k} type="button" className={k === value ? 'on' : ''} aria-pressed={k === value} aria-label={`Letra ${TYPES[k].name}`} onClick={() => onChange(k)}>
-          <span style={{ fontFamily: TYPES[k].dis, fontWeight: TYPES[k].weight, textTransform: TYPES[k].up ? 'uppercase' : 'none' }}>Dailin <em style={{ fontFamily: TYPES[k].acc }}>Creates</em></span>
+          <span style={{ fontFamily: TYPES[k].dis, fontWeight: TYPES[k].weight, textTransform: TYPES[k].up ? 'uppercase' : 'none' }}>{SALE ? 'Tu' : 'Dailin'} <em style={{ fontFamily: TYPES[k].acc }}>{SALE ? 'nombre' : 'Creates'}</em></span>
           <small>{TYPES[k].name}</small>
         </button>
       ))}
@@ -297,7 +299,7 @@ export function HeroEditor({ f, onChange, onType, onUpload, uploading, works }: 
 
       <div className={`he-stage${wide ? ' wide' : ''}${sel ? ' armed' : ''}`} ref={wrap} style={{ height: box.h * scale }} onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onClickCapture={(e) => e.preventDefault()}>
         <div className="pfx" ref={canvas} style={look}>
-          <PfHero cfg={cur} lang={lang} kicker={(lang === 'en' && f.en_kicker) || f.kicker || L[lang].kickerDefault} first={first || 'Dailin'} second={rest.length ? rest.join(' ') : 'Creates'} headline={(lang === 'en' && f.en_headline) || f.headline} aiNote={L[lang].heroAi} portrait={portrait} alt="" specs="" email={f.contact_email} mail="#" ig={handle(f.instagram)} tt={handle(f.tiktok)} />
+          <PfHero cfg={cur} lang={lang} kicker={(lang === 'en' && f.en_kicker) || f.kicker || L[lang].kickerDefault} first={first || me().first} second={rest.length ? rest.join(' ') : SALE ? '' : 'Creates'} headline={(lang === 'en' && f.en_headline) || f.headline} aiNote={L[lang].heroAi} portrait={portrait} alt="" specs="" email={f.contact_email} mail="#" ig={handle(f.instagram)} tt={handle(f.tiktok)} />
         </div>
         <div className="he-ring" ref={ring} aria-hidden="true" />
       </div>

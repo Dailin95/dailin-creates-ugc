@@ -1,3 +1,4 @@
+import { me } from './yo';
 // Motor de diseño compartido por Portadas/Carruseles y «1 video → 6 piezas».
 import { TAG_ARROW, onColor, type Tag, type TagShape } from './site';
 import { CUSTOM_FONTS, fontOf, registerCustomFont } from './substyle';
@@ -93,7 +94,7 @@ export const DEFAULT_BRAND: Brand = {
   accent: '#E0247A',
   upper: false,
   textBg: 'none',
-  handle: '@dailincreatesugc'
+  handle: me().handle
 };
 /** Estilos sacados de tus referencias de Pinterest. Elegir uno rellena letras y colores; luego puedes ajustarlos. */
 export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Brand, 'handle' | 'look'> }> = {

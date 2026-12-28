@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FORMULAS, fromFormula, saveFormula } from '../lib/formulas';
@@ -41,7 +42,7 @@ export function Formulas() {
       {f && (
         <article className="card form fx-open">
           <h3>{f.name}</h3>
-          <p>{f.why} <a href={f.url} target="_blank" rel="noreferrer">Ver la referencia de {f.from}</a></p>
+          <p>{f.why} {!SALE && <a href={f.url} target="_blank" rel="noreferrer">Ver la referencia de {f.from}</a>}</p>
           <label>{f.ask}<input value={x} maxLength={60} onChange={(e) => setX(e.target.value)} /></label>
           <div className="ib-chips" role="group" aria-label="Elige el gancho">
             {f.hooks.map((h, i) => <button type="button" key={h} aria-pressed={pick === i} onClick={() => setPick(i)}>{h.replace(/\{x\}/g, x.trim() || '…')}</button>)}

@@ -1,3 +1,4 @@
+import { SALE } from './edicion';
 /** Todo lo que se ajusta del portafolio además de los textos: portada, títulos de sección, orden y colores. */
 export type Layer = 'back' | 'mid' | 'front';
 export type ElKind = 'texto' | 'nota' | 'etiqueta' | 'forma' | 'imagen';
@@ -43,7 +44,7 @@ export const MAX_SITE_TAGS = 30;
 export const TAG_ARROW = 'M3 2.5 21 10.4 12.9 13 9.8 21Z';
 export const MAX_TAGS = 10;
 /** Van en el hueco entre el nombre y los productos, sin tapar ninguno. */
-export const DEFAULT_TAGS: HeroTag[] = [
+export const DEFAULT_TAGS: HeroTag[] = SALE ? [] : [
   { id: 'tag-skin', es: 'Skincare', en: 'Skincare', shape: 'cursor2', bg: '#FF7DB8', color: '', p: { x: 14, y: 17 }, x: 13, y: 24, size: 100, rot: -6 },
   { id: 'tag-tech', es: 'Tech y apps', en: 'Tech & apps', shape: 'cursor', bg: '#F6D66B', color: '', p: { x: 86, y: 12 }, x: 87, y: 20, size: 100, rot: 5 },
   { id: 'tag-lang', es: 'ES + EN', en: 'ES + EN', shape: 'pildora', bg: '#F9F7F2', color: '', p: { x: 90, y: 42 }, x: 85, y: 35, size: 90, rot: -4 }
@@ -72,7 +73,7 @@ export type HeroCfg = {
 };
 const shelf = (n: string) => `site/estante/${n}`;
 /** Productos reales de Dailin, con sus propios clips y fotos. No son colaboraciones pagadas: el aviso «Muestra propia» no se quita. */
-export const DEFAULT_SHELF: ShelfItem[] = [
+export const DEFAULT_SHELF: ShelfItem[] = SALE ? [] : [
   { id: 'cerave', path: shelf('cerave.webp'), media: shelf('cerave-foto.webp'), es: 'CeraVe · Healing Ointment', en: 'CeraVe · Healing Ointment', tag: 'propia', size: 46 },
   { id: 'gel', path: shelf('gel.webp'), media: shelf('gel-reel.mp4'), es: 'Curology · Gel humectante', en: 'Curology · Gel Moisturizer', tag: 'propia', size: 62 },
   { id: 'parches', path: shelf('parches-caja.webp'), media: shelf('parches-reel.mp4'), es: 'Curology · Parches holográficos', en: 'Curology · Holographic Patches', tag: 'propia', size: 48 },
@@ -89,7 +90,7 @@ export const PAGE_LOOK = { clasica: { accent: '#33452F', foot: '#E3E6DA' }, esta
 /** Colores con los que espera la página mientras llega lo publicado. */
 export type WaitLook = { bg: string; accent: string; foot: string; shelf: boolean };
 /** Para quien entra por primera vez: los de la portada publicada hoy. Si cambia de estilo, cambiar aquí y en `index.html`. */
-export const FIRST_LOOK: WaitLook = { bg: HERO_LOOK.estante.bg, ...PAGE_LOOK.estante, shelf: true };
+export const FIRST_LOOK: WaitLook = SALE ? { bg: HERO_LOOK.clasica.bg, ...PAGE_LOOK.clasica, shelf: false } : { bg: HERO_LOOK.estante.bg, ...PAGE_LOOK.estante, shelf: true };
 const LOOK_KEY = 'pf-look';
 const isHex = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 export function lastLook(): WaitLook {

@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { CrudPage, type CrudConfig } from '../components/CrudPage';
 import { MoneySummary } from '../components/MoneySummary';
 import { IdeasBoard } from '../components/IdeasBoard';
@@ -95,7 +96,7 @@ const contracts: CrudConfig = {
 const money: CrudConfig = {
   table: 'transactions',
   title: 'Ingresos y gastos',
-  lead: 'Lo que entra y lo que sale de Dailin Creates, solo de este negocio.',
+  lead: SALE ? 'Lo que entra y lo que sale de tu negocio.' : 'Lo que entra y lo que sale de Dailin Creates, solo de este negocio.',
   newLabel: 'Nuevo movimiento',
   empty: 'Aún no hay movimientos.',
   titleKey: 'description',

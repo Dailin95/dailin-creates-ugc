@@ -1,3 +1,4 @@
+import { SALE } from '../lib/edicion';
 import { fillThumbs } from '../lib/thumbs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -464,11 +465,11 @@ export function Library() {
                 }}
               />
             </label>
-            <button type="button" className="btn ghost" style={{ width: '100%' }} disabled={uploading} onClick={() => pickFromDrive(project.trim())}>
+            <button type="button" className="btn ghost" style={{ width: '100%' }} disabled={uploading} hidden={SALE} onClick={() => pickFromDrive(project.trim())}>
               Traer de Drive
             </button>
             <DriveAuto />
-            <p className="muted">¿Ya los subiste a Drive? Elígelos aquí y entran al proyecto sin volver a subirlos. Se quedan en su misma carpeta.</p>
+            <p className="muted" hidden={SALE}>¿Ya los subiste a Drive? Elígelos aquí y entran al proyecto sin volver a subirlos. Se quedan en su misma carpeta.</p>
             <p className="muted">Al elegirlos, el iPhone puede tardar en prepararlos. Mantén esta pantalla abierta hasta ver ✓ en cada uno.</p>
           </>
         )}
