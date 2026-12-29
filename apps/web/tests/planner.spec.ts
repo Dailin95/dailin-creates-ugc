@@ -358,7 +358,6 @@ test('planner: cada persona entra con su correo y solo ve lo suyo, en cualquier 
 });
 
 test('planner: lo que ya tenías escrito entra a tu acceso, y si el correo falla puedes empezar igual', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   const s = servidor(); await s.pon(page);
   await page.addInitScript(() => { if (!sessionStorage.x) { sessionStorage.x = '1'; localStorage.setItem('planner-creadora-v1', JSON.stringify({ y: 'Eva', i: [{ t: 'La de antes', f: 'Hablando' }] })); } });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -369,6 +368,7 @@ test('planner: lo que ya tenías escrito entra a tu acceso, y si el correo falla
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/acceso-${w}.png`, fullPage: true });
   }
   s.est.falla = 'mail';
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel('Tu correo', { exact: true }).fill('eva@x.co');
   await page.getByRole('button', { name: 'Abrir mi planner', exact: true }).click();
   await page.getByRole('button', { name: 'Empezar solo en este dispositivo' }).click();
