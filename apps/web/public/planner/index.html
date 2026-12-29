@@ -5,20 +5,21 @@
 <title>Planner de creadora UGC, gratis · Dailin Creates</title>
 <meta name="description" content="Planner interactivo para organizar tu mes creando contenido: marca tus días, tus hábitos, tus ideas y dónde aplicaste. Gratis, con tu propio acceso.">
 <meta property="og:title" content="Mi planner de creadora, gratis"><meta property="og:description" content="Marca tus días, tus hábitos, tus ideas y dónde aplicaste. Gratis, con tu propio acceso."><meta property="og:type" content="website"><meta property="og:image" content="https://creates.thelaunchera.com/planner/og.jpg"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#eaded5"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mi planner">
+<meta name="theme-color" content="#f7ece7"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Mi planner">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="planner.css?v=3"></head><body>
+<link rel="stylesheet" href="planner.css?v=4"></head><body>
 <section id="tapa" aria-label="Portada">
-  <p id="saludo"></p>
-  <button id="libro" aria-label="Abrir mi planner">
+  <div class="cima"><h1 id="saludo"><span class="hola">Hola, <span class="medido"><span id="medida" aria-hidden="true"></span><input id="nombre" maxlength="30" placeholder="tu nombre" aria-label="Tu nombre" autocomplete="given-name" autocapitalize="words" spellcheck="false"></span></span><span class="paso">Estás a un paso</span></h1><p class="lema"><span class="hola">Tu año empieza aquí</span><span class="paso">Introduce el código que enviamos a tu correo.</span></p></div>
+  <button id="libro" aria-label="Abrir el cuaderno">
     <span class="hojas"><span class="primera"><small id="primanio"></small><i id="primmes"></i><em id="primnom"></em><span id="primhoy"></span></span></span>
     <span class="hoja3d"><span class="cara"><img id="tapaimg" src="t/rosa.webp" alt=""><span class="tit"><b id="tapaanio"></b><i>Mi planner</i><small id="tapanom"></small></span></span><span class="forro"><span><small>Este planner es de</small><i id="forronom"></i></span></span></span>
     <span class="aros" aria-hidden="true"></span>
-    <img class="broche" src="t/broche.webp" alt="">
+    <img id="broche" class="broche" src="t/broche-rosa.webp" alt="">
   </button>
-  <div class="bajo"><input id="nombre" maxlength="30" placeholder="Escribe tu nombre" aria-label="Tu nombre" autocomplete="given-name"><div id="temas" role="radiogroup" aria-label="Portada y color"></div><div id="acceso"><div id="pasocorreo"><input id="correo" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="Tu correo" aria-label="Tu correo"><label><input id="news" type="checkbox"><span>Quiero recibir ideas y novedades por correo</span></label></div><div id="pasocodigo" hidden><p>Te mandé un código a <b id="aquien"></b>. Si no lo ves, busca en Spam.</p><input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6 números" aria-label="Código de 6 números"><p class="lados"><button id="otro" type="button">Mandar otro</button><button id="cambia" type="button">Cambiar correo</button></p></div></div><button id="abrir" class="btn">Abrir</button><p id="dice" role="status"></p><button id="sin" class="btn o" type="button" hidden>Empezar solo en este teléfono</button><p class="priv">Tu correo es para tu acceso. <a href="/legal/privacidad">Privacidad</a></p></div>
+  <div class="bajo"><h2 id="elige"><span>Elige tu portada</span></h2><div id="temas" role="radiogroup" aria-label="Portada y color"></div><div id="acceso"><div id="pasocorreo"><label for="correo" class="rotulo">Tu correo</label><input id="correo" type="email" inputmode="email" autocomplete="email" maxlength="254" placeholder="Escribe tu correo"><label class="casilla"><input id="news" type="checkbox"><span>Quiero recibir ideas y novedades</span></label></div><div id="pasocodigo" hidden><div class="cajas"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span><input id="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" aria-label="Código de 6 números"></div><p class="aquien">Te mandé un código a <b id="aquien"></b>. Si no lo ves, busca en Spam.</p><p class="lados"><button id="otro" type="button">Reenviar código</button><button id="cambia" type="button">Cambiar correo</button></p></div></div><p id="dice" role="status"></p><button id="abrir" class="btn">Abrir mi planner</button><button id="sin" class="btn o" type="button" hidden>Empezar solo en este dispositivo</button><p class="priv"><a href="/legal/privacidad">Privacidad</a></p></div>
 </section>
 <div id="dentro" hidden>
+<nav id="barra" aria-label="Partes del planner"></nav>
 <header><span id="marca"></span><button id="color" aria-label="Cambiar el color"><i></i></button><button id="cerrar" aria-label="Portada"></button></header>
 <p id="aviso" class="aviso" hidden></p>
 <form id="idea"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></svg><input id="ideain" maxlength="500" placeholder="Captura una idea" aria-label="Captura una idea"><button>Guardar</button></form>
@@ -27,5 +28,5 @@
 <nav id="menu" aria-label="Partes del planner" hidden></nav>
 <div id="nota" role="status" aria-live="polite"></div>
 <noscript>Este planner necesita JavaScript para funcionar.</noscript>
-<script src="datos.js?v=3"></script>
-<script src="planner.js?v=3"></script><script src="acceso.js?v=3"></script></body></html>
+<script src="datos.js?v=4"></script>
+<script src="planner.js?v=4"></script><script src="acceso.js?v=4"></script></body></html>
