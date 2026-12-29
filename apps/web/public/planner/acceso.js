@@ -54,15 +54,17 @@
   let paso = 'correo';
   function pinta() {
     const ya = dentro(), cod = !ya && paso === 'codigo';
-    $('tapa').classList.toggle('pide', !ya); $('acceso').hidden = ya; $('nombre').hidden = $('temas').hidden = cod; $('pasocorreo').hidden = cod; $('pasocodigo').hidden = !cod;
-    $('abrir').textContent = cod ? 'Entrar a mi planner' : 'Abrir'; di('');
+    $('tapa').classList.toggle('pide', !ya); $('tapa').classList.toggle('cod', cod); $('acceso').hidden = ya; $('elige').hidden = $('temas').hidden = cod; $('pasocorreo').hidden = cod; $('pasocodigo').hidden = !cod;
+    $('abrir').textContent = cod ? 'Entrar a mi planner' : 'Abrir mi planner'; cajas(); di('');
     if (cod) $('aquien').textContent = a.e;
   }
+  /** El código se escribe en un solo campo, así el teléfono lo puede poner solo; las cajas solo lo enseñan. */
+  function cajas() { const c = $('codigo').value.replace(/\D/g, ''); document.querySelectorAll('.cajas span').forEach((s, i) => { s.textContent = c[i] || ''; s.className = i === Math.min(c.length, 5) ? 'va' : ''; }); }
   async function manda() {
     const e = $('correo').value.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) { di('Escribe tu correo para darte tu acceso.'); return $('correo').focus(); }
     a.e = e; $('abrir').disabled = $('otro').disabled = true; di('Mandando tu código…');
-    try { await pide({ action: 'ask', email: e, name: app.ver().y, news: $('news').checked }); paso = 'codigo'; pinta(); di(''); $('codigo').value = ''; $('codigo').focus(); }
+    try { await pide({ action: 'ask', email: e, name: app.ver().y, news: $('news').checked }); paso = 'codigo'; pinta(); di(''); $('codigo').value = ''; cajas(); $('codigo').focus(); }
     catch (x) {
       if (x.code === 'wait') { paso = 'codigo'; pinta(); $('codigo').focus(); }
       di(DICE[x.code] || 'No pude mandar el código ahora.');
@@ -87,7 +89,7 @@
   }
   window.PLANNER.entra = (abre) => { if (dentro()) { abre(); baja(); } else if (paso === 'codigo') entra(abre); else manda(); };
   $('correo').onkeydown = $('codigo').onkeydown = (e) => { if (e.key === 'Enter') $('abrir').click(); };
-  $('codigo').oninput = () => { if ($('codigo').value.replace(/\D/g, '').length === 6) $('abrir').click(); };
+  $('codigo').oninput = () => { cajas(); if ($('codigo').value.replace(/\D/g, '').length === 6) $('abrir').click(); };
   $('otro').onclick = manda; $('cambia').onclick = () => { paso = 'correo'; pinta(); $('correo').value = a.e || ''; $('correo').focus(); };
   $('sin').onclick = () => { a = { solo: true, e: a.e }; keep(); $('sin').hidden = true; pinta(); app.abrir(); };
 
@@ -95,7 +97,7 @@
   window.PLANNER.acceso = (el, btn) => {
     const c = el('div', { className: 'miacceso' });
     if (a.solo) { c.append(el('p', { className: 'p' }, 'Este planner está solo en este dispositivo.'), btn('Conectarlo a mi correo', () => { a = { e: a.e }; keep(); app.cierra(); pinta(); $('correo').value = a.e || ''; }, true)); return c; }
-    const q = el('button', { className: 'gusta', role: 'checkbox', 'aria-checked': String(a.n === true) }, 'Quiero recibir ideas y novedades por correo');
+    const q = el('button', { className: 'gusta', role: 'checkbox', 'aria-checked': String(a.n === true) }, 'Quiero recibir ideas y novedades');
     q.onclick = async () => { const on = !a.n; q.disabled = true; try { a.n = (await pide({ action: 'news', token: a.t, on })).news; keep(); q.setAttribute('aria-checked', String(a.n)); } catch { app.di('No hay señal. Intenta otra vez.'); } q.disabled = false; };
     const limpia = () => { a = {}; keep(); app.vacia(); app.cierra(); pinta(); };
     c.append(el('p', { className: 'p' }, `Entraste con ${a.e}. Lo que escribes se guarda en tu acceso y solo lo ves tú.`), q, el('div', { className: 'acc' },

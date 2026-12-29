@@ -5,17 +5,17 @@ const solo = (page: Page) => page.addInitScript(() => localStorage.setItem('plan
 
 test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ page }) => {
   await solo(page);
-  // Recorre el planner entero en cuatro tamaños: unos 30 s aquí y más en el servidor de pruebas.
+  // Recorre el planner entero en tres tamaños: unos 30 s aquí y más en el servidor de pruebas.
   test.setTimeout(120_000);
   await page.clock.setFixedTime(new Date('2026-12-28T10:00:00-05:00'));
   const out: string[] = [];
   page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1')) out.push(r.url()); });
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   const menu = (t: string) => page.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: t }).click();
-  for (const width of [320, 390, 820, 1280]) {
+  for (const width of [320, 390, 820]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto('/planner/');
-    if (width === 320) await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+    if (width === 320) await page.getByRole('button', { name: 'Abrir mi planner', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Enero 2027' })).toBeVisible();
     for (const t of ['Inicio', 'Mi día', 'Hábitos', 'Más']) {
       await menu(t);
@@ -113,7 +113,7 @@ test('planner gratis: marca días, gana estrella, guarda y vuelve', async ({ pag
   // La portada se cierra y se vuelve a abrir con el nombre.
   await page.getByRole('button', { name: 'Portada', exact: true }).click();
   await page.getByLabel('Tu nombre').fill('Ana');
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await page.getByRole('button', { name: 'Abrir mi planner', exact: true }).click();
   await expect(page.getByText('El planner de Ana')).toBeVisible();
   expect(errors).toEqual([]);
   expect(out).toEqual([]);
@@ -151,7 +151,7 @@ test('planner gratis: la segunda entrada abre lo mismo y deja la dirección en /
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto('/tarjetas/planner/');
   await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/planner\/$/);
-  await expect(page.getByRole('button', { name: 'Abrir', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abrir mi planner', exact: true })).toBeVisible();
   expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
   expect(errors).toEqual([]);
 });
@@ -208,6 +208,61 @@ test('planner gratis: comidas y rutinas van al día que ella quiera, se mueven y
   await expect(page.getByRole('button', { name: '18 de enero, ejercicio', exact: true })).toBeVisible();
 });
 
+test('planner acostado: el cuaderno se abre en dos páginas y al girar sigue con lo mismo', async ({ page }) => {
+  test.setTimeout(90_000);
+  await solo(page);
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.clock.setFixedTime(new Date('2027-01-15T10:00:00-05:00'));
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto('/planner/');
+  await page.getByRole('button', { name: 'Abrir mi planner', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Mi planner 2027' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mis espacios' })).toBeVisible();
+  const barra = (t: string) => page.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: t }).click();
+  const guardado = () => page.evaluate(() => JSON.parse(localStorage.getItem('planner-creadora-v1')!));
+  // Hoy y prioridades se escriben y se marcan ahí mismo.
+  await page.getByLabel('Agregar a hoy').fill('Revisar contenido'); await page.keyboard.press('Enter');
+  await page.getByRole('checkbox', { name: 'Revisar contenido' }).click();
+  await page.getByLabel('Meta 1', { exact: true }).fill('Mi rutina');
+  let d = await guardado(); expect(d.d['2027-01-15'].x).toEqual([{ t: 'Revisar contenido', k: true, z: '' }]); expect(d.g['2027-01'][0].t).toBe('Mi rutina');
+  // Un día se abre a la derecha y el mes se marca a la izquierda.
+  await page.getByRole('button', { name: '18 de enero', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Lunes 18 de enero' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Publicar' }).click();
+  await page.getByRole('button', { name: '20 de enero', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Miércoles 20 de enero' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Publicar' }).click();
+  await expect(page.locator('#victorias')).toHaveText('2 de 2');
+  await page.getByRole('button', { name: 'Que se llene solo' }).click();
+  await page.getByRole('button', { name: 'Llenar enero' }).click();
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  expect(Object.values((await guardado()).d as Record<string, { s: string[] }>).flatMap((x) => x.s)).toEqual(['publicar']);
+  // Cada parte cabe, en iPad chico y en grande: nada se sale de su página.
+  for (const [width, height] of [[1024, 690], [1180, 820], [1366, 1024]]) {
+    await page.setViewportSize({ width, height });
+    for (const t of ['Inicio', 'Calendario', 'Workout', 'Meal Planner', 'Command Center', 'Mis notas']) {
+      await barra(t);
+      await expect(page.locator('.pag')).toHaveCount(2);
+      expect(await page.evaluate(() => [...document.querySelectorAll('.pag *, #barra *')].filter((x) => { if (x.closest('.preg')) return false; const r = x.getBoundingClientRect(), c = (x.closest('.pag') || document.body).getBoundingClientRect(); return r.width && (r.right > c.right + 1 || r.left < c.left - 1); }).map((x) => x.className || x.tagName)), `${t} ${width}`).toEqual([]);
+    }
+  }
+  // La idea que se escribe acostado está al ponerlo de pie, y al revés.
+  await page.getByLabel('Captura una idea').fill('Idea acostada'); await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByLabel('Idea 1')).toHaveValue('Idea acostada');
+  await barra('Command Center');
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(page.getByRole('heading', { name: 'Enero 2027' })).toBeVisible();
+  await expect(page.getByLabel('Captura una idea')).toBeVisible();
+  // Si está escribiendo, la hoja no cambia hasta que termina.
+  await page.getByLabel('Meta 1', { exact: true }).focus();
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.keyboard.type('!');
+  expect((await guardado()).g['2027-01'][0].t).toContain('!');
+  await page.getByLabel('Meta 1', { exact: true }).blur();
+  await expect(page.getByRole('heading', { name: 'Mis espacios' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 type Fila = { data: unknown; rev: number; name: string; news: boolean };
 /** El servidor de mentira cumple lo mismo que la migración 0045: cada token abre solo lo de su persona. */
 function servidor() {
@@ -236,7 +291,7 @@ function servidor() {
 const entra = async (page: Page, nombre: string, correo: string) => {
   await page.goto('/planner/');
   await page.getByLabel('Tu nombre').fill(nombre); await page.getByLabel('Tu correo', { exact: true }).fill(correo);
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await page.getByRole('button', { name: 'Abrir mi planner', exact: true }).click();
   await page.getByLabel('Código de 6 números').fill('123456');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 };
@@ -245,13 +300,13 @@ test('planner: cada persona entra con su correo y solo ve lo suyo, en cualquier 
   const s = servidor(), abre = async (w = 390) => { const p = await (await browser.newContext({ viewport: { width: w, height: 844 }, reducedMotion: 'reduce', serviceWorkers: 'block' })).newPage(); await s.pon(p); return p; };
   const ana = await abre();
   await ana.goto('/planner/');
-  await ana.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await ana.getByRole('button', { name: 'Abrir mi planner', exact: true }).click();
   await expect(ana.getByText('Escribe tu correo para darte tu acceso.')).toBeVisible();
   await expect(ana.locator('#dentro')).toBeHidden();
   await ana.getByLabel('Tu correo', { exact: true }).fill('Ana@x.co');
-  await ana.getByLabel('Quiero recibir ideas y novedades por correo').check();
+  await ana.getByLabel('Quiero recibir ideas y novedades').check();
   await ana.getByLabel('Tu nombre').fill('Ana');
-  await ana.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await ana.getByRole('button', { name: 'Abrir mi planner', exact: true }).click();
   await expect(ana.getByText('Te mandé un código a ana@x.co')).toBeVisible();
   await ana.getByLabel('Código de 6 números').fill('000000');
   await expect(ana.getByText('Ese código no es')).toBeVisible();
@@ -271,7 +326,7 @@ test('planner: cada persona entra con su correo y solo ve lo suyo, en cualquier 
   expect(s.gente.get('bea@x.co')!.news).toBe(false);
 
   // Ana entra en su computadora y ahí está lo suyo; lo que cambia allá llega a su teléfono.
-  const compu = await abre(1280);
+  const compu = await abre(900);
   await entra(compu, '', 'ana@x.co');
   await expect(compu.getByText('El planner de Ana')).toBeVisible();
   await compu.getByLabel('Captura una idea').fill('Desde la compu');
@@ -303,6 +358,7 @@ test('planner: cada persona entra con su correo y solo ve lo suyo, en cualquier 
 });
 
 test('planner: lo que ya tenías escrito entra a tu acceso, y si el correo falla puedes empezar igual', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const s = servidor(); await s.pon(page);
   await page.addInitScript(() => { if (!sessionStorage.x) { sessionStorage.x = '1'; localStorage.setItem('planner-creadora-v1', JSON.stringify({ y: 'Eva', i: [{ t: 'La de antes', f: 'Hablando' }] })); } });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -314,19 +370,19 @@ test('planner: lo que ya tenías escrito entra a tu acceso, y si el correo falla
   }
   s.est.falla = 'mail';
   await page.getByLabel('Tu correo', { exact: true }).fill('eva@x.co');
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
-  await page.getByRole('button', { name: 'Empezar solo en este teléfono' }).click();
+  await page.getByRole('button', { name: 'Abrir mi planner', exact: true }).click();
+  await page.getByRole('button', { name: 'Empezar solo en este dispositivo' }).click();
   await expect(page.getByText('El planner de Eva')).toBeVisible();
   await page.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: 'Más' }).click();
   await page.getByRole('button', { name: 'Conectarlo a mi correo' }).click();
   s.est.falla = '';
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Abrir', exact: true }).click();
+  await page.getByRole('button', { name: 'Abrir mi planner', exact: true }).click();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/acceso-codigo.png`, fullPage: true });
   await page.getByLabel('Código de 6 números').fill('123456');
   await expect.poll(() => JSON.stringify(s.gente.get('eva@x.co')?.data ?? '')).toContain('La de antes');
   await page.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: 'Más' }).click();
-  await page.getByRole('checkbox', { name: 'Quiero recibir ideas y novedades por correo' }).click();
+  await page.getByRole('checkbox', { name: 'Quiero recibir ideas y novedades' }).click();
   await expect.poll(() => s.gente.get('eva@x.co')!.news).toBe(true);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/acceso-mas.png`, fullPage: true });
 });
