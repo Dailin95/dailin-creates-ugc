@@ -72,27 +72,53 @@ export const MODULES: Module[] = SALE
 /** Un puesto del menú: varias pantallas que sirven para lo mismo, con pestañas arriba. */
 export type Hub = { label: string; group: string; hint: string; tabs: { to: string; label: string; /** Es de este puesto, pero se llega desde adentro: no lleva pestaña. */ inner?: boolean }[] };
 const c = (path: string, label: string) => ({ to: `/centro${path && `/${path}`}`, label });
+// Reorganizado el 2027-01-01 («hay cosas que no sé dónde están»): los grupos siguen el orden en que trabaja y cada pestaña dice lo que es.
 const HUBS_ALL: Hub[] = [
-  { group: 'Cada día', label: 'Hoy', hint: 'Qué te toca, agenda y calendario', tabs: [c('', 'Hoy'), c('agenda', 'Agenda'), c('calendario', 'Calendario'), c('plan-del-mes', 'Mes'), c('plan', 'Semana'), c('avisos', 'Avisos')] },
-  { group: 'Cada día', label: 'Grabar', hint: 'Cámara y teleprompter', tabs: [c('grabar', 'Un video'), c('tablero', 'Tablero'), c('sesion', 'Varios seguidos'), c('grabacion', 'Por día'), c('teleprompter', 'Solo leer')] },
-  { group: 'Cada día', label: 'Publicar', hint: 'Posts, videos listos y resultados', tabs: [c('reutilizar', 'Posts y carruseles'), c('publicaciones', 'Publicaciones'), c('terminados', 'Videos listos'), c('resultados', 'Resultados'), c('cuentas', 'Cuentas')] },
-  { group: 'Crear', label: 'Ideas y guiones', hint: 'Guiones, ideas, ganchos y estratega', tabs: [c('guiones', 'Guiones'), c('ideas', 'Ideas'), c('ganchos', 'Ganchos'), c('estratega', 'Estratega'), { ...c('bandeja', 'Bandeja'), inner: true }, { ...c('desarrollar', 'Idea a guion'), inner: true }] },
-  { group: 'Crear', label: 'Galería', hint: 'Tus clips y tus mini tags', tabs: [c('galeria', 'Por tema'), c('biblioteca', 'Por proyecto'), c('tags', 'Mini tags')] },
-  { group: 'Crear', label: 'Editor de video', hint: 'Montaje, cortes y skills', tabs: [c('montaje', 'Montaje'), c('edicion', 'Edit room'), c('skills', 'Skills')] },
-  { group: 'Crear', label: 'Carruseles y portadas', hint: 'Diseña tus posts', tabs: [c('portadas', 'Carruseles y portadas')] },
-  { group: 'Crear', label: 'Card Studio', hint: 'Lo que vendes: tarjetas y Mi Centro', tabs: [c('tarjetas', 'Card Studio'), c('venta', 'Mi Centro')] },
-  { group: 'Crear', label: 'Series y piezas', hint: 'Tus series y las de IA', tabs: [c('studio', 'Mis series'), c('series-ia', 'Series IA'), c('archivo', 'Archivo')] },
-  { group: 'Mi equipo', label: 'Tu equipo', hint: 'Alma, Maya, Cleo, Nova y Vera', tabs: [c('equipo', 'Tu equipo')] },
-  { group: 'Mi equipo', label: 'Mi cerebro', hint: 'Lo que tu equipo sabe de ti', tabs: [c('mi-marca', 'Mi cerebro'), c('adn', 'ADN visual'), c('recursos', 'Recursos')] },
-  { group: 'Negocio', label: 'Marcas', hint: 'Ofertas, solicitudes y correos', tabs: [c('marcas', 'Marcas'), c('ofertas', 'Ofertas'), c('solicitudes', 'Solicitudes'), c('oportunidades', 'Oportunidades'), c('campanas', 'Campañas'), c('email', 'Correos')] },
-  { group: 'Negocio', label: 'Cobros', hint: 'Cotizaciones, facturas y contratos', tabs: [c('cobros', 'Cobros'), c('cotizar', 'Cotizar'), c('documentos', 'Documentos'), c('contratos', 'Contratos'), c('tarifas', 'Precios'), c('finanzas', 'Ingresos')] },
-  { group: 'Negocio', label: 'Portafolio', hint: 'Lo que ven las marcas', tabs: [c('portafolio', 'Portafolio'), c('visitas', 'Visitas'), c('media-kit', 'Media Kit'), c('links', 'Mis links'), c('planner', 'Planner')] },
-  { group: 'Negocio', label: 'Ajustes', hint: 'Tu cuenta y tu app', tabs: [c('ajustes', 'Ajustes')] }
+  { group: 'Cada día', label: 'Hoy', hint: 'Qué te toca y cuándo', tabs: [c('', 'Hoy'), c('agenda', 'Agenda'), c('calendario', 'Calendario'), c('plan-del-mes', 'Plan del mes'), c('plan', 'Plan de la semana'), c('avisos', 'Avisos')] },
+  { group: 'Hacer un video', label: 'Ideas y guiones', hint: 'Lo que vas a grabar', tabs: [c('guiones', 'Guiones'), c('ideas', 'Ideas'), c('ganchos', 'Ganchos'), c('estratega', 'Estratega'), { ...c('bandeja', 'Bandeja'), inner: true }, { ...c('desarrollar', 'Idea a guion'), inner: true }] },
+  { group: 'Hacer un video', label: 'Grabar', hint: 'Cámara, tomas y teleprompter', tabs: [c('grabar', 'Un video'), c('sesion', 'Varios seguidos'), c('tablero', 'Tablero de tomas'), c('teleprompter', 'Teleprompter'), c('grabacion', 'Días de grabación')] },
+  { group: 'Hacer un video', label: 'Galería', hint: 'Los clips que subes', tabs: [c('galeria', 'Por tema'), c('biblioteca', 'Por proyecto'), c('tags', 'Mini tags')] },
+  { group: 'Hacer un video', label: 'Editor de video', hint: 'Editar y ver lo terminado', tabs: [c('montaje', 'Montaje'), c('terminados', 'Videos terminados'), c('edicion', 'Cortar silencios'), c('skills', 'Estilos de edición')] },
+  { group: 'Posts', label: 'Carruseles y portadas', hint: 'Diseñar tus imágenes', tabs: [c('reutilizar', 'Posts y carruseles'), c('portadas', 'Diseñar uno')] },
+  { group: 'Posts', label: 'Publicar', hint: 'Lo que sale y cómo le va', tabs: [c('publicaciones', 'Publicaciones'), c('resultados', 'Resultados'), c('cuentas', 'Cuentas')] },
+  { group: 'Posts', label: 'Series y piezas', hint: 'Todo lo que has hecho', tabs: [c('studio', 'Mis piezas'), c('series-ia', 'Series IA'), c('archivo', 'Archivo')] },
+  { group: 'Negocio', label: 'Marcas', hint: 'Con quién trabajas', tabs: [c('marcas', 'Marcas'), c('ofertas', 'Ofertas'), c('solicitudes', 'Solicitudes'), c('oportunidades', 'Oportunidades'), c('campanas', 'Campañas'), c('email', 'Correos')] },
+  { group: 'Negocio', label: 'Cobros', hint: 'Precios, facturas y contratos', tabs: [c('cobros', 'Cobros'), c('cotizar', 'Cotizar'), c('documentos', 'Documentos'), c('contratos', 'Contratos'), c('tarifas', 'Precios'), c('finanzas', 'Ingresos y gastos')] },
+  { group: 'Negocio', label: 'Portafolio', hint: 'Lo que ven las marcas', tabs: [c('portafolio', 'Portafolio'), c('visitas', 'Visitas'), c('media-kit', 'Media Kit'), c('links', 'Mis links')] },
+  { group: 'Negocio', label: 'Mis productos', hint: 'Lo que vendes y regalas', tabs: [c('tarjetas', 'Card Studio'), c('venta', 'Vender Mi Centro'), c('planner', 'Planner gratis')] },
+  { group: 'Yo', label: 'Mi cerebro', hint: 'Lo que tu equipo sabe de ti', tabs: [c('mi-marca', 'Mi cerebro'), c('adn', 'ADN visual'), c('recursos', 'Recursos')] },
+  { group: 'Yo', label: 'Tu equipo', hint: 'Alma, Maya, Cleo, Nova y Vera', tabs: [c('equipo', 'Tu equipo')] },
+  { group: 'Yo', label: 'Ajustes', hint: 'Tu cuenta y el estilo', tabs: [c('ajustes', 'Ajustes')] }
 ];
+/** Para qué sirve cada pantalla, en una frase. Sale en el Menú, y el buscador también la lee. */
+const WHAT: Record<string, string> = {
+  ...(SALE ? {} : {
+    'series-ia': 'The UGC Delusion y otras',
+    tarjetas: 'Tarjetas e invitaciones', venta: 'Tu command center a la venta', planner: 'Quién lo pidió y sus correos',
+    adn: 'Tus colores, tus fondos y las 12 fotos',
+    skills: 'Técnicas y estilos que te gustan',
+    cobros: 'Enviar una factura y cobrar',
+    contratos: 'Hacer, firmar y revisar contratos'
+  }),
+  '': 'Lo que te toca ahora y tus carpetas', agenda: 'Qué grabas y publicas, día por día', calendario: 'Todas tus fechas', 'plan-del-mes': 'Tu estrategia y tu perfil antes de publicar', plan: 'Grabar, editar y publicar esta semana', avisos: 'Lo pendiente y las notificaciones',
+  guiones: 'Lo que dices, las tomas y el caption', ideas: 'Lo que todavía no tiene guion', ganchos: 'Frases para empezar un video', estratega: 'Tus inspiraciones de Instagram y TikTok', bandeja: 'Lo que guardaste rápido', desarrollar: 'Convertir una idea en guion',
+  grabar: 'La cámara con tu guion', sesion: 'Un video detrás de otro', tablero: 'Fotos de referencia para cada toma', teleprompter: 'Solo leer el guion', grabacion: 'Tus días de grabar',
+  galeria: 'Todos tus clips', biblioteca: 'Ordenar tus tomas por video', tags: 'Tus etiquetas para poner encima',
+  montaje: 'Editar: cortes, letras y sonidos', terminados: 'Los que ya exportaste', edicion: 'Quitar pausas de un clip hablado',
+  reutilizar: 'El post y el carrusel de cada video', portadas: 'Una portada o un carrusel desde cero',
+  publicaciones: 'Caption, portada y ganchos de cada post', resultados: 'Tus analíticas: seguidores, vistas y números', cuentas: 'Tus perfiles y los que abres para marcas',
+  studio: 'Todos tus videos y posts por etapa', archivo: 'Lo que quitaste, por si lo quieres volver a usar',
+  marcas: 'Una ficha por marca', ofertas: 'Lo que te ofrecieron', solicitudes: 'Quien te escribió por tu portafolio', oportunidades: 'Donde aplicaste', campanas: 'Los trabajos activos', email: 'Correos para marcas',
+  cotizar: 'Calcular un precio rápido', documentos: 'Cotizaciones y facturas', 'contratos/registro': 'Tus contratos en PDF', tarifas: 'Tus servicios y precios', finanzas: 'Lo que entra y lo que gastas',
+  portafolio: 'Cambiar tu página pública', visitas: 'Cuánta gente entró', 'media-kit': 'Tu hoja para marcas', links: 'Tu página de enlaces',
+  'mi-marca': 'Tu voz, tus límites y tu estrategia', recursos: 'Notas, enlaces y versiones anteriores',
+  equipo: 'Pedirles algo y aprobar lo que hacen', conectar: 'Conectar tu propio Claude', ajustes: 'Nombre, estilo del Centro y movimiento'
+};
+export const whatOf = (to: string) => WHAT[to.replace(/^\/centro\/?/, '')] ?? '';
 /** En la edición que se vende: sin lo de Dailin, con «Conectar con Claude» y los contratos en PDF. */
 export const HUBS: Hub[] = SALE
   ? HUBS_ALL.map((h) => ({
-    ...h, hint: h.label === 'Series y piezas' ? 'Todas tus piezas por etapa' : h.label === 'Editor de video' ? 'Montaje y cortes' : h.hint,
+    ...h, hint: h.label === 'Series y piezas' ? 'Todas tus piezas por etapa' : h.hint,
     tabs: [...h.tabs.filter((t) => !OWN.has(t.to)), ...(h.label === 'Tu equipo' ? [c('conectar', 'Conectar con Claude')] : h.label === 'Cobros' ? [c('contratos/registro', 'Contratos')] : [])]
   })).filter((h) => h.tabs.length > 0)
   : HUBS_ALL;
