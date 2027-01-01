@@ -43,9 +43,9 @@ export function Adn() {
     if (error) { setDone(before); toast('No se pudo guardar', 'error'); }
   }
 
-  if (state === 'loading') return <p className="muted">Cargando tu ADN visual…</p>;
-  if (state === 'error') return <div className="card"><p>No pude cargar tu ADN visual. Revisa tu internet.</p><button type="button" className="btn pink small" onClick={() => void load()}>Intentar otra vez</button></div>;
-  if (state === 'empty' || !dna) return <div className="card"><h2>Mi ADN visual</h2><p>Todavía no tienes tu ADN visual guardado.</p></div>;
+  if (state === 'loading') return <><h1>Mi ADN visual</h1><p className="muted">Cargando…</p></>;
+  if (state === 'error') return <><h1>Mi ADN visual</h1><div className="card"><p>No pude cargarlo. Revisa tu internet.</p><button type="button" className="btn pink small" onClick={() => void load()}>Intentar otra vez</button></div></>;
+  if (state === 'empty' || !dna) return <><h1>Mi ADN visual</h1><div className="card"><p>Todavía no tienes tu ADN visual guardado.</p></div></>;
   const shots = dna.shots.items;
   const ready = shots.filter((s) => done.includes(s.id)).length;
   return (
