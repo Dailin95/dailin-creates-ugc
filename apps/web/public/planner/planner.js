@@ -608,7 +608,7 @@
     [a, b].forEach((p, i) => { p.classList.toggle('largo', p.scrollHeight > p.clientHeight + 4); p.scrollTop = antes[i] || 0; });
   }
   function pinta() {
-    alMarcar = null;
+    alMarcar = null; $('marcad').hidden = tab !== 'inicio';
     if (!abierto() && (tab === 'calendario' || tab === 'centro')) tab = 'inicio';
     $('marca').textContent = st.y.trim() ? `El planner de ${st.y.trim()}` : 'Mi planner';
     for (const b of $('menu').children) b.setAttribute('aria-current', b.dataset.t === (MENU[tab] ? tab : 'mas'));
