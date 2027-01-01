@@ -1,7 +1,8 @@
 import { SALE } from '../lib/edicion';
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { DayPlot } from '../components/DayPlot';
 import './visitas.css';
 
 type Row = { k: string | null; n: number; t?: string };
@@ -12,18 +13,17 @@ const DEVICE: Record<string, string> = { telefono: 'Teléfono', tableta: 'Tablet
 const LANG: Record<string, string> = { es: 'Español', en: 'Inglés' };
 const OPEN: Record<string, string> = { video: 'Video', foto: 'Foto', demo: 'Demo' };
 const CONTACT: Record<string, string> = { solicitud: 'Enviaron el formulario', correo: 'Tocaron tu correo', cotizar: 'Pidieron precio', red: 'Fueron a' };
-const day = (d: string, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => new Date(`${d}T12:00:00`).toLocaleDateString('es', o);
 const visits = (n: number) => `${n.toLocaleString('es')} ${n === 1 ? 'visita' : 'visitas'}`;
 
 /** Lista con barra: el largo es la parte de las visitas del período. */
-function Bars({ title, rows, total, empty }: { title: string; rows: { name: string; note?: string; n: number }[]; total: number; empty: string }) {
+export function Bars({ title, rows, total, empty }: { title: string; rows: { name: string; note?: string; n: number }[]; total: number; empty: string }) {
   return (
     <section className="card vi-list">
       <h2>{title}</h2>
       {rows.length === 0 ? <p className="muted">{empty}</p> : (
         <ul>
-          {rows.map((r) => (
-            <li key={`${r.note}${r.name}`}>
+          {rows.map((r, i) => (
+            <li key={`${i}${r.note}${r.name}`}>
               <span><b>{r.name}</b>{r.note && <small>{r.note}</small>}</span>
               <em>{r.n.toLocaleString('es')}</em>
               <i aria-hidden="true"><u style={{ width: `${total ? Math.min(100, (r.n / total) * 100) : 0}%` }} /></i>
@@ -41,7 +41,6 @@ export function Visitas() {
   const [range, setRange] = useState<number>(30);
   const [s, setS] = useState<Stats | null>(null);
   const [error, setError] = useState(false);
-  const [pick, setPick] = useState<number | null>(null);
 
   const asked = useRef(0);
   const load = useCallback(async () => {
@@ -50,12 +49,9 @@ export function Visitas() {
     if (id !== asked.current) return;
     setError(Boolean(e));
     if (!e) setS((data as Stats | null) ?? { total: 0, previous: 0, today: 0, contacted: 0, since: null, days: [], sources: [], devices: [], langs: [], sections: [], opened: [], contacts: [] });
-    setPick(null);
   }, [range, links]);
   useEffect(() => void load(), [load]);
 
-  const max = Math.max(1, ...(s?.days ?? []).map((d) => d.n));
-  const on = s && pick !== null ? s.days[pick] : null;
   // Solo se compara si ya se contaba durante todo el período anterior.
   const full = !!s?.since && Date.now() - new Date(s.since).getTime() >= range * 2 * 864e5;
   const diff = s ? s.total - s.previous : 0;
@@ -81,18 +77,7 @@ export function Visitas() {
             <div className="card"><small>Hoy</small><b>{s.today.toLocaleString('es')}</b></div>
             <div className="card"><small>{links ? 'Tocaron algo' : 'Quisieron contactarte'}</small><b>{s.contacted.toLocaleString('es')}</b><span>{links ? (s.total ? `${Math.round((s.contacted / s.total) * 100)} de cada 100 visitas` : 'un botón, un video o una red') : 'formulario, correo o precio'}</span></div>
           </div>
-          <section className="card vi-days">
-            <div className="vi-dh"><h2>Por día</h2><p aria-live="polite">{on ? <><b>{visits(on.n)}</b> · {day(on.d, { weekday: 'short', day: 'numeric', month: 'short' })}</> : 'Toca un día'}</p></div>
-            <div className="vi-plot" style={{ '--n': s.days.length } as CSSProperties} onPointerLeave={(e) => e.pointerType === 'mouse' && setPick(null)}>
-              <span className="vi-max" aria-hidden="true">{max}</span>
-              {s.days.map((d, i) => (
-                <button key={d.d} type="button" className={pick === i ? 'on' : ''} aria-label={`${day(d.d)}: ${visits(d.n)}`} onClick={() => setPick(i)} onFocus={() => setPick(i)} onPointerEnter={(e) => e.pointerType === 'mouse' && setPick(i)}>
-                  <i style={{ height: `${(d.n / max) * 100}%` }} />
-                </button>
-              ))}
-            </div>
-            <div className="vi-x" aria-hidden="true"><span>{s.days[0] && day(s.days[0].d)}</span><span>Hoy</span></div>
-          </section>
+          <DayPlot key={`${links}${range}`} title="Por día" days={s.days} label={visits} />
           <div className="vi-cols">
             {links && <Bars title="Qué tocan" total={s.total} rows={s.opened.map((r) => ({ name: r.k ?? '', n: r.n }))} empty="Nadie ha tocado un botón todavía." />}
             <Bars title="De dónde llegan" total={s.total} rows={s.sources.map((r) => ({ name: r.k === 'Directo' ? 'Directo o sin dato' : r.k ?? '', n: r.n }))} empty="Sin visitas en este período." />
