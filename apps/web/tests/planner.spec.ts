@@ -152,7 +152,7 @@ test('planner gratis: la segunda entrada abre lo mismo y deja la dirección en /
   await page.goto('/tarjetas/planner/');
   await expect(page).toHaveURL(/127\.0\.0\.1:\d+\/planner\/$/);
   await expect(page.getByRole('button', { name: 'Abrir mi planner', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
+  expect(await page.evaluate(() => [...document.images].filter((i) => !i.hidden && i.complete && !i.naturalWidth).length)).toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -364,7 +364,7 @@ test('planner: lo que ya tenías escrito entra a tu acceso, y si el correo falla
   for (const [w, h] of [[320, 568], [390, 664], [820, 1180], [1280, 800]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto('/planner/');
-    expect(await page.evaluate(() => [...document.querySelectorAll('#tapa .bajo *')].filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).length)).toBe(0);
+    expect(await page.evaluate(() => [...document.querySelectorAll('#tapa .bajo *')].filter((x) => { if (x.closest('#temas')) return false; const r = x.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); }).length)).toBe(0);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/acceso-${w}.png`, fullPage: true });
   }
   s.est.falla = 'mail';
@@ -409,12 +409,22 @@ test('planner gratis: los stickers se pegan, se quitan y quedan guardados', asyn
   await page.getByRole('button', { name: 'Sticker lazo', exact: true }).click();
   await page.getByRole('button', { name: '5 de enero, sticker lazo' }).click();
   expect(await guardado()).toEqual({ '2027-01-20': ['flor'] });
-  // En Mi día se pegan directo, hasta cuatro.
+  // En Mi día se pegan directo y se ven en la hoja, hasta ocho. Tocarlos ahí los despega.
   await page.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: 'Mi día' }).click();
-  for (const n of ['lazo', 'flor', 'sol', 'luna', 'rama']) await page.getByRole('button', { name: `Sticker ${n}`, exact: true }).click();
-  expect((await guardado())['2027-01-15']).toEqual(['lazo', 'flor', 'sol', 'luna']);
-  await expect(page.getByText('Caben 4 por día')).toBeVisible();
-  expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
+  const hoja = page.getByRole('group', { name: 'Stickers pegados' });
+  await expect(hoja.getByText('Aquí se pegan los que toques.')).toBeVisible();
+  const mios = ['lazo', 'flor', 'sol', 'luna', 'rama', 'loto', 'ramo', 'corazón', 'planta'];
+  for (const n of mios) await page.getByRole('button', { name: `Sticker ${n}`, exact: true }).click();
+  await expect(hoja.getByRole('button')).toHaveCount(8);
+  await expect(page.getByText('Caben 8 por día')).toBeVisible();
+  const caja = (await hoja.boundingBox())!;
+  for (const b of await hoja.locator('img').all()) { const r = (await b.boundingBox())!; expect(r.x).toBeGreaterThan(0); expect(r.x + r.width).toBeLessThan(390); expect(r.height).toBeGreaterThan(70); expect(r.y + r.height).toBeLessThan(caja.y + caja.height + 14); }
+  await expect(page.locator('.deldia .uno')).toHaveAttribute('src', 's/corazon.webp');
+  await hoja.getByRole('button', { name: 'Despegar sol' }).click();
+  await expect(hoja.getByRole('button')).toHaveCount(7);
+  await expect(page.getByRole('button', { name: 'Sticker sol', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  expect((await guardado())['2027-01-15']).toEqual(['lazo', 'flor', 'luna', 'rama', 'loto', 'ramo', 'corazon']);
+  expect(await page.evaluate(() => [...document.images].filter((i) => !i.hidden && i.complete && !i.naturalWidth).length)).toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -425,15 +435,45 @@ test('planner gratis: broche y marcapáginas se escogen en la entrada y quedan g
   const src = (id: string) => page.locator(id).getAttribute('src');
   // Sin escoger, van con la portada.
   expect(await src('#broche')).toBe('h/b-flores.webp');
-  await page.getByRole('radio', { name: 'Portada azul' }).click();
+  await page.getByRole('radio', { name: 'Portada azul', exact: true }).click();
   expect(await src('#broche')).toBe('h/b-azul.webp');
   await page.getByRole('button', { name: 'Broche', exact: true }).click();
   await expect(page.getByRole('radio')).toHaveCount(5);
-  await page.getByRole('radio', { name: 'Broche cuero' }).click();
+  await page.getByRole('radio', { name: 'Broche cuero', exact: true }).click();
   await page.getByRole('button', { name: 'Marcapáginas', exact: true }).click();
   await page.getByRole('radio', { name: 'Marcapáginas vino' }).click();
   await page.reload();
   expect(await src('#broche')).toBe('h/b-cuero.webp');
   expect(await src('#marcap')).toBe('h/m-vino.webp');
-  expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
+  expect(await page.evaluate(() => [...document.images].filter((i) => !i.hidden && i.complete && !i.naturalWidth).length)).toBe(0);
+});
+
+test('planner gratis: las 20 portadas se escogen, traen sus colores y quedan guardadas', async ({ page }) => {
+  await solo(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/planner/');
+  // Quien entra por primera vez empieza con Coquette; las 6 de cristal siguen al final.
+  await expect(page.locator('#portada')).toHaveAttribute('src', 'k/coquette.webp');
+  await expect(page.locator('#temas .foto')).toHaveCount(20);
+  await expect(page.getByRole('radio')).toHaveCount(26);
+  for (const b of await page.locator('#temas .foto').all()) { await b.click(); expect(await page.locator('#portada').evaluate((i: HTMLImageElement) => i.decode().then(() => i.naturalWidth))).toBe(600); }
+  await page.getByRole('radio', { name: 'Portada matcha' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-tema', 'verde');
+  await expect(page.locator('#broche')).toHaveAttribute('src', 'h/b-salvia.webp');
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Portada matcha' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Portada matcha' })).toBeInViewport();
+  await page.getByRole('radio', { name: 'Portada vino', exact: true }).click();
+  await expect(page.locator('#portada')).toBeHidden();
+  await expect(page.locator('#tapaanio')).toBeVisible();
+});
+
+test('planner: al juntar dos dispositivos, la portada va con sus colores', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('planner-creadora-v1', JSON.stringify({ d: {}, g: {}, z: 'verde', u: 'matcha', i: [{ t: 'Idea de aquí' }] })); });
+  await page.route('**/functions/v1/planner', async (r) => { const a = r.request().postDataJSON().action; await r.fulfill({ json: a === 'enter' ? { ok: true, token: 'x'.repeat(43), name: 'Ana', rev: 3, data: { d: {}, g: {}, z: 'azul', u: 'luna', q: 'cuero', i: [{ t: 'Idea de allá' }] } } : { ok: true, rev: 4 } }); });
+  await page.goto('/planner/');
+  await page.getByRole('textbox', { name: 'Tu correo' }).fill('ana@example.com');
+  await page.getByRole('button', { name: 'Abrir mi planner', exact: true }).click();
+  await page.getByLabel('Código de 6 números').fill('123456');
+  await expect.poll(() => page.evaluate(() => { const o = JSON.parse(localStorage.getItem('planner-creadora-v1')!); return [o.u, o.z, o.q, o.i.length].join(); })).toBe('matcha,verde,cuero,2');
 });

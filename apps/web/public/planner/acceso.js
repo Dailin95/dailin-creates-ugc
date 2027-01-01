@@ -16,7 +16,7 @@
   const lleno = (o) => Object.keys(o.d).length + Object.keys(o.g).length + Object.keys(o.c).length + Object.keys(o.r).length + Object.keys(o.p).length + o.h.length + o.i.length + o.m.length + o.b.length > 0;
   /** Junta dos copias: por día manda la de aquí; en las listas entra lo que falte. */
   function junta(alla, aqui) {
-    const o = { ...alla, y: aqui.y || alla.y, z: aqui.z };
+    const o = { ...alla, y: aqui.y || alla.y, z: aqui.z, u: aqui.u, q: aqui.q || alla.q, l: aqui.l || alla.l };
     for (const k of ['g', 'd', 'c', 'r', 'p']) o[k] = { ...alla[k], ...aqui[k] };
     for (const [k, id] of [['h', 't'], ['i', 't'], ['m', 'b'], ['b', 't']]) { const t = new Set(aqui[k].map((x) => x[id])); o[k] = [...aqui[k], ...alla[k].filter((x) => x[id] && !t.has(x[id]))]; }
     return o;

@@ -27,11 +27,18 @@
     Cuidarme: { cafe: 'Café', latte: 'Latte', te: 'Té', macaron: 'Macaron', limon: 'Agua con limón', agua: 'Agua', pesas: 'Pesas', mat: 'Mat', yoga: 'Yoga', audifonos: 'Audífonos', vela: 'Vela', manta: 'Manta', libros: 'Libros', libro: 'Libro', hamaca: 'Hamaca', montanas: 'Montañas' },
     Metas: { meta: 'Meta', idea: 'Idea', trofeo: 'Trofeo', escalera: 'Escalera', crecer: 'Crecer', reloj: 'Reloj de arena', alcancia: 'Alcancía', monedas: 'Monedas', billetera: 'Billetera', hecho: 'Hecho' }
   };
-  const NOMBRES = Object.assign({}, ...Object.values(STICKERS)), TOPE = 4;
+  const NOMBRES = Object.assign({}, ...Object.values(STICKERS)), TOPE = 8;
   const DE_SELLO = { grabar: 'camara', editar: 'laptop', publicar: 'tripode', aplicar: 'carta' };
   const DE_TEMA = { rosa: ['lazo', 'flor', 'brillitos'], flor: ['tulipan', 'macaron', 'corazones'], vino: ['perfume', 'cuadritos', 'serum'], verde: ['planta', 'te', 'rama'], azul: ['hortensia', 'lazolila', 'camaralila'], durazno: ['cafe', 'sol', 'vela'] };
   /** Broche y marcapáginas: cada quien escoge; sin escoger, van con la portada. */
   const BROCHES = { flores: 'Flores', hebilla: 'Hebilla', salvia: 'Salvia', azul: 'Azul', cuero: 'Cuero' }, MARCAS = { corazon: 'Corazón', flor: 'Flor', vino: 'Vino', salvia: 'Salvia', marfil: 'Marfil' };
+  /** Sus 20 portadas: nombre, colores de adentro, broche y marcapáginas que le van. */
+  const PORTADAS = {
+    coquette: ['Coquette', 'rosa', 'flores', 'corazon'], cerezas: ['Cerezas', 'vino', 'cuero', 'vino'], matcha: ['Matcha', 'verde', 'salvia', 'salvia'], cuero: ['Cuero elegante', 'durazno', 'cuero', 'marfil'], domingo: ['Domingo azul', 'azul', 'azul', 'marfil'],
+    leopardo: ['Leopardo rosa', 'flor', 'cuero', 'flor'], atardecer: ['Atardecer', 'durazno', 'cuero', 'marfil'], silvestre: ['Flores silvestres', 'rosa', 'flores', 'salvia'], cafe: ['Café parisino', 'durazno', 'cuero', 'marfil'], mar: ['Brisa de mar', 'azul', 'azul', 'marfil'],
+    luna: ['Luna y estrellas', 'azul', 'cuero', 'marfil'], fresas: ['Fresas con leche', 'rosa', 'hebilla', 'corazon'], biblioteca: ['Biblioteca', 'verde', 'cuero', 'marfil'], petalos: ['Pétalos', 'flor', 'hebilla', 'flor'], lavanda: ['Lavanda', 'rosa', 'flores', 'corazon'],
+    minimal: ['Minimal', 'durazno', 'cuero', 'marfil'], marmol: ['Mármol rosa', 'rosa', 'hebilla', 'flor'], retro: ['Margaritas retro', 'verde', 'salvia', 'marfil'], collage: ['Collage', 'rosa', 'flores', 'flor'], calma: ['Domingo de calma', 'durazno', 'cuero', 'salvia']
+  };
   const DE_BROCHE = { rosa: 'flores', flor: 'hebilla', vino: 'cuero', verde: 'salvia', azul: 'azul', durazno: 'cuero' }, DE_MARCA = { rosa: 'corazon', flor: 'flor', vino: 'vino', verde: 'salvia', azul: 'marfil', durazno: 'marfil' };
   const DE_HOJA = { dia: ['calendario', 'cafe', 'brillitos'], habitos: ['regadera', 'agua', 'loto'], mas: ['lazo', 'libros', 'brillitos'], comidas: ['limon', 'macaron', 'cafe'], ejercicios: ['pesas', 'mat', 'agua'], ideas: ['idea', 'lapiz', 'brillitos'], marcas: ['carta', 'paquete', 'corazon'], centro: ['tablero', 'camara', 'brillitos'] };
   const $ = (id) => document.getElementById(id);
@@ -48,7 +55,7 @@
   const okDate = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) ? v : '');
   /** Lee lo guardado o una copia: lo que no reconoce, no entra. */
   function read(v) {
-    const o = v && typeof v === 'object' ? v : {}, out = { g: {}, d: {}, h: [], i: [], m: [], c: {}, r: {}, p: {}, b: [], y: str(o.y, 30), z: Object.keys(TEMAS).includes(o.z) ? o.z : 'rosa', q: Object.keys(BROCHES).includes(o.q) ? o.q : '', l: Object.keys(MARCAS).includes(o.l) ? o.l : '' };
+    const o = v && typeof v === 'object' ? v : {}, out = { g: {}, d: {}, h: [], i: [], m: [], c: {}, r: {}, p: {}, b: [], y: str(o.y, 30), z: Object.keys(TEMAS).includes(o.z) ? o.z : 'rosa', u: Object.hasOwn(PORTADAS, o.u) ? o.u : v ? '' : 'coquette', q: Object.keys(BROCHES).includes(o.q) ? o.q : '', l: Object.keys(MARCAS).includes(o.l) ? o.l : '' };
     const line = (x) => ({ t: str(x.t, 300), k: x.k === true, z: /^\d\d:\d\d$/.test(x.z) ? x.z : '' });
     for (const [k, l] of Object.entries(o.g || {})) if (/^\d{4}-\d\d$/.test(k)) out.g[k] = arr(l, 3).map(line);
     const seals = (l) => Object.keys(SELLOS).filter((s) => Array.isArray(l) && l.includes(s));
@@ -112,12 +119,23 @@
   const hoja = (v, ceja, t, s = DE_HOJA[tab] || DE_TEMA[st.z]) => v.append(banner(ceja, t, s));
   const pegados = (k) => st.p[k] || [];
   const ponSticker = (k, n) => { const l = pegados(k); if (l.includes(n)) { st.p[k] = l.filter((x) => x !== n); if (!st.p[k].length) delete st.p[k]; } else if (l.length >= TOPE) return di(`Caben ${TOPE} por día`); else st.p[k] = [...l, n]; save(); };
-  const montones = (k) => { const l = pegados(k); return l.length ? [el('span', { className: `pila n${l.length}`, 'aria-hidden': 'true' }, ...l.map((n) => pega(n)))] : []; };
+  const tresDe = (k) => { const l = [...pegados(k)].reverse(); return [...l, ...DE_HOJA.dia.filter((n) => !l.includes(n))].slice(0, 3); };
+  /** Los stickers del día, pegados en su hoja. Tocar uno lo despega. `al` avisa a la bandeja. */
+  function pegadas(k, al) {
+    const c = el('div', { className: 'pegadas', role: 'group', 'aria-label': 'Stickers pegados' });
+    c.pon = (nuevo) => {
+      const l = pegados(k); c.classList.toggle('nada', !l.length);
+      c.replaceChildren(...(l.length ? l.map((n) => { const b = el('button', { type: 'button', 'aria-label': `Despegar ${NOMBRES[n].toLowerCase()}`, className: n === nuevo ? 'nuevo' : '' }, pega(n)); b.onclick = () => { ponSticker(k, n); c.pon(); if (al) al(); }; return b; }) : [el('p', {}, 'Aquí se pegan los que toques.')]));
+      const t = tresDe(k); ['uno', 'dos', 'tras'].forEach((x, i) => { const g = $('vista').querySelector(`.deldia .${x}`); if (g) g.src = `s/${t[i]}.webp`; });
+    };
+    c.pon(); return c;
+  }
+  const montones = (k) => { const l = pegados(k); return l.length ? [el('span', { className: `pila n${Math.min(4, l.length)}`, 'aria-hidden': 'true' }, ...l.slice(-4).map((n) => pega(n)))] : []; };
   /** La bandeja: seis grupos y sus stickers. `on` dice cuáles están puestos o escogidos. */
   function bandeja(t, on, fn) {
     const c = el('div', { className: 'bandeja' });
-    const dib = () => { const g = el('div', { className: 'pliego' }); for (const [n, x] of Object.entries(STICKERS[grupoSt])) { const b = el('button', { type: 'button', 'aria-label': `Sticker ${x.toLowerCase()}`, 'aria-pressed': on(n) }, pega(n)); b.onclick = () => { fn(n); dib(); }; g.append(b); } const y = (c.querySelector('.pliego') || {}).scrollLeft || 0; c.replaceChildren(el('p', { className: 'p' }, t), filtro('Grupo de stickers', Object.keys(STICKERS).map((x) => [x, x]), grupoSt, (x) => { grupoSt = x; dib(); c.querySelector('.pliego').scrollLeft = 0; }), g); g.scrollLeft = y; };
-    dib(); return c;
+    const dib = () => { const g = el('div', { className: 'pliego' }); for (const [n, x] of Object.entries(STICKERS[grupoSt])) { const b = el('button', { type: 'button', 'aria-label': `Sticker ${x.toLowerCase()}`, 'aria-pressed': on(n) }, pega(n)); b.onclick = () => { fn(n); dib(); }; g.append(b); } const y = (c.querySelector('.pliego') || {}).scrollLeft || 0; c.replaceChildren(el('p', { className: 'p' }, t), filtro('Grupo de stickers', Object.keys(STICKERS).map((x) => [x, x]), grupoSt, (x) => { grupoSt = x; dib(); c.querySelector('.pliego').scrollLeft = 0; }), g); g.scrollLeft = y; const f = c.querySelector('.sellos'), q = f.querySelector('[aria-checked=true]'); if (q) f.scrollLeft = q.offsetLeft - f.offsetLeft - f.clientWidth / 2 + q.clientWidth / 2; };
+    dib(); requestAnimationFrame(dib); c.dib = dib; return c;
   }
   const DE_ICONO = { ideas: 'idea', marcas: 'carta', comida: 'limon', gym: 'pesas', habitos: 'regadera', tapa: 'libro', color: 'paleta', copia: 'libros', abre: 'paquete' };
   const tarjeta = (i, n, x, to) => { const q = el('button', {}, pega(DE_ICONO[i]), el('span', {}, n), el('small', {}, x)); q.onclick = () => { if (to === 'comidas' || to === 'ejercicios') { dia = hoy; sub = ''; } ir(to); }; return q; };
@@ -354,7 +372,7 @@
     },
     dia(v) {
       const f = date(dia), d = put(dia);
-      const mios = pegados(dia); hoja(v, dia === hoy ? 'Hoy' : 'Mi día', `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`, [...mios, ...DE_HOJA.dia.filter((n) => !mios.includes(n))].slice(0, 3));
+      hoja(v, dia === hoy ? 'Hoy' : 'Mi día', `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`, tresDe(dia)); v.querySelector('.banner').classList.add('deldia');
       const va = (k) => { dia = k; const n = date(k); mes = new Date(n.getFullYear(), n.getMonth(), 1); pinta(); };
       const w = el('div', { className: 'semana' }); for (const k of semana(dia)) { const n = date(k), b = el('button', { 'aria-label': `${DIAS[n.getDay()]} ${n.getDate()}`, 'aria-current': k === dia }, DIAS[n.getDay()].slice(0, 3), el('strong', {}, String(n.getDate()))); b.onclick = () => va(k); w.append(b); }
       const mueve = (n) => { const x = date(dia); x.setDate(x.getDate() + n); va(iso(x)); };
@@ -369,7 +387,8 @@
       const t = el('textarea', { className: 'rayas', value: d.n, maxLength: 2000, placeholder: 'Qué salió bien, qué no y qué cambio la próxima.', 'aria-label': 'Notas del día' }); const alto = () => { t.style.height = 'auto'; t.style.height = `${Math.max(216, t.scrollHeight)}px`; }; t.oninput = () => { d.n = t.value; save(); alto(); };
       const hechas = st.r[dia] || [], g = el('button', { className: 'btn o' }, 'Escoger una rutina'); g.onclick = () => { viene = null; sub = ''; ir('ejercicios', false); };
       v.append(el('h2', {}, 'Mis comidas'), platos(dia), el('h2', {}, 'Mi ejercicio'), hechas.length ? el('p', { className: 'hecho' }, svg(DIB.habitos), hechas.map((x) => rutina(x).t).join(', ')) : el('p', { className: 'p' }, rutinasDe(dia).length ? `Puesta: ${rutinasDe(dia).map((x) => x.t.slice(EJ.length)).join(', ')}.` : 'Todavía nada para este día.'), g);
-      if (!abierto()) v.append(el('h2', {}, 'Stickers de este día'), bandeja('Toca los que quieras pegar.', (n) => pegados(dia).includes(n), (n) => ponSticker(dia, n)));
+      if (!abierto()) { const h = pegadas(dia, () => m.dib()), m = bandeja('Toca los que quieras pegar. Para despegar uno, tócalo arriba.', (n) => pegados(dia).includes(n), (n) => { ponSticker(dia, n); h.pon(n); }); v.append(el('h2', {}, 'Stickers de este día'), h, m); }
+      else if (pegados(dia).length) v.append(el('h2', {}, 'Stickers de este día'), pegadas(dia, () => pinta()));
       v.append(el('h2', {}, 'Notas y reflexiones'), t); alto();
     },
     habitos(v) {
@@ -633,21 +652,26 @@
   function nombre() { const y = st.y.trim(); $('tapanom').textContent = $('primnom').textContent = y; $('forronom').textContent = y || 'mí'; $('medida').textContent = st.y || $('nombre').placeholder; }
   for (const a of document.querySelectorAll('.aros')) for (let i = 0; i < 13; i++) a.append(el('b'));
   $('cerrar').append(svg(DIB.tapa));
-  const herraje = (t, n) => `h/${t}-${n}.webp`, miBroche = () => st.q || DE_BROCHE[st.z], miMarca = () => st.l || DE_MARCA[st.z];
+  const herraje = (t, n) => `h/${t}-${n}.webp`, cub = () => PORTADAS[st.u], miBroche = () => st.q || (cub() ? cub()[2] : DE_BROCHE[st.z]), miMarca = () => st.l || (cub() ? cub()[3] : DE_MARCA[st.z]);
   let parte = 'z';
   /** Lo que se escoge en la entrada: portada, broche o marcapáginas. */
   function escoges() {
     const c = $('temas'); c.replaceChildren(); c.dataset.v = parte; c.setAttribute('aria-label', { z: 'Portada y color', q: 'Broche', l: 'Marcapáginas' }[parte]);
     for (const b of $('elige').children) b.setAttribute('aria-pressed', b.dataset.v === parte);
+    if (parte === 'z') for (const [k, [t, z]] of Object.entries(PORTADAS)) {
+      const b = el('button', { role: 'radio', 'aria-label': `Portada ${t.toLowerCase()}` }, el('img', { src: `k/${k}-m.webp`, alt: '', draggable: false }));
+      b.className = 'foto'; b.dataset.c = k; b.onclick = () => { st.u = k; st.z = z; save(); tema(); }; c.append(b);
+    }
     for (const [k, t] of Object.entries({ z: TEMAS, q: BROCHES, l: MARCAS }[parte])) {
       const b = el('button', { role: 'radio', 'aria-label': `${{ z: 'Portada', q: 'Broche', l: 'Marcapáginas' }[parte]} ${t.toLowerCase()}` }, parte === 'z' ? pega(DE_TEMA[k][0]) : el('img', { src: herraje(parte === 'q' ? 'b' : 'm', k), alt: '', draggable: false }));
-      b.className = 'malla'; b.dataset.c = k; if (parte === 'z') b.dataset.tema = k; b.onclick = () => { st[parte] = k; save(); tema(); }; c.append(b);
+      b.className = 'malla'; b.dataset.c = k; if (parte === 'z') b.dataset.tema = k; b.onclick = () => { st[parte] = k; if (parte === 'z') st.u = ''; save(); tema(); }; c.append(b);
     }
+    tema(); const on = c.querySelector('[aria-checked=true]'); if (on) c.scrollLeft = on.offsetLeft - c.clientWidth / 2 + on.clientWidth / 2;
   }
-  for (const b of $('elige').children) b.onclick = () => { parte = b.dataset.v; escoges(); tema(); };
+  for (const b of $('elige').children) b.onclick = () => { parte = b.dataset.v; escoges(); };
   function tema() {
-    document.documentElement.dataset.tema = st.z; ['ps1', 'ps2'].forEach((n, i) => { $(n).src = `s/${DE_TEMA[st.z][i + 1]}.webp`; }); $('broche').src = herraje('b', miBroche()); $('marcap').src = $('marcad').src = herraje('m', miMarca()); $('nombre').value = st.y; $('tapaanio').textContent = $('primanio').textContent = mes.getFullYear(); $('primmes').textContent = cap(MESES[mes.getMonth()]); $('primhoy').textContent = `Hoy es ${DIAS[now.getDay()].toLowerCase()} ${now.getDate()}`; nombre();
-    for (const b of $('temas').children) b.setAttribute('aria-checked', b.dataset.c === { z: st.z, q: miBroche(), l: miMarca() }[parte]);
+    document.documentElement.dataset.tema = st.z; $('libro').classList.toggle('foto', !!st.u); $('portada').hidden = !st.u; if (st.u) $('portada').src = `k/${st.u}.webp`; ['ps1', 'ps2'].forEach((n, i) => { $(n).src = `s/${DE_TEMA[st.z][i + 1]}.webp`; }); $('broche').src = herraje('b', miBroche()); $('marcap').src = $('marcad').src = herraje('m', miMarca()); $('nombre').value = st.y; $('tapaanio').textContent = $('primanio').textContent = mes.getFullYear(); $('primmes').textContent = cap(MESES[mes.getMonth()]); $('primhoy').textContent = `Hoy es ${DIAS[now.getDay()].toLowerCase()} ${now.getDate()}`; nombre();
+    for (const b of $('temas').children) b.setAttribute('aria-checked', b.dataset.c === { z: st.u || st.z, q: miBroche(), l: miMarca() }[parte]);
     document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--f').trim();
   }
   escoges();
