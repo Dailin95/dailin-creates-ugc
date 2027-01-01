@@ -2,6 +2,7 @@
 // Permiso mínimo (drive.file): la app solo ve lo que ella misma sube. Nunca el resto del Drive.
 // El ID de cliente OAuth es público por diseño; no hay ningún secreto aquí.
 import { supabase } from './supabase';
+import { GONE, NO_PERMISSION } from './drivemsg';
 
 export const GOOGLE_CLIENT_ID =
   (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ||
@@ -63,10 +64,13 @@ export function driveConnected() {
 
 const FN = 'drive-auth';
 const KEY = 'dc-drive-linked';
+// Ya dio permiso para ver todo su Drive: si hay que reconectar, se pide igual y no se pierde.
+const WIDE = 'dc-drive-wide';
 let timer: number | undefined;
 
 function remember(access: string, expiresIn: number, scope?: string) {
   if (scope !== undefined) wide = scope.split(' ').includes(READ);
+  if (wide) try { localStorage.setItem(WIDE, '1'); } catch { /* sin almacenamiento */ }
   token = { value: access, exp: Date.now() + expiresIn * 1000 };
   if (timer) window.clearTimeout(timer);
   // Se renueva solo unos minutos antes de vencer.
@@ -102,8 +106,9 @@ export async function restoreDrive(): Promise<boolean> {
 /** Desconecta y borra el permiso guardado. */
 export async function disconnectDrive() {
   token = null;
+  wide = false;
   if (timer) window.clearTimeout(timer);
-  try { localStorage.removeItem(KEY); } catch { /* sin almacenamiento */ }
+  try { localStorage.removeItem(KEY); localStorage.removeItem(WIDE); } catch { /* sin almacenamiento */ }
   await supabase.functions.invoke(FN, { body: { action: 'disconnect' } });
 }
 
@@ -111,7 +116,9 @@ export async function disconnectDrive() {
 export async function connectDrive(): Promise<string> {
   if (driveConnected()) return token!.value;
   if (await silentDrive()) return token!.value;
-  return askGoogle(SCOPE);
+  let all = false;
+  try { all = localStorage.getItem(WIDE) === '1'; } catch { /* sin almacenamiento */ }
+  return askGoogle(all ? `${SCOPE} ${READ}` : SCOPE);
 }
 /** Pide el permiso de solo lectura. Debe llamarse desde un toque. */
 export async function widenDrive(): Promise<void> {
@@ -331,6 +338,7 @@ export async function downloadDriveBlob(id: string): Promise<Blob> {
   const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`, {
     headers: { Authorization: `Bearer ${token!.value}` }
   });
+  if (res.status === 404) throw new Error(wide ? GONE : NO_PERMISSION);
   if (!res.ok) throw new Error(`No pude bajar el clip de Drive (${res.status})`);
   return res.blob();
 }
