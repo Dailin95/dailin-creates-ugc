@@ -417,3 +417,23 @@ test('planner gratis: los stickers se pegan, se quitan y quedan guardados', asyn
   expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('planner gratis: broche y marcapáginas se escogen en la entrada y quedan guardados', async ({ page }) => {
+  await solo(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/planner/');
+  const src = (id: string) => page.locator(id).getAttribute('src');
+  // Sin escoger, van con la portada.
+  expect(await src('#broche')).toBe('h/b-flores.webp');
+  await page.getByRole('radio', { name: 'Portada azul' }).click();
+  expect(await src('#broche')).toBe('h/b-azul.webp');
+  await page.getByRole('button', { name: 'Broche', exact: true }).click();
+  await expect(page.getByRole('radio')).toHaveCount(5);
+  await page.getByRole('radio', { name: 'Broche cuero' }).click();
+  await page.getByRole('button', { name: 'Marcapáginas', exact: true }).click();
+  await page.getByRole('radio', { name: 'Marcapáginas vino' }).click();
+  await page.reload();
+  expect(await src('#broche')).toBe('h/b-cuero.webp');
+  expect(await src('#marcap')).toBe('h/m-vino.webp');
+  expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
+});
