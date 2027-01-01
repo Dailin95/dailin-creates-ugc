@@ -32,6 +32,13 @@
   const DE_TEMA = { rosa: ['lazo', 'flor', 'brillitos'], flor: ['tulipan', 'macaron', 'corazones'], vino: ['perfume', 'cuadritos', 'serum'], verde: ['planta', 'te', 'rama'], azul: ['hortensia', 'lazolila', 'camaralila'], durazno: ['cafe', 'sol', 'vela'] };
   /** Broche y marcapáginas: cada quien escoge; sin escoger, van con la portada. */
   const BROCHES = { flores: 'Flores', hebilla: 'Hebilla', salvia: 'Salvia', azul: 'Azul', cuero: 'Cuero' }, MARCAS = { corazon: 'Corazón', flor: 'Flor', vino: 'Vino', salvia: 'Salvia', marfil: 'Marfil' };
+  /** Sus 20 portadas: nombre, colores de adentro, broche y marcapáginas que le van. */
+  const PORTADAS = {
+    coquette: ['Coquette', 'rosa', 'flores', 'corazon'], cerezas: ['Cerezas', 'vino', 'cuero', 'vino'], matcha: ['Matcha', 'verde', 'salvia', 'salvia'], cuero: ['Cuero elegante', 'durazno', 'cuero', 'marfil'], domingo: ['Domingo azul', 'azul', 'azul', 'marfil'],
+    leopardo: ['Leopardo rosa', 'flor', 'cuero', 'flor'], atardecer: ['Atardecer', 'durazno', 'cuero', 'marfil'], silvestre: ['Flores silvestres', 'rosa', 'flores', 'salvia'], cafe: ['Café parisino', 'durazno', 'cuero', 'marfil'], mar: ['Brisa de mar', 'azul', 'azul', 'marfil'],
+    luna: ['Luna y estrellas', 'azul', 'cuero', 'marfil'], fresas: ['Fresas con leche', 'rosa', 'hebilla', 'corazon'], biblioteca: ['Biblioteca', 'verde', 'cuero', 'marfil'], petalos: ['Pétalos', 'flor', 'hebilla', 'flor'], lavanda: ['Lavanda', 'rosa', 'flores', 'corazon'],
+    minimal: ['Minimal', 'durazno', 'cuero', 'marfil'], marmol: ['Mármol rosa', 'rosa', 'hebilla', 'flor'], retro: ['Margaritas retro', 'verde', 'salvia', 'marfil'], collage: ['Collage', 'rosa', 'flores', 'flor'], calma: ['Domingo de calma', 'durazno', 'cuero', 'salvia']
+  };
   const DE_BROCHE = { rosa: 'flores', flor: 'hebilla', vino: 'cuero', verde: 'salvia', azul: 'azul', durazno: 'cuero' }, DE_MARCA = { rosa: 'corazon', flor: 'flor', vino: 'vino', verde: 'salvia', azul: 'marfil', durazno: 'marfil' };
   const DE_HOJA = { dia: ['calendario', 'cafe', 'brillitos'], habitos: ['regadera', 'agua', 'loto'], mas: ['lazo', 'libros', 'brillitos'], comidas: ['limon', 'macaron', 'cafe'], ejercicios: ['pesas', 'mat', 'agua'], ideas: ['idea', 'lapiz', 'brillitos'], marcas: ['carta', 'paquete', 'corazon'], centro: ['tablero', 'camara', 'brillitos'] };
   const $ = (id) => document.getElementById(id);
@@ -48,7 +55,7 @@
   const okDate = (v) => (/^\d{4}-\d\d-\d\d$/.test(v) ? v : '');
   /** Lee lo guardado o una copia: lo que no reconoce, no entra. */
   function read(v) {
-    const o = v && typeof v === 'object' ? v : {}, out = { g: {}, d: {}, h: [], i: [], m: [], c: {}, r: {}, p: {}, b: [], y: str(o.y, 30), z: Object.keys(TEMAS).includes(o.z) ? o.z : 'rosa', q: Object.keys(BROCHES).includes(o.q) ? o.q : '', l: Object.keys(MARCAS).includes(o.l) ? o.l : '' };
+    const o = v && typeof v === 'object' ? v : {}, out = { g: {}, d: {}, h: [], i: [], m: [], c: {}, r: {}, p: {}, b: [], y: str(o.y, 30), z: Object.keys(TEMAS).includes(o.z) ? o.z : 'rosa', u: Object.hasOwn(PORTADAS, o.u) ? o.u : v ? '' : 'coquette', q: Object.keys(BROCHES).includes(o.q) ? o.q : '', l: Object.keys(MARCAS).includes(o.l) ? o.l : '' };
     const line = (x) => ({ t: str(x.t, 300), k: x.k === true, z: /^\d\d:\d\d$/.test(x.z) ? x.z : '' });
     for (const [k, l] of Object.entries(o.g || {})) if (/^\d{4}-\d\d$/.test(k)) out.g[k] = arr(l, 3).map(line);
     const seals = (l) => Object.keys(SELLOS).filter((s) => Array.isArray(l) && l.includes(s));
@@ -633,21 +640,26 @@
   function nombre() { const y = st.y.trim(); $('tapanom').textContent = $('primnom').textContent = y; $('forronom').textContent = y || 'mí'; $('medida').textContent = st.y || $('nombre').placeholder; }
   for (const a of document.querySelectorAll('.aros')) for (let i = 0; i < 13; i++) a.append(el('b'));
   $('cerrar').append(svg(DIB.tapa));
-  const herraje = (t, n) => `h/${t}-${n}.webp`, miBroche = () => st.q || DE_BROCHE[st.z], miMarca = () => st.l || DE_MARCA[st.z];
+  const herraje = (t, n) => `h/${t}-${n}.webp`, cub = () => PORTADAS[st.u], miBroche = () => st.q || (cub() ? cub()[2] : DE_BROCHE[st.z]), miMarca = () => st.l || (cub() ? cub()[3] : DE_MARCA[st.z]);
   let parte = 'z';
   /** Lo que se escoge en la entrada: portada, broche o marcapáginas. */
   function escoges() {
     const c = $('temas'); c.replaceChildren(); c.dataset.v = parte; c.setAttribute('aria-label', { z: 'Portada y color', q: 'Broche', l: 'Marcapáginas' }[parte]);
     for (const b of $('elige').children) b.setAttribute('aria-pressed', b.dataset.v === parte);
+    if (parte === 'z') for (const [k, [t, z]] of Object.entries(PORTADAS)) {
+      const b = el('button', { role: 'radio', 'aria-label': `Portada ${t.toLowerCase()}` }, el('img', { src: `k/${k}-m.webp`, alt: '', draggable: false }));
+      b.className = 'foto'; b.dataset.c = k; b.onclick = () => { st.u = k; st.z = z; save(); tema(); }; c.append(b);
+    }
     for (const [k, t] of Object.entries({ z: TEMAS, q: BROCHES, l: MARCAS }[parte])) {
       const b = el('button', { role: 'radio', 'aria-label': `${{ z: 'Portada', q: 'Broche', l: 'Marcapáginas' }[parte]} ${t.toLowerCase()}` }, parte === 'z' ? pega(DE_TEMA[k][0]) : el('img', { src: herraje(parte === 'q' ? 'b' : 'm', k), alt: '', draggable: false }));
-      b.className = 'malla'; b.dataset.c = k; if (parte === 'z') b.dataset.tema = k; b.onclick = () => { st[parte] = k; save(); tema(); }; c.append(b);
+      b.className = 'malla'; b.dataset.c = k; if (parte === 'z') b.dataset.tema = k; b.onclick = () => { st[parte] = k; if (parte === 'z') st.u = ''; save(); tema(); }; c.append(b);
     }
+    tema(); const on = c.querySelector('[aria-checked=true]'); if (on) c.scrollLeft = on.offsetLeft - c.clientWidth / 2 + on.clientWidth / 2;
   }
-  for (const b of $('elige').children) b.onclick = () => { parte = b.dataset.v; escoges(); tema(); };
+  for (const b of $('elige').children) b.onclick = () => { parte = b.dataset.v; escoges(); };
   function tema() {
-    document.documentElement.dataset.tema = st.z; ['ps1', 'ps2'].forEach((n, i) => { $(n).src = `s/${DE_TEMA[st.z][i + 1]}.webp`; }); $('broche').src = herraje('b', miBroche()); $('marcap').src = $('marcad').src = herraje('m', miMarca()); $('nombre').value = st.y; $('tapaanio').textContent = $('primanio').textContent = mes.getFullYear(); $('primmes').textContent = cap(MESES[mes.getMonth()]); $('primhoy').textContent = `Hoy es ${DIAS[now.getDay()].toLowerCase()} ${now.getDate()}`; nombre();
-    for (const b of $('temas').children) b.setAttribute('aria-checked', b.dataset.c === { z: st.z, q: miBroche(), l: miMarca() }[parte]);
+    document.documentElement.dataset.tema = st.z; $('libro').classList.toggle('foto', !!st.u); $('portada').hidden = !st.u; if (st.u) $('portada').src = `k/${st.u}.webp`; ['ps1', 'ps2'].forEach((n, i) => { $(n).src = `s/${DE_TEMA[st.z][i + 1]}.webp`; }); $('broche').src = herraje('b', miBroche()); $('marcap').src = $('marcad').src = herraje('m', miMarca()); $('nombre').value = st.y; $('tapaanio').textContent = $('primanio').textContent = mes.getFullYear(); $('primmes').textContent = cap(MESES[mes.getMonth()]); $('primhoy').textContent = `Hoy es ${DIAS[now.getDay()].toLowerCase()} ${now.getDate()}`; nombre();
+    for (const b of $('temas').children) b.setAttribute('aria-checked', b.dataset.c === { z: st.u || st.z, q: miBroche(), l: miMarca() }[parte]);
     document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--f').trim();
   }
   escoges();
