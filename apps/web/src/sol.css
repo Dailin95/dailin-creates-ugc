@@ -7,7 +7,7 @@ html[data-look='sol']{
   --title:'Inter Tight',system-ui,sans-serif;background:#E2CDAE
 }
 html[data-look='sol'] body{background:transparent}
-html[data-look='sol'] i:not(:where(.pfx,.he-stage,.mk-preview,.doc-paper,.pub-box) *){font-family:inherit;font-style:normal}
+:where(html[data-look='sol']) i:not(:where(.pfx,.he-stage,.mk-preview,.doc-paper,.pub-box) *){font-family:inherit;font-style:normal}
 
 /* Las vistas previas (portafolio, media kit, documentos) se ven como las ve la marca: el estilo no entra ahí */
 html[data-look='sol'] :is(.mk-preview,.doc-paper){--cream:#FAF3E3;--ink:#14110E;--ink2:#3A332A;--muted:#5E5648;--pink:#FF3E8A;--pink-soft:#F4B6D2;--butter:#F6D66B;--sage:#B7C77A;--sky:#B9C8F0;--card:#FFFDF7;--line:rgba(22,19,15,.1)}
