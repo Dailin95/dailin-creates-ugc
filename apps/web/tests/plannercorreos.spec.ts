@@ -82,8 +82,7 @@ test('planner en el Centro: analíticas, lista y plan de correos en cada tamaño
   await expect(mail.getByRole('heading', { name: 'Graba los sábados' })).toBeVisible();
   await page.getByRole('button', { name: 'Enviarme una prueba' }).click();
   await expect(page.getByText('Prueba enviada a prueba@example.com')).toBeVisible();
-  // La vista previa va en un marco cerrado: ahí el simulador no puede guardar la sesión y lo anota.
-  expect(errs.filter((x) => !/sandboxed/.test(x))).toEqual([]);
+  expect(errs).toEqual([]);
 });
 
 test('planner: darse de baja desde el correo', async ({ page, context }) => {

@@ -14,3 +14,4 @@
 .pc-steps .on b{font-weight:800}
 .pc-steps li>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:0 0 14px;font-size:15px;line-height:1.45}
 .pc-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.pg-tabs{flex-wrap:wrap}
