@@ -62,6 +62,8 @@ Dirección aprobada a partir de las referencias de Dailin: ver `docs/DESIGN-BRIE
 Los 13 Skills de edición de video llegan de Dailin. Se guardan en `.claude/skills/<nombre>/SKILL.md`, se indexan en `.claude/skills/README.md` y se espejan en la tabla `resources_skills` para verlos desde el dashboard. No modificar el contenido de un Skill sin avisar; las adaptaciones van en un archivo aparte.
 
 ## 8. Estado actual
+- **Números de la cuenta (2027-01-01).** «Resultados» abre con «Tu Instagram» (`MiCuenta`, tabla `account_stats`, migración `0048`): seguidores, vistas, personas y vistas por tipo, comparados con la vez anterior. Una fila por fecha; solo se guardan números que Dailin manda. No sale en la edición que se vende. Los números viven en la base, nunca en el repositorio.
+- **Estilo «Sol de ventana» (2027-01-01).** El Centro de Dailin abre con el look `sol` (`src/sol.css`): crema, castaño, sol de ventana, Inter Tight en minúsculas y etiquetas rosas, según su ADN visual. «Cielo» y «Crema» siguen en Ajustes. La edición que se vende sigue en `cielo`. Colores de pantalla: usar `var(--ink)`, `var(--muted)`, `var(--hot)`, `var(--pop)` y `var(--title)`, no códigos fijos. El inicio tiene «Tus fotos nuevas» (`FotosCard`), con las que faltan de `visual_dna`. El portafolio no cambia.
 - [x] Arquitectura, repo público, Pages, CI.
 - [x] Supabase: esquema v1 + `0002` (lectura pública de portadas publicadas), RLS en todo, advisors sin hallazgos críticos.
 - [x] 13 Skills importados al repo.

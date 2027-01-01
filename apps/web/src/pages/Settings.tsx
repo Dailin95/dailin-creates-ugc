@@ -91,7 +91,7 @@ export function Settings() {
       <div className="card form">
         <h2>Estilo del Centro</h2>
         <div className="chips" role="group" aria-label="Estilo del Centro">
-          {([['cielo', 'Cielo'], ['crema', 'Crema']] as const).map(([k, l]) => (
+          {([['sol', 'Sol de ventana'], ['cielo', 'Cielo'], ['crema', 'Crema']] as const).map(([k, l]) => (
             <button key={k} type="button" className={`chip-btn${draft.look === k ? ' on' : ''}`} aria-pressed={draft.look === k} onClick={() => { up({ look: k }); applyLook({ ...draft, look: k }); }}>{l}</button>
           ))}
         </div>

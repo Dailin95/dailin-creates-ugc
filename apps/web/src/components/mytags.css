@@ -5,18 +5,18 @@
 .mt-list button{min-height:56px;padding:16px 12px 8px;border:0;background:none;font:inherit;cursor:pointer;border-radius:14px}
 /* Pantalla «Mini tags» */
 .mt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
-.mt-grid>button{display:grid;place-items:center;min-height:104px;padding:18px 10px 10px;border:1.5px solid rgba(18,26,62,.12);border-radius:20px;background:#CFE0F7;cursor:pointer;overflow:hidden}
-.mt-grid>button.on{outline:3px solid #121A3E;outline-offset:2px}
+.mt-grid>button{display:grid;place-items:center;min-height:104px;padding:18px 10px 10px;border:1.5px solid color-mix(in srgb,var(--ink) 12%,transparent);border-radius:20px;background:#CFE0F7;cursor:pointer;overflow:hidden}
+.mt-grid>button.on{outline:3px solid var(--ink);outline-offset:2px}
 .mt-grid .pfx-tag{max-width:100%}
 .mt-grid .pfx-tag span{overflow:hidden;text-overflow:ellipsis}
 .mt-see{display:grid;place-items:center;min-height:130px;margin-bottom:12px;border-radius:20px;background:#CFE0F7;overflow:hidden}
 .mt-new{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 /* Colocar tags sobre la página real */
-.ts{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;height:100dvh;background:#E9EEF8;color:#121A3E}
+.ts{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;height:100dvh;background:#E9EEF8;color:var(--ink)}
 .ts-top{flex:none;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:#fff}
 .ts-top .he-seg{flex:1;flex-wrap:nowrap}
 .ts-top .he-seg button{padding:0 13px}
-.ts-top>button{flex:none;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:#FF7DB8;color:#121A3E;font:inherit;font-weight:700;cursor:pointer}
+.ts-top>button{flex:none;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--pop,#FF7DB4);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
 .ts-stage{flex:1;min-height:0;position:relative;overflow:hidden}
 .ts-stage iframe{position:absolute;top:0;border:0;background:#fff;transform-origin:0 0}
 .ts-stage .ts-wait{position:absolute;inset:0;display:grid;place-items:center;margin:0;font-weight:700}

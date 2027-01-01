@@ -52,4 +52,4 @@
 .mm-group{margin-top:18px}.mm-group h2{margin:0 0 8px;font-size:15px;font-weight:700;color:var(--ink2)}
 .mm-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:8px}
 .mm-row{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 16px;border-radius:20px;border:1px solid var(--line);background:rgba(255,255,255,.9);color:var(--ink);text-decoration:none}
-.mm-row svg{width:22px;height:22px;flex:none;color:#C4256F}.mm-row span{display:grid;min-width:0}.mm-row b{font-size:16px}.mm-row small{font-size:13.5px;color:var(--ink2);line-height:1.25}
+.mm-row svg{width:22px;height:22px;flex:none;color:var(--hot,#C4256F)}.mm-row span{display:grid;min-width:0}.mm-row b{font-size:16px}.mm-row small{font-size:13.5px;color:var(--ink2);line-height:1.25}

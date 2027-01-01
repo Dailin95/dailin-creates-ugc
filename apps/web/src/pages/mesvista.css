@@ -1,6 +1,6 @@
 @media (max-width:480px){.pm .mm-tabs{gap:6px}.pm .mm-tabs .chip-btn{padding:0 10px;font-size:13.5px}}
 /* Vista del mes: portadas, perfil y pendientes. Las tres partes caben juntas en pantalla grande; en el teléfono se ve una a la vez. */
-.pt{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/4;overflow:hidden;border-radius:inherit;color:#121A3E;container-type:inline-size}
+.pt{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:3/4;overflow:hidden;border-radius:inherit;color:var(--ink);container-type:inline-size}
 .pt.n-tech{color:#fff}
 .pt img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pt-text{padding:7cqw;font-weight:800;font-size:14.5cqw;line-height:1.05;letter-spacing:-.02em;text-align:center;white-space:pre-line;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden}
@@ -8,18 +8,18 @@
 .pt-text.long{font-size:9cqw;-webkit-line-clamp:9}
 .pt-mark{position:absolute;right:5cqw;top:5cqw;width:max(10px,13cqw);height:max(10px,13cqw)}
 .pt.pic .pt-mark{color:#fff;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
-.pt-badge{position:absolute;left:5px;bottom:5px;padding:2px 7px;border-radius:7px;background:#121A3E;color:#fff;font-size:11px;font-weight:700;line-height:1.4}
-.pt.n-tech .pt-badge{background:#fff;color:#121A3E}
+.pt-badge{position:absolute;left:5px;bottom:5px;padding:2px 7px;border-radius:7px;background:var(--ink);color:#fff;font-size:11px;font-weight:700;line-height:1.4}
+.pt.n-tech .pt-badge{background:#fff;color:var(--ink)}
 
 .mv,.mr-two{display:grid;gap:14px;align-items:start}
 .mv>*{margin:0;min-width:0}
 .mv .card{padding:14px}
 .mv-sides{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:16px;background:rgba(255,255,255,.5)}
 .mv-sides button{min-height:44px;padding:0 4px;border:0;border-radius:12px;background:none;color:var(--ink);font-weight:600;font-size:14px}
-.mv-sides button[aria-pressed=true]{background:#fff;box-shadow:0 2px 8px rgba(18,26,62,.14)}
+.mv-sides button[aria-pressed=true]{background:#fff;box-shadow:0 2px 8px color-mix(in srgb,var(--ink) 14%,transparent)}
 .mv-bar{display:flex;gap:8px;margin:0 0 12px}
 .mv-bar .btn{flex:1;padding:0 10px}
-.mv-tip,.mv-undo{margin:0 0 12px;padding:10px 14px;border-radius:14px;background:var(--butter);color:#121A3E;font-weight:600}
+.mv-tip,.mv-undo{margin:0 0 12px;padding:10px 14px;border-radius:14px;background:var(--butter);color:var(--ink);font-weight:600}
 .mv-undo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .mv-undo span{flex:1 1 200px;overflow-wrap:anywhere}
 .mv-add{padding:0 0 14px}
@@ -56,7 +56,7 @@
 .mv-todo li>*{display:grid;gap:2px;width:100%;min-height:44px;align-content:center;padding:9px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.7);color:var(--ink);text-align:left;overflow-wrap:anywhere}
 .mv-mix p{display:grid;grid-template-columns:1fr auto;gap:4px 8px;margin:0 0 10px;font-size:14px}
 .mv-mix em{font-style:normal;font-weight:700}
-.mv-mix i{grid-column:1/-1;height:8px;border-radius:9px;background:rgba(18,26,62,.12);overflow:hidden}
+.mv-mix i{grid-column:1/-1;height:8px;border-radius:9px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
 .mv-mix u{display:block;height:100%;border-radius:9px}
 .mv :focus-visible,.mr :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 @media (max-width:1079px){
@@ -74,7 +74,7 @@
 .mr-nav{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;margin:0 0 12px;text-align:center;font-size:14px;font-weight:600}
 .mr-nav .btn{padding:0;font-size:22px}
 .mr-top{display:grid;grid-template-columns:minmax(96px,34%) minmax(0,1fr);gap:14px}
-.mr-cover{padding:0;border:0;border-radius:14px;background:none;box-shadow:0 10px 24px -14px rgba(18,26,62,.6);align-self:start}
+.mr-cover{padding:0;border:0;border-radius:14px;background:none;box-shadow:0 10px 24px -14px color-mix(in srgb,var(--ink) 60%,transparent);align-self:start}
 .mr-top h2{margin:6px 0;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
 .mr-top .pm-tags{margin:0}
 .mr-when{margin:0;font-size:14px}
@@ -87,9 +87,9 @@
 .mr-ask{margin:0 0 14px}
 .mr .pm-form .actions{margin:0}
 .mr-note{margin:0 0 8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.62);line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
-.mr-note.ask{background:var(--butter);color:#121A3E}
+.mr-note.ask{background:var(--butter);color:var(--ink)}
 .mr-slides{display:flex;gap:8px;overflow-x:auto;margin:0 0 8px;padding:2px 0 6px}
-.mr-slides p{flex:0 0 160px;margin:0;padding:12px;border-radius:12px;background:#fff;color:#121A3E;font-size:14px;line-height:1.35;white-space:pre-line}
+.mr-slides p{flex:0 0 160px;margin:0;padding:12px;border-radius:12px;background:#fff;color:var(--ink);font-size:14px;line-height:1.35;white-space:pre-line}
 .mr-slides b{display:block;margin:0 0 4px}
 .mr-more{margin:0 0 6px}
 .mr-more summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}

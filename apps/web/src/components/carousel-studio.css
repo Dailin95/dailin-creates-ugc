@@ -5,12 +5,12 @@
 .cs-main{display:grid;gap:14px}
 .cs-stage{min-width:0;width:100%;max-width:420px;margin:0 auto}
 .cs-frame{position:relative}
-.cs-view{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:18px;box-shadow:0 10px 30px rgba(18,26,62,.2);background:#fff;scrollbar-width:none}
+.cs-view{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:18px;box-shadow:0 10px 30px color-mix(in srgb,var(--ink) 20%,transparent);background:#fff;scrollbar-width:none}
 .cs-view::-webkit-scrollbar{display:none}
 .cs-view>div{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;line-height:0}
 .cs-view canvas{display:block}
 .cs-nav{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px}
-.cs-arrow{flex:0 0 44px;height:44px;border:0;border-radius:50%;background:#fff;color:#121A3E;font-size:28px;line-height:1;box-shadow:0 3px 10px rgba(18,26,62,.2);cursor:pointer}
+.cs-arrow{flex:0 0 44px;height:44px;border:0;border-radius:50%;background:#fff;color:var(--ink);font-size:28px;line-height:1;box-shadow:0 3px 10px color-mix(in srgb,var(--ink) 20%,transparent);cursor:pointer}
 .cs-arrow:disabled{opacity:.35;box-shadow:none;cursor:default}
 .cs-dots{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}
 .cs-dots button{flex:0 0 auto;padding:3px;border:2px solid transparent;border-radius:13px;background:none;line-height:0;cursor:pointer}

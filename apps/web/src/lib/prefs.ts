@@ -11,10 +11,10 @@ export type Prefs = {
   fmtId: string;
   fit: 'cover' | 'contain';
   reduceMotion: boolean;
-  look: 'cielo' | 'crema';
+  look: 'sol' | 'cielo' | 'crema';
 };
 
-export const DEFAULT_PREFS: Prefs = { name: '', brand: '', ig: '', lang: 'es', fmtId: 'reels', fit: 'cover', reduceMotion: false, look: 'cielo' };
+export const DEFAULT_PREFS: Prefs = { name: '', brand: '', ig: '', lang: 'es', fmtId: 'reels', fit: 'cover', reduceMotion: false, look: SALE ? 'cielo' : 'sol' };
 const KEY = 'dc_prefs_v1';
 
 export function loadPrefs(): Prefs {

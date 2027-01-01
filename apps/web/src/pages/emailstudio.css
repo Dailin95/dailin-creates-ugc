@@ -16,7 +16,7 @@
 @media (min-width:1000px){.es-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.es-side{position:sticky;top:12px}}
 .es-form{border:0;padding:0;margin:0;min-width:0}
 .es-form details.card{padding:14px 18px}
-.es-form summary{font-family:Fraunces,serif;font-size:20px;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.es-form summary{font-family:var(--title,Fraunces,serif);font-size:20px;cursor:pointer;min-height:44px;display:flex;align-items:center}
 .es-form label{display:block;margin-top:12px;font-weight:600;font-size:14px}
 .es-form input[type=color]{padding:2px;height:48px}
 .es-form input[type=range]{min-height:44px;padding:0}
@@ -47,5 +47,5 @@
 .cp-color input{width:48px;min-height:44px;padding:2px;margin:0}
 .cp-sel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin:8px 0}
 .cp-sel label{display:block;font-weight:600;font-size:14px;margin-top:6px}
-.cp-h{font-family:Fraunces,serif;font-size:20px;margin:14px 0 4px}
+.cp-h{font-family:var(--title,Fraunces,serif);font-size:20px;margin:14px 0 4px}
 .cp-pick{display:block;width:100%;padding:0;border:0;background:none}

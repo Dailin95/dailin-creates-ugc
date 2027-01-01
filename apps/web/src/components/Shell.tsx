@@ -26,6 +26,7 @@ import '../wide.css';
 import '../sky.css';
 import './collapse.css';
 import './phone.css';
+import '../sol.css';
 
 type Glide = { x: number; y: number; w: number; h: number; show: boolean; ready: boolean };
 

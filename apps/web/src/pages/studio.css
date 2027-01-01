@@ -4,7 +4,7 @@
 .st-chip small{opacity:.6;margin-left:6px}
 .st-piece{margin-top:12px}
 .st-head{display:flex;gap:10px;align-items:flex-start;width:100%;background:none;border:0;text-align:left;padding:0;font:inherit;color:inherit;min-height:44px}
-.st-head h3{margin:0;font-family:Fraunces,serif;font-weight:500;font-size:20px;line-height:1.2}
+.st-head h3{margin:0;font-family:var(--title,Fraunces,serif);font-weight:500;font-size:20px;line-height:1.2}
 .st-tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 10px;border-radius:999px;background:var(--butter);margin-bottom:6px;margin-right:6px}
 .st-hook{margin:6px 0 0;font-size:14px;color:var(--muted)}
 .st-body{margin-top:14px}

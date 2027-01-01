@@ -1,0 +1,16 @@
+/* Los números de su Instagram, arriba de Resultados */
+.cuenta{margin-bottom:18px}
+.cuenta .in-head small{color:var(--muted)}
+.cu-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:18px 20px;margin:8px 0 20px}
+.cu-nums dt{color:var(--muted);font-size:15px}
+.cu-nums dd{margin:2px 0 0;font-family:var(--title,Fraunces,serif);font-size:40px;font-weight:700;line-height:1;letter-spacing:-.03em}
+.cu-nums span{display:block;margin-top:6px;font-size:14px;color:var(--muted)}
+.cu-top{margin:0 0 10px}
+.cu-types{list-style:none;margin:0 0 20px;padding:0;display:grid;gap:10px}
+.cu-types li{display:grid;grid-template-columns:82px 1fr 60px;gap:10px;align-items:center}
+.cu-types i{display:block;height:14px;min-width:3px;border-radius:4px;background:var(--hot,#C4256F)}
+.cu-types b{text-align:right}
+.cu-form{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.res-add{margin-bottom:18px}
+.res-add>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+@media (max-width:600px){.cuenta .in-head{display:block}.cuenta .in-head small{display:block;margin:2px 0 14px}.cu-nums{grid-template-columns:1fr 1fr}.cu-types li{grid-template-columns:72px 1fr 44px}}

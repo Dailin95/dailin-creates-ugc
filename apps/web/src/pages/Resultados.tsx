@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { SALE } from '../lib/edicion';
+import { MiCuenta } from '../components/MiCuenta';
 import './equipo.css';
 import './overview.css';
 
@@ -20,6 +22,7 @@ export function Resultados() {
   const toast = useToast();
   const [rows, setRows] = useState<R[] | null>(null);
   const [f, setF] = useState(EMPTY);
+  const [form, setForm] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [error, setError] = useState('');
 
@@ -44,8 +47,9 @@ export function Resultados() {
   function startEdit(r: R) {
     const s = (v: number | null) => (v == null ? '' : String(v));
     setEditing(r.id);
+    setForm(true);
     setF({ title: r.title, url: r.url ?? '', platform: r.platform, posted_on: r.posted_on ?? '', views: s(r.views), likes: s(r.likes), comments: s(r.comments), saves: s(r.saves), shares: s(r.shares) });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    requestAnimationFrame(() => document.querySelector('.res-add')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   }
   async function remove(r: R) {
     if (!window.confirm(`¿Borrar «${r.title}»?`)) return;
@@ -88,8 +92,10 @@ export function Resultados() {
       <p className="lead">Anota los números de tus videos publicados. Aquí ves cuáles funcionaron y qué hacer después.</p>
       {error && <div className="error">{error}</div>}
 
-      <section className="card form">
-        <h2>{editing ? 'Editar video' : 'Agregar un video'}</h2>
+      {!SALE && <MiCuenta />}
+
+      <details className="card form res-add" open={form} onToggle={(e) => setForm(e.currentTarget.open)}>
+        <summary>{editing ? 'Editar video' : '+ Agregar un video'}</summary>
         <label>Título<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} /></label>
         <label>Enlace (opcional)<input value={f.url} inputMode="url" onChange={(e) => setF({ ...f, url: e.target.value })} /></label>
         <div className="grid" style={{ marginTop: 0 }}>
@@ -105,10 +111,10 @@ export function Resultados() {
           <button type="button" className="btn dark small" onClick={() => void save()}>Guardar</button>
           {editing && <button type="button" className="btn ghost small" onClick={() => { setEditing(null); setF(EMPTY); }}>Cancelar</button>}
         </div>
-      </section>
+      </details>
 
       {rows === null && <div className="skeleton" />}
-      {rows && all.length === 0 && <div className="empty">Todavía no hay videos. Agrega el primero arriba.</div>}
+      {rows && all.length === 0 && <div className="empty">Todavía no hay videos. Toca «Agregar un video».</div>}
       {all.length > 0 && !enough && (
         <>
           <p className="muted" style={{ marginBottom: 12 }}>Con 4 videos o más, la app separa los que funcionaron de los que no.</p>
