@@ -64,7 +64,8 @@ test('cada pantalla dice para qué sirve, y el Menú las enseña todas', async (
   await page.goto('/centro/mas');
   const shown = HUBS.flatMap((h) => h.tabs.filter((t) => !t.inner));
   await expect(page.locator('.mn-hub a, a.mn-hub')).toHaveCount(shown.length);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2000);
+  // Cerrado no se hace largo (abierto pasaba de 4800). Con margen: el alto cambia según la letra instalada.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2400);
   await page.getByRole('button', { name: 'Negocio' }).click();
   await expect(page.getByRole('link', { name: /Cotizar/ })).toBeVisible();
   await page.getByLabel('Buscar pantalla').fill('analíticas');
