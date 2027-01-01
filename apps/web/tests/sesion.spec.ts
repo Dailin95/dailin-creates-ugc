@@ -8,13 +8,17 @@ const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 
 const DATA: Tables = { brand_notes: [{ id: 'n1', section: 'meta', body: 'Una meta de prueba', created_at: '2026-12-20T00:00:00Z' }] };
 
 /** Entra de verdad por la pantalla de login. `full`: el teléfono pierde lo guardado un momento después, como un iPhone lleno. */
-async function setup(ctx: BrowserContext, full: boolean) {
+async function setup(ctx: BrowserContext, full: boolean, noBox = full) {
   await fake(ctx, DATA);
   const exp = Math.floor(Date.now() / 1000) + 36_000;
   const token = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: UID, exp, role: 'authenticated' })}.x`;
   const anon: string[] = [];
   await ctx.route('https://mock.supabase.co/auth/v1/token**', (r) => r.fulfill({ status: 200, headers: H, json: { access_token: token, refresh_token: 'r', token_type: 'bearer', expires_in: 36_000, expires_at: exp, user: { id: UID, aud: 'authenticated', role: 'authenticated', email: 'prueba@example.com', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' } } }));
   ctx.on('request', (q) => { if (q.url().includes('/rest/v1/') && q.method() !== 'OPTIONS' && !(q.headers().authorization ?? '').includes(token)) anon.push(q.url()); });
+  if (noBox) await ctx.addInitScript(() => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (n: string, v?: number) { if (n === 'dc_sesion') throw new Error('lleno'); return open.call(this, n, v); };
+  });
   await ctx.addInitScript((lose) => {
     if (!sessionStorage.getItem('ya')) { localStorage.removeItem('sb-mock-auth-token'); sessionStorage.setItem('ya', '1'); } else localStorage.removeItem('sb-mock-auth-token');
     if (!lose) return;
@@ -64,4 +68,25 @@ test('teléfono con espacio: se guarda como siempre, sin avisos, y salir la cier
   await page.getByRole('button', { name: /cerrar sesi|salir/i }).first().click();
   await expect(page).toHaveURL(/login/);
   expect(await page.evaluate(() => [localStorage.getItem('sb-mock-auth-token'), sessionStorage.getItem('sb-mock-auth-token')])).toEqual([null, null]);
+});
+
+test('se pierde lo guardado y se cierra la app: al abrirla sigue adentro; al salir, ya no', async ({ page, context }) => {
+  const anon = await setup(context, true, false);
+  await enter(page);
+  await page.waitForTimeout(3000);
+  // Se guardó en el otro lado: no hay aviso de falta de espacio.
+  await expect(page.getByText('está lleno')).toHaveCount(0);
+  await page.close();
+  // Otra pestaña no trae la memoria ni el `sessionStorage` de la anterior, igual que reabrir la app.
+  const again = await context.newPage();
+  await again.addInitScript(() => sessionStorage.setItem('ya', '1'));
+  anon.length = 0;
+  await again.goto('/centro/ajustes');
+  await again.waitForTimeout(2500);
+  await expect(again).not.toHaveURL(/login/);
+  expect(anon).toEqual([]);
+  await again.getByRole('button', { name: /cerrar sesi|salir/i }).first().click();
+  await expect(again).toHaveURL(/login/);
+  await again.goto('/centro');
+  await expect(again).toHaveURL(/login/);
 });
