@@ -411,7 +411,7 @@ test('planner gratis: los stickers se pegan, se quitan y quedan guardados', asyn
   expect(await guardado()).toEqual({ '2027-01-20': ['flor'] });
   // En Mi día se pegan directo, hasta cuatro.
   await page.getByRole('navigation', { name: 'Partes del planner' }).getByRole('button', { name: 'Mi día' }).click();
-  for (const n of ['lazo', 'flor', 'sol', 'luna', 'nube']) await page.getByRole('button', { name: `Sticker ${n}`, exact: true }).click();
+  for (const n of ['lazo', 'flor', 'sol', 'luna', 'rama']) await page.getByRole('button', { name: `Sticker ${n}`, exact: true }).click();
   expect((await guardado())['2027-01-15']).toEqual(['lazo', 'flor', 'sol', 'luna']);
   await expect(page.getByText('Caben 4 por día')).toBeVisible();
   expect(await page.evaluate(() => [...document.images].filter((i) => i.complete && !i.naturalWidth).length)).toBe(0);
