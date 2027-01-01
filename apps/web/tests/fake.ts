@@ -63,7 +63,7 @@ export async function fake(ctx: BrowserContext, tables: Tables = {}, cloud: Clou
     if (/vnd\.pgrst\.object/.test(q.headers().accept ?? '')) return rows[0] ? r.fulfill({ status: 200, headers: H, json: rows[0] }) : r.fulfill({ status: 406, headers: H, json: { code: 'PGRST116', details: '0 rows', message: 'x' } });
     return r.fulfill({ status: 200, headers: { ...H, 'content-range': `0-${Math.max(0, rows.length - 1)}/${rows.length}` }, json: rows });
   });
-  await ctx.addInitScript((s) => localStorage.setItem('sb-mock-auth-token', s), JSON.stringify(session));
+  await ctx.addInitScript((s) => { try { localStorage.setItem('sb-mock-auth-token', s); } catch { /* marco cerrado: la vista previa de un correo no guarda nada */ } }, JSON.stringify(session));
   return cloud;
 }
 

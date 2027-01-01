@@ -1,0 +1,13 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><title>Darme de baja · Planner</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#eaded5;color:#3b2430;font:17px/1.55 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}main{max-width:440px;background:#fffaf3;border-radius:20px;padding:30px 26px}h1{margin:0 0 12px;font:400 30px/1.15 Georgia,serif}p{margin:0 0 20px}button{width:100%;min-height:50px;border:0;border-radius:26px;background:#95556d;color:#fff;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.6}button:focus-visible{outline:3px solid #3b2430;outline-offset:2px}</style></head>
+<body><main><h1 id="h">¿Sin más correos?</h1><p id="p" role="status">Dejas de recibir ideas y novedades. Tu planner sigue igual, con todo lo tuyo.</p><button id="b">Darme de baja</button></main>
+<script>
+var b = document.getElementById('b'), p = document.getElementById('p'), t = new URLSearchParams(location.search).get('t') || '';
+b.onclick = function () {
+  b.disabled = true; p.textContent = 'Un momento…';
+  fetch('https://bapjfqrgwfullujfebis.supabase.co/functions/v1/planner', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'bye', t: t }) }).then(function (r) {
+    if (r.ok) { document.getElementById('h').textContent = 'Listo'; p.textContent = 'Ya no te llegan más correos. Tu planner sigue abierto cuando lo necesites.'; b.remove(); return; }
+    p.textContent = r.status === 404 ? 'Este enlace está incompleto. Ábrelo otra vez desde el correo, o contéstalo y te quito yo.' : 'No se pudo ahora. Intenta otra vez.'; b.disabled = false;
+  }, function () { p.textContent = 'No hay señal. Intenta otra vez.'; b.disabled = false; });
+};
+</script></body></html>
