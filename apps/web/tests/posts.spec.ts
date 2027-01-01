@@ -20,6 +20,7 @@ const pack = (cloud: Cloud, id: string) => JSON.parse([...cloud].find(([k]) => k
 
 test('«Estilo:» escoge la plantilla y no sale como texto', () => {
   expect([sideOf(BODIES[0])!.look, sideOf(BODIES[1])!.look, sideOf(BODIES[2])!.look]).toEqual(['truck', 'recortes', undefined]);
+  expect(sideOf(side('Uno', ['Portada', 'Una idea', 'Cierre'], 'Rosa pop'))!.look).toBe('pop');
   expect(sideOf(BODIES[0])!.carousel).toHaveLength(5);
   expect(sideOf(BODIES[0])!.carousel[0]).toBe('Mensajes para copiar antes de decir que sí');
 });
