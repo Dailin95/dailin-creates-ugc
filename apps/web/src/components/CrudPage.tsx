@@ -6,6 +6,7 @@ import { matches } from '../lib/match';
 import { FindAll } from './Palette';
 import { Pager, usePages } from './Pager';
 import { supabase } from '../lib/supabase';
+import { useToast } from '../lib/toast';
 
 export type Field = {
   key: string;
@@ -37,7 +38,11 @@ export type CrudConfig = {
   /** Campos mostrados como detalle en cada fila (además del título) */
   show: string[];
   /** Filtro por chips sobre el valor de una columna, y buscador de texto */
-  filter?: { key: string; options: readonly (readonly [string, string])[] };
+  filter?: { key: string; options: readonly (readonly [string, string])[]; /** El grupo sale de la fila, no de una columna. Sin «Todo»: abre en el primero. */ of?: (r: Row) => string };
+  /** Texto largo que se abre al tocarlo, con su botón de copiar. */
+  fold?: string;
+  /** Columna con un enlace: sale como botón «Abrir». */
+  linkKey?: string;
   search?: boolean;
   /** Botones que llevan a otra pantalla con esta fila (ej. «Cotizar»). */
   /** Pantalla corta: el botón va junto al título, la lista va por páginas y no hay aviso de vacío. */
@@ -82,7 +87,9 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
-  const [chip, setChip] = useState('all');
+  const [chip, setChip] = useState(cfg.filter?.of ? cfg.filter.options[0][0] : 'all');
+  const toast = useToast();
+  const groupOf = (r: Row) => cfg.filter?.of?.(r) ?? str(r[cfg.filter?.key ?? '']);
   const [q, setQ] = useState('');
 
   const blank = useCallback(() => {
@@ -164,15 +171,25 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
     await load();
   }
 
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Copiado');
+    } catch {
+      toast('No pude copiar. Mantén presionado el texto para copiarlo.', 'error');
+    }
+  }
+
   const byKey = new Map(cfg.fields.map((f) => [f.key, f]));
   const shown = (rows ?? []).filter((r) => {
-    if (cfg.filter && chip !== 'all' && str(r[cfg.filter.key]) !== chip) return false;
-    if (q.trim() && !matches(`${str(r[cfg.titleKey ?? 'title'])} ${cfg.show.map((k) => str(r[k])).join(' ')}`, q)) return false;
+    // Con grupos propios, buscar mira en todos: lo que no es de ninguno no sale.
+    if (cfg.filter?.of ? !groupOf(r) || (!q.trim() && groupOf(r) !== chip) : cfg.filter && chip !== 'all' && groupOf(r) !== chip) return false;
+    if (q.trim() && !matches(`${str(r[cfg.titleKey ?? 'title'])} ${[...cfg.show, cfg.fold ?? '', cfg.linkKey ?? ''].map((k) => str(r[k])).join(' ')}`, q)) return false;
     return true;
   });
   const pages = usePages(shown, `${cfg.table}|${chip}|${q}`, cfg.tight ? undefined : Infinity);
   const add = !open && <button className={`btn pink${cfg.tight ? ' small' : ''}`} onClick={() => setOpen(true)}>{cfg.newLabel}</button>;
-  const count = (v: string) => (rows ?? []).filter((r) => str(r[cfg.filter?.key ?? '']) === v).length;
+  const count = (v: string) => (rows ?? []).filter((r) => groupOf(r) === v).length;
 
   return (
     <>
@@ -247,7 +264,7 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
         <div className="crud-tools">
           {cfg.filter && (
             <div className="chips" role="tablist" aria-label="Filtrar">
-              {([['all', 'Todo'], ...cfg.filter.options] as (readonly [string, string])[]).map(([v, l]) => (
+              {([...(cfg.filter.of ? [] : [['all', 'Todo']]), ...cfg.filter.options] as (readonly [string, string])[]).map(([v, l]) => (
                 <button key={v} type="button" role="tab" aria-selected={chip === v} className={`chip-btn${chip === v ? ' on' : ''}`} onClick={() => setChip(v)}>
                   {l} <small>{v === 'all' ? rows.length : count(v)}</small>
                 </button>
@@ -282,8 +299,16 @@ export function CrudPage({ cfg, top }: { cfg: CrudConfig; top?: ReactNode }) {
                   </div>
                 ) : null;
               })}
+              {cfg.fold && str(r[cfg.fold]) && (
+                <details className="crud-fold">
+                  <summary>Leer</summary>
+                  <p>{str(r[cfg.fold])}</p>
+                </details>
+              )}
             </div>
             <div className="actions">
+              {cfg.linkKey && /^https:\/\//.test(str(r[cfg.linkKey])) && <a className="btn dark small" href={str(r[cfg.linkKey])} target="_blank" rel="noreferrer">Abrir</a>}
+              {(cfg.linkKey || cfg.fold) && <button type="button" className="btn ghost small" onClick={() => void copy(str(r[cfg.linkKey ?? '']) || str(r[cfg.fold ?? '']))}>Copiar</button>}
               {cfg.statusKey && cfg.statusOptions && (
                 <select
                   aria-label="Estado"
