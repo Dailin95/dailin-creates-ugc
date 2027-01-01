@@ -1,0 +1,28 @@
+/* Menú: todas las pantallas a la vista, con lo que hace cada una */
+.mn-groups{display:flex;gap:8px;overflow-x:auto;margin:0 -2px 6px;padding:2px;scrollbar-width:none}
+.mn-groups::-webkit-scrollbar{display:none}
+.mn-groups .chip-btn{flex:none}
+.mn-group{margin-top:12px}
+.mn-group>h2{margin:0 0 10px;font-size:22px}
+.mn-grid{columns:340px;column-gap:14px}
+.mn-hub{display:block;break-inside:avoid;margin-bottom:10px;background:var(--card);border:1px solid var(--line);border-radius:18px;color:inherit;text-decoration:none}
+.mn-hub>summary,.mn-one{display:grid;grid-template-columns:24px 1fr 14px;gap:14px;align-items:center;min-height:68px;padding:10px 18px;cursor:pointer;list-style:none}
+.mn-hub>summary::-webkit-details-marker{display:none}
+.mn-hub>summary::after,.mn-one::after{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-4px}
+.mn-hub[open]>summary::after{transform:rotate(-135deg);margin-top:4px}
+.mn-one::after{transform:rotate(-45deg);margin:0}
+.mn-hub svg{width:23px;height:23px;color:var(--hot,#C4256F)}
+.mn-hub span{display:grid;gap:2px;min-width:0}
+.mn-hub ul{margin:0 18px 6px}
+.mn-hub ul,.mn-hits{list-style:none;padding:0}.mn-hits{margin:0}
+.mn-hub li,.mn-hits li{border-top:1px solid var(--line)}
+.mn-hub li a,.mn-hits li a{display:grid;gap:1px;align-content:center;min-height:54px;padding:8px 0;color:inherit;text-decoration:none}
+.mn-hub b,.mn-hits b{font-size:16px;font-weight:600}
+.mn-hub small,.mn-hits small{font-size:14px;line-height:1.3;color:var(--muted)}
+.mn-hub>summary:focus-visible,.mn-one:focus-visible,.mn-hub a:focus-visible,.mn-hits a:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:6px}
+.mn-hits{padding:4px 18px;background:var(--card);border:1px solid var(--line);border-radius:18px}
+.mn-hits li:first-child{border-top:0}
+.mn-hits:empty{display:none}
+.side-all{display:flex;align-items:center;min-height:44px;margin:10px 14px 0;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.mn-hub :is(summary,.mn-one) b,.mn-one b{font-size:18px;font-weight:700}
+.mn-hub[open]>summary small{display:none}

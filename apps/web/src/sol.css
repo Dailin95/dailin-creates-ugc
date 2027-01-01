@@ -77,7 +77,7 @@ html[data-look='sol'] .tabs .glide{background:#F3CE8B;border-radius:16px}
 html[data-look='sol'] .tabs:not(.has-glide) .tab.active{background:#F3CE8B;border-radius:16px}
 html[data-look='sol'] .logo{background:#B03A74;color:#fff;font-weight:700;font-style:normal}
 html[data-look='sol'] .brand-name{font-weight:700;letter-spacing:-.04em;line-height:.95;text-transform:lowercase}
-html[data-look='sol'] .brand-name i{color:#F3CE8B}
+html[data-look='sol'] .brand-name i{color:#F3CE8B;font-style:normal}
 html[data-look='sol'] .side-new{background:#F3CE8B;color:#33221A;border-radius:14px}
 html[data-look='sol'] .hero{background:#33221A;border:0}
 

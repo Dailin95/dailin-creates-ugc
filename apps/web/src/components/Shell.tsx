@@ -26,6 +26,7 @@ import '../wide.css';
 import '../sky.css';
 import './collapse.css';
 import './phone.css';
+import '../pages/menu.css';
 import '../sol.css';
 
 type Glide = { x: number; y: number; w: number; h: number; show: boolean; ready: boolean };
@@ -249,6 +250,7 @@ export function Shell() {
               ))}
             </details>
           ))}
+          <Link to="/centro/mas" className="side-all">Ver todas las pantallas</Link>
         </nav>
         <main className="main">
           {showBack && (

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { HUBS, MODULES } from '../src/lib/modules';
+import { HUBS, MODULES, whatOf } from '../src/lib/modules';
 import { fake, watch, type Tables } from './fake';
 
 const at = (days: number, h = 12) => { const d = new Date(Date.now() + days * 864e5); d.setHours(h, 0, 0, 0); return d.toISOString(); };
@@ -52,7 +52,24 @@ test('las pestañas de un puesto cambian de pantalla', async ({ page, context })
   await page.goto('/centro');
   await page.locator('.tabs').getByRole('link', { name: 'Grabar' }).click();
   await expect(page).toHaveURL(/\/centro\/grabar$/);
-  await page.locator('.hub-tabs').getByRole('link', { name: 'Solo leer' }).click();
+  await page.locator('.hub-tabs').getByRole('link', { name: 'Teleprompter' }).click();
   await expect(page).toHaveURL(/teleprompter/);
   await expect(page.locator('.tabs .tab.active')).toHaveText(/Grabar/);
+});
+
+test('cada pantalla dice para qué sirve, y el Menú las enseña todas', async ({ page, context }) => {
+  for (const m of MODULES) expect(whatOf(m.to), m.to).not.toBe('');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fake(context, DATA);
+  await page.goto('/centro/mas');
+  const shown = HUBS.flatMap((h) => h.tabs.filter((t) => !t.inner));
+  await expect(page.locator('.mn-hub a, a.mn-hub')).toHaveCount(shown.length);
+  // Cerrado no se hace largo (abierto pasaba de 4800). Con margen: el alto cambia según la letra instalada.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(2400);
+  await page.getByRole('button', { name: 'Negocio' }).click();
+  await expect(page.getByRole('link', { name: /Cotizar/ })).toBeVisible();
+  await page.getByLabel('Buscar pantalla').fill('analíticas');
+  await page.locator('.mn-hits').getByRole('link', { name: /Resultados/ }).click();
+  await expect(page).toHaveURL(/resultados/);
+  await expect(page.locator('.hub-tabs .on')).toHaveText('Resultados');
 });
