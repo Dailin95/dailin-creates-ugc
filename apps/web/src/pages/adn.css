@@ -1,0 +1,37 @@
+/* Mi ADN visual: sus propios colores (crema, arena, castaño, sol y rosa), no los del Centro. Mide su caja, no la pantalla. */
+.adn-box{container:adn/inline-size;margin-bottom:18px}
+.adn{background:#f1e7d8;color:#33221a;font:17px/1.5 'Inter Tight',system-ui,sans-serif;border-radius:24px;overflow:hidden}
+.adn *{min-width:0}
+.adn section,.adn-top{padding:38px 20px}
+.adn :is(h1,h2){font-family:inherit;font-weight:700;letter-spacing:-.045em;line-height:.95;margin:0 0 16px;color:inherit;text-wrap:balance}
+.adn h1{font-size:clamp(46px,13cqi,92px)}
+.adn h2{font-size:clamp(34px,8cqi,56px)}
+.adn p{max-width:60ch;margin:0 0 14px;color:inherit}
+.adn img{display:block;height:auto}
+.adn-top{background:#33221a;color:#fff7ea;display:grid;gap:26px;align-items:center}
+.adn-tag{display:inline-block;background:#b9457f;color:#fff;font-weight:600;padding:5px 12px;transform:rotate(-2deg);margin-bottom:18px}
+.adn-feed{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:100%;max-width:520px;justify-self:center}
+.adn-feed img{width:100%;aspect-ratio:3/4;object-fit:cover}
+.adn-tones{display:grid;grid-template-columns:repeat(6,1fr)}
+.adn-tones div{grid-column:span 2;min-height:104px;padding:11px;display:flex;flex-direction:column;justify-content:end;font-size:14px;line-height:1.25}
+.adn-tones div:nth-child(-n+2){grid-column:span 3}
+.adn-tones b{font-size:17px}
+.adn dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));column-gap:44px}
+.adn dl div{display:grid;grid-template-columns:96px 1fr;gap:14px;padding:13px 0;border-top:1px solid #d3bd9f}
+.adn dt{font-weight:700}.adn dd{margin:0}
+.adn .adn-letter{background:#b9457f;color:#fff;display:grid;gap:26px;align-items:center}
+.adn-letter img{width:100%;max-width:460px;justify-self:center}
+.adn .adn-count{font-weight:700}
+.adn-shots{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));column-gap:40px}
+.adn-shots li{border-top:1px solid #d3bd9f}
+.adn-shots label{display:grid;grid-template-columns:76px 1fr 44px;gap:14px;padding:12px 0;align-items:center;cursor:pointer;margin:0;font:inherit;color:inherit}
+.adn-shots img{width:76px;aspect-ratio:3/4;object-fit:cover}
+.adn-shots strong{display:block;font-size:19px;line-height:1.2}
+.adn-shots input{width:30px;height:30px;margin:7px;padding:0;accent-color:#b9457f;justify-self:center}
+.adn-shots input:focus-visible{outline:3px solid #33221a;outline-offset:3px}
+@container adn (min-width:720px){
+  .adn section,.adn-top{padding:48px 40px}
+  .adn-top,.adn .adn-letter{grid-template-columns:1fr 1fr}
+  .adn-tones{grid-template-columns:3fr 3fr 2fr 2fr 1.4fr}
+  .adn-tones div,.adn-tones div:nth-child(-n+2){grid-column:auto;min-height:130px}
+}

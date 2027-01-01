@@ -33,6 +33,7 @@ import { Bandeja } from './pages/Bandeja';
 import { Avisos } from './pages/Avisos';
 import { Equipo } from './pages/Equipo';
 import { MiMarca } from './pages/MiMarca';
+import { Adn } from './pages/Adn';
 import { Estratega } from './pages/Estratega';
 import { Ganchos } from './pages/Ganchos';
 import { Resultados } from './pages/Resultados';
@@ -159,6 +160,7 @@ export function App() {
             <Route path="avisos" element={<Avisos />} />
             <Route path="equipo" element={<Equipo />} />
             <Route path="mi-marca" element={<MiMarca />} />
+            {!SALE && <Route path="adn" element={<Adn />} />}
             <Route path="estratega" element={<Estratega />} />
             <Route path="ganchos" element={<Ganchos />} />
             <Route path="resultados" element={<Resultados />} />
