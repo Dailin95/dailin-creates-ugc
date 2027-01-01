@@ -27,7 +27,7 @@
     Cuidarme: { cafe: 'Café', latte: 'Latte', te: 'Té', macaron: 'Macaron', limon: 'Agua con limón', agua: 'Agua', pesas: 'Pesas', mat: 'Mat', yoga: 'Yoga', audifonos: 'Audífonos', vela: 'Vela', manta: 'Manta', libros: 'Libros', libro: 'Libro', hamaca: 'Hamaca', montanas: 'Montañas' },
     Metas: { meta: 'Meta', idea: 'Idea', trofeo: 'Trofeo', escalera: 'Escalera', crecer: 'Crecer', reloj: 'Reloj de arena', alcancia: 'Alcancía', monedas: 'Monedas', billetera: 'Billetera', hecho: 'Hecho' }
   };
-  const NOMBRES = Object.assign({}, ...Object.values(STICKERS)), TOPE = 4;
+  const NOMBRES = Object.assign({}, ...Object.values(STICKERS)), TOPE = 8;
   const DE_SELLO = { grabar: 'camara', editar: 'laptop', publicar: 'tripode', aplicar: 'carta' };
   const DE_TEMA = { rosa: ['lazo', 'flor', 'brillitos'], flor: ['tulipan', 'macaron', 'corazones'], vino: ['perfume', 'cuadritos', 'serum'], verde: ['planta', 'te', 'rama'], azul: ['hortensia', 'lazolila', 'camaralila'], durazno: ['cafe', 'sol', 'vela'] };
   /** Broche y marcapáginas: cada quien escoge; sin escoger, van con la portada. */
@@ -119,12 +119,23 @@
   const hoja = (v, ceja, t, s = DE_HOJA[tab] || DE_TEMA[st.z]) => v.append(banner(ceja, t, s));
   const pegados = (k) => st.p[k] || [];
   const ponSticker = (k, n) => { const l = pegados(k); if (l.includes(n)) { st.p[k] = l.filter((x) => x !== n); if (!st.p[k].length) delete st.p[k]; } else if (l.length >= TOPE) return di(`Caben ${TOPE} por día`); else st.p[k] = [...l, n]; save(); };
-  const montones = (k) => { const l = pegados(k); return l.length ? [el('span', { className: `pila n${l.length}`, 'aria-hidden': 'true' }, ...l.map((n) => pega(n)))] : []; };
+  const tresDe = (k) => { const l = [...pegados(k)].reverse(); return [...l, ...DE_HOJA.dia.filter((n) => !l.includes(n))].slice(0, 3); };
+  /** Los stickers del día, pegados en su hoja. Tocar uno lo despega. `al` avisa a la bandeja. */
+  function pegadas(k, al) {
+    const c = el('div', { className: 'pegadas', role: 'group', 'aria-label': 'Stickers pegados' });
+    c.pon = (nuevo) => {
+      const l = pegados(k); c.classList.toggle('nada', !l.length);
+      c.replaceChildren(...(l.length ? l.map((n) => { const b = el('button', { type: 'button', 'aria-label': `Despegar ${NOMBRES[n].toLowerCase()}`, className: n === nuevo ? 'nuevo' : '' }, pega(n)); b.onclick = () => { ponSticker(k, n); c.pon(); if (al) al(); }; return b; }) : [el('p', {}, 'Aquí se pegan los que toques.')]));
+      const t = tresDe(k); ['uno', 'dos', 'tras'].forEach((x, i) => { const g = $('vista').querySelector(`.deldia .${x}`); if (g) g.src = `s/${t[i]}.webp`; });
+    };
+    c.pon(); return c;
+  }
+  const montones = (k) => { const l = pegados(k); return l.length ? [el('span', { className: `pila n${Math.min(4, l.length)}`, 'aria-hidden': 'true' }, ...l.slice(-4).map((n) => pega(n)))] : []; };
   /** La bandeja: seis grupos y sus stickers. `on` dice cuáles están puestos o escogidos. */
   function bandeja(t, on, fn) {
     const c = el('div', { className: 'bandeja' });
-    const dib = () => { const g = el('div', { className: 'pliego' }); for (const [n, x] of Object.entries(STICKERS[grupoSt])) { const b = el('button', { type: 'button', 'aria-label': `Sticker ${x.toLowerCase()}`, 'aria-pressed': on(n) }, pega(n)); b.onclick = () => { fn(n); dib(); }; g.append(b); } const y = (c.querySelector('.pliego') || {}).scrollLeft || 0; c.replaceChildren(el('p', { className: 'p' }, t), filtro('Grupo de stickers', Object.keys(STICKERS).map((x) => [x, x]), grupoSt, (x) => { grupoSt = x; dib(); c.querySelector('.pliego').scrollLeft = 0; }), g); g.scrollLeft = y; };
-    dib(); return c;
+    const dib = () => { const g = el('div', { className: 'pliego' }); for (const [n, x] of Object.entries(STICKERS[grupoSt])) { const b = el('button', { type: 'button', 'aria-label': `Sticker ${x.toLowerCase()}`, 'aria-pressed': on(n) }, pega(n)); b.onclick = () => { fn(n); dib(); }; g.append(b); } const y = (c.querySelector('.pliego') || {}).scrollLeft || 0; c.replaceChildren(el('p', { className: 'p' }, t), filtro('Grupo de stickers', Object.keys(STICKERS).map((x) => [x, x]), grupoSt, (x) => { grupoSt = x; dib(); c.querySelector('.pliego').scrollLeft = 0; }), g); g.scrollLeft = y; const f = c.querySelector('.sellos'), q = f.querySelector('[aria-checked=true]'); if (q) f.scrollLeft = q.offsetLeft - f.offsetLeft - f.clientWidth / 2 + q.clientWidth / 2; };
+    dib(); requestAnimationFrame(dib); c.dib = dib; return c;
   }
   const DE_ICONO = { ideas: 'idea', marcas: 'carta', comida: 'limon', gym: 'pesas', habitos: 'regadera', tapa: 'libro', color: 'paleta', copia: 'libros', abre: 'paquete' };
   const tarjeta = (i, n, x, to) => { const q = el('button', {}, pega(DE_ICONO[i]), el('span', {}, n), el('small', {}, x)); q.onclick = () => { if (to === 'comidas' || to === 'ejercicios') { dia = hoy; sub = ''; } ir(to); }; return q; };
@@ -361,7 +372,7 @@
     },
     dia(v) {
       const f = date(dia), d = put(dia);
-      const mios = pegados(dia); hoja(v, dia === hoy ? 'Hoy' : 'Mi día', `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`, [...mios, ...DE_HOJA.dia.filter((n) => !mios.includes(n))].slice(0, 3));
+      hoja(v, dia === hoy ? 'Hoy' : 'Mi día', `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`, tresDe(dia)); v.querySelector('.banner').classList.add('deldia');
       const va = (k) => { dia = k; const n = date(k); mes = new Date(n.getFullYear(), n.getMonth(), 1); pinta(); };
       const w = el('div', { className: 'semana' }); for (const k of semana(dia)) { const n = date(k), b = el('button', { 'aria-label': `${DIAS[n.getDay()]} ${n.getDate()}`, 'aria-current': k === dia }, DIAS[n.getDay()].slice(0, 3), el('strong', {}, String(n.getDate()))); b.onclick = () => va(k); w.append(b); }
       const mueve = (n) => { const x = date(dia); x.setDate(x.getDate() + n); va(iso(x)); };
@@ -376,7 +387,8 @@
       const t = el('textarea', { className: 'rayas', value: d.n, maxLength: 2000, placeholder: 'Qué salió bien, qué no y qué cambio la próxima.', 'aria-label': 'Notas del día' }); const alto = () => { t.style.height = 'auto'; t.style.height = `${Math.max(216, t.scrollHeight)}px`; }; t.oninput = () => { d.n = t.value; save(); alto(); };
       const hechas = st.r[dia] || [], g = el('button', { className: 'btn o' }, 'Escoger una rutina'); g.onclick = () => { viene = null; sub = ''; ir('ejercicios', false); };
       v.append(el('h2', {}, 'Mis comidas'), platos(dia), el('h2', {}, 'Mi ejercicio'), hechas.length ? el('p', { className: 'hecho' }, svg(DIB.habitos), hechas.map((x) => rutina(x).t).join(', ')) : el('p', { className: 'p' }, rutinasDe(dia).length ? `Puesta: ${rutinasDe(dia).map((x) => x.t.slice(EJ.length)).join(', ')}.` : 'Todavía nada para este día.'), g);
-      if (!abierto()) v.append(el('h2', {}, 'Stickers de este día'), bandeja('Toca los que quieras pegar.', (n) => pegados(dia).includes(n), (n) => ponSticker(dia, n)));
+      if (!abierto()) { const h = pegadas(dia, () => m.dib()), m = bandeja('Toca los que quieras pegar. Para despegar uno, tócalo arriba.', (n) => pegados(dia).includes(n), (n) => { ponSticker(dia, n); h.pon(n); }); v.append(el('h2', {}, 'Stickers de este día'), h, m); }
+      else if (pegados(dia).length) v.append(el('h2', {}, 'Stickers de este día'), pegadas(dia, () => pinta()));
       v.append(el('h2', {}, 'Notas y reflexiones'), t); alto();
     },
     habitos(v) {
