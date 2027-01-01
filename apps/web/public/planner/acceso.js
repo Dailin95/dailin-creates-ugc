@@ -13,11 +13,11 @@
   }
   const DICE = { email: 'Revisa tu correo: le falta algo.', wait: 'Ya te mandé uno. Espera un minutito para pedir otro.', busy: 'Hay mucha gente entrando. Intenta en un ratito.', code: 'Ese código no es, o ya venció. Revísalo o pide otro.' };
   const di = (t) => { $('dice').textContent = t; };
-  const lleno = (o) => Object.keys(o.d).length + Object.keys(o.g).length + Object.keys(o.c).length + Object.keys(o.r).length + o.h.length + o.i.length + o.m.length + o.b.length > 0;
+  const lleno = (o) => Object.keys(o.d).length + Object.keys(o.g).length + Object.keys(o.c).length + Object.keys(o.r).length + Object.keys(o.p).length + o.h.length + o.i.length + o.m.length + o.b.length > 0;
   /** Junta dos copias: por día manda la de aquí; en las listas entra lo que falte. */
   function junta(alla, aqui) {
     const o = { ...alla, y: aqui.y || alla.y, z: aqui.z };
-    for (const k of ['g', 'd', 'c', 'r']) o[k] = { ...alla[k], ...aqui[k] };
+    for (const k of ['g', 'd', 'c', 'r', 'p']) o[k] = { ...alla[k], ...aqui[k] };
     for (const [k, id] of [['h', 't'], ['i', 't'], ['m', 'b'], ['b', 't']]) { const t = new Set(aqui[k].map((x) => x[id])); o[k] = [...aqui[k], ...alla[k].filter((x) => x[id] && !t.has(x[id]))]; }
     return o;
   }
