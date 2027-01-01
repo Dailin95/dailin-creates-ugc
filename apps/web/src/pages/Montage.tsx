@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import './montage.css';
 import './terminados.css';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { ensureFinalsFolder, ensureProjectFolder, uploadFile } from '../lib/drive';
+import { ensureFinalsFolder, ensureProjectFolder, uploadFile, widenDrive } from '../lib/drive';
+import { GONE, NO_PERMISSION } from '../lib/drivemsg';
+import { SALE } from '../lib/edicion';
 import { NEEDS_DRIVE, ensureDrive, getClip, inPool, putClip } from '../lib/clipcache';
 import { FINAL_COLS, draftOf, editOfFinal, saveEdit, type Edit, type Final } from '../lib/edits';
 import { openEar, transcribeAudio, type Transcript } from '../lib/transcribe';
@@ -276,6 +278,9 @@ export function Montage() {
   const [draft, setDraft] = useState<{ edit: Edit; at: string } | null>(null);
   const [opening, setOpening] = useState(false);
   const [retry, setRetry] = useState<(() => void) | null>(null);
+  // Clips que subiste directo a Drive: falta tu permiso para verlos. Guarda lo que se repite al darlo.
+  const [permit, setPermit] = useState<(() => void) | null>(null);
+  const [asking, setAsking] = useState(false);
   const [autoMsg, setAutoMsg] = useState('');
   // Guion para grabar tu voz (null = las frases de tus tomas) y qué tan rápido hablas (palabras por segundo).
   const [script, setScript] = useState<ScriptLine[] | null>(null);
@@ -599,8 +604,24 @@ export function Montage() {
     });
   }
 
+  /** El botón que lo pide está más abajo: al salir el aviso, la pantalla va a él. */
+  const showCard = useCallback((el: HTMLDivElement | null) => { el?.scrollIntoView({ block: 'center' }); }, []);
+  /** Pide a Google el permiso para ver tus clips (desde un toque) y sigue con lo que estabas haciendo. */
+  async function allow(next: () => void) {
+    setAsking(true);
+    setError('');
+    try {
+      await widenDrive();
+      setPermit(null);
+      next();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setAsking(false);
+  }
   async function prepare(ids: string[] = order, auto = false) {
     setError('');
+    setPermit(null);
     setReport([]);
     setMsg('');
     dropOut();
@@ -626,6 +647,7 @@ export function Montage() {
       if (saved?.headline) setHeadline(saved.headline);
       if (saved) openExtras(saved);
       let skipped = 0;
+      let lost = 0;
       // Para «Editar por mí»: cuánto debe durar cada toma sin voz para que quepa el guion de la voz.
       const lines0 = auto ? scriptLines(pieceFor(project, pieces)) : [];
       const nBroll = ids.filter((id) => !byId(id)?.transcript).length;
@@ -658,7 +680,16 @@ export function Montage() {
         setStatus(`Preparando clip ${n + 1} de ${ids.length} (${got} listos)…`);
         const { data: prev } = await supabase.from('video_projects').select('timeline').eq('timeline->>asset_id', a.id).maybeSingle();
         const stored = (saved?.items?.some((x) => x.asset_id === a.id) ? saved.items.filter((x) => x.asset_id === a.id).flatMap((x) => x.segments).sort((x, y) => x.start - y.start) : undefined) ?? (prev?.timeline as { segments?: Seg[] } | undefined)?.segments;
-        const blob = await (blobs.get(a.drive_file_id) ?? getClip(a.drive_file_id));
+        // Un clip que borraste de Drive no detiene el video: se sigue con los demás.
+        const blob = await (blobs.get(a.drive_file_id) ?? getClip(a.drive_file_id)).catch((e: Error) => {
+          if (e.message === GONE) return null;
+          throw e;
+        });
+        if (!blob) {
+          if (auto) liveUp(n, { state: 'out', note: 'ya no existe' });
+          lost++;
+          continue;
+        }
         const url = URL.createObjectURL(blob);
         let segs = stored && stored.length && !auto ? stored : a.transcript ? autoSegments(a.transcript, a.duration_seconds) : [];
         if (auto) liveUp(n, { state: 'work' });
@@ -726,6 +757,8 @@ export function Montage() {
         }
         list.push({ asset: a.duration_seconds ? a : { ...a, duration_seconds: await probeDuration(url) }, blob, url, segs, bestT });
       }
+      if (lost && !list.length) throw new Error('Estos clips ya no existen. Súbelos otra vez en la Biblioteca.');
+      if (lost) toast(lost === 1 ? 'Un clip ya no existe. Seguí sin él.' : `${lost} clips ya no existen. Seguí sin ellos.`, 'error');
       // Se quitan las tomas borrosas, oscuras o movidas, y las que sobran para el guion (siempre quedan 3).
       const dropped: string[] = [];
       // Clips en baja calidad: si hay suficientes tomas nítidas sin voz, se dejan fuera (se estiran y se ven borrosos).
@@ -894,7 +927,10 @@ export function Montage() {
       setStatus('');
     } catch (e) {
       setStatus('');
-      setError((e as Error).message);
+      if ((e as Error).message === NO_PERMISSION) {
+        setLive(null);
+        setPermit(() => () => void prepare(ids, auto));
+      } else setError((e as Error).message);
     }
   }
 
@@ -996,6 +1032,7 @@ export function Montage() {
   /** Desde «Videos terminados»: abre su edición. Si se hizo antes de que se guardaran, abre el video ya hecho. */
   async function openFinal(id: string, ask: boolean) {
     setRetry(null);
+    setPermit(null);
     setError('');
     setOpening(true);
     try {
@@ -1014,6 +1051,7 @@ export function Montage() {
     } catch (err) {
       setStatus('');
       if ((err as Error).message === NEEDS_DRIVE) setRetry(() => () => void openFinal(id, true));
+      else if ((err as Error).message === NO_PERMISSION) setPermit(() => () => void openFinal(id, true));
       else setError((err as Error).message);
     }
     setOpening(false);
@@ -1021,6 +1059,7 @@ export function Montage() {
   async function resume(ask = false) {
     if (!draft) return;
     setRetry(null);
+    setPermit(null);
     setOpening(true);
     try {
       if (ask) await ensureDrive();
@@ -1028,6 +1067,7 @@ export function Montage() {
     } catch (e) {
       setStatus('');
       if ((e as Error).message === NEEDS_DRIVE) setRetry(() => () => void resume(true));
+      else if ((e as Error).message === NO_PERMISSION) setPermit(() => () => void resume(true));
       else setError((e as Error).message);
     }
     setOpening(false);
@@ -2982,6 +3022,13 @@ export function Montage() {
       <h1 className="h1">Montaje</h1>
       {!editing && !opening && !items.length && <p className="lead">Toca “Editar por mí” y se encarga: junta los clips, ajusta cada corte al sonido, quita silencios, muletillas y tomas repetidas, pone efectos de pantalla, subtítulos que destacan las palabras clave y titular, y revisa todo. Los clips sin voz entran completos y les puedes poner tu voz encima. Luego lo ajustas a tu gusto.</p>}
       {error && <div className="error">{error}</div>}
+      {!SALE && permit && (
+        <div className="card mt-open" role="status" ref={showCard}>
+          <p style={{ margin: 0 }}><b>Falta tu permiso para ver estos clips.</b></p>
+          <p className="muted" style={{ margin: 0 }}>Los subiste directo a Drive y el Centro solo puede ver lo que se sube desde aquí. Google te va a preguntar: marca la casilla para ver tus archivos. Solo los leo, no cambio ni borro nada.</p>
+          <button type="button" className="btn pink" disabled={asking} onClick={() => void allow(permit)}>{asking ? 'Esperando a Google…' : 'Dar permiso y seguir'}</button>
+        </div>
+      )}
       {assets === null && !error && (
         <>
           <div className="skeleton" />
