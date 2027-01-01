@@ -1,9 +1,11 @@
 // Edge Function "planner": el acceso al planner gratis (/planner/). Pública (verify_jwt=false): quien lo usa no tiene cuenta en el Centro.
 // ask   → manda un código de 6 números al correo      enter → cambia el código por un acceso (token al azar, aquí solo se guarda su huella)
 // load, save, news, out, erase → con el token; cada uno toca solo lo de esa persona (funciones de la migración 0045)
+// La primera vez que alguien entra, le llega un push a Dailin. Nunca lleva lo que la persona escribe.
 // Responde lo mismo si el correo ya existía o no.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { codeMail, EMAIL, helloMail, newCode, sha, TOKEN } from './core.ts';
+import { sendPush, type VapidKeys } from './webpush.ts';
 
 const SITE = 'https://creates.thelaunchera.com';
 const url = Deno.env.get('SUPABASE_URL') ?? '';
@@ -25,6 +27,21 @@ async function mail(to: string, m: { subject: string; html: string; text: string
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env[k]}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: 'Dailin Creates <creates@thelaunchera.com>', reply_to: 'dailincreatesugc1@gmail.com', to: [to], ...m }) }).catch(() => null);
   if (!r?.ok) console.error('planner correo', r?.status ?? 'sin respuesta');
   return Boolean(r?.ok);
+}
+/** Aviso a los dispositivos de Dailin. Si falla, la persona entra igual. */
+async function aviso(email: string, name: string, news: boolean): Promise<void> {
+  const { data: p } = await db.from('planner_people').select('owner_id').eq('email', email).maybeSingle();
+  const { data: k } = await db.from('push_keys').select('public_key,private_jwk').eq('id', 1).maybeSingle();
+  if (!p || !k) return console.error('planner aviso: falta dueña o llaves');
+  const { data: subs } = await db.from('push_subscriptions').select('id,endpoint,p256dh,auth').eq('owner_id', p.owner_id);
+  const keys: VapidKeys = { publicKey: k.public_key, privateJwk: k.private_jwk };
+  const msg = { title: 'Nueva persona en tu planner', body: [name ? `${name} (${email})` : email, news ? 'Quiere tus correos' : ''].filter(Boolean).join(' · '), url: `${SITE}/centro/planner`, tag: `planner-${crypto.randomUUID()}` };
+  const st = await Promise.all((subs ?? []).map(async (s) => {
+    const r = await sendPush(s, msg, keys, 'mailto:creates@thelaunchera.com').catch(() => 0);
+    if (r === 404 || r === 410) await db.from('push_subscriptions').delete().eq('id', s.id);
+    return r;
+  }));
+  console.log('planner aviso', JSON.stringify(st));
 }
 const text = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 
@@ -52,9 +69,9 @@ Deno.serve(async (req) => {
       const code = text(b.code, 12).replace(/\D/g, '');
       if (code.length !== 6) return out({ error: 'code' }, 401);
       const token = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, '0')).join('');
-      const r = await call<{ fresh: boolean; name: string } | null>('planner_enter', { p_email: email, p_code: await sha(`${email}|${code}|${secret}`), p_token: await sha(token) });
+      const r = await call<{ fresh: boolean; name: string; news: boolean } | null>('planner_enter', { p_email: email, p_code: await sha(`${email}|${code}|${secret}`), p_token: await sha(token) });
       if (!r) return out({ error: 'code' }, 401);
-      if (r.fresh) EdgeRuntime.waitUntil(mail(email, helloMail(r.name, SITE)));
+      if (r.fresh) EdgeRuntime.waitUntil(Promise.allSettled([mail(email, helloMail(r.name, SITE)), aviso(email, r.name, r.news)]));
       return out({ ...r, token });
     }
 
