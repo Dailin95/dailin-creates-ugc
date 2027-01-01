@@ -33,6 +33,10 @@
 - Una tarea a una hora que no sea múltiplo de 5 puede avisar hasta 5 minutos tarde. Sin señal, el aviso se guarda 2 horas.
 - Prueba: `action: test` con el mismo token.
 
+## Persona nueva en el planner gratis
+- La Edge Function `planner` manda un push la primera vez que alguien entra con su código (`aviso`): nombre, correo y si quiere correos. Abre `/centro/planner`. Volver a entrar no avisa otra vez, y nunca lleva lo que la persona escribe.
+- Si el push falla, la persona entra igual; en los registros sale `planner aviso` con la respuesta de cada dispositivo.
+
 ## Web Push
 - Implementado con WebCrypto (`supabase/functions/inquiry/webpush.ts`, RFC 8291 aes128gcm + VAPID). Sin servicios de terceros ni costo.
 - Las llaves VAPID se crean solas la primera vez y viven en `public.push_keys` (RLS sin políticas: solo service role).
