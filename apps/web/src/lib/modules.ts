@@ -1,7 +1,7 @@
 import { SALE } from './edicion';
 
 /** Lo que es solo de Dailin: no va en la edición que se vende (cobros por Stripe, firma en línea, su tienda, sus correos y su serie). */
-const OWN = new Set(['/centro/venta', '/centro/tarjetas', '/centro/planner', '/centro/series-ia', '/centro/skills', '/centro/cobros', '/centro/contratos']);
+const OWN = new Set(['/centro/adn', '/centro/venta', '/centro/tarjetas', '/centro/planner', '/centro/series-ia', '/centro/skills', '/centro/cobros', '/centro/contratos']);
 export type Module = { label: string; group: string; icon: string; to: string };
 
 // Orden pedido por Dailin (2026-12-22): su cerebro y su equipo primero, y cada paso de crear como un puesto del equipo.
@@ -10,6 +10,7 @@ const ALL: Module[] = [
   { group: 'Mi Centro', label: 'Hoy', to: '/centro', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z' },
   { group: 'Mi Centro', label: 'Notificaciones', to: '/centro/avisos', icon: 'M18 9a6 6 0 0 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9zM10 20a2.2 2.2 0 0 0 4 0' },
   { group: 'Mi Centro', label: 'Mi cerebro', to: '/centro/mi-marca', icon: 'M12 21s-8-4.6-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6.4-8 11-8 11z' },
+  { group: 'Mi Centro', label: 'Mi ADN visual (estilo y fotos)', to: '/centro/adn', icon: 'M4 3h16v18H4zM4 14l5-5 5 5 2-2 4 4M15.5 8h.01' },
   { group: 'Mi Centro', label: 'Tu equipo', to: '/centro/equipo', icon: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 3.2a4 4 0 0 1 0 7.6M22 21v-2a4 4 0 0 0-3-3.9' },
   { group: 'Crear', label: 'Estratega', to: '/centro/estratega', icon: 'M3 21h18M6 17v-6M12 17V5M18 17v-9' },
   { group: 'Crear', label: 'Ideas', to: '/centro/ideas', icon: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z' },
@@ -82,7 +83,7 @@ const HUBS_ALL: Hub[] = [
   { group: 'Crear', label: 'Card Studio', hint: 'Lo que vendes: tarjetas y Mi Centro', tabs: [c('tarjetas', 'Card Studio'), c('venta', 'Mi Centro')] },
   { group: 'Crear', label: 'Series y piezas', hint: 'Tus series y las de IA', tabs: [c('studio', 'Mis series'), c('series-ia', 'Series IA'), c('archivo', 'Archivo')] },
   { group: 'Mi equipo', label: 'Tu equipo', hint: 'Alma, Maya, Cleo, Nova y Vera', tabs: [c('equipo', 'Tu equipo')] },
-  { group: 'Mi equipo', label: 'Mi cerebro', hint: 'Lo que tu equipo sabe de ti', tabs: [c('mi-marca', 'Mi cerebro'), c('recursos', 'Recursos')] },
+  { group: 'Mi equipo', label: 'Mi cerebro', hint: 'Lo que tu equipo sabe de ti', tabs: [c('mi-marca', 'Mi cerebro'), c('adn', 'ADN visual'), c('recursos', 'Recursos')] },
   { group: 'Negocio', label: 'Marcas', hint: 'Ofertas, solicitudes y correos', tabs: [c('marcas', 'Marcas'), c('ofertas', 'Ofertas'), c('solicitudes', 'Solicitudes'), c('oportunidades', 'Oportunidades'), c('campanas', 'Campañas'), c('email', 'Correos')] },
   { group: 'Negocio', label: 'Cobros', hint: 'Cotizaciones, facturas y contratos', tabs: [c('cobros', 'Cobros'), c('cotizar', 'Cotizar'), c('documentos', 'Documentos'), c('contratos', 'Contratos'), c('tarifas', 'Precios'), c('finanzas', 'Ingresos')] },
   { group: 'Negocio', label: 'Portafolio', hint: 'Lo que ven las marcas', tabs: [c('portafolio', 'Portafolio'), c('visitas', 'Visitas'), c('media-kit', 'Media Kit'), c('links', 'Mis links'), c('planner', 'Planner')] },
