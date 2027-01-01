@@ -1,4 +1,4 @@
-.ki{flex:none;position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:#DCE5FB;color:#121A3E}
+.ki{flex:none;position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:16px;background:#DCE5FB;color:var(--ink)}
 .ki svg{overflow:visible}
 .ki-shoot{background:#FFE3A3}.ki-edit{background:#CFE2F8}.ki-post{background:#FFC9DF}.ki-late{background:#FFD7C2}.ki-money,.ki-follow_up{background:#CFE8CE}
 .ki-shoot .rec{color:#D3123F}

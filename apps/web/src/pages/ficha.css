@@ -6,7 +6,7 @@
 .fm-head p{margin:2px 0 0;overflow-wrap:anywhere}
 .fm-head p a{color:inherit}
 .fm-head label{flex:0 1 190px;font-size:13px;font-weight:700}
-.fm-ini{flex:0 0 56px;height:56px;border-radius:18px;display:grid;place-items:center;font-weight:800;font-size:26px;background:var(--pink-soft);color:#121A3E}
+.fm-ini{flex:0 0 56px;height:56px;border-radius:18px;display:grid;place-items:center;font-weight:800;font-size:26px;background:var(--pink-soft);color:var(--ink)}
 .fm select,.fm input,.fm textarea{width:100%;min-height:44px;margin-top:4px;font-size:16px}
 .fm .fm-next{background:var(--butter);color:#1b1509;border-color:transparent}
 .fm-next small{font-weight:700;font-size:13px}
@@ -61,7 +61,7 @@ a.fm-row b{text-decoration:underline;text-decoration-color:rgba(22,19,15,.25);te
 .fm-tabs{margin-top:14px}
 .fm-tabs i{margin-left:5px;font:600 13px/1 'DM Sans',sans-serif;opacity:.75}
 .fm-tabs button:focus-visible{outline-offset:-3px}
-.fm-line .now{margin:0 -12px;padding:12px;border-radius:12px;background:var(--pink-soft);color:#121A3E}
+.fm-line .now{margin:0 -12px;padding:12px;border-radius:12px;background:var(--pink-soft);color:var(--ink)}
 .fm-line .now small,.fm-line .now summary{color:inherit}
 .fm-hold{margin:0 0 12px;padding:12px;border-radius:12px;background:#FFE6C2;color:#5A2A00;line-height:1.45}
 @media(max-width:599px){.fm-tabs{gap:0}.fm-tabs button{flex:1 1 auto;padding:0 4px;font-size:15px}}

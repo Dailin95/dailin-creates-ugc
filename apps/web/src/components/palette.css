@@ -23,7 +23,7 @@
 @media (max-width:743px){.find-bar:not(.inline){position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:116px;right:118px;z-index:50}}
 @media (min-width:744px){.find-bar:not(.inline){position:absolute;z-index:2;top:20px;left:130px;width:min(420px,calc(100% - 262px))}.shell.collapsed .find-bar:not(.inline){left:180px;top:10px;width:min(420px,calc(100% - 312px))}}
 .found{animation:found 2.4s ease}
-@keyframes found{0%,70%{box-shadow:0 0 0 4px #e6247c}100%{box-shadow:0 0 0 4px transparent}}
+@keyframes found{0%,70%{box-shadow:0 0 0 4px var(--hot,#e6247c)}100%{box-shadow:0 0 0 4px transparent}}
 .find-bar em{font-style:normal}
 @media (max-width:743px){.find-bar:not(.inline) em{display:none}}
 @media (max-width:743px){.find-bar.alone:not(.inline){left:12px}}

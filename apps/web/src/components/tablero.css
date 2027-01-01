@@ -4,9 +4,9 @@
 .tb-boards .chip-btn{flex:none;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb-plan p{margin:0 0 14px}
 .tb-head{margin:0 0 22px}
-.tb-head .tb-name{min-height:44px;margin:0;padding:0;border:0;border-radius:6px;background:none!important;font-family:Fraunces,serif;font-size:27px;font-weight:500;text-overflow:ellipsis}
+.tb-head .tb-name{min-height:44px;margin:0;padding:0;border:0;border-radius:6px;background:none!important;font-family:var(--title,Fraunces,serif);font-size:27px;font-weight:500;text-overflow:ellipsis}
 .tb-count{margin:2px 0 10px;font-size:15px;color:var(--ink2)}
-.tb-bar{height:8px;margin:0 0 16px;border-radius:99px;background:rgba(18,26,62,.16);overflow:hidden}
+.tb-bar{height:8px;margin:0 0 16px;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden}
 .tb-bar i{display:block;height:100%;border-radius:99px;background:var(--pink);transition:width .35s ease}
 .tb-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .tb-seg{display:flex;padding:3px;border-radius:99px;background:rgba(255,255,255,.6);border:1px solid var(--line)}
@@ -27,10 +27,10 @@
 .tb-open small{display:block;margin-top:3px;font-size:12px;line-height:1.3;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb-pic{display:grid;place-items:center;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:#fff;text-align:center}
 .tb-pic img{width:100%;height:100%;object-fit:cover;display:block;-webkit-user-drag:none}
-.tb-pic.none{background:rgba(255,255,255,.42);border:1.5px dashed rgba(18,26,62,.42)}
+.tb-pic.none{background:rgba(255,255,255,.42);border:1.5px dashed color-mix(in srgb,var(--ink) 42%,transparent)}
 .tb-pic em{font-style:normal;font-size:15px;font-weight:700}
 .tb-lost{padding:8px;font-size:12px;line-height:1.3}
-.tb-wait{width:100%;height:100%;background:rgba(18,26,62,.08)}
+.tb-wait{width:100%;height:100%;background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .tb-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin-top:7px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
 .tb-ok{position:absolute;top:0;right:0;width:48px;height:48px;padding:0;border:0;background:none;color:transparent;font-size:15px;font-weight:800;display:grid;place-items:center}
 .tb-ok::before{content:'';position:absolute;inset:9px;border-radius:50%;background:rgba(255,255,255,.8);border:2px solid var(--ink);z-index:-1}
@@ -46,7 +46,7 @@
 .tb-end{margin-top:6px}
 .tb-picking{padding-bottom:90px}
 .tb-go{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 94px);z-index:12;display:flex;justify-content:center}
-.tb-go .btn{min-height:56px;width:100%;max-width:420px;box-shadow:0 14px 30px -10px rgba(18,26,62,.55)}
+.tb-go .btn{min-height:56px;width:100%;max-width:420px;box-shadow:0 14px 30px -10px color-mix(in srgb,var(--ink) 55%,transparent)}
 @media (min-width:900px){.tb-go{bottom:26px}}
 .tb-lock{overflow:hidden}
 .tb-sheet{width:100%;max-width:560px;max-height:90dvh;margin:auto auto 0;padding:0;border:0;border-radius:28px 28px 0 0;background:#F6F8FF;color:var(--ink);overflow:auto;overscroll-behavior:contain}
@@ -54,7 +54,7 @@
 .tb-sheet::backdrop{background:rgba(14,22,60,.5)}
 .tb-in{padding:0 20px calc(env(safe-area-inset-bottom,0px) + 24px)}
 .tb-in>header{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 -20px 8px;padding:14px 20px 10px;background:#F6F8FF}
-.tb-in h2{margin:0;font-family:Fraunces,serif;font-weight:500;font-size:22px}
+.tb-in h2{margin:0;font-family:var(--title,Fraunces,serif);font-weight:500;font-size:22px}
 .tb-in .btn{margin-top:0}
 .tb-big{display:flex;justify-content:center;margin:0 0 14px;min-height:120px}
 .tb-big img{max-width:100%;max-height:46dvh;border-radius:16px}

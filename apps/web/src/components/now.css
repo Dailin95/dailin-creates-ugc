@@ -3,7 +3,7 @@
 .now-times .chip-btn{flex:1 1 0;padding:0 8px;justify-content:center;text-align:center}
 @media (min-width:744px){.now-times .chip-btn{flex:0 0 96px}}
 .now-step small{display:block;font-size:14px;font-weight:700;color:var(--ink2)}
-.now-title{font-family:Fraunces,serif;font-weight:500;font-size:clamp(27px,6.6vw,38px);line-height:1.12;letter-spacing:-.01em;margin:6px 0 8px;overflow-wrap:anywhere;text-wrap:balance}
+.now-title{font-family:var(--title,Fraunces,serif);font-weight:500;font-size:clamp(27px,6.6vw,38px);line-height:1.12;letter-spacing:-.01em;margin:6px 0 8px;overflow-wrap:anywhere;text-wrap:balance}
 .now-why{margin:0 0 18px;font-size:16px;line-height:1.45;color:var(--ink2);max-width:52ch}
 .now-go{width:100%;min-height:56px;font-size:17px}
 .now-more{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
@@ -23,7 +23,7 @@
 .ses-list small{color:var(--ink2);font-size:14px}
 .ses-prep p{margin:0 0 8px;line-height:1.45}
 .ses-bar{display:flex;gap:6px;margin:0 0 14px}
-.ses-bar i{flex:1;height:8px;border-radius:99px;background:rgba(18,26,62,.16)}
+.ses-bar i{flex:1;height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent)}
 .ses-bar i.ok{background:var(--ink)}.ses-bar i.now-i{background:var(--pink)}
 .ses-shots{margin:8px 0 0;padding-left:22px;line-height:1.5}
 .ses-shots li{margin-bottom:4px}

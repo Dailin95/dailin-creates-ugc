@@ -1,0 +1,103 @@
+/* Estilo «Sol de ventana» (ADN visual de Dailin, 2027-01-01): pared crema con la luz de una ventana y la sombra de una palma,
+   castaño, letra gruesa en minúsculas y etiquetas rosas. Solo en el Centro; el portafolio no cambia.
+   Lleva los mismos nombres de color que los otros estilos: una pantalla nueva que use var(--…) ya sale bien. */
+html[data-look='sol']{
+  --cream:#F6ECDD;--ink:#33221A;--ink2:#523B2E;--muted:#6B5243;--pink:#F0A6C8;--pink-soft:#F6CFE0;--hot:#B03A74;--pop:#F3CE8B;
+  --butter:#F3CE8B;--sage:#DFCBAB;--sky:#EADCC6;--card:#FFFAF2;--line:rgba(51,34,26,.16);--shade:rgba(92,58,30,.34);
+  --title:'Inter Tight',system-ui,sans-serif;background:#E2CDAE
+}
+html[data-look='sol'] body{background:transparent}
+html[data-look='sol'] i:not(:where(.pfx,.he-stage,.mk-preview,.doc-paper,.pub-box) *){font-family:inherit;font-style:normal}
+
+/* Las vistas previas (portafolio, media kit, documentos) se ven como las ve la marca: el estilo no entra ahí */
+html[data-look='sol'] :is(.mk-preview,.doc-paper){--cream:#FAF3E3;--ink:#14110E;--ink2:#3A332A;--muted:#5E5648;--pink:#FF3E8A;--pink-soft:#F4B6D2;--butter:#F6D66B;--sage:#B7C77A;--sky:#B9C8F0;--card:#FFFDF7;--line:rgba(22,19,15,.1)}
+
+/* La pared y la ventana */
+html[data-look='sol'] .glow{background:linear-gradient(160deg,#EBDAC0 0%,#E2CDAE 52%,#D4BA96 100%)}
+html[data-look='sol'] .glow i{border-radius:0;opacity:1;filter:blur(5px);background:none}
+html[data-look='sol'] .glow i:nth-child(1){
+  width:620px;height:820px;left:auto;right:-70px;top:-60px;transform:rotate(9deg) skewX(-13deg);
+  background:linear-gradient(200deg,#FFF9EA,#FFEFCB 60%,#FBDDA2);
+  -webkit-mask:linear-gradient(90deg,#000 47.5%,transparent 47.5% 52.5%,#000 52.5%),linear-gradient(#000 31%,transparent 31% 34.5%,#000 34.5% 65.5%,transparent 65.5% 69%,#000 69%);-webkit-mask-composite:source-in;
+  mask:linear-gradient(90deg,#000 47.5%,transparent 47.5% 52.5%,#000 52.5%),linear-gradient(#000 31%,transparent 31% 34.5%,#000 34.5% 65.5%,transparent 65.5% 69%,#000 69%);mask-composite:intersect
+}
+html[data-look='sol'] .glow i:nth-child(2){
+  width:560px;height:560px;left:auto;right:-120px;top:40px;opacity:.3;filter:blur(7px);transform-origin:100% 0;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400' fill='none' stroke='%235b3d2b' stroke-linecap='round'%3E%3Cpath stroke-width='7' d='M400 20C290 50 170 130 60 330'/%3E%3Cpath stroke-width='13' d='M352 38C320 90 318 130 326 176M318 56C280 110 274 158 280 212M284 78C242 132 232 184 236 244M250 104C206 158 194 212 196 274M216 134C172 186 158 238 158 302M182 168C142 214 128 262 126 324M148 206C116 246 104 288 100 344M352 38C300 22 262 24 218 36M318 56C262 44 222 50 176 68M284 78C226 72 186 82 140 106M250 104C194 104 156 118 112 146M216 134C164 140 130 156 88 188M182 168C136 180 106 198 70 232M148 206C110 222 86 242 56 276'/%3E%3C/svg%3E")
+}
+html[data-look='sol'] .glow i:nth-child(3){display:none}
+@media (max-width:743px){
+  html[data-look='sol'] .glow i:nth-child(1){width:380px;height:560px;right:-90px;top:-40px}
+  html[data-look='sol'] .glow i:nth-child(2){width:360px;height:360px;right:-110px;top:30px}
+}
+html[data-look='sol'] .glow i{animation:none}
+@media (prefers-reduced-motion:no-preference){html[data-look='sol'] .glow i:nth-child(2){animation:palma 14s ease-in-out infinite alternate}}
+@keyframes palma{from{transform:rotate(-2.5deg)}to{transform:rotate(3deg)}}
+
+/* Letra */
+html[data-look='sol'] :is(.display,.h1,.content h1):not(:where(.pfx,.he-stage,.mk-preview,.doc-paper,.pub-box) *){font-weight:700;letter-spacing:-.05em;line-height:.95;text-transform:lowercase}
+html[data-look='sol'] .display{font-size:clamp(44px,12vw,84px);text-wrap:balance}
+html[data-look='sol'] .content h1:not(.display):not(:where(.pfx,.he-stage,.mk-preview,.doc-paper,.pub-box) *){font-size:clamp(38px,9vw,60px)}
+html[data-look='sol'] :is(.card h2,.in-head h2,.now-h,.content h2):not(:where(.pfx,.he-stage,.mk-preview,.doc-paper,.pub-box) *){font-weight:700;letter-spacing:-.03em}
+html[data-look='sol'] .now-title{font-weight:700;letter-spacing:-.04em;line-height:1.02}
+html[data-look='sol'] :is(.tile .big,.in-stages b,.in-biz b){font-weight:700;letter-spacing:-.04em}
+html[data-look='sol'] .in-hero{position:relative;padding:10px 0 12px}
+html[data-look='sol'] .in-date{display:inline-block;margin:0 0 14px;padding:4px 12px;background:#B03A74;color:#fff;font-weight:600;transform:rotate(-1.6deg)}
+html[data-look='sol'] .in-date::before{content:'[ '}html[data-look='sol'] .in-date::after{content:' ]'}
+
+/* Papel */
+html[data-look='sol'] :is(.card,.row,.ov-quick a,.skill-group .card){background:var(--card);border:1px solid rgba(255,255,255,.7);border-radius:18px;box-shadow:0 1px 0 rgba(92,58,30,.12),0 20px 34px -26px rgba(92,58,30,.6)}
+html[data-look='sol'] .row{border-radius:14px}
+html[data-look='sol'] .tile{border-radius:18px;box-shadow:0 20px 34px -26px rgba(92,58,30,.6)}
+html[data-look='sol'] .empty{background:rgba(255,250,242,.78);border-color:rgba(51,34,26,.34);border-radius:18px}
+html[data-look='sol'] :is(input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']),select,textarea){background:#fff;border-color:rgba(51,34,26,.28);border-radius:12px}
+html[data-look='sol'] input:is([type='checkbox'],[type='radio'],[type='range']){accent-color:#B03A74}
+html[data-look='sol'] :is(.mm-tile,.mm-row,.back-btn,.find-bar,.side-open,.rf-btn,.bell-btn){background:#FFFAF2;border-color:rgba(51,34,26,.14)}
+html[data-look='sol'] :is(.mm-tile,.mm-row){border-radius:14px}
+
+/* Botones: lo principal va en rosa de etiqueta con letra blanca */
+html[data-look='sol'] .btn.pink{background:#B03A74;color:#fff}
+html[data-look='sol'] .btn.dark{background:var(--ink);color:#FFF7EA}
+html[data-look='sol'] .btn.ghost:not(.light){background:rgba(255,250,242,.7)}
+html[data-look='sol'] :is(.chip-btn,.crud-search){background:#FFFAF2;border-color:rgba(51,34,26,.2)}
+html[data-look='sol'] .chip-btn.on{background:var(--ink);border-color:var(--ink);color:#FFF7EA}
+html[data-look='sol'] .in-todo em{background:#B03A74;color:#fff}
+html[data-look='sol'] .scroll-bar{background:linear-gradient(90deg,#F3CE8B,#B03A74)}
+
+/* Menú */
+html[data-look='sol'] .side{--tab:#FFFAF2;background:#33221A;color:#FFF7EA;border-radius:22px}
+html[data-look='sol'] .tabs{background:#33221A;border-radius:22px}
+html[data-look='sol'] .group{color:#D9C3A5}
+html[data-look='sol'] .item{color:#F6ECDD}
+html[data-look='sol'] .item.active{color:var(--ink)}
+html[data-look='sol'] .side .item.active svg{color:#B03A74}
+html[data-look='sol'] .tab{color:#F6ECDD}
+html[data-look='sol'] .tab.active{color:var(--ink)}
+html[data-look='sol'] .tabs .glide{background:#F3CE8B;border-radius:16px}
+html[data-look='sol'] .tabs:not(.has-glide) .tab.active{background:#F3CE8B;border-radius:16px}
+html[data-look='sol'] .logo{background:#B03A74;color:#fff;font-weight:700;font-style:normal}
+html[data-look='sol'] .brand-name{font-weight:700;letter-spacing:-.04em;line-height:.95;text-transform:lowercase}
+html[data-look='sol'] .brand-name i{color:#F3CE8B}
+html[data-look='sol'] .side-new{background:#F3CE8B;color:#33221A;border-radius:14px}
+html[data-look='sol'] .hero{background:#33221A;border:0}
+
+/* Inicio: lo que toca ahora es lo más oscuro de la página */
+html[data-look='sol'] .card.now{background:#33221A;color:#FFF7EA;border-color:transparent;position:relative;--line:rgba(255,247,234,.24);--ink2:#E9D8BF}
+html[data-look='sol'] .card.now::after{content:'';position:absolute;right:16px;top:-16px;width:44px;height:44px;transform:rotate(12deg);background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 4l6 12.7 14 1.8-10.2 9.6 2.6 13.8L24 35.2 11.6 41.9l2.6-13.8L4 18.5l14-1.8z' fill='%23FFD84D' stroke='%23fff' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E")}
+html[data-look='sol'] .now .chip-btn{background:transparent;color:#FFF7EA;border-color:rgba(255,247,234,.4)}
+html[data-look='sol'] .now .chip-btn.on{background:#F3CE8B;border-color:#F3CE8B;color:#33221A}
+html[data-look='sol'] .now .btn.ghost{background:transparent;color:#FFF7EA;border-color:rgba(255,247,234,.55)}
+html[data-look='sol'] .now .error{color:#5A1020}
+html[data-look='sol'] .wk-days .on{background:#33221A}
+html[data-look='sol'] .wk-prog b{background:#B03A74}
+html[data-look='sol'] .wk-list .open-ev em{color:var(--hot)}
+@media (min-width:1080px){html[data-look='sol'] .in-cols{margin-top:26px}}
+
+/* Las fotos que siguen (todos los estilos) */
+.fotos .muted{margin:-4px 0 14px}
+.fotos-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.fotos-row a{display:grid;align-content:start;gap:7px;color:inherit;text-decoration:none;font-size:14px;font-weight:600;line-height:1.2}
+.fotos-row img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover;border-radius:10px}
+@media (max-width:1079px){.in-cols>div>.fotos{order:1}}
+html[data-motion='reduced'] .glow i{animation:none!important}
+html[data-look='sol'] :is(.ov-h,.tb-in h2,.tb-head .tb-name,.np-body b,.ps-top h2,.es-form summary,.cp-h,.doc-form h3,.bk-col header,.eq-agent b,.eq-pkg h3,.vi-tiles b,.st-head h3){font-weight:700;letter-spacing:-.03em}

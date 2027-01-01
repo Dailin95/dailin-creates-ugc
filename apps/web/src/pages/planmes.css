@@ -25,7 +25,7 @@
 .pm-post.done{opacity:.6}
 .pm-open{display:grid;gap:4px;width:100%;min-height:44px;padding:4px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
 .pm-tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.pm-trial{padding:2px 10px;border-radius:999px;background:var(--butter);color:#121A3E;font-weight:700}
+.pm-trial{padding:2px 10px;border-radius:999px;background:var(--butter);color:var(--ink);font-weight:700}
 .pm-more summary{display:flex;align-items:center;min-height:44px;width:max-content;font-size:14px;text-decoration:underline;cursor:pointer;list-style:none}
 .pm-more summary::-webkit-details-marker{display:none}
 .pm-more summary::after{display:none!important;content:none!important}

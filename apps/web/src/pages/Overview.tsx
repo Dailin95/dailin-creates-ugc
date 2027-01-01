@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase';
 import { loadPrefs } from '../lib/prefs';
 import { localDay } from '../lib/record';
 import { NowCard } from '../components/NowCard';
+import { FotosCard } from '../components/FotosCard';
 import { Folders } from '../components/Folders';
 import { WeekCard } from '../components/WeekCard';
 import { Wins } from '../components/Wins';
@@ -87,14 +88,18 @@ export function Overview() {
 
   return (
     <>
-      <p className="in-date">{date.charAt(0).toUpperCase() + date.slice(1)}</p>
-      <h1 className="display">{greeting()}, <i>{loadPrefs().name.trim() || me().first || 'bienvenida'}</i></h1>
+      <header className="in-hero">
+        <p className="in-date">{date.charAt(0).toUpperCase() + date.slice(1)}</p>
+        <h1 className="display">{greeting()}, <i>{loadPrefs().name.trim() || me().first || 'bienvenida'}</i></h1>
+      </header>
       {error && <p className="error" role="alert" style={{ marginTop: 14 }}>Algunos números no cargaron. Toca el botón de actualizar, arriba.</p>}
 
       <div className="in-cols">
         <div>
           {SALE && <Primeros />}
         <NowCard rev={rev} onChange={changed} />
+
+          {!SALE && <FotosCard />}
 
           <Folders />
 
