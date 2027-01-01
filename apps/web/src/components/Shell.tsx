@@ -17,6 +17,7 @@ import { RefreshButton } from './RefreshButton';
 import { Bell } from './Bell';
 import { calChanged } from '../lib/notices';
 import { UpdateWatch } from './UpdateWatch';
+import { SpaceWatch } from './SpaceWatch';
 import { WordWatch } from './WordBox';
 import { PackWatch } from './PackWatch';
 import { MirrorWatch } from './MirrorWatch';
@@ -205,6 +206,7 @@ export function Shell() {
       <div className="scroll-bar" ref={bar} aria-hidden="true" />
       <Palette />
       <UpdateWatch />
+      <SpaceWatch />
       <PackWatch />
       <MirrorWatch />
       {!SALE && <DriveWatch />}

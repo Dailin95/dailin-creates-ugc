@@ -34,12 +34,12 @@ async function tx<T>(mode: IDBTransactionMode, fn: (meta: IDBObjectStore, blobs:
   }
 }
 
-/** Espacio que puede ocupar: hasta 3 GB y nunca más de la mitad de lo que da el dispositivo. */
+/** Espacio que puede ocupar: hasta 1 GB y nunca más de la quinta parte de lo que da el dispositivo. Con 3 GB, un iPhone lleno borraba también la sesión. */
 async function limit(): Promise<number> {
-  const max = 3 * 1024 ** 3;
+  const max = 1024 ** 3;
   try {
     const q = (await navigator.storage?.estimate?.())?.quota;
-    return q ? Math.min(max, q / 2) : max / 3;
+    return q ? Math.min(max, q / 5) : max / 3;
   } catch {
     return max / 3;
   }
@@ -48,6 +48,8 @@ async function limit(): Promise<number> {
 export async function putClip(id: string, blob: Blob): Promise<void> {
   if (id.startsWith('local-')) return; // ya vive en este dispositivo (edición que se vende)
   try {
+    // Pide al navegador que no borre lo de esta app cuando falte espacio.
+    void navigator.storage?.persist?.().catch(() => false);
     const max = await limit();
     if (blob.size > max) return;
     const all = ((await tx<Meta[]>('readonly', (m) => m.getAll() as IDBRequest<Meta[]>)) ?? []).filter((x) => x.id !== id).sort((a, b) => a.at - b.at);
@@ -69,6 +71,11 @@ export async function putClip(id: string, blob: Blob): Promise<void> {
   } catch {
     /* sin espacio: se sigue usando desde Drive */
   }
+}
+
+/** Suelta todas las copias para hacer espacio. Los originales siguen en la nube. */
+export async function dropClips(): Promise<void> {
+  await tx('readwrite', (m, b) => { m.clear(); b.clear(); }).catch(() => undefined);
 }
 
 export async function cached(id: string): Promise<Blob | null> {
