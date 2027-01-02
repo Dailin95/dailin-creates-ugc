@@ -34,7 +34,7 @@
 .es-frame.phone{max-width:390px}
 .es-ver{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .es-actions{flex-wrap:wrap;margin-top:14px}
-.cp-back{position:fixed;inset:0;z-index:80;background:rgba(20,17,14,.6);overflow:auto;padding:env(safe-area-inset-top) 0 40px}
+.cp-back{position:fixed;inset:0;z-index:80;background:rgba(20,17,14,.6);overflow:auto;padding:var(--sat) 0 40px}
 .cp{background:var(--cream);max-width:720px;margin:0 auto;min-height:100%;padding:14px 16px 40px}
 .cp-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
 .cp-stage{background:#ddd;border-radius:14px;padding:8px;display:flex;justify-content:center}

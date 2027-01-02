@@ -1,4 +1,4 @@
-.pal-back{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top) + 56px) 16px 16px;background:rgba(20,17,14,.6)}
+.pal-back{position:fixed;inset:0;z-index:80;display:flex;align-items:flex-start;justify-content:center;padding:calc(var(--sat) + 56px) 16px 16px;background:rgba(20,17,14,.6)}
 .pal{width:100%;max-width:520px;max-height:calc(100vh - 120px);display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:28px;background:var(--card);box-shadow:0 24px 60px rgba(20,17,14,.35)}
 .pal input{margin:0}
 .pal-list{overflow:auto;display:flex;flex-direction:column;gap:4px;min-height:0}
@@ -20,7 +20,7 @@
 .find-bar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .find-bar:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .find-bar.inline{width:100%;margin:14px 0}
-@media (max-width:743px){.find-bar:not(.inline){position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:116px;right:118px;z-index:50}}
+@media (max-width:743px){.find-bar:not(.inline){position:fixed;top:calc(var(--sat) + 10px);left:116px;right:118px;z-index:50}}
 @media (min-width:744px){.find-bar:not(.inline){position:absolute;z-index:2;top:20px;left:130px;width:min(420px,calc(100% - 262px))}.shell.collapsed .find-bar:not(.inline){left:180px;top:10px;width:min(420px,calc(100% - 312px))}}
 .found{animation:found 2.4s ease}
 @keyframes found{0%,70%{box-shadow:0 0 0 4px var(--hot,#e6247c)}100%{box-shadow:0 0 0 4px transparent}}

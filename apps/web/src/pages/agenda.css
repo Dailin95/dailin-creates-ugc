@@ -17,7 +17,7 @@
 @media (min-width:1000px){.ag-scripts{grid-template-columns:1fr 1fr}}
 .rd{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:#FFFDF8;color:var(--ink)}
 .rd header,.rd footer{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-bottom:1px solid color-mix(in srgb,var(--ink) 14%,transparent)}
-.rd header{padding-top:calc(env(safe-area-inset-top) + 8px)}
+.rd header{padding-top:calc(var(--sat) + 8px)}
 .rd footer{border:0;border-top:1px solid color-mix(in srgb,var(--ink) 14%,transparent);padding-bottom:calc(env(safe-area-inset-bottom) + 8px)}
 .rd button{min-height:46px;min-width:46px;padding:0 16px;border:1.5px solid var(--ink);border-radius:999px;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer}
 .rd button:disabled{opacity:.35}

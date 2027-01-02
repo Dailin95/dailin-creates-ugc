@@ -57,7 +57,7 @@
 .clause-top .btn{min-width:44px;min-height:44px;padding:0 10px}
 .clause textarea{width:100%;margin:0}
 .dp-sign .line i{display:block;padding-top:14px;font-family:'Dancing Script',cursive;font-size:24px;line-height:1.1;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pub-contract{min-height:100vh;box-sizing:border-box;padding:max(16px,env(safe-area-inset-top)) 12px 60px;background:#EFEAE0;color:#1B1B17;font-family:'DM Sans',system-ui,sans-serif}
+.pub-contract{min-height:100vh;box-sizing:border-box;padding:max(16px,var(--sat)) 12px 60px;background:#EFEAE0;color:#1B1B17;font-family:'DM Sans',system-ui,sans-serif}
 .pub-contract .doc-paper{font-size:15px}
 .pub-box{box-sizing:border-box;max-width:816px;margin:0 auto 14px;padding:18px 20px;background:#fff;border-radius:14px;font-size:16px;line-height:1.5}
 .doc-paper+.pub-box{margin-top:14px}

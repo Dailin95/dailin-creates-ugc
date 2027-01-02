@@ -13,7 +13,7 @@
 .mt-new{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
 /* Colocar tags sobre la página real */
 .ts{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;height:100dvh;background:#E9EEF8;color:var(--ink)}
-.ts-top{flex:none;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:#fff}
+.ts-top{flex:none;display:flex;align-items:center;gap:8px;padding:calc(var(--sat) + 8px) 12px 8px;background:#fff}
 .ts-top .he-seg{flex:1;flex-wrap:nowrap}
 .ts-top .he-seg button{padding:0 13px}
 .ts-top>button{flex:none;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--pop,#FF7DB4);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
