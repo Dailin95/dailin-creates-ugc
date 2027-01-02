@@ -6,6 +6,7 @@ Pedido de Dailin (2026-12-28): vender su Centro a $27.99, pago único, sin sus d
 | Qué | Dónde |
 |---|---|
 | Página de venta | `apps/web/public/mi-centro/` → `/mi-centro/`. Compartir `/tarjetas/mi-centro/`: quien ya visitó el sitio puede tener guardada una versión que no conoce `/mi-centro/` |
+| Demostración de esa página | `demo.js`: el teléfono que se toca, las notas y el equipo. Datos de ejemplo, sin red |
 | La app que se vende | El mismo código de `apps/web`, construido con `vite.venta.config.ts` → `/mi-centro/app/` |
 | Base de las compradoras | Proyecto de Supabase **mi-centro-creadoras** (`ctlplfezniqkjnveoigc`). `venta/base/esquema.sql`, armado con `node venta/base/armar.mjs` |
 | Funciones de esa base | `venta/funciones/`: `cuentas`, `claude`, `avisos`, `inspo` (todas con `verify_jwt` apagado) |

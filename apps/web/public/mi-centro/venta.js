@@ -7,16 +7,6 @@
     if (!r.ok) throw new Error(j.error || 'red');
     return j;
   };
-  const SEEN = { mes: 'Plan del mes con sus portadas', guion: 'Un guion con sus tomas, su post y su carrusel', posts: 'Posts y carruseles diseñados desde los guiones', marcas: 'Lista de marcas con su etapa', inicio: 'Inicio: una sola tarea según tu tiempo' };
-  const scr = $('#screen');
-  if (scr) for (const b of document.querySelectorAll('#see button')) b.addEventListener('click', () => {
-    document.querySelectorAll('#see button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    const k = b.dataset.i;
-    let im = scr.querySelector(`[data-k="${k}"]`);
-    if (!im) { im = new Image(585, 1266); im.dataset.k = k; im.src = `img/${k}.webp`; scr.append(im); }
-    im.alt = SEEN[k];
-    im.decode().catch(() => undefined).then(() => scr.querySelectorAll('img').forEach((x) => { const on = x === im; x.classList.toggle('on', on); x.setAttribute('aria-hidden', String(!on)); }));
-  });
   const f = $('#f');
   if (f) {
     const money = (c) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(c / 100);
