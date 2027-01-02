@@ -7,10 +7,21 @@
   const star = () => { const s = $('.star').cloneNode(true); return s; };
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-  const phone = $('#demo'), tip = $('#tip'), who = $('#who');
-  let name = '', stop = () => undefined, view = 'hoy';
-  const body = el('div', 'd-in'), nav = el('div', 'd-nav');
-  nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', 'Partes de la demostración');
+  const phone = $('#demo'), tip = $('#tip'), list = [...document.querySelectorAll('#list button')];
+  let name = '', stop = () => undefined, view = 'casa';
+  const body = el('div', 'd-in'), back = el('button', 'd-back', '‹ Inicio');
+  const did = (k) => { const b = list.find((x) => x.dataset.go === k); if (b) { b.classList.add('ok'); b.setAttribute('aria-label', `${b.textContent}, hecho`); } };
+
+  /* Inicio del teléfono: su nombre y las partes */
+  function casa() {
+    const hi = el('h3', '', name ? `Hola, ${name}` : 'Hola'), who = el('input', 'd-who'), day = el('button', 'd-glass d-day'), grid = el('div', 'd-apps');
+    Object.assign(who, { id: 'who', type: 'text', maxLength: 18, value: name, placeholder: 'Escribe tu nombre', autocomplete: 'off' }); who.setAttribute('aria-label', '¿Cómo te llamas?');
+    who.oninput = () => { name = who.value.trim(); hi.textContent = name ? `Hola, ${name}` : 'Hola'; };
+    who.onchange = () => { const n = $('#f [name=name]'); if (n && !n.value) n.value = name; };
+    add(day, el('span', 'd-sm', '¿Qué hago ahora?'), el('b', 'd-big', 'Graba: cómo ordeno mis tomas'), el('span', 'd-sm', '20 minutos ›')); day.onclick = () => go('hoy');
+    for (const k of ['mes', 'guion', 'post', 'oferta']) { const b = el('button', 'd-app'), g = add(el('span', 'd-glass'), icon(V[k][2])); add(b, g, el('span', '', V[k][0])); b.onclick = () => go(k); grid.append(b); }
+    add(body, hi, who, day, grid);
+  }
 
   /* Hoy */
   const TASKS = { 10: [['Publica', 'Mi rutina de 10 minutos', 'El video, el texto y la fecha ya están listos.'], ['Contesta', 'Café Ejemplo', 'Te escribió hace dos días.']], 20: [['Graba', 'Cómo ordeno mis tomas', 'Tres tomas, con el guion encima de la cámara.'], ['Escribe', 'Lo que llevo en mi bolso', 'Ya tienes el gancho.']], 60: [['Edita', 'Mi escritorio antes y después', 'Las tomas ya están en orden.'], ['Graba varios', 'Tres videos seguidos', 'Misma ropa y misma luz.']] };
@@ -48,7 +59,7 @@
         if (d in posts) { const i = el('i'); i.style.background = C[posts[d]]; b.append(i); }
         b.onclick = () => {
           if (d in posts) { sel = sel === d ? 0 : d; tip.textContent = sel ? 'Ahora toca el día nuevo.' : 'Toca un post para moverlo.'; }
-          else if (sel) { posts[d] = posts[sel]; delete posts[sel]; tip.textContent = `Listo: pasó del ${sel} al ${d} de enero.`; sel = 0; }
+          else if (sel) { posts[d] = posts[sel]; delete posts[sel]; tip.textContent = `Listo: pasó del ${sel} al ${d} de enero.`; sel = 0; did('mes'); }
           else tip.textContent = 'Toca primero uno de los posts.';
           draw(d);
         };
@@ -67,6 +78,7 @@
     let y = 0, last = 0, id = 0;
     const halt = (l) => { cancelAnimationFrame(id); id = 0; go.textContent = l; };
     const step = (t) => {
+      if (y > 12) did('guion');
       y += last ? Math.min(t - last, 100) / 1000 * r.value : 0; last = t;
       txt.style.transform = `translateY(${-y}px)`;
       if (y >= txt.offsetHeight - 50) { halt('Otra vez'); y = 0; return; }
@@ -83,7 +95,7 @@
     const p = el('div', 'd-post'), b = el('b'), card = el('div', 'd-card'), sw = el('div', 'd-sw'), inp = el('input');
     const draw = () => { b.textContent = phrase || 'Tu frase aquí'; b.style.fontSize = b.textContent.length > 26 ? '22px' : ''; p.style.background = C[tone]; p.style.color = tone === 2 ? '#fff' : ''; };
     Object.assign(inp, { type: 'text', maxLength: 42, value: phrase, placeholder: 'Escribe una frase' }); inp.setAttribute('aria-label', 'Frase del post');
-    inp.oninput = () => { phrase = inp.value.trim(); draw(); };
+    inp.oninput = () => { phrase = inp.value.trim(); draw(); if (phrase) did('post'); };
     const all = [['Crema', 0], ['Azul cielo', 1], ['Azul marino', 2], ['Rosa', 3]].map(([l, i]) => { const s = el('button'); s.style.background = C[i]; s.setAttribute('aria-label', l); s.setAttribute('aria-pressed', String(i === tone)); s.onclick = () => { tone = i; press(all, s); draw(); }; return s; });
     const sig = el('small', '', name ? `Por ${name}` : 'Por ti'); add(p, b, sig, star()); draw();
     add(body, el('h3', '', 'Haz tu post'), p, add(card, inp, add(sw, ...all)));
@@ -94,7 +106,7 @@
     const card = el('div', 'd-card'), msg = el('p', 'd-msg'), go = el('button', 'd-b dark wide', 'Leer la oferta'), got = el('div', 'd-got');
     [['¡Hola! Somos '], ['Café Ejemplo', 1], ['. Queremos '], ['2 videos', 1], [' por '], ['$200', 1], [', para usarlos en '], ['anuncios por 6 meses', 1], ['. Pagamos '], ['30 días después', 1], [' de la entrega.']].forEach(([t, m]) => msg.append(m ? el('mark', '', t) : t));
     go.onclick = () => {
-      card.classList.add('read'); go.remove();
+      card.classList.add('read'); go.remove(); did('oferta');
       got.replaceChildren(...[['Pago', '$200'], ['Videos', '2'], ['Cada video', '$100'], ['Anuncios', '6 meses'], ['Te pagan', 'En 30 días'], ['Exclusividad', 'No lo dice']].map(([a, c], i) => { const d = add(el('div'), el('span', '', a), el('b', '', c)); d.style.animationDelay = `${i * 90}ms`; return d; }));
       tip.textContent = 'También te avisa lo que la marca no dijo.';
     };
@@ -102,42 +114,26 @@
     add(body, el('h3', '', '¿Qué te están pidiendo?'), add(card, el('p', 'mini', 'Mensaje de una marca'), msg, go, got));
   }
 
+  const icon = (path) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), d = document.createElementNS('http://www.w3.org/2000/svg', 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); d.setAttribute('d', path); s.append(d); return s; };
   const V = {
-    hoy: ['Hoy', hoy, 'M4 5h16v15H4zM4 10h16M9 3v4M15 3v4', 'Escoge cuánto tiempo tienes y te dice qué toca.'],
-    mes: ['Mes', mes, 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', 'Toca un post y luego el día nuevo para moverlo.'],
-    guion: ['Grabar', guion, 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4', 'El guion avanza solo encima de tu cámara.'],
-    post: ['Post', post, 'M5 3h14v18H5zM8 8h8M8 12h5', 'Escribe tu frase y cambia el color.'],
-    oferta: ['Ofertas', oferta, 'M3 6h18v13H3zM3 7l9 7 9-7', 'Lee el mensaje de una marca y saca lo importante.']
+    casa: ['Inicio', casa, '', 'Toca el teléfono. Es una demostración con datos de ejemplo.'],
+    hoy: ['Hoy', hoy, '', 'Escoge cuánto tiempo tienes y te dice qué toca.'],
+    mes: ['Mes', mes, 'M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4M8 14h2M14 14h2M8 17h2', 'Toca un post y luego el día nuevo para moverlo.'],
+    guion: ['Grabar', guion, 'M4 6h16v12H4zM10 9.5v5l4.5-2.5z', 'El guion avanza solo encima de tu cámara.'],
+    post: ['Post', post, 'M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15 9h.01', 'Escribe tu frase y cambia el color.'],
+    oferta: ['Ofertas', oferta, 'M3.5 6h17v12.5h-17zM4 7l8 6 8-6', 'Lee el mensaje de una marca y saca lo importante.']
   };
-  const go = (k, first) => {
-    stop(); stop = () => undefined; view = k;
-    body.replaceChildren(); body.scrollTop = 0; V[k][1]();
-    press([...nav.children], nav.children[Object.keys(V).indexOf(k)]);
-    if (!first) tip.textContent = V[k][3];
+  const go = (k) => {
+    stop(); stop = () => undefined; view = k; phone.classList.toggle('in', k !== 'casa'); back.hidden = k === 'casa';
+    body.replaceChildren(); body.scrollTop = 0; V[k][1](); tip.textContent = V[k][3];
   };
-  for (const k of Object.keys(V)) {
-    const b = el('button', '', V[k][0]);
-    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), d = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); d.setAttribute('d', V[k][2]); s.append(d); b.prepend(s);
-    b.onclick = () => go(k); nav.append(b);
-  }
-  phone.replaceChildren(body, nav); go('hoy', true);
-  who.addEventListener('input', () => { name = who.value.trim(); if (view === 'hoy' || view === 'post') go(view, true); });
-  who.addEventListener('change', () => { const n = $('#f [name=name]'); if (n && !n.value) n.value = name; });
+  back.onclick = () => go('casa');
+  phone.replaceChildren(add(el('div', 'd-bar'), el('span', '', '10:24'), back), body); go('casa');
+  for (const b of list) b.onclick = () => { go(b.dataset.go); if (innerWidth < 700) phone.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' }); };
 
-  /* Notas regadas */
-  const notes = [...document.querySelectorAll('#mess button')], count = $('#count'), all = $('#all');
-  const tally = () => {
-    const n = notes.filter((b) => b.getAttribute('aria-pressed') === 'true').length;
-    count.textContent = n === notes.length ? 'Todo en un solo lugar' : `${n} de ${notes.length} en orden`;
-    if (n === notes.length) count.prepend(star());
-    all.textContent = n === notes.length ? 'Regarlo otra vez' : 'Ordenar todo';
-  };
-  for (const b of notes) {
-    b.setAttribute('aria-label', `${$('.n', b).textContent}: ${$('.c b', b).textContent}. ${$('.c span', b).textContent}`);
-    b.onclick = () => { b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); tally(); };
-  }
-  all.onclick = () => { const on = all.textContent === 'Ordenar todo'; notes.forEach((b, i) => setTimeout(() => { b.setAttribute('aria-pressed', String(on)); tally(); }, still ? 0 : i * 70)); };
+  /* Fotos que se abren */
+  const tiles = [...document.querySelectorAll('#trae button')];
+  for (const b of tiles) b.onclick = () => { const on = b.getAttribute('aria-expanded') !== 'true'; tiles.forEach((x) => x.setAttribute('aria-expanded', String(on && x === b))); };
 
   /* Equipo */
   const faces = [...document.querySelectorAll('#faces button')];

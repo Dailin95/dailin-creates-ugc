@@ -9,10 +9,13 @@ for (const [n, w, h] of [['chico', 320, 700], ['iphone', 390, 844], ['ipad', 798
     const foto = async (k: string, full = false) => { if (process.env.FOTOS) { await page.waitForTimeout(700); await page.screenshot({ path: `${process.env.FOTOS}/pv-${n}-${k}.png`, fullPage: full }); } };
     await page.goto('/mi-centro/');
     const d = page.locator('#demo'), tip = page.locator('#tip');
-    const ir = (k: string) => d.locator('.d-nav').getByRole('button', { name: k }).click();
+    const casa = () => d.getByRole('button', { name: '‹ Inicio' }).click(), ir = async (k: string) => { await casa(); await d.getByRole('button', { name: k, exact: true }).click(); };
     await foto('1');
     await page.getByLabel('¿Cómo te llamas?').fill('Ana');
     await expect(d.locator('h3')).toContainText('Ana');
+    await d.getByRole('button', { name: /Qué hago ahora/ }).click();
+    await expect(d.locator('h3')).toContainText('Ana');
+    await foto('hoy');
     await d.getByRole('button', { name: '1 hora' }).click();
     await expect(d).toContainText('Mi escritorio antes y después');
     await d.getByRole('button', { name: 'Ya lo hice' }).click();
@@ -39,11 +42,18 @@ for (const [n, w, h] of [['chico', 320, 700], ['iphone', 390, 844], ['ipad', 798
     await d.getByRole('button', { name: 'Leer la oferta' }).click();
     await expect(d.locator('.d-got')).toContainText('No lo dice');
     await foto('oferta');
-    await page.locator('#mess button').first().click();
-    await expect(page.locator('#count')).toHaveText('1 de 8 en orden');
-    await page.locator('#mess').scrollIntoViewIfNeeded(); await foto('notas');
-    await page.getByRole('button', { name: 'Ordenar todo' }).click();
-    await expect(page.locator('#count')).toContainText('Todo en un solo lugar');
+    await expect(page.locator('#list .ok')).toHaveCount(4);
+    await page.locator('#list button').first().click();
+    await expect(d.locator('h3')).toHaveText('Enero');
+    const fotos = page.locator('#trae button');
+    await expect(fotos).toHaveCount(8);
+    for (let i = 0; i < 8; i++) {
+      await fotos.nth(i).click();
+      await expect(fotos.nth(i)).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator('#trae [aria-expanded=true]')).toHaveCount(1);
+      expect(await fotos.nth(i).evaluate((e) => { const c = e.querySelector('.c')!; return c.scrollHeight - c.clientHeight + Math.max(0, c.scrollWidth - c.clientWidth); })).toBe(0);
+    }
+    await foto('fotos');
     await page.locator('#faces').getByRole('button', { name: /Vera/ }).click();
     await expect(page.locator('#bub')).toContainText('marcas');
     await page.locator('.strip').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -53,6 +63,7 @@ for (const [n, w, h] of [['chico', 320, 700], ['iphone', 390, 844], ['ipad', 798
     await expect(page.locator('#bar')).toBeHidden();
     const out = await page.evaluate(() => ({ page: document.documentElement.scrollWidth - innerWidth, cut: [...document.querySelectorAll('button:not([hidden]), a, input, h1, h2')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => e.textContent), low: [...document.querySelectorAll('main button, .hero button, .btn')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height < 43.5; }).map((e) => e.textContent) }));
     expect(out).toEqual({ page: 0, cut: [], low: [] });
-    await foto('todo', true);
+    for (const im of await page.locator('img').all()) { await im.scrollIntoViewIfNeeded(); await expect.poll(() => im.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0); }
+    await page.evaluate(() => scrollTo(0, 0)); await foto('todo', true);
     expect(errs).toEqual([]);
   });
