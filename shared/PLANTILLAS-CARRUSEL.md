@@ -25,6 +25,29 @@ Caption: texto del carrusel
 | **Tú y la cursiva** | Portadas de @_arianmy | Historias, piel real, cosas personales | Una palabra fuerte en la portada: esa sale gigante |
 | **Pantalla de iPhone** | El teléfono de su portafolio | Apps, IA, ajustes del teléfono | Una acción por lámina |
 
+## Historia de color (solo fotos)
+Aprobado por Dailin el 2027-01-01. Es «sol de ventana» sin letras, para contar un producto.
+
+- **Portada:** nueve fotos de ella en 3×3, pegadas, sin bordes gruesos. Después, 3 o 4 de esas mismas fotos en grande. Todo en 4:5.
+- **Sin** títulos, stickers, estrella ni etiqueta rosa.
+- **Color:** 2 o 3 colores del empaque real, en la ropa, telas y objetos. La pared y la luz son las de siempre.
+- **Tomas:** mezcla abiertas, medias y detalles; ninguna escena se repite. Manos, ropa, texturas, comida, libros, escritorio y el producto en uso.
+- **Foto:** de Dailin, luz natural, casi sin retoque y con la etiqueta real legible. Nada de catálogo ni fondo de estudio.
+- **Caption:** corto y cálido; la primera línea lleva lo que la gente busca. Sin reseñas, resultados ni colaboraciones que no pasaron.
+- **Entrega:** paleta, lista de nueve tomas (marca las que van en grande) y caption.
+- **Cuándo:** solo si las fotos salen de un día que ya graba. Consejos y listas siguen en «Rosa pop».
+
+Se escribe solo con líneas «Foto:». La app no arma estas láminas: no les pone letra y el collage se hace aparte.
+
+```
+CARRUSEL
+Estilo: Historia de color
+Foto: toma
+
+Foto: otra toma
+Caption: texto del carrusel
+```
+
 ## Reglas
 - Que no salgan más de dos posts seguidos con el mismo fondo.
 - El fondo va con el tema. «Food truck» es la letra y el papel, nunca una foto de comida en un tema que no es comida.

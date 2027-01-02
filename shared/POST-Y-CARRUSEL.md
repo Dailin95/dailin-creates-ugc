@@ -15,6 +15,8 @@ Regla de Dailin (2026-12-23). Cada semana tiene un tema. El reel cuenta la histo
 - Cada lámina de producto lleva una línea `Foto: …` que dice qué foto va ahí. La app se la pide a ella; no sale como texto.
 - Nunca se pone una casa ni un fondo de relleno en lugar del producto.
 
+- Si son solo fotos, sin texto en las láminas, es una «Historia de color» (`PLANTILLAS-CARRUSEL.md`).
+
 ## Post de una imagen
 - Una sola frase, máximo 14 palabras, que se entienda sin ver el video. Dice qué se va a ver: «Mis productos para el cuidado de mi cabello, los que sí me funcionan».
 - Nunca una línea suelta del guion ni un chiste.

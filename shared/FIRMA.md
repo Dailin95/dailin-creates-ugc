@@ -20,4 +20,6 @@
 - **No se usa** para presumir números, resultados ni experiencia que no están confirmados.
 - **Por qué la siguen:** se está haciendo su propio estudio y enseña el proceso completo, también lo que no sale. Su piel sale real.
 
+- **Historia de color:** el carrusel de fotos de un producto va sin título, etiqueta ni estrella (`PLANTILLAS-CARRUSEL.md`).
+
 En la app, el estilo más cercano para posts y carruseles es «Rosa pop» (foto, letra gruesa, etiqueta rosa y estrella). Se pide con la línea `Estilo: Rosa pop`. «Limpio» sigue en la app y es el que sale si no se escribe esa línea.
