@@ -1,0 +1,82 @@
+/* Estilo «Cristal» (Dailin, 2027-01-01): los colores de su «Feed Concept» (azul cielo, crema, azul marino, rosa suave) con paneles
+   de cristal estilo Apple. Solo en el Centro; el portafolio no cambia. Mismos nombres de color que los otros estilos.
+   Solo lo fijo y la tarjeta principal desenfocan de verdad: muchos desenfoques a la vez hacen lento el iPhone. */
+@font-face{font-family:'Newsreader Centro';src:url('./assets/fonts/newsreader-italic.woff2') format('woff2');font-weight:600;font-style:italic;font-display:swap}
+html[data-look='cristal']{
+  --cream:#F3EDE2;--ink:#13285A;--ink2:#24396C;--muted:#465679;--pink:#EDB9C6;--pink-soft:#F8DEE4;--hot:#A83A62;--pop:#FFD84D;
+  --butter:#FFF0B8;--sage:#DDE7DD;--sky:#CFE1F6;--card:rgba(255,255,255,.66);--line:rgba(19,40,90,.14);--shade:rgba(30,60,120,.3);
+  --title:'Newsreader Centro','Instrument Serif',Georgia,serif;
+  --glass:linear-gradient(145deg,rgba(255,255,255,.82),rgba(255,255,255,.52) 55%,rgba(255,255,255,.68));
+  --rim:inset 0 1px 0 rgba(255,255,255,.98),inset 1px 0 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.4);
+  --lift:0 18px 38px -22px rgba(28,58,118,.5),0 2px 6px rgba(28,58,118,.06);background:#C9DDF3
+}
+html[data-look='cristal'] body{background:transparent}
+html[data-look='cristal'] :is(.mk-preview,.doc-paper){--cream:#FAF3E3;--ink:#14110E;--ink2:#3A332A;--muted:#5E5648;--pink:#FF3E8A;--pink-soft:#F4B6D2;--butter:#F6D66B;--sage:#B7C77A;--sky:#B9C8F0;--card:#FFFDF7;--line:rgba(22,19,15,.1)}
+
+/* Cielo claro, la luz de una ventana y crema abajo */
+html[data-look='cristal'] .glow{background:linear-gradient(172deg,#A9C8EA 0%,#C6DCF4 38%,#E6ECF2 68%,#F3E9DB 100%)}
+html[data-look='cristal'] .glow i{border-radius:0;opacity:1;background:none;animation:none}
+html[data-look='cristal'] .glow i:nth-child(1){width:130vmax;height:60vmax;left:-20vmax;right:auto;top:-8vmax;filter:blur(20px);transform:rotate(-27deg);background:linear-gradient(transparent 0 12%,rgba(255,255,255,.55) 16% 30%,transparent 34% 41%,rgba(255,255,255,.42) 45% 60%,transparent 64% 72%,rgba(255,255,255,.3) 76% 86%,transparent 90%)}
+html[data-look='cristal'] .glow i:nth-child(2){width:620px;height:520px;left:auto;right:-220px;top:38%;filter:blur(50px);background:radial-gradient(closest-side,rgba(246,205,216,.85),transparent)}
+html[data-look='cristal'] .glow i:nth-child(3){width:680px;height:520px;left:-260px;right:auto;bottom:-140px;filter:blur(50px);background:radial-gradient(closest-side,rgba(255,236,196,.8),transparent)}
+
+/* Letra: títulos en cursiva y mayúsculas, lo demás en letra limpia */
+html[data-look='cristal'] :is(.display,.h1,.content h1):not(:where(.pfx,.he-stage,.mk-preview,.doc-paper,.pub-box) *){font-family:var(--title);font-weight:600;font-style:italic;letter-spacing:-.015em;line-height:.98;text-transform:uppercase}
+html[data-look='cristal'] .display{font-size:clamp(38px,10.4vw,72px);text-wrap:balance}
+html[data-look='cristal'] .display i{font-family:inherit;font-style:inherit}
+html[data-look='cristal'] .content h1:not(.display):not(:where(.pfx,.he-stage,.mk-preview,.doc-paper,.pub-box) *){font-size:clamp(32px,8vw,54px)}
+html[data-look='cristal'] :is(.card h2,.in-head h2,.now-h,.content h2):not(:where(.pfx,.he-stage,.mk-preview,.doc-paper,.pub-box) *){font-family:var(--title);font-weight:600;font-style:italic;letter-spacing:-.01em}
+html[data-look='cristal'] .now-title{font-family:'Inter Tight',system-ui,sans-serif;font-weight:700;font-style:normal;letter-spacing:-.03em;line-height:1.08}
+html[data-look='cristal'] :is(.tile .big,.in-stages b,.in-biz b){font-family:'Inter Tight',system-ui,sans-serif;font-weight:700;letter-spacing:-.04em}
+html[data-look='cristal'] .in-hero{position:relative;padding:10px 0 12px}
+html[data-look='cristal'] .in-date{display:inline-block;margin:0 0 14px;padding:7px 15px;border-radius:99px;background:var(--glass);color:var(--ink);font-weight:600;box-shadow:var(--rim),0 8px 18px -12px rgba(28,58,118,.5)}
+
+/* Cristal */
+html[data-look='cristal'] :is(.card,.row,.ov-quick a,.skill-group .card){background:var(--glass);border:1px solid rgba(255,255,255,.72);border-radius:26px;box-shadow:var(--rim),var(--lift)}
+html[data-look='cristal'] .row{border-radius:18px}
+html[data-look='cristal'] .card .card,html[data-look='cristal'] .card .row{background:rgba(255,255,255,.55);box-shadow:var(--rim)}
+html[data-look='cristal'] .tile{border:1px solid rgba(255,255,255,.75);border-radius:24px;box-shadow:var(--rim),var(--lift)}
+html[data-look='cristal'] .tile.butter{background:linear-gradient(150deg,rgba(255,247,214,.94),rgba(255,233,160,.72))}
+html[data-look='cristal'] .tile.pink{background:linear-gradient(150deg,rgba(253,236,240,.94),rgba(242,198,210,.74))}
+html[data-look='cristal'] .tile.sage{background:linear-gradient(150deg,rgba(250,245,236,.95),rgba(232,219,198,.76))}
+html[data-look='cristal'] .tile.sky{background:linear-gradient(150deg,rgba(232,242,253,.95),rgba(178,207,240,.76))}
+html[data-look='cristal'] .empty{background:rgba(255,255,255,.46);border-color:rgba(19,40,90,.34);border-radius:24px}
+html[data-look='cristal'] :is(input:not([type='range']):not([type='checkbox']):not([type='radio']):not([type='color']),select,textarea){background:rgba(255,255,255,.9);border-color:rgba(19,40,90,.24);border-radius:14px}
+html[data-look='cristal'] input:is([type='checkbox'],[type='radio'],[type='range']){accent-color:var(--ink)}
+html[data-look='cristal'] :is(.mm-tile,.mm-row,.back-btn,.find-bar,.side-open,.rf-btn,.bell-btn){background:var(--glass);border-color:rgba(255,255,255,.8);box-shadow:var(--rim),0 10px 22px -16px rgba(28,58,118,.55)}
+html[data-look='cristal'] :is(.mm-tile,.mm-row){border-radius:18px}
+html[data-look='cristal'] :is(.card.now,.side,.tabs,.find-bar,.hero){-webkit-backdrop-filter:blur(24px) saturate(1.7);backdrop-filter:blur(24px) saturate(1.7)}
+
+/* Botones */
+html[data-look='cristal'] .btn.pink,html[data-look='cristal'] .btn.dark{background:linear-gradient(180deg,#223F80,#13285A);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 20px -12px rgba(19,40,90,.8)}
+html[data-look='cristal'] .btn.ghost:not(.light){background:rgba(255,255,255,.6);border-color:rgba(19,40,90,.3)}
+html[data-look='cristal'] :is(.chip-btn,.crud-search){background:rgba(255,255,255,.7);border-color:rgba(19,40,90,.18)}
+html[data-look='cristal'] .chip-btn.on{background:var(--ink);border-color:var(--ink);color:#fff}
+html[data-look='cristal'] .in-todo em{background:var(--pink-soft);color:#7A2145}
+html[data-look='cristal'] .scroll-bar{background:linear-gradient(90deg,#FFD84D,#13285A)}
+
+/* Menú: cristal claro con lo abierto en azul marino */
+html[data-look='cristal'] .side{--tab:#13285A;background:linear-gradient(160deg,rgba(255,255,255,.74),rgba(255,255,255,.46));border:1px solid rgba(255,255,255,.8);box-shadow:var(--rim),var(--lift);color:var(--ink);border-radius:28px}
+html[data-look='cristal'] .tabs{background:linear-gradient(180deg,rgba(255,255,255,.84),rgba(255,255,255,.66));border:1px solid rgba(255,255,255,.9);box-shadow:var(--rim),0 18px 40px -14px rgba(28,58,118,.5);border-radius:30px}
+html[data-look='cristal'] .group{color:var(--muted)}
+html[data-look='cristal'] :is(.item,.tab){color:var(--ink)}
+html[data-look='cristal'] :is(.item.active,.tab.active){color:#fff}
+html[data-look='cristal'] .side .item.active svg{color:#FFD84D}
+html[data-look='cristal'] .tabs .glide,html[data-look='cristal'] .tabs:not(.has-glide) .tab.active{background:linear-gradient(180deg,#223F80,#13285A);border-radius:22px}
+html[data-look='cristal'] .logo{background:linear-gradient(180deg,#223F80,#13285A);color:#fff}
+html[data-look='cristal'] .brand-name{font-family:var(--title);font-weight:600;font-style:italic;letter-spacing:-.01em;line-height:1}
+html[data-look='cristal'] .brand-name i{color:#3D62A8}
+html[data-look='cristal'] .side-new{background:#FFD84D;color:var(--ink);border-radius:18px}
+html[data-look='cristal'] .hero{background:linear-gradient(150deg,rgba(34,63,128,.9),rgba(19,40,90,.88));border:1px solid rgba(255,255,255,.3)}
+
+html[data-look='cristal'] .side-toggle{background:rgba(255,255,255,.7);color:var(--ink);box-shadow:var(--rim)}
+html[data-look='cristal'] :is(.side-new,.side summary):focus-visible{outline-color:var(--ink)}
+
+/* Inicio: lo que toca ahora, el panel más claro y con la estrella */
+html[data-look='cristal'] .card.now{background:linear-gradient(140deg,rgba(255,255,255,.9),rgba(255,255,255,.58) 60%,rgba(255,255,255,.78));color:var(--ink);border-radius:30px;position:relative;box-shadow:var(--rim),0 30px 60px -26px rgba(28,58,118,.62)}
+html[data-look='cristal'] .card.now::after{content:'';position:absolute;right:18px;top:-18px;width:50px;height:50px;transform:rotate(12deg);filter:drop-shadow(0 3px 5px rgba(20,35,80,.25));background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M24 4l6 12.7 14 1.8-10.2 9.6 2.6 13.8L24 35.2 11.6 41.9l2.6-13.8L4 18.5l14-1.8z' fill='%23FFD84D' stroke='%23fff' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E")}
+html[data-look='cristal'] .wk-days .on{background:var(--ink)}
+html[data-look='cristal'] .wk-prog b{background:var(--ink)}
+@media (min-width:1080px){html[data-look='cristal'] .in-cols{margin-top:26px}}
+html[data-look='cristal'] :is(.ov-h,.tb-in h2,.tb-head .tb-name,.np-body b,.ps-top h2,.cp-h,.doc-form h3,.bk-col header,.eq-pkg h3,.st-head h3){font-family:var(--title);font-weight:600;font-style:italic}
+@media (prefers-reduced-transparency:reduce){html[data-look='cristal']{--glass:#fff}html[data-look='cristal'] :is(.card.now,.side,.tabs){background:#fff}}
