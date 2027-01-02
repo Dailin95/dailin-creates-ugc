@@ -100,23 +100,6 @@ export function sessionParams(o: { id: string; token: string; lang: string; titl
   };
 }
 
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-export function cardMail(o: { id: string; title: string; lang: string; amount_cents: number; currency: string; is_free: boolean }, link: string, site: string): { subject: string; html: string; text: string } {
-  const es = o.lang === 'es';
-  const ref = o.id.slice(0, 8).toUpperCase();
-  const paid = o.is_free ? '' : money(o.amount_cents, o.currency, o.lang);
-  const T = es
-    ? { s: 'Tu tarjeta está lista', h: 'Tu tarjeta está lista', a: 'Este es su enlace privado. Mándalo por WhatsApp, mensaje o correo: se abre en el teléfono, sin descargar nada.', b: 'Abrir mi tarjeta', c: 'Cualquiera que tenga el enlace puede verla, así que compártelo solo con quien quieras.', d: 'Pedido', e: 'Pagado', f: 'Ayuda: hello@thelaunchera.com', g: 'Condiciones y reembolsos' }
-    : { s: 'Your card is ready', h: 'Your card is ready', a: 'This is its private link. Send it by WhatsApp, text or email: it opens on the phone, with nothing to download.', b: 'Open my card', c: 'Anyone with the link can see it, so share it only with the people you choose.', d: 'Order', e: 'Paid', f: 'Help: hello@thelaunchera.com', g: 'Terms and refunds' };
-  const small = `${T.d} ${ref}${paid ? ` · ${T.e} ${paid}` : ''}`;
-  const html = `<div style="background:#fbdfe4;padding:28px 14px"><div style="max-width:520px;margin:0 auto;background:#fffaf3;border-radius:22px;padding:30px 26px;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.55;color:#3b1a26">
-<p style="margin:0 0 18px;font-weight:800;color:#a3264f">Pop &amp; Peel Studio</p><h1 style="margin:0 0 6px;font-size:27px;line-height:1.15">${T.h}</h1><p style="margin:0 0 16px;font-size:18px">${esc(o.title)}</p>
-<p style="margin:0 0 20px">${T.a}</p><p style="margin:0 0 20px"><a href="${link}" style="display:inline-block;background:#3b1a26;color:#ffffff;text-decoration:none;font-weight:800;border-radius:26px;padding:14px 26px">${T.b}</a></p>
-<p style="margin:0 0 16px;font-size:14px;word-break:break-all"><a href="${link}" style="color:#a3264f">${link}</a></p><p style="margin:0 0 18px;font-size:14px">${T.c}</p>
-<p style="margin:0;font-size:14px">${small}<br>${T.f}<br><a href="${site}/tarjetas/condiciones/" style="color:#a3264f">${T.g}</a></p></div></div>`;
-  return { subject: `${T.s}: ${o.title}`.replace(/\s+/g, ' ').slice(0, 150), html, text: [T.h, o.title, T.a, link, T.c, small, T.f, `${T.g}: ${site}/tarjetas/condiciones/`].join('\n\n') };
-}
-
 /** Firma de Stripe: HMAC-SHA256 de "t.cuerpo", con 5 minutos de tolerancia. */
 export async function validSignature(body: string, header: string, secret: string, now = Date.now()): Promise<boolean> {
   const parts = header.split(',').map((p) => p.trim().split('='));

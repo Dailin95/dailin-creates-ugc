@@ -7,6 +7,7 @@
 // Responde lo mismo si el correo ya existía o no.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { codeMail, EMAIL, helloMail, newCode, sha, TOKEN } from './core.ts';
+import { fileAt } from '../_shared/promail.ts';
 import { due, type Look, type Mails, planMail, PLAN } from './marketing.ts';
 import { sendPush, type VapidKeys } from './webpush.ts';
 
@@ -48,7 +49,7 @@ async function aviso(email: string, name: string, news: boolean): Promise<void> 
 }
 type Plan = { owner_id: string; is_on: boolean; address: string; look: Look; mails: Mails };
 const plan = async (): Promise<Plan | null> => (await db.from('planner_marketing').select('owner_id,is_on,address,look,mails').limit(1).maybeSingle()).data as Plan | null;
-const file = (path: string) => `${url}/storage/v1/object/public/portfolio/${path.split('/').map(encodeURIComponent).join('/')}`;
+const file = fileAt(url, SITE);
 async function bye(t: unknown): Promise<Response> {
   if (typeof t !== 'string' || !TOKEN.test(t)) return out({ error: 'missing' }, 404);
   const { error } = await db.from('planner_people').update({ news: false }).eq('bye_token', t);

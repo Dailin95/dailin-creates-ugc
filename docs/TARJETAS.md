@@ -51,3 +51,6 @@ Telones: videos «Birds opening curtains» y «Curtains opening» del Drive de P
 - **Letras**: 18 para el título (`FONTS` en `card.js`) y 4 para la carta y las notas (`LETS`, campo `let`). Se ven con el nombre de la clienta. Para sumar una: archivo en `fonts/`, línea en `fonts.css`, tabla en `card.js`, `GR` en `index.html` y la lista en `core.ts`. Solo con licencia para uso comercial (`fonts/LICENCIAS.txt`).
 - **Efectos** (`fx.js` + `fx.webp`): 10, dibujados con piezas en 3D hechas en Blender, a tres distancias (lejos, enfocado y cerca), con viento y respuesta al dedo. El mismo archivo dibuja la tarjeta, la vista previa y las muestras del editor. `moodOf` decide el de «Según el diseño».
 - El editor y el inicio usan `--full`: sin eso, en el iPhone como app queda una franja vacía abajo.
+
+## Correos
+Ver `docs/PRODUCTOS.md`. La casilla de novedades sale antes de pagar y es opcional; la baja está en `/tarjetas/baja/`.
