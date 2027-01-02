@@ -20,6 +20,9 @@
 .adn dl div{display:grid;grid-template-columns:96px 1fr;gap:14px;padding:13px 0;border-top:1px solid #d3bd9f}
 .adn dt{font-weight:700}.adn dd{margin:0}
 .adn .adn-letter{background:#b9457f;color:#fff;display:grid;gap:26px;align-items:center}
+.adn .adn-letter.feed{background:#a9c8ea;color:#13285a}
+.adn-samples{display:grid;gap:14px}
+.adn .adn-samples p{margin:0;max-width:none;padding:26px 22px;background:#f1e7d8;color:#13285a;font:500 clamp(28px,8cqi,46px)/1.05 'Serif Feed','DM Serif Display',Georgia,serif;text-transform:uppercase;text-wrap:balance}
 .adn-letter img{width:100%;max-width:460px;justify-self:center}
 .adn .adn-count{font-weight:700}
 .adn-shots{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));column-gap:40px}

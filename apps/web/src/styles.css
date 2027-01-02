@@ -1,3 +1,5 @@
+/* La letra de «Feed concept»: solo la cursiva. */
+@font-face{font-family:'Serif Feed';font-weight:500;font-style:normal;font-display:swap;src:url('./assets/fonts/source-serif-italic.woff2') format('woff2')}
 @font-face{font-family:'DM Serif Recta';font-weight:400;font-style:normal;font-display:swap;src:url('./assets/fonts/dm-serif-display.woff2') format('woff2')}
 /* Aire de arriba: la barra de la hora. En el iPad, como app instalada, nunca menos de 32 px aunque Safari diga 0. */
 :root{--sat:env(safe-area-inset-top,0px)}

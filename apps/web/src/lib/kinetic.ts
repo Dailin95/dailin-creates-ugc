@@ -168,7 +168,7 @@ function bare9(b: Brand, s: Slide, text: string, n: number, secs: number, truck:
   const bold = lum(b.accent) > 120;
   const paper = lum(b.bg) > 170 ? b.bg : light;
   const strong = lum(b.accent) < 150 ? b.accent : '#C2185B';
-  const tone: Tone = k === 0 ? { small: light, one: sun, two: bold ? b.accent : '#FF8A78', shadow: true } : k === 1 ? { small: night, one: strong, two: night, shadow: false } : bold ? { small: night, one: night, two: light, shadow: false } : { small: light, one: sun, two: light, shadow: true };
+  const tone: Tone = k === 0 ? { small: light, one: sun, two: bold ? b.accent : b.look === 'feed' ? '#A9C8EA' : '#FF8A78', shadow: true } : k === 1 ? { small: night, one: strong, two: night, shadow: false } : bold ? { small: night, one: night, two: light, shadow: false } : { small: light, one: sun, two: light, shadow: true };
   const ray = k === 0 ? shape('sol', truck ? '#0B2F47' : b.accent, { w: 250, x: 50, y: 45, z: 2, opacity: truck ? 1 : 0.22, fx: { in: 'none', loop: 'turn', at: 0 } }) : k === 2 ? shape('sol', '#FFFFFF', { w: 250, x: 50, y: 45, z: 2, opacity: 0.14, fx: { in: 'none', loop: 'turn', at: 0 } }) : null;
   const stars = [{ x: 84, y: 14, w: 15 }, { x: 16, y: 78, w: 9 }].map((q, i) => shape('star', k === 2 && bold ? light : sun, { ...q, z: 30, rot: i ? -12 : 10, fx: { in: 'pop', loop: 'float', at: round(0.2 + i * 0.25) } }));
   return { ...s, bg: { ...s.bg, kind: 'color', color: k === 0 ? night : k === 1 ? paper : b.accent, pattern: k === 1 ? 'dots' : undefined }, layers: [...(ray ? [ray] : []), ...(truck && k === 1 ? [shape('check', b.accent, { y: 2.2, w: 104, r: 0.05, z: 5 })] : []), ...stars, ...rows(b, text, secs, n, tone, 20, 75)], secs, script: text };

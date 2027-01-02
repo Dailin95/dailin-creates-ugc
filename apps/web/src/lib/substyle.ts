@@ -1,7 +1,8 @@
 import type { Seg } from './segments';
 import { autoTitle, drawTitle, loadTitleFonts } from './demo';
 
-export type FontKey = 'moderna' | 'editorial' | 'impacto' | 'maquina' | 'anton' | 'bebas' | 'oswald' | 'montserrat' | 'poppins' | 'playfair' | 'abril' | 'archivo' | 'pacifico' | 'dancing' | 'caveat' | 'marker' | 'bangers' | 'lobster' | 'fraunces' | 'dmsans' | 'spartan' | 'syne' | 'opensans' | 'roboto' | 'playfairt' | 'lato' | 'garamond' | 'inter' | 'barlow' | 'instrument' | 'dynapuff' | 'patrick' | 'intertight' | 'intertexto' | 'dmserif' | 'dmserifr';
+import { SALE } from './edicion';
+export type FontKey = 'feed' | 'moderna' | 'editorial' | 'impacto' | 'maquina' | 'anton' | 'bebas' | 'oswald' | 'montserrat' | 'poppins' | 'playfair' | 'abril' | 'archivo' | 'pacifico' | 'dancing' | 'caveat' | 'marker' | 'bangers' | 'lobster' | 'fraunces' | 'dmsans' | 'spartan' | 'syne' | 'opensans' | 'roboto' | 'playfairt' | 'lato' | 'garamond' | 'inter' | 'barlow' | 'instrument' | 'dynapuff' | 'patrick' | 'intertight' | 'intertexto' | 'dmserif' | 'dmserifr';
 
 export type SubStyle = {
   font: string; // clave de FONTS o 'custom:<id>' para una letra que subiste
@@ -83,17 +84,20 @@ export const FONTS: Record<FontKey, { css: string; weight: number }> = {
   // Solo se carga la cursiva, como en Instrument Serif.
   dmserif: { css: '"DM Serif Display", "Playfair Display", Georgia, serif', weight: 400 },
   // La misma letra, derecha. Lleva otro nombre para no quitarle la cursiva a la de arriba.
+  // Source Serif 4, solo cursiva: la letra de «Feed concept».
+  feed: { css: '"Serif Feed", "DM Serif Display", Georgia, serif', weight: 500 },
   dmserifr: { css: '"DM Serif Recta", Georgia, serif', weight: 400 },
   intertexto: { css: '"Inter Tight", "Helvetica Neue", sans-serif', weight: 500 }
 };
 /** Las letras ordenadas por para qué sirven. */
 export const FONT_GROUPS: { label: string; keys: FontKey[] }[] = [
-  { label: 'Para títulos', keys: ['dmserifr', 'dmserif', 'intertight', 'barlow', 'instrument', 'montserrat', 'bebas', 'oswald', 'spartan', 'syne', 'poppins', 'fraunces', 'playfair', 'anton', 'archivo', 'abril', 'moderna', 'impacto', 'bangers', 'editorial', 'dynapuff'] },
+  { label: 'Para títulos', keys: [...(SALE ? [] : ['feed' as const]), 'dmserifr', 'dmserif', 'intertight', 'barlow', 'instrument', 'montserrat', 'bebas', 'oswald', 'spartan', 'syne', 'poppins', 'fraunces', 'playfair', 'anton', 'archivo', 'abril', 'moderna', 'impacto', 'bangers', 'editorial', 'dynapuff'] },
   { label: 'Para textos', keys: ['intertexto', 'opensans', 'roboto', 'playfairt', 'lato', 'garamond', 'inter', 'dmsans', 'maquina'] },
   { label: 'A mano', keys: ['patrick', 'caveat', 'dancing', 'pacifico', 'marker', 'lobster'] }
 ];
 /** Título + texto que combinan bien. */
 export const FONT_PAIRS: { label: string; title: FontKey; body: FontKey }[] = [
+  ...(SALE ? [] : [{ label: 'Feed concept', title: 'feed' as const, body: 'intertexto' as const }]),
   { label: 'Limpio', title: 'dmserifr', body: 'intertexto' },
   { label: 'Food truck', title: 'barlow', body: 'dmsans' },
   { label: 'Recortes', title: 'dynapuff', body: 'patrick' },
@@ -112,7 +116,7 @@ export function preloadFonts(): Promise<unknown> {
 if (typeof document !== 'undefined') void preloadFonts();
 if (typeof document !== 'undefined') void Promise.resolve().then(loadTitleFonts);
 export const FONT_LABELS: Record<FontKey, string> = {
-  intertight: 'Inter Tight (marcador)', dmserif: 'DM Serif (cursiva fuerte)', dmserifr: 'DM Serif (tu título)', intertexto: 'Inter Tight (texto)', dynapuff: 'DynaPuff (gordita)', patrick: 'Patrick (letra de cuaderno)', barlow: 'Barlow (truck)', instrument: 'Instrument (cursiva fina)',
+  intertight: 'Inter Tight (marcador)', dmserif: 'DM Serif (cursiva fuerte)', feed: 'Serif cursiva (tu título)', dmserifr: 'DM Serif (derecha)', intertexto: 'Inter Tight (texto)', dynapuff: 'DynaPuff (gordita)', patrick: 'Patrick (letra de cuaderno)', barlow: 'Barlow (truck)', instrument: 'Instrument (cursiva fina)',
   moderna: 'Moderna', editorial: 'Editorial', impacto: 'Impacto', maquina: 'Máquina', anton: 'Anton (fuerte)', bebas: 'Bebas (alta y fina)', oswald: 'Oswald', montserrat: 'Montserrat', poppins: 'Poppins', playfair: 'Playfair (elegante)', abril: 'Abril (revista)', archivo: 'Archivo Black', pacifico: 'Pacifico (cursiva)', dancing: 'Dancing (manuscrita)', caveat: 'Caveat (a mano)', marker: 'Marcador', bangers: 'Bangers (cómic)', lobster: 'Lobster', fraunces: 'Fraunces (mi marca)', dmsans: 'DM Sans (mi marca)', spartan: 'League Spartan', syne: 'Syne', opensans: 'Open Sans', roboto: 'Roboto', playfairt: 'Playfair (texto)', lato: 'Lato', garamond: 'Garamond', inter: 'Inter'
 };
 

@@ -1,3 +1,4 @@
+import { SALE } from './edicion';
 import { me } from './yo';
 // Plantillas de carrusel sin cortes: elementos que cruzan de una diapositiva a la otra, con tu estilo y huecos para tus fotos.
 import { recCover, recEnd, recPoint } from './recortes';
@@ -26,9 +27,10 @@ export const PANELS: { id: PanelLook; label: string; at: Partial<ShapeL> }[] = [
 export const panelLayer = (look: PanelLook, at: Partial<ShapeL> = {}): ShapeL => shapeLayer('rect', '#FFFFFF', { w: 82, r: 0.72, panel: look, ...PANELS.find((p) => p.id === look)?.at, ...at });
 export const photoLayer = (fileId: string, at: Partial<ImgL> = {}): ImgL => ({ id: uid(), type: 'img', fileId, origId: fileId, x: 50, y: 50, w: 60, rot: 0, opacity: 1, flip: false, cut: false, ...at });
 
-export type Kit = 'continua' | 'collage' | 'revista' | 'notas' | 'cinta' | 'truck' | 'recortes' | 'pantalla' | 'cursiva' | 'limpio';
+export type Kit = 'continua' | 'collage' | 'revista' | 'notas' | 'cinta' | 'truck' | 'recortes' | 'pantalla' | 'cursiva' | 'limpio' | 'feed';
 export const KITS: { id: Kit; label: string; note: string }[] = [
-  { id: 'limpio', label: 'Limpio', note: 'Tu marca: un papel de color, un producto y un título' },
+  ...(SALE ? [] : [{ id: 'feed' as const, label: 'Feed concept', note: 'Tu marca: el producto llena la foto y un título pequeño debajo' }]),
+  { id: 'limpio', label: 'Limpio', note: SALE ? 'Tu marca: un papel de color, un producto y un título' : 'Tu estilo de diciembre: un papel de color, un producto y un título' },
   { id: 'cursiva', label: 'Tú y la cursiva', note: 'Tú de fondo y la palabra clave gigante en cursiva' },
   { id: 'pantalla', label: 'Pantalla de iPhone', note: 'Tus capturas dentro de un iPhone, para posts de tech' },
   { id: 'recortes', label: 'Recortes', note: 'Collage con letras recortadas y stickers que cruzan' },
@@ -47,7 +49,7 @@ export function makeKit(kit: Kit, b: Brand, photos: string[], list: Sticker[], s
     const pts = Array.from({ length: m }, (_, i) => truckPoint(t, i, m, words[i + 1] ?? `Punto ${i + 1}: escribe aquí tu idea`, photos.length ? photos[(i + 1) % photos.length] : '', size));
     return { size, cur: 0, slides: [truckCover(t, words[0] ?? 'Tu título aquí', 'desliza', photos[0] ?? '', size), ...pts, truckEnd(t, words[n - 1] ?? 'Guárdalo para después', size)] };
   }
-  if (kit === 'pantalla' || kit === 'cursiva' || kit === 'limpio') {
+  if (kit === 'pantalla' || kit === 'cursiva' || kit === 'limpio' || kit === 'feed') {
     const t = conPapel(withLook(b, kit), words.join(' '));
     const k = kitOf(kit)!;
     const m = Math.max(1, n - 2);

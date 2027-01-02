@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { TypeTag } from '../components/TypeTag';
 import { useToast } from '../lib/toast';
-import { LOOKS, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, shareFiles, swapPhoto, type DesignMode, type Doc, type ImgCache } from '../lib/design';
+import { HOUSE, LOOKS, exportPngs, loadBrand, saveBrand, withLook, type Look, makeImgCache, queueOpen, shareFiles, swapPhoto, type DesignMode, type Doc, type ImgCache } from '../lib/design';
 import { grabFrames, type Pieces, type Source } from '../lib/repurpose';
 import { fetchFile, fitImage } from '../lib/cloudfiles';
 import { putFile } from '../lib/mediastore';
@@ -28,7 +28,7 @@ type Draft = { id: string; title: string; topic: string | null; script: string; 
 type Saved = { car?: Look; src: Source; frames: string[]; pieces: Pieces | null };
 const KEY = 'dc_repurpose_v1';
 /** Las plantillas de cada carrusel: primero la de su marca y las dos que ella guardó como suyas. */
-const CARS: Look[] = ['limpio', 'truck', 'recortes', 'cursiva', 'pantalla', 'marcador', 'degradado', 'guia', 'editorial', 'pop'];
+const CARS: Look[] = [...new Set<Look>([HOUSE, 'limpio'])].concat([ 'truck', 'recortes', 'cursiva', 'pantalla', 'marcador', 'degradado', 'guia', 'editorial', 'pop']);
 
 function loadSaved(): Saved {
   try {

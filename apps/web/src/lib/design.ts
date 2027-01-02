@@ -1,3 +1,4 @@
+import { SALE } from './edicion';
 import { me } from './yo';
 // Motor de diseño compartido por Portadas/Carruseles y «1 video → 6 piezas».
 import { TAG_ARROW, onColor, type Tag, type TagShape } from './site';
@@ -47,7 +48,7 @@ export type PanelLook = 'cristal' | 'humo' | 'claro' | 'nota' | 'libreta' | 'ven
 type Panel = { panel?: PanelLook; tint?: number; soft?: number; round?: number; edge?: boolean };
 /** `r`: alto dividido por ancho. `stroke`: grosor del borde en % del ancho; 0 es relleno. */
 export type ShapeL = Common & { type: 'shape'; kind: ShapeKind; color: string; x: number; y: number; w: number; r: number; rot: number; opacity: number; stroke: number; shadow?: boolean; /** Línea punteada. */ dash?: boolean } & Panel;
-export type ImgL = Common & { type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid'; fit?: Fit; shape?: Frame; cx?: number; cy?: number; cz?: number; shadow?: boolean; border?: number; borderColor?: string; adj?: Adj; /** iPhone: `border` es el grosor del marco y `borderColor` su color. `screen`: color de la pantalla. `whole`: captura completa, sin recortar. */ screen?: string; whole?: boolean; noIsland?: boolean };
+export type ImgL = Common & { type: 'img'; fileId: string; origId: string; x: number; y: number; w: number; rot: number; opacity: number; flip: boolean; cut: boolean; frame?: 'none' | 'polaroid'; fit?: Fit; shape?: Frame; cx?: number; cy?: number; cz?: number; shadow?: boolean; border?: number; borderColor?: string; adj?: Adj; /** iPhone: `border` es el grosor del marco y `borderColor` su color. `screen`: color de la pantalla. `whole`: captura completa, sin recortar. */ screen?: string; whole?: boolean; noIsland?: boolean; /** Esquinas rectas: fotos pegadas una con otra. */ flat?: boolean };
 export type Layer = TextL | ImgL | ShapeL;
 export const isSticker = (id: string) => id.startsWith('stk:');
 /** Papel o textura de tu colección: es fondo, no una foto tuya. Las casas sí son fotos. */
@@ -67,7 +68,9 @@ export const SIZES: Record<SizeKey, { w: number; h: number; label: string }> = {
 };
 
 // ---------- Mi estilo ----------
-export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck' | 'recortes' | 'marcador' | 'degradado' | 'guia' | 'pantalla' | 'cursiva' | 'limpio';
+export type Look = 'mia' | 'pop' | 'editorial' | 'scrapbook' | 'butter' | 'truck' | 'recortes' | 'marcador' | 'degradado' | 'guia' | 'pantalla' | 'cursiva' | 'limpio' | 'feed';
+/** El estilo de siempre: «Feed concept» en el Centro de Dailin (1 ene 2027); la edición que se vende sigue en «Limpio». */
+export const HOUSE: Look = SALE ? 'limpio' : 'feed';
 export type Brand = {
   look: Look;
   script: string; // letra de acentos a mano
@@ -98,6 +101,7 @@ export const DEFAULT_BRAND: Brand = {
 };
 /** Estilos sacados de tus referencias de Pinterest. Elegir uno rellena letras y colores; luego puedes ajustarlos. */
 export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Brand, 'handle' | 'look'> }> = {
+  feed: { label: 'Feed concept', note: 'Tu marca, limpia: el producto llena la foto y un título pequeño va debajo', brand: { script: 'feed', star: '#FFD84D', titleFont: 'feed', bodyFont: 'intertexto', bg: '#F1E7D8', bg2: '#A9C8EA', ink: '#13285A', accent: '#3A66A8', upper: true, textBg: 'none' } },
   limpio: { label: 'Limpio', note: 'Un papel de color por nicho, un producto y un título. Rosa pelo, cielo skincare, blanco perfumes, noche tech', brand: { script: 'dmserif', star: '#FFD84D', titleFont: 'dmserifr', bodyFont: 'intertexto', bg: '#FBF8F4', bg2: '#BFDCFA', ink: '#121A3E', accent: '#FF7DB4', upper: false, textBg: 'none' } },
   cursiva: { label: 'Tú y la cursiva', note: 'Tú de fondo, letra limpia y la palabra clave gigante en cursiva', brand: { script: 'instrument', star: '#FFD84D', titleFont: 'intertight', bodyFont: 'intertight', bg: '#FFF7EE', bg2: '#FFC7DD', ink: '#121A3E', accent: '#D81E6B', upper: false, textBg: 'none' } },
   pantalla: { label: 'Pantalla de iPhone', note: 'Tu captura o tu foto dentro de un iPhone, como en tu portafolio', brand: { script: 'instrument', star: '#FFD84D', titleFont: 'barlow', bodyFont: 'dmsans', bg: '#A9CBEF', bg2: '#FFC7DD', ink: '#121A3E', accent: '#D81E6B', upper: true, textBg: 'none' } },
@@ -112,13 +116,15 @@ export const LOOKS: Record<Look, { label: string; note: string; brand: Omit<Bran
   truck: { label: 'Food truck', note: 'Letra gigante, cursiva fina, papel roto y cuadritos (tus posts de Red Mile)', brand: { script: 'caveat', star: '#C4161C', titleFont: 'barlow', bodyFont: 'dmsans', bg: '#FDF0E0', bg2: '#F3D9A5', ink: '#041B2A', accent: '#C4161C', upper: true, textBg: 'none' } },
   recortes: { label: 'Recortes', note: 'Collage: papel arrugado, letra gordita, letras recortadas y stickers con borde blanco', brand: { script: 'patrick', star: '#FFD84D', titleFont: 'dynapuff', bodyFont: 'patrick', bg: '#E8E3DB', bg2: '#F4C3D5', ink: '#17131C', accent: '#E0247A', upper: false, textBg: 'none' } }
 };
+// Es la marca de Dailin: no va en la edición que se vende.
+if (SALE) delete (LOOKS as Partial<typeof LOOKS>).feed;
 export const withLook = (b: Brand, look: Look): Brand => ({ ...b, ...LOOKS[look].brand, look });
 const BRAND_KEY = 'dc_brand_v1';
-/** Desde aquí el estilo de siempre es «Limpio», el rebrand que pidió Dailin. Lo que elija después de esta fecha manda. */
-export const STYLE_AT = Date.parse('2026-12-28T13:30:00Z');
+/** Desde aquí manda el estilo de siempre (`HOUSE`). Lo que elija después de esta fecha manda. */
+export const STYLE_AT = Date.parse(SALE ? '2026-12-28T13:30:00Z' : '2027-01-02T13:00:00Z');
 export function loadBrand(): Brand {
   const b = savedBrand();
-  return b.look === 'limpio' || brandStamp() > STYLE_AT ? b : withLook(b, 'limpio');
+  return b.look === HOUSE || brandStamp() > STYLE_AT ? b : withLook(b, HOUSE);
 }
 function savedBrand(): Brand {
   try {
@@ -199,6 +205,12 @@ function styleFor(b: Brand, role: TextRole, onPhoto: boolean): Partial<TextL> {
   if (lk === 'guia') {
     if (role === 'title') return { font: b.titleFont, size: 12, color: '#FFFFFF', upper: false, bg: 'none', shadow: false, outline: true, outColor: b.accent, lh: 1.04 };
     if (role === 'label') return { font: b.titleFont, size: 5, color: '#FFFFFF', upper: false, bg: 'pill', bgColor: b.accent, shadow: false };
+  }
+  if (lk === 'feed') {
+    // Azul marino sobre crema, beige o cielo; blanca solo encima de una foto.
+    if (role === 'title' || role === 'label' || role === 'number') return { font: b.titleFont, size: role === 'number' ? 22 : 13, color: light, upper: role === 'title', bg: 'none', shadow: onPhoto, lh: 1 };
+    if (role === 'body') return { font: b.bodyFont, size: 5, color: light, upper: false, bg: 'none', shadow: onPhoto, lh: 1.32 };
+    if (role === 'small' || role === 'handle') return { font: 'intertexto', size: role === 'small' ? 3.6 : 3, color: light, upper: false, bg: 'none', shadow: onPhoto };
   }
   if (lk === 'limpio') {
     // Sobre el papel azul noche la letra va blanca; en los demás, azul noche.
@@ -549,10 +561,11 @@ function tornPath(w: number, h: number, grow = 0): Path2D {
   p.closePath();
   return p;
 }
-function framePath(shape: Frame, w: number, h: number): Path2D {
+function framePath(shape: Frame, w: number, h: number, flat = false): Path2D {
   if (shape === 'torn') return tornPath(w, h);
   const p = new Path2D();
-  if (shape === 'circle') p.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
+  if (flat) p.rect(-w / 2, -h / 2, w, h);
+  else if (shape === 'circle') p.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2);
   else if (shape === 'arch') {
     p.moveTo(-w / 2, h / 2);
     p.lineTo(-w / 2, -h / 2 + w / 2);
@@ -974,7 +987,7 @@ function drawImg(g: CanvasRenderingContext2D, l: ImgL, W: number, getImg: GetImg
     // Hueco para tu foto: solo se ve mientras editas, nunca en la descarga.
     if (!edit) return;
     const q = l.shape ? (FRAME_R[l.shape] ?? 1) : l.frame === 'polaroid' ? 1.1 : 1;
-    const p = l.shape ? framePath(l.shape, w, w * q) : framePath('square', w, w * q);
+    const p = l.shape ? framePath(l.shape, w, w * q, l.flat) : framePath('square', w, w * q, l.flat);
     g.fillStyle = 'rgba(255,255,255,.72)';
     g.fill(p);
     g.setLineDash([16, 12]);
@@ -1023,7 +1036,7 @@ function drawImg(g: CanvasRenderingContext2D, l: ImgL, W: number, getImg: GetImg
   }
   if (l.shape) {
     const q = FRAME_R[l.shape] ?? im.naturalHeight / im.naturalWidth;
-    const p = framePath(l.shape, w, w * q);
+    const p = framePath(l.shape, w, w * q, l.flat);
     if (l.shape === 'torn') {
       g.save();
       shade(g, 'rgba(0,0,0,.34)', w * 0.02, w * 0.008);

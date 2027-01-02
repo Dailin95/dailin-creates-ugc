@@ -8,7 +8,7 @@ type Tone = { name: string; use: string; color: string; dark?: boolean };
 type Dna = {
   title: string; tag: string; intro: string[]; tones: Tone[];
   repeats: { title: string; items: { name: string; text: string }[] };
-  letter: { title: string; text: string[]; img: string; alt: string };
+  /** `samples`: títulos de ejemplo con la letra de ahora; sin ellos sale la imagen. */ letter: { title: string; text: string[]; img?: string; alt?: string; samples?: string[] };
   shots: { title: string; text: string; items: Shot[] };
 };
 
@@ -64,9 +64,9 @@ export function Adn() {
           <h2>{dna.repeats.title}</h2>
           <dl>{dna.repeats.items.map((r) => <div key={r.name}><dt>{r.name}</dt><dd>{r.text}</dd></div>)}</dl>
         </section>
-        <section className="adn-letter">
+        <section className={dna.letter.samples ? 'adn-letter feed' : 'adn-letter'}>
           <div><h2>{dna.letter.title}</h2>{dna.letter.text.map((t) => <p key={t}>{t}</p>)}</div>
-          <img src={dna.letter.img} alt={dna.letter.alt} width={768} height={860} />
+          {dna.letter.samples ? <div className="adn-samples">{dna.letter.samples.map((t) => <p key={t}>{t}</p>)}</div> : <img src={dna.letter.img} alt={dna.letter.alt ?? ''} width={768} height={860} />}
         </section>
         <section>
           <h2>{dna.shots.title}</h2>

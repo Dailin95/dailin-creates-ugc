@@ -3,7 +3,7 @@
  * «Marcador» (mesa de trabajo, hoja y resaltador), «Degradado» (color difuminado, palabra grande en cursiva y ventana)
  * y «Guía» (burbujas, título gordito y tarjetas). «Pantalla de iPhone» es del 2026-12-25, como el teléfono de su portafolio. Se tomó la manera de diseñar; textos, colores y dibujos son suyos.
  */
-import { SIZES, brandText, layoutText, measureCtx, newSlide, type Bg, type Brand, type ImgL, type Layer, type Look, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL } from './design';
+import { HOUSE, SIZES, brandText, layoutText, measureCtx, newSlide, type Bg, type Brand, type ImgL, type Layer, type Look, type ShapeKind, type ShapeL, type SizeKey, type Slide, type TextL } from './design';
 import { uid } from './mediastore';
 import { seedOf, topicsOf } from './topics';
 import { PAPEL, isNight, nichoOf } from './nicho';
@@ -561,6 +561,62 @@ const limpio: Kit = {
   },
   post: (b, quote, frame) => limpio.cover(b, quote, frame ? 'guárdalo' : b.handle, frame, '45')
 };
+// ---------- Feed concept ----------
+/**
+ * La marca de Dailin, limpia (2 ene 2027: «Todo debe ser limpio. La que habla en la foto es el producto»).
+ * La foto va de borde a borde y derecha; el título es pequeño, en cursiva azul marino, en una franja lisa debajo. Nunca encima del producto.
+ * Sin cinta, papel roto, marcos, sombras ni stickers. Un post de una imagen es solo su foto.
+ */
+const plainBg = (b: Brand): Partial<Bg> => ({ kind: 'color', color: b.bg, clean: true, calm: true });
+function cursive(b: Brand, text: string, size: SizeKey, max: number, room: number, upper: boolean, wrap = 85): TextL {
+  return left(fill(brandText(b, 'title', text, { align: 'left', wrap, z: 500, upper }), size, max, room), size, EDGE);
+}
+/** La foto a todo lo ancho. En post y carrusel va arriba y la franja del título abajo; en vertical al revés, lejos de los botones de Instagram. */
+const wide100 = (fileId: string, size: SizeKey) => {
+  const tall = size === '916';
+  const h = ((tall ? 1.25 : 1) * SIZES[size].w * 100) / SIZES[size].h;
+  return { photo: pic(fileId, { shape: tall ? 'tall' : 'square', flat: true, w: 100, y: tall ? 100 - h / 2 : h / 2, z: 10 }), from: tall ? 13 : h };
+};
+/** El texto de la franja, centrado a lo alto. */
+function band(b: Brand, head: string, rest: string, size: SizeKey, from0: number): TextL[] {
+  const to = size === '916' ? 29 : 100;
+  const room = to - from0 - (size === '916' ? 3 : 4.5);
+  const t = cursive(b, head, size, rest ? 5.4 : 6.4, rest ? room * 0.42 : room, head.length <= 44, 78);
+  const ls = rest ? [t, left(fill(brandText(b, 'body', rest, { align: 'left', wrap: 85, z: 500, lh: 1.26 }), size, 3.9, room * 0.55), size, EDGE)] : [t];
+  return column(ls, size, from0, to, 0.9);
+}
+const feed: Kit = {
+  cover(b, title, _sub, frame, size) {
+    if (!frame) {
+      const t = cursive(b, title, size, 10.5, 46, title.length <= 60, 78);
+      return base(b, plainBg(b), column([t], size, 0, size === '916' ? 92 : 100, 0), title);
+    }
+    const { photo, from: y } = wide100(frame, size);
+    return base(b, plainBg(b), [photo, ...band(b, title, '', size, y)], title);
+  },
+  point(b, _i, _n, text, frame, size = '45') {
+    const { head, rest, list } = ideaOf(text);
+    const more = list.length ? list.join('\n') : rest;
+    if (frame) {
+      const { photo, from: y } = wide100(frame, size);
+      return base(b, plainBg(b), [photo, ...band(b, head, list.length ? list.join(' · ') : rest, size, y)], text);
+    }
+    const t = cursive(b, head, size, more ? 8 : 9.5, 40, head.length <= 44, 80);
+    const body = more ? [left(fill(brandText(b, 'body', more, { align: 'left', wrap: 78, z: 500, lh: list.length ? 1.6 : 1.32 }), size, 4.8, 34), size, EDGE)] : [];
+    return base(b, plainBg(b), column([t, ...body], size, 0, size === '916' ? 92 : 100, 3), text);
+  },
+  end(b, cta, size = '45') {
+    const t = cursive(b, cta, size, 9, 40, cta.length <= 44, 78);
+    return base(b, plainBg(b), column([t, left(brandText(b, 'small', b.handle, { z: 500 }), size, EDGE)], size, 0, size === '916' ? 92 : 100, 3), cta);
+  },
+  // La foto sola: lo que dice el post va en el caption.
+  post: (b, quote, frame) => (frame ? base(b, plainBg(b), [pic(frame, { shape: 'tall', flat: true, w: 100, z: 10 })], quote) : feed.cover(b, quote, '', '', '45'))
+};
+/** El gancho de un video: pequeño, blanco y sin cajas. Arriba, para no tapar el producto ni su cara. */
+export function headClean(b: Brand, text: string): TextL[] {
+  const l = cursive(b, text, '916', 6.6, 12, true, 74);
+  return [{ ...l, color: WHITE, shadow: true, y: 11 + sizeOf(l, SIZES['916'].w, SIZES['916'].h).h / 2 }];
+}
 /** El gancho de un video en etiquetas: blancas, y la clave en rosa. Arriba, para no tapar su cara. */
 export function headTags(b: Brand, text: string): TextL[] {
   const parts = keyed(text);
@@ -581,6 +637,7 @@ export function headTags(b: Brand, text: string): TextL[] {
 export function productPoint(b: Brand, i: number, text: string, fileId: string): Slide {
   const { head, rest, list } = ideaOf(text);
   const more = list.length ? list.join('\n') : rest;
+  if (b.look === 'feed') return feed.point(b, i, 1, text, fileId);
   if (b.look === 'limpio') {
     const p: Brand = isNight(b) ? b : { ...b, bg: PAPEL.perfume.bg };
     const t = serif(p, head, '45', 63, more ? 78 : 92, 11);
@@ -594,12 +651,12 @@ export function productPoint(b: Brand, i: number, text: string, fileId: string):
 }
 
 /** El estilo de un carrusel si no eligió uno: el de su marca. El color sale del nicho (`conPapel`), y en tech lleva su iPhone. */
-export const bestLook = (_head: string, _body = ''): Look => 'limpio';
+export const bestLook = (_head: string, _body = ''): Look => HOUSE;
 /** El que salía solo antes del 25 de diciembre de 2026: sirve para saber si un carrusel guardado lo eligió ella. */
 export function oldLook(head: string, body = ''): Look {
   const top = topicsOf(head, body)[0];
   if (top && 'bfcm'.includes(top)) return 'guia';
   return top === 't' ? 'pantalla' : (['marcador', 'degradado', 'guia'] as const)[seedOf(head) % 3];
 }
-const KITS: Partial<Record<Look, Kit>> = { marcador, degradado, guia, pantalla, cursiva, limpio };
+const KITS: Partial<Record<Look, Kit>> = { marcador, degradado, guia, pantalla, cursiva, limpio, feed };
 export const kitOf = (look: Look): Kit | undefined => KITS[look];
