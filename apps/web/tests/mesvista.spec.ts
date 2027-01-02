@@ -99,6 +99,7 @@ for (const [device, width, height] of [['iPhone chico', 320, 640], ['iPhone', 39
     await one.getByLabel('Texto del post').fill('Texto nuevo');
     await one.getByRole('button', { name: 'Guardar texto' }).click();
     await expect.poll(() => sent.at(-1)?.caption).toBe('Texto nuevo');
+    await expect(one.getByRole('button', { name: 'Editar texto' })).toBeVisible(); // ya guardado: si no, pregunta si lo deja
     await page.getByRole('button', { name: /^Por revisar/ }).click();
     await expect(one).toContainText('Post 1 de 2');
 
