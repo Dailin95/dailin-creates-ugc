@@ -1,4 +1,5 @@
 /** Buscador general: mira en todo lo tuyo a la vez y dice en qué pantalla está cada cosa. */
+import { SALE } from './edicion';
 import { supabase } from './supabase';
 import { MODULES, hubOf, whatOf } from './modules';
 import { inPool } from './clipcache';
@@ -60,6 +61,7 @@ const SOURCES: Source[] = [
   { group: 'Mi marca', kind: 'marca nota', table: 'brand_notes', cols: 'id,section,body', title: (r) => cut(s(r.body)), hay: ['section', 'body'], path: '/centro/mi-marca', find: (r) => s(r.body).slice(0, 60) },
   { group: 'Media Kit', kind: 'media kit', table: 'media_kits', cols: 'id,title,content', title: (r) => s(r.title), hay: ['content'], path: '/centro/media-kit' },
   { group: 'Resultados', kind: 'resultado vistas', table: 'video_results', cols: 'id,title,platform,url,next_step', title: (r) => s(r.title), hay: ['platform', 'url', 'next_step'], sub: (r) => s(r.platform), path: '/centro/resultados' },
+  ...(SALE ? [] : [{ group: 'Mis productos', kind: 'producto vendo gratis link tienda', table: 'products', cols: 'id,name,about,price,url', title: (r: R) => s(r.name), hay: ['about', 'url'], sub: (r: R) => [s(r.price), s(r.about)].filter(Boolean).join(' · '), path: '/centro/productos' }]),
   { group: 'Recursos', kind: 'recurso enlace nota', table: 'resources', cols: 'id,title,kind,url,body,tags', title: (r) => s(r.title), hay: ['url', 'body', 'tags'], sub: (r) => cut(s(r.body) || s(r.url)), path: '/centro/recursos' },
   { group: 'Skills de edición', kind: 'skill', table: 'resources_skills', cols: 'id,name,description,content_md', title: (r) => s(r.name), hay: ['description', 'content_md'], sub: (r) => s(r.description), path: '/centro/skills' }
 ];

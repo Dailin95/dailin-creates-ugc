@@ -10,7 +10,9 @@
 // Con el token interno: daily.
 // verify_jwt=false. Las cuentas viven en OTRO proyecto: aquí solo se le pide, con firma, que las abra o las cierre.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { cleanEmail, cleanName, codeMail, due, EMAIL, follow, type Mail, money, sessionParams, sha, TOKEN, validSignature, welcome } from './core.ts';
+import { fileAt, type Look, type Mail, type Mails } from '../_shared/promail.ts';
+import { cleanEmail, cleanName, EMAIL, money, sessionParams, sha, TOKEN, validSignature } from './core.ts';
+import { codeMail, due, saleMail, STEPS } from './correos.ts';
 import { KEY, LIVE } from './key.ts';
 import { sendPush, type VapidKeys } from './webpush.ts';
 
@@ -33,7 +35,7 @@ class Fail extends Error {
 const must = <T>(r: { data: T; error: { message: string } | null }): T => { if (r.error) throw new Error(r.error.message); return r.data; };
 const now = () => new Date().toISOString();
 
-type Shop = { owner_id: string; price_cents: number; is_open: boolean; follow: boolean; address: string };
+type Shop = { owner_id: string; price_cents: number; is_open: boolean; follow: boolean; address: string; look: Look; mails: Mails };
 type Order = { id: string; owner_id: string; token: string; status: string; email: string; name: string; news: boolean; is_free: boolean; amount_cents: number; currency: string; session_id: string | null; paid_at: string | null; account_at: string | null; emailed_at: string | null; steps: number };
 type Session = { id: string; url?: string; payment_status: string; amount_total: number | null; currency: string | null; metadata?: Record<string, string> | null };
 
@@ -95,7 +97,9 @@ async function push(owner: string, title: string, body: string) {
   await Promise.allSettled((subs ?? []).map((s) => sendPush(s, { title, body, url: `${SITE}/centro/venta`, tag: 'venta' }, keys, 'mailto:creates@thelaunchera.com')));
 }
 
-const shop = async () => must(await admin.from('center_shop').select('owner_id,price_cents,is_open,follow,address').limit(1).maybeSingle()) as Shop | null;
+const shop = async () => must(await admin.from('center_shop').select('owner_id,price_cents,is_open,follow,address,look,mails').limit(1).maybeSingle()) as Shop | null;
+const file = fileAt(url, SITE);
+const write = (n: number, o: Order, s: Shop | null, address = s?.address.trim() ?? '') => saleMail(n, o, { mails: s?.mails ?? {}, look: s?.look ?? {}, address, file });
 const byId = async (id: string) => must(await admin.from('center_orders').select('*').eq('id', id).maybeSingle()) as Order | null;
 const newToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, '0')).join('');
 
@@ -108,7 +112,7 @@ async function deliver(o: Order): Promise<{ account: boolean; mail: boolean }> {
     account = true;
   }
   if (!sent) {
-    sent = await mail(o.email, welcome(o, SITE));
+    sent = await mail(o.email, write(0, o, await shop()));
     if (sent) must(await admin.from('center_orders').update({ emailed_at: now() }).eq('id', o.id));
   }
   return { account, mail: sent };
@@ -167,7 +171,7 @@ async function code(req: Request, b: Body): Promise<Response> {
     if (await n('who', who, 1) >= 5 || await n('who', who, 24) >= 10 || await n('ip', ip, 1) >= 15) return;
     must(await admin.from('center_asks').insert({ who, ip }));
     const r = await accounts<{ code?: string }>({ action: 'code', email });
-    if (r.code) await mail(email, codeMail(r.code));
+    if (r.code) await mail(email, codeMail(r.code, (await shop())?.look ?? {}, file));
   };
   EdgeRuntime.waitUntil(work().catch((e) => console.error('codigo', (e as Error).message)));
   return json({ ok: true });
@@ -206,15 +210,15 @@ async function daily() {
   for (const o of paid) await deliver(o).then((d) => { if (d.account && d.mail) out.fixed++; }, (e) => console.error('entrega', o.id, (e as Error).message));
   // Sin dirección postal no sale ningún correo promocional: la ley de Estados Unidos la exige.
   if (s.follow && s.address.trim().length >= 10) {
-    const list = must(await admin.from('center_orders').select('*').eq('status', 'paid').eq('news', true).lt('steps', 3).limit(300)) as Order[];
+    const list = must(await admin.from('center_orders').select('*').eq('status', 'paid').eq('news', true).lt('steps', STEPS.length - 1).limit(300)) as Order[];
     for (const o of list) {
-      const n = due(o);
+      const n = due(o, s.mails);
       if (!n || out.sent >= 40) continue;
       // Se aparta antes de enviar: dos turnos a la vez no lo mandan dos veces.
       const mine = must(await admin.from('center_orders').update({ steps: n }).eq('id', o.id).eq('steps', o.steps).eq('news', true).select('id')) as { id: string }[];
       if (!mine.length) continue;
       const bajas = `${HOOK}?baja=${o.token}`;
-      if (await mail(o.email, follow(n, o, SITE, s.address.trim()), { headers: { 'List-Unsubscribe': `<${bajas}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } })) out.sent++;
+      if (await mail(o.email, write(n, o, s), { headers: { 'List-Unsubscribe': `<${bajas}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } })) out.sent++;
       else must(await admin.from('center_orders').update({ steps: o.steps }).eq('id', o.id));
     }
   }
@@ -246,11 +250,11 @@ async function mine(req: Request, b: Body): Promise<Response> {
     return json({ connected: true, live: LIVE, charges: a.charges_enabled !== false, hook, accounts: acc });
   }
   if (b.action === 'preview') {
-    const o = { id: '00000000-0000', email: 'ejemplo@correo.com', name: 'Nombre', token: '0'.repeat(48), amount_cents: s.price_cents, currency: 'USD', is_free: false };
-    const m = [welcome(o, SITE), ...[1, 2, 3].map((n) => follow(n, o, SITE, s.address.trim() || '[Tu dirección postal]')), codeMail('123456')];
-    if (b.send === undefined) return json({ mails: m });
-    const to = u.user.email ?? '';
-    if (!m[b.send] || !(await mail(to, { ...m[b.send], subject: `[Prueba] ${m[b.send].subject}` }))) throw new Fail('mail', 502);
+    const o = { id: '00000000-0000', email: 'ejemplo@correo.com', name: cleanName(u.user.user_metadata?.name) || 'Dailin', token: '0'.repeat(48), amount_cents: s.price_cents, currency: 'USD', is_free: false } as Order;
+    const n = Number(b.send), to = u.user.email ?? '';
+    if (!STEPS[n]) throw new Fail('action');
+    const m = write(n, o, s, s.address.trim() || '[Tu dirección postal]');
+    if (!(await mail(to, { ...m, subject: `[Prueba] ${m.subject}` }))) throw new Fail('mail', 502);
     return json({ ok: true, to });
   }
   if (b.action === 'gift') {

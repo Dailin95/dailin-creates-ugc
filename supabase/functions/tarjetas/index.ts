@@ -4,11 +4,14 @@
 //  checkout → revisa y guarda la tarjeta, crea el pago en Stripe y devuelve su página
 //  view     → la tarjeta pagada, con enlaces de una hora a sus diseños originales
 //  webhook  → aviso de Stripe (cabecera stripe-signature)
-// Con la sesión de Dailin: status, gift (enlace sin cobrar), resend, off, on, erase.
-// Con el token interno: purge (borra lo que nadie pagó).
+//  bye      → baja de los correos de seguimiento (también por POST a ?baja=<token>, el botón de Gmail)
+// Con la sesión de Dailin: status, gift (enlace sin cobrar), resend, off, on, erase, mail-test.
+// Con el token interno: purge (borra lo que nadie pagó) y daily (el correo de seguimiento que le toca a cada una).
 // verify_jwt=false: las clientas no tienen cuenta y Stripe no manda sesión. Los diseños originales son privados.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { Bad, cardMail, cleanCard, EMAIL, filesOf, MAX_BODY, money, sessionParams, sha, titleOf, TOKEN, validSignature, type Card } from './core.ts';
+import { fileAt, type Look, type Mails } from '../_shared/promail.ts';
+import { cardMail, due, STEPS } from './correos.ts';
+import { Bad, cleanCard, EMAIL, filesOf, MAX_BODY, money, sessionParams, sha, titleOf, TOKEN, validSignature, type Card } from './core.ts';
 import { KEY, LIVE } from './key.ts';
 import { sendPush, type VapidKeys } from './webpush.ts';
 
@@ -30,8 +33,8 @@ class Fail extends Error {
 }
 const must = <T>(r: { data: T; error: { message: string } | null }): T => { if (r.error) throw new Error(r.error.message); return r.data; };
 
-type Shop = { owner_id: string; price_cents: number; is_open: boolean };
-type Order = { id: string; owner_id: string; token: string; status: string; occ: string; title: string; lang: string; files: string[]; email: string | null; amount_cents: number; currency: string; is_free: boolean; session_id: string | null };
+type Shop = { owner_id: string; price_cents: number; is_open: boolean; follow: boolean; address: string; look: Look; mails: Mails };
+type Order = { id: string; owner_id: string; token: string; status: string; occ: string; title: string; lang: string; files: string[]; email: string | null; amount_cents: number; currency: string; is_free: boolean; session_id: string | null; paid_at: string | null; news: boolean; steps: number };
 type Session = { id: string; url?: string; payment_status: string; amount_total: number | null; currency: string | null; metadata?: Record<string, string> | null; customer_details?: { email?: string | null } | null };
 
 async function stripe<T>(method: string, path: string, form?: Record<string, string>, idem?: string): Promise<T> {
@@ -60,7 +63,7 @@ const cardPath = (o: { owner_id: string; id: string }) => `${o.owner_id}/pedidos
 const linkOf = (o: { token: string }) => `${SITE}/tarjetas/ver/?t=${o.token}`;
 const newToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map((x) => x.toString(16).padStart(2, '0')).join('');
 async function shop(): Promise<Shop | null> {
-  return must(await admin.from('card_shop').select('owner_id,price_cents,is_open').limit(1).maybeSingle()) as Shop | null;
+  return must(await admin.from('card_shop').select('owner_id,price_cents,is_open,follow,address,look,mails').limit(1).maybeSingle()) as Shop | null;
 }
 /** ¿Están en tu cuenta todos los diseños que usa esta tarjeta? Sin ellos no se cobra. */
 async function hasArt(owner: string, files: string[]): Promise<boolean> {
@@ -79,15 +82,52 @@ async function saveCard(owner: string, card: Card, extra: Record<string, unknown
   return r.data as Order;
 }
 
-async function mailCard(o: Order): Promise<boolean> {
+const file = fileAt(url, SITE);
+const write = (n: number, o: Order, s: Shop | null, address = s?.address.trim() ?? '') => cardMail(n, o, { mails: s?.mails ?? {}, look: s?.look ?? {}, address, file });
+async function send(to: string, m: { subject: string; html: string; text: string }, extra: Record<string, unknown> = {}): Promise<boolean> {
   const env = Deno.env.toObject();
   const rk = Object.keys(env).find((n) => ['RESEND_API_KEY', 'TECH_UGC_API_KEY'].includes(n.toUpperCase()));
-  if (!rk || !o.email || !EMAIL.test(o.email)) return false;
-  const m = cardMail(o, linkOf(o), SITE);
-  const res = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env[rk]}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: FROM, to: [o.email], reply_to: REPLY, ...m }) }).catch(() => null);
-  if (!res?.ok) { console.error('correo', res?.status ?? 'sin respuesta'); return false; }
+  if (!rk || !EMAIL.test(to)) return false;
+  const res = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env[rk]}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: FROM, to: [to], reply_to: REPLY, ...m, ...extra }) }).catch(() => null);
+  if (!res?.ok) console.error('correo', res?.status ?? 'sin respuesta');
+  return Boolean(res?.ok);
+}
+async function mailCard(o: Order): Promise<boolean> {
+  if (!o.email || !(await send(o.email, write(0, o, await shop())))) return false;
   must(await admin.from('card_orders').update({ emailed_at: new Date().toISOString() }).eq('id', o.id));
   return true;
+}
+/** Se da de baja el correo completo: quien compró tres tarjetas no tiene que hacerlo tres veces. */
+async function bye(token: unknown): Promise<Response> {
+  if (typeof token !== 'string' || !TOKEN.test(token)) throw new Fail('missing', 404);
+  const o = must(await admin.from('card_orders').select('id,email').eq('token', token).maybeSingle()) as { id: string; email: string | null } | null;
+  if (o) {
+    must(await admin.from('card_orders').update({ news: false }).eq('id', o.id));
+    if (o.email) must(await admin.from('card_orders').update({ news: false }).eq('email', o.email));
+  }
+  return json({ ok: true });
+}
+async function daily(): Promise<number> {
+  const s = await shop();
+  // Sin dirección postal no sale ningún correo promocional: la ley de Estados Unidos la exige.
+  if (!s?.follow || s.address.trim().length < 10) return 0;
+  const list = must(await admin.from('card_orders').select('*').eq('status', 'paid').eq('news', true).lt('steps', STEPS.length - 1).order('paid_at', { ascending: false }).limit(500)) as Order[];
+  const seen = new Set<string>();
+  let sent = 0;
+  for (const o of list) {
+    // Solo cuenta su compra más nueva: varias tarjetas no son varios seguimientos.
+    if (!o.email || seen.has(o.email)) continue;
+    seen.add(o.email);
+    const n = due(o, s.mails, s.is_open);
+    if (!n || sent >= 40) continue;
+    // Se aparta antes de enviar: dos turnos a la vez no lo mandan dos veces.
+    const mine = must(await admin.from('card_orders').update({ steps: n }).eq('id', o.id).eq('steps', o.steps).eq('news', true).select('id')) as { id: string }[];
+    if (!mine.length) continue;
+    if (await send(o.email, write(n, o, s), { headers: { 'List-Unsubscribe': `<${HOOK}?baja=${o.token}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } })) sent++;
+    else must(await admin.from('card_orders').update({ steps: o.steps }).eq('id', o.id));
+    await new Promise((ok) => setTimeout(ok, 600));
+  }
+  return sent;
 }
 async function push(owner: string, title: string, body: string) {
   const { data: k } = await admin.from('push_keys').select('public_key,private_jwk').eq('id', 1).maybeSingle();
@@ -99,7 +139,7 @@ async function push(owner: string, title: string, body: string) {
 
 /** Marca el pedido pagado una sola vez, aunque avisen a la vez Stripe y la página de la clienta. */
 async function markPaid(o: Order, s: Session): Promise<void> {
-  const row = { status: 'paid', email: (s.customer_details?.email ?? '').trim() || null, amount_cents: s.amount_total ?? 0, currency: (s.currency ?? 'usd').toUpperCase(), paid_at: new Date().toISOString(), ip_hash: null };
+  const row = { status: 'paid', email: (s.customer_details?.email ?? '').trim().toLowerCase() || null, amount_cents: s.amount_total ?? 0, currency: (s.currency ?? 'usd').toUpperCase(), paid_at: new Date().toISOString(), ip_hash: null };
   const done = must(await admin.from('card_orders').update(row).eq('id', o.id).eq('status', 'pending').select('*')) as Order[];
   if (!done.length) return;
   // El pago ya quedó guardado: si el correo falla, la tarjeta igual se ve en pantalla y se reenvía desde el Centro.
@@ -107,7 +147,7 @@ async function markPaid(o: Order, s: Session): Promise<void> {
   await push(o.owner_id, `Vendiste una tarjeta: ${money(row.amount_cents, row.currency, 'es')}`, `${o.title}${sent ? '' : ' · El correo no salió: reenvíalo desde Card Studio.'}`).catch(() => undefined);
 }
 
-async function checkout(req: Request, b: { card?: unknown }): Promise<Response> {
+async function checkout(req: Request, b: { card?: unknown; news?: unknown }): Promise<Response> {
   const s = await shop();
   if (!s?.is_open || !KEY) throw new Fail('closed', 403);
   const card = cleanCard(b.card);
@@ -120,7 +160,7 @@ async function checkout(req: Request, b: { card?: unknown }): Promise<Response> 
   ]);
   if ((mine.count ?? 0) >= 8 || (all.count ?? 0) >= 80) throw new Fail('busy', 429);
   if (!(await hasArt(s.owner_id, filesOf(card)))) throw new Fail('closed', 403);
-  const o = await saveCard(s.owner_id, card, { ip_hash, amount_cents: s.price_cents });
+  const o = await saveCard(s.owner_id, card, { ip_hash, amount_cents: s.price_cents, news: b.news === true });
   const ses = await stripe<Session>('POST', 'checkout/sessions', sessionParams(o, s.price_cents, SITE), `card-${o.id}`);
   must(await admin.from('card_orders').update({ session_id: ses.id }).eq('id', o.id));
   return json({ url: ses.url });
@@ -177,7 +217,7 @@ async function purge(): Promise<number> {
   return n;
 }
 
-async function mine(req: Request, b: { action?: string; id?: string; card?: unknown }): Promise<Response> {
+async function mine(req: Request, b: { action?: string; id?: string; card?: unknown; n?: unknown; lang?: unknown }): Promise<Response> {
   const sb = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } });
   const { data: u } = await sb.auth.getUser();
   const s = await shop();
@@ -195,6 +235,13 @@ async function mine(req: Request, b: { action?: string; id?: string; card?: unkn
     const o = await saveCard(s.owner_id, card, { status: 'paid', is_free: true, paid_at: new Date().toISOString() });
     return json({ url: linkOf(o) });
   }
+  if (b.action === 'mail-test') {
+    const n = Number(b.n), to = u.user.email ?? '', lang = b.lang === 'en' ? 'en' : 'es';
+    if (!STEPS[n]) throw new Fail('action');
+    const m = write(n, { id: '00000000-0000', token: '0'.repeat(48), title: lang === 'en' ? 'Happy birthday Ana' : 'Feliz cumpleaños Ana', lang, amount_cents: s.price_cents, currency: 'USD', is_free: false } as Order, s, s.address.trim() || '[Tu dirección postal]');
+    if (!(await send(to, { ...m, subject: `[Prueba] ${m.subject}` }))) throw new Fail('email', 502);
+    return json({ ok: true, to });
+  }
   const o = b.id ? (must(await admin.from('card_orders').select('*').eq('id', b.id).eq('owner_id', s.owner_id).maybeSingle()) as Order | null) : null;
   if (!o) throw new Fail('missing', 404);
   if (b.action === 'resend') {
@@ -210,7 +257,7 @@ async function mine(req: Request, b: { action?: string; id?: string; card?: unkn
     if (!['paid', 'off'].includes(o.status)) throw new Fail('missing', 409);
     must(await admin.storage.from('assets').remove([cardPath(o)]));
     // Queda el registro de la venta (fecha y monto), sin la tarjeta ni el correo.
-    must(await admin.from('card_orders').update({ status: 'erased', title: '', email: null, files: [] }).eq('id', o.id));
+    must(await admin.from('card_orders').update({ status: 'erased', title: '', email: null, files: [], news: false }).eq('id', o.id));
     return json({ ok: true });
   }
   throw new Fail('action', 400);
@@ -222,19 +269,22 @@ Deno.serve(async (req) => {
     if (req.method !== 'POST') throw new Fail('action', 405);
     if (Number(req.headers.get('content-length') ?? 0) > MAX_BODY) throw new Fail('big', 413);
     if (req.headers.has('stripe-signature')) return await webhook(req);
+    const baja = new URL(req.url).searchParams.get('baja');
+    if (baja) return await bye(baja);
     const raw = await req.text();
     if (raw.length > MAX_BODY) throw new Fail('big', 413);
-    const b = JSON.parse(raw) as { action?: string; card?: unknown; token?: string; id?: string };
+    const b = JSON.parse(raw) as { action?: string; card?: unknown; token?: string; id?: string; news?: unknown; n?: unknown; lang?: unknown };
     if (b.action === 'shop') {
       const s = await shop();
       return json({ open: Boolean(s?.is_open && KEY), price_cents: s?.price_cents ?? null, currency: 'USD' });
     }
     if (b.action === 'checkout') return await checkout(req, b);
     if (b.action === 'view') return await view(b.token);
-    if (b.action === 'purge') {
+    if (b.action === 'bye') return await bye(b.token);
+    if (b.action === 'purge' || b.action === 'daily') {
       const t = must(await admin.from('app_tokens').select('token').eq('name', 'cron').maybeSingle()) as { token: string } | null;
       if (!t?.token || b.token !== t.token) throw new Fail('session', 401);
-      return json({ ok: true, purged: await purge() });
+      return json(b.action === 'daily' ? { ok: true, sent: await daily() } : { ok: true, purged: await purge() });
     }
     return await mine(req, b);
   } catch (e) {

@@ -49,3 +49,6 @@
 .cp-sel label{display:block;font-weight:600;font-size:14px;margin-top:6px}
 .cp-h{font-family:var(--title,Fraunces,serif);font-size:20px;margin:14px 0 4px}
 .cp-pick{display:block;width:100%;padding:0;border:0;background:none}
+.docs>.card>label[for=pc-dir]{display:block;margin:16px 0 6px;font-weight:600}
+.docs>.card>#pc-dir{width:100%;margin:0}
+.docs>.card>#pc-dir+p{margin:8px 0 14px}

@@ -39,6 +39,7 @@ import { Ganchos } from './pages/Ganchos';
 import { Resultados } from './pages/Resultados';
 import { Visitas } from './pages/Visitas';
 import { PlannerGente } from './pages/PlannerGente';
+import { Productos } from './pages/Productos';
 import { Solicitudes } from './pages/Solicitudes';
 import { Ofertas } from './pages/Ofertas';
 import { Cobros } from './pages/Cobros';
@@ -178,6 +179,7 @@ export function App() {
             <Route path="media-kit" element={<MediaKit />} />
             <Route path="links" element={<EnlacesAdmin />} />
             {!SALE && <Route path="planner" element={<PlannerGente />} />}
+            {!SALE && <Route path="productos" element={<Productos />} />}
             {SALE
               ? <><Route path="conectar" element={<Conectar />} />
                 {/* Lo que es solo de Dailin manda a lo más parecido. */}

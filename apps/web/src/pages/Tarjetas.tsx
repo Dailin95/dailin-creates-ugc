@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { ART } from '../lib/cardlist';
 import { SHOP, cardLink, missingArt, shopCall, uploadArt, type CardOrder, type ShopState } from '../lib/cardart';
 import { useToast } from '../lib/toast';
+import { TarjetasCorreos } from './TarjetasCorreos';
+import './plannergente.css';
 import './tarjetas.css';
 
 const cash = (c: number, cur = 'USD') => new Intl.NumberFormat('es-US', { style: 'currency', currency: cur }).format(c / 100);
@@ -11,6 +14,8 @@ const day = (v: string) => new Date(v).toLocaleDateString('es', { day: 'numeric'
 /** Card Studio por dentro: precio, abrir o cerrar la venta, tus diseños originales y los pedidos. */
 export function Tarjetas() {
   const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('t') === 'correos' ? 'correos' : 'tienda';
   const [shop, setShop] = useState<{ price_cents: number; is_open: boolean } | null>(null);
   const [orders, setOrders] = useState<CardOrder[]>([]);
   const [missing, setMissing] = useState<number | null>(null);
@@ -24,7 +29,7 @@ export function Tarjetas() {
     try {
       const [s, o, m] = await Promise.all([
         supabase.from('card_shop').select('price_cents,is_open').maybeSingle(),
-        supabase.from('card_orders').select('id,token,status,title,email,amount_cents,currency,is_free,paid_at,emailed_at,created_at').neq('status', 'pending').order('created_at', { ascending: false }).limit(200),
+        supabase.from('card_orders').select('id,token,status,title,email,amount_cents,currency,is_free,paid_at,emailed_at,created_at,news,steps').neq('status', 'pending').order('created_at', { ascending: false }).limit(200),
         missingArt()
       ]);
       if (s.error || o.error) throw new Error();
@@ -99,7 +104,11 @@ export function Tarjetas() {
       <p className="lead">Tu tienda de tarjetas personalizadas de Pop &amp; Peel. Tus clientas hacen la suya, pagan y reciben su enlace.</p>
       {error && <div className="error" role="alert">{error}</div>}
       {!shop && !error && <div className="skeleton" />}
-      {shop && (
+      <div className="vi-seg pg-tabs" role="group" aria-label="Partes">
+        {([['tienda', 'Tienda y pedidos'], ['correos', 'Correos']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setParams(k === 'tienda' ? {} : { t: k }, { replace: true })}>{l}</button>)}
+      </div>
+      {shop && tab === 'correos' && <TarjetasCorreos orders={orders} open={shop.is_open} price={shop.price_cents} />}
+      {shop && tab === 'tienda' && (
         <section className="card tj-card">
           <div className="tj-top">
             <h2>{shop.is_open ? 'La venta está abierta' : 'La venta está cerrada'}</h2>
@@ -117,14 +126,14 @@ export function Tarjetas() {
           </div>
         </section>
       )}
-      {missing !== null && missing > 0 && (
+      {tab === 'tienda' && missing !== null && missing > 0 && (
         <section className="card tj-card">
           <h2>{missing === ART.length ? 'Falta subir tus diseños' : `Faltan ${missing} de ${ART.length} diseños`}</h2>
           <p className="muted">Se suben una sola vez y quedan privados. Las tarjetas pagadas salen con ellos, sin marca de agua. Escoge «disenos-tarjetas.zip».</p>
           <label className={`btn dark tj-up${busy ? ' off' : ''}`}>{busy && busy !== 'shop' ? busy : 'Subir mis diseños'}<input type="file" accept=".zip,application/zip,image/webp" multiple disabled={Boolean(busy)} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; void upload(f); }} /></label>
         </section>
       )}
-      {shop && (
+      {shop && tab === 'tienda' && (
         <>
           <h2 className="tj-h">Pedidos</h2>
           <p className="muted">{sold.length ? `${sold.length} ${sold.length === 1 ? 'venta' : 'ventas'} · ${cash(sold.reduce((n, o) => n + o.amount_cents, 0))} antes de la comisión de Stripe y de los reembolsos` : 'Todavía no hay ventas. Las tarjetas que hagas sin cobrar también salen aquí.'}</p>
@@ -134,6 +143,7 @@ export function Tarjetas() {
                 <h3>{o.status === 'erased' ? 'Tarjeta borrada' : o.title}</h3>
                 <p className="muted">{o.is_free ? 'Sin cobrar' : cash(o.amount_cents, o.currency)} · {day(o.paid_at ?? o.created_at)} · {o.id.slice(0, 8).toUpperCase()}</p>
                 {o.email && <p className="tj-mail">{o.email}</p>}
+                {o.news && o.status !== 'erased' && <p className="muted">Recibe novedades{o.steps ? ` · seguimiento ${o.steps} de 2` : ''}</p>}
                 {o.status === 'off' && <p className="tj-warn">Enlace apagado</p>}
                 {o.status === 'paid' && !o.is_free && !o.emailed_at && <p className="tj-warn">El correo no salió</p>}
               </div>

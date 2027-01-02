@@ -49,7 +49,7 @@ export async function uploadArt(files: File[], step: (n: number, of: number) => 
   return list.length;
 }
 
-export type CardOrder = { id: string; token: string; status: 'pending' | 'paid' | 'off' | 'erased'; title: string; email: string | null; amount_cents: number; currency: string; is_free: boolean; paid_at: string | null; emailed_at: string | null; created_at: string };
+export type CardOrder = { news?: boolean; steps?: number; id: string; token: string; status: 'pending' | 'paid' | 'off' | 'erased'; title: string; email: string | null; amount_cents: number; currency: string; is_free: boolean; paid_at: string | null; emailed_at: string | null; created_at: string };
 export type ShopState = { connected: boolean; live?: boolean; charges?: boolean; hook?: boolean };
 export const cardLink = (o: CardOrder) => `${SHOP}ver/?t=${o.token}`;
 

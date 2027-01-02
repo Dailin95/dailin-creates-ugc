@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { expect, test, type BrowserContext } from '@playwright/test';
 import { ART } from '../src/lib/cardlist';
-import { Bad, cardMail, cleanCard, filesOf, sessionParams, validSignature } from '../../../supabase/functions/tarjetas/core';
+import { cardMail } from '../../../supabase/functions/tarjetas/correos';
+import { Bad, cleanCard, filesOf, sessionParams, validSignature } from '../../../supabase/functions/tarjetas/core';
 import { fake, watch } from './fake';
 
 const DOT = Buffer.from('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA', 'base64');
@@ -76,7 +77,12 @@ test('la función revisa cada tarjeta y entrega solo sus diseños', async ({ pag
   for (const bad of [{ to: ' ' }, { occ: '__proto__' }, { photo: 'javascript:alert(1)' }, { photo: 'data:image/svg+xml;base64,PHN2Zz4=' }, { photo: `${img}" onerror="x` }, { audio: 'https://x.co/a.mp3' }, { slots: [] }]) expect(() => cleanCard(card(bad))).toThrow(Bad);
   const p = sessionParams({ id: 'i', token: 't', lang: 'en', title: 'Hi' }, 799, 'https://x.co');
   expect(p).toMatchObject({ mode: 'payment', 'line_items[0][price_data][unit_amount]': '799', 'line_items[0][price_data][currency]': 'usd', 'metadata[card_order]': 'i' });
-  expect(cardMail({ id: 'abcdefgh', title: '<b>Ana</b>', lang: 'es', amount_cents: 799, currency: 'USD', is_free: false }, 'https://x.co/?t=1', 'https://x.co').html).toContain('&lt;b&gt;Ana');
+  const order = { id: 'abcdefgh', title: '<b>Ana</b>', token: 'f'.repeat(48), lang: 'es', amount_cents: 799, currency: 'USD', is_free: false };
+  const m = cardMail(0, order, { mails: { 0: { message: 'Solo esto' } }, look: {}, address: '', file: (x) => x });
+  expect(m.subject).toContain('<b>Ana</b>');
+  expect(m.html).not.toContain('<b>Ana');
+  // Aunque ella cambie el texto, el enlace que compró va siempre escrito.
+  expect(m.text).toContain(`/tarjetas/ver/?t=${order.token}`);
   expect(await validSignature('{}', 't=1,v1=00', 'k')).toBe(false);
 });
 
@@ -110,9 +116,11 @@ for (const [name, width, height] of [['iPhone chico', 320, 640], ['iPhone', 390,
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/comprar-${width}.png` });
     await page.getByRole('button', { name: 'Pagar $7.99' }).click();
     await expect(page.getByRole('alert')).toContainText('muchos pedidos');
+    await page.getByLabel(/ideas y novedades/).check();
     await page.getByRole('button', { name: 'Pagar $7.99' }).click();
     await expect(page).toHaveURL(/condiciones\/\?pago/);
     expect(cleanCard(sent[1].card).to).toBe('Ana');
+    expect(sent.map((x) => x.news)).toEqual([false, true]);
     expect(errs).toEqual([]);
   });
 
