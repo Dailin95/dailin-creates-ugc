@@ -13,7 +13,12 @@ export function toCell(line: string): Cell {
   return { id: uid(), text: (m ? line.slice(m[0].length) : line).trim(), ...(m ? { time: m[1] } : {}) };
 }
 /** Las animaciones ya están hechas: no se graban. */
-const toFilm = (body: string) => (parseScript(body).sections.find((x) => x.label === 'Tomas')?.text ?? '').split('\n').map((l) => l.replace(/^\d+[.)]\s*/, '').trim()).filter((s) => s && !/^(\([^)]*\)\s*)?animaci[oó]n\b/i.test(s));
+function toFilm(body: string): string[] {
+  const lines = (parseScript(body).sections.find((x) => x.label === 'Tomas')?.text ?? '').split('\n').map((l) => l.trim());
+  // Con tomas numeradas, lo demás («Letras: …», avisos) son notas, no tomas.
+  const num = lines.filter((l) => /^\d+[.)]/.test(l));
+  return (num.length ? num : lines).map((l) => l.replace(/^\d+[.)]\s*/, '').trim()).filter((s) => s && !/^(\([^)]*\)\s*)?animaci[oó]n\b/i.test(s));
+}
 export const rowOf = (t: Take): Row => ({ id: uid(), title: t.title, piece: t.id, cells: toFilm(t.script?.body ?? '').map(toCell) });
 export type Day = { day: string; takes: Take[]; shots: number };
 /** Los días de grabar que ya tienen guiones con tomas, del más cercano al más lejano. */
@@ -117,15 +122,43 @@ export function followDays(list: Board[], takes: Take[]): Board[] {
   return [...changed].map((id) => now.get(id) as Board);
 }
 
+// ---------- Tableros que llegan armados ----------
+export type Drop = { boards: Board[]; /** Días viejos que se quitan, solo si no tienen fotos ni tomas marcadas. */ retire: string[] };
+const noNote = (c: Cell) => Boolean(c.img || c.done) || !/^letras:/i.test(c.text);
+/** Une lo que llega con lo que ella ya tiene: sus fotos, marcas y cambios mandan. Devuelve solo los tableros que cambian. */
+export function applyDrop(list: Board[], d: Drop): Board[] {
+  const out: Board[] = [];
+  for (const n of d.boards) {
+    const mine = list.find((b) => b.id === n.id) ?? list.find((b) => !b.gone && n.day && b.day === n.day);
+    if (!mine) { out.push(n); continue; }
+    if (mine.gone) continue;
+    const left = [...n.rows];
+    const rows = mine.rows.map((r) => {
+      const i = left.findIndex((x) => (r.piece ? x.piece === r.piece : x.id === r.id));
+      if (i < 0) return r;
+      const cells = [...left.splice(i, 1)[0].cells];
+      const had = r.cells.filter(noNote).map((c) => {
+        const j = cells.findIndex((x) => x.id === c.id || (x.text && x.text === c.text));
+        const x = j < 0 ? undefined : cells.splice(j, 1)[0];
+        return x?.img && !c.img ? { ...c, img: x.img } : c;
+      });
+      return { ...r, cells: [...had, ...cells] };
+    });
+    out.push({ ...mine, rows: [...rows, ...left] });
+  }
+  for (const b of list) if (!b.gone && b.day && d.retire.includes(b.day) && !b.rows.some((r) => r.cells.some((c) => c.img || c.done))) out.push({ ...b, rows: [], gone: true });
+  return out;
+}
+
 // ---------- Leer y juntar ----------
 const isBoard = (x: unknown): x is Board => {
   const b = x as Board | null;
   return Boolean(b && typeof b.id === 'string' && typeof b.at === 'number' && Array.isArray(b.rows) && b.rows.every((r) => r && Array.isArray(r.cells)));
 };
+export const onlyBoards = (x: unknown): Board[] => (Array.isArray(x) ? x.filter(isBoard) : []);
 export function parseBoards(v: string | null): Board[] {
   try {
-    const x = JSON.parse(v ?? '[]') as unknown;
-    return Array.isArray(x) ? x.filter(isBoard) : [];
+    return onlyBoards(JSON.parse(v ?? '[]'));
   } catch {
     return [];
   }

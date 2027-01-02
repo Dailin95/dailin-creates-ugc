@@ -4,7 +4,8 @@
 import { downCloud, dropCloud, fitImage, listCloud, upCloud } from './cloudfiles';
 import { deleteFile, getFile, putFile, uid } from './mediastore';
 import type { Take } from './record';
-import { followDays, merge, parseBoards, type Board } from './tomas';
+import { supabase } from './supabase';
+import { applyDrop, followDays, merge, onlyBoards, parseBoards, type Board } from './tomas';
 
 const DIR = 'tableros';
 const FILE = 'tableros.json';
@@ -62,6 +63,41 @@ export async function followCalendar(takes: Take[]): Promise<boolean> {
   if (!moved.length) return false;
   put(merge(all(), moved));
   later();
+  return true;
+}
+
+const toBlob = (url: string): Blob => {
+  const [head, b64] = url.split(',');
+  return new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: /^data:([^;]+)/.exec(head)?.[1] ?? 'image/webp' });
+};
+type DropRow = { id: string; boards: unknown; retire: string[] | null; pics: Record<string, string> | null };
+/** Tableros que llegaron armados (`shot_drops`). La fila se borra al final: si se corta el internet, la próxima vez sigue donde iba. */
+export async function takeDrops(onStart: () => void): Promise<boolean> {
+  const { data: list, error } = await supabase.from('shot_drops').select('id').order('created_at');
+  if (error || !list?.length) return false;
+  onStart();
+  for (const { id } of list as { id: string }[]) {
+    const { data, error: bad } = await supabase.from('shot_drops').select('id,boards,retire,pics').eq('id', id).single();
+    if (bad) throw new Error(bad.message);
+    const d = data as DropRow;
+    await syncBoards();
+    const there = new Set((await listCloud(DIR)).map((f) => f.name));
+    const todo = Object.entries(d.pics ?? {});
+    // Directo a la nube: no depende de que el teléfono tenga espacio.
+    const work = async () => {
+      for (let x = todo.shift(); x; x = todo.shift()) {
+        const blob = toBlob(x[1]);
+        if (!there.has(x[0])) await upCloud(`${DIR}/${x[0]}`, blob);
+        await putFile('board', x[0], blob, x[0]).catch(() => undefined);
+      }
+    };
+    await Promise.all([1, 2, 3, 4, 5].map(work));
+    const old = new Map(all().map((b) => [b.id, b]));
+    put(merge(all(), applyDrop(all(), { boards: onlyBoards(d.boards), retire: d.retire ?? [] }).map((b) => touch(b, old.get(b.id)))));
+    await syncBoards();
+    const { error: kept } = await supabase.from('shot_drops').delete().eq('id', id);
+    if (kept) throw new Error(kept.message);
+  }
   return true;
 }
 

@@ -5,7 +5,7 @@ import { FORMULAS, fromFormula, saveFormula, type Formula } from '../lib/formula
 import { uid } from '../lib/mediastore';
 import { loadTakes, localDay, shotsOf, type Take } from '../lib/record';
 import { supabase } from '../lib/supabase';
-import { addBoard, changeBoard, dropBoard, followCalendar, isSaved, keepPhoto } from '../lib/tablero';
+import { addBoard, changeBoard, dropBoard, followCalendar, isSaved, keepPhoto, takeDrops } from '../lib/tablero';
 import { dayName, daysOf, dropCell, kindOf, KINDS, moveCell, newBoard, patchCell, rowOf, SEARCH, searchWords, shift, toCell, type Board, type Cell, type Row } from '../lib/tomas';
 import { useToast } from '../lib/toast';
 
@@ -43,10 +43,15 @@ export function Tablero() {
   const [byKind, setByKind] = useState(false);
   const [pick, setPick] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [coming, setComing] = useState(false);
   const today = localDay();
 
   useEffect(() => {
-    loadTakes().then((l) => {
+    // Primero lo que llegó armado, para que un tablero no se arme dos veces.
+    const ready = takeDrops(() => setComing(true)).then((yes) => yes && toast('Tus mood boards ya están en el tablero.'))
+      .catch(() => toast('No pude traer todos tus mood boards. Abre esta pantalla otra vez con internet.', 'error')).finally(() => setComing(false));
+    loadTakes().then(async (l) => {
+      await ready;
       setTakes(l);
       // Sin internet no se mueve nada; se intenta la próxima vez.
       followCalendar(l).then((yes) => yes && toast('Cambiaste días de grabar: tus tableros ya están en su fecha nueva.')).catch(() => undefined);
@@ -92,6 +97,8 @@ export function Tablero() {
   const cells = board?.rows.flatMap((r) => r.cells) ?? [];
   const done = cells.filter((c) => c.done).length;
   const withPic = cells.filter((c) => c.img).length;
+  // Solo fotos, sin tomas escritas: es para mirar, no hay nada que marcar.
+  const album = cells.length > 0 && !board?.day && cells.every((c) => !c.text);
   const groups: { id: string; title: string; row?: Row; cells: { c: Cell; n: number; row: Row }[] }[] = !board
     ? []
     : byKind
@@ -120,6 +127,7 @@ export function Tablero() {
           <button type="button" className="chip-btn" onClick={() => start(newBoard('Tablero nuevo', [{ id: uid(), title: 'Fotos que me gustan', cells: [] }]))}>+ Nuevo</button>
         </nav>
       )}
+      {coming && <p className="tb-late" role="status"><span>Trayendo tus mood boards. Deja esta pantalla abierta un momento.</span></p>}
       {!takes && !board && <div className="skeleton" />}
       {planCard}
       {takes && !board && (
@@ -133,8 +141,8 @@ export function Tablero() {
         <section aria-label={board.name}>
           <div className="tb-head">
             <input key={board.id} className="tb-name" aria-label="Nombre del tablero" defaultValue={board.name} maxLength={60} onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== board.name) change((b) => ({ ...b, name: v })); else e.target.value = board.name; }} />
-            <p className="tb-count" role="status">{many(done, 'grabada', 'grabadas')} de {cells.length} · {withPic} con foto{busy && ' · Guardando foto…'}{!isSaved() && ' · Falta subir. Se sube sola cuando vuelva el internet.'}</p>
-            {cells.length > 0 && <div className="tb-bar" aria-hidden="true"><i style={{ width: `${(done / cells.length) * 100}%` }} /></div>}
+            <p className="tb-count" role="status">{album ? many(withPic, 'foto', 'fotos') : <>{many(done, 'grabada', 'grabadas')} de {cells.length} · {withPic} con foto</>}{busy && ' · Guardando foto…'}{!isSaved() && ' · Falta subir. Se sube sola cuando vuelva el internet.'}</p>
+            {cells.length > 0 && !album && <div className="tb-bar" aria-hidden="true"><i style={{ width: `${(done / cells.length) * 100}%` }} /></div>}
             <div className="tb-tools">
               <div className="tb-seg" role="group" aria-label="Cómo ordenar">
                 <button type="button" aria-pressed={!byKind} onClick={() => setByKind(false)}>Por video</button>
@@ -166,7 +174,7 @@ export function Tablero() {
                         {c.text && <span className="tb-text"><b>{n}</b> {c.text}</span>}
                         {byKind && <small>{row.title}</small>}
                       </button>
-                      {!pick && <button type="button" className="tb-ok" aria-pressed={Boolean(c.done)} aria-label={`Ya grabé: ${label}`} onClick={() => change((b) => patchCell(b, c.id, { done: !c.done }))}>✓</button>}
+                      {!pick && !album && <button type="button" className="tb-ok" aria-pressed={Boolean(c.done)} aria-label={`Ya grabé: ${label}`} onClick={() => change((b) => patchCell(b, c.id, { done: !c.done }))}>✓</button>}
                     </div>
                   );
                 })}
