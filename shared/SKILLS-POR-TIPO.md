@@ -41,7 +41,7 @@ Su día, su proceso, algo cercano.
 ### Producto o anuncio
 Producto o app para una marca.
 - Skills: `dc-motion-studio`, `dc-theme-factory`, `dc-remotion`.
-- Centro: tomas cortas con acercamiento al producto, subtítulos con rebote, estilo Rosa pop.
+- Centro: tomas cortas con acercamiento al producto, subtítulos con rebote, título en panel de cristal (`FIRMA.md`).
 - Diseño: Producto en tarjeta animada sobre fondo en movimiento, con la palabra clave en etiqueta arriba.
 - Para las agentes: respetar colores y características reales del producto; nada de resultados inventados.
 
