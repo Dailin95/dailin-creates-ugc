@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { HUBS, MODULES, whatOf } from '../src/lib/modules';
+import { GONE, HUBS, MODULES, whatOf } from '../src/lib/modules';
 import { fake, watch, type Tables } from './fake';
 
 const at = (days: number, h = 12) => { const d = new Date(Date.now() + days * 864e5); d.setHours(h, 0, 0, 0); return d.toISOString(); };
@@ -52,8 +52,8 @@ test('las pestañas de un puesto cambian de pantalla', async ({ page, context })
   await page.goto('/centro');
   await page.locator('.tabs').getByRole('link', { name: 'Grabar' }).click();
   await expect(page).toHaveURL(/\/centro\/grabar$/);
-  await page.locator('.hub-tabs').getByRole('link', { name: 'Teleprompter' }).click();
-  await expect(page).toHaveURL(/teleprompter/);
+  await page.locator('.hub-tabs').getByRole('link', { name: 'Varios seguidos' }).click();
+  await expect(page).toHaveURL(/sesion/);
   await expect(page.locator('.tabs .tab.active')).toHaveText(/Grabar/);
 });
 
@@ -72,4 +72,17 @@ test('cada pantalla dice para qué sirve, y el Menú las enseña todas', async (
   await page.locator('.mn-hits').getByRole('link', { name: /Resultados/ }).click();
   await expect(page).toHaveURL(/resultados/);
   await expect(page.locator('.hub-tabs .on')).toHaveText('Resultados');
+});
+
+test('las pantallas repetidas mandan a la que queda, y las de adentro siguen abriendo', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fake(context, DATA);
+  for (const [from, to] of GONE) {
+    await page.goto(`/centro/${from}`);
+    await expect(page, from).toHaveURL(new RegExp(`/centro/${to}$`));
+  }
+  await page.goto('/centro');
+  for (const t of ['Plan de la semana', 'Avisos']) await expect(page.locator('.hub-tabs').getByRole('link', { name: t })).toHaveCount(0);
+  await page.goto('/centro/teleprompter');
+  await expect(page.locator('.hub-tabs .on')).toHaveText('Teleprompter');
 });
