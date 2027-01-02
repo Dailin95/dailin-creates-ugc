@@ -1,25 +1,27 @@
 # La marca de Dailin
 
-«Sol de ventana», aprobado por Dailin el 2027-01-01. Reemplaza el rebrand «Limpio» del 2026-12-28. Su guía con fotos está en el Centro: Mi cerebro › ADN visual.
+«Cristal y sol», aprobado por Dailin el 2027-01-01. Sale de su «Feed Concept», con paneles de cristal estilo Apple. Conserva las fotos de «sol de ventana» y cambia la letra y el color. Reemplaza las minúsculas gruesas y la etiqueta rosa.
 
-**La regla:** una foto suya con sol de ventana, un producto y un título.
+**La regla:** una foto suya con sol de ventana, un producto y un título en cristal.
 
 | Fondo | Cuándo |
 |---|---|
-| Crema `#F1E7D8` | Cajas, agua, frascos de color y cuando sale ella (su pared clara) |
+| Crema `#F1E7D8` | Cajas, agua, perfumes, maquillaje y cuando sale ella (su pared clara) |
 | Beige `#D9C3A5` | Tubos claros, cremas blancas y sombras |
-| Café oscuro `#5B3D2B` | Espuma, brillo, reflejo y dorado |
+| Azul cielo `#A9C8EA` | Apps, tech y skincare, sobre todo en portadas y carruseles |
+| Café oscuro `#5B3D2B` | Solo cuando la espuma, el brillo o el dorado lo necesitan |
 
-- **Ya no hay un color por nicho.** Que no salgan más de dos del mismo fondo seguidos en el perfil.
+- Lo que cada grabación ya dice sobre su fondo se queda igual. Que no salgan más de dos del mismo fondo seguidos en el perfil.
 - **Foto:** luz cálida con sombras, manos sosteniendo el producto, cara a medias, piel y pelo de cerca, ropa básica.
-- **Letra:** minúsculas gruesas y grandes sobre la foto. El rosa `#B9457F` va solo en las letras y etiquetas, nunca de fondo.
-- **Símbolo:** estrella amarilla `#FFD84D` con borde blanco. Una vez, nunca sobre su cara, el producto o un texto.
+- **Letra:** cursiva elegante con remates, en mayúsculas, azul marino `#13285A`, de 2 a 4 palabras. El detalle va debajo, en letra limpia y pequeña.
+- **Panel:** cristal claro: la foto desenfocada detrás, esquinas redondas y borde fino de luz. Uno por pantalla. Nunca tapa el producto ni su cara.
+- **Detalles:** papel roto, cinta o clip; uno por pieza. El rosa es suave y va en telas, papel y productos.
+- **Símbolo:** estrella amarilla `#FFD84D` con borde blanco, una vez, en la esquina del panel.
 - **Reels:** por ahora sin hablar, con letras cortas y sonido real.
+- **Historia de color:** el carrusel de fotos de un producto va sin título, panel ni estrella (`PLANTILLAS-CARRUSEL.md`).
 - **Fotos de marca:** son inspiración, no se copian. Se busca un concepto propio.
 - **Estilo propio, sin su estrella:** Red Mile Deli, Casa Brownie y The UGC Delusion.
 - **No se usa** para presumir números, resultados ni experiencia que no están confirmados.
 - **Por qué la siguen:** se está haciendo su propio estudio y enseña el proceso completo, también lo que no sale. Su piel sale real.
 
-- **Historia de color:** el carrusel de fotos de un producto va sin título, etiqueta ni estrella (`PLANTILLAS-CARRUSEL.md`).
-
-En la app, el estilo más cercano para posts y carruseles es «Rosa pop» (foto, letra gruesa, etiqueta rosa y estrella). Se pide con la línea `Estilo: Rosa pop`. «Limpio» sigue en la app y es el que sale si no se escribe esa línea.
+La app todavía no arma este estilo. En los guiones se escribe `Estilo: Cristal`; mientras la app no lo tenga, sale «Limpio» y el diseño se hace aparte.
