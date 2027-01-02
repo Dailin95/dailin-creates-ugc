@@ -15,7 +15,7 @@ for (const sat of [0, 32]) for (const [w, h] of [[820, 1180], [1180, 820], [1024
     });
     if (h > 720 || !sat) expect(m.over).toBeLessThanOrEqual(1);
     for (const t of m.tops) expect(t).toBeGreaterThanOrEqual(sat + 24);
-    expect(m.item).toBeGreaterThanOrEqual(44);
+    expect(m.item).toBeGreaterThanOrEqual(43.9); // 44 px; Chrome a veces mide 43,99999
     await page.waitForTimeout(1200);
     if (process.env.FOTOS) await page.screenshot({ path: `${process.env.FOTOS}/m-${w}x${h}-${sat}.png` });
   });
