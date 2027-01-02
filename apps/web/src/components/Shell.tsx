@@ -29,6 +29,7 @@ import './collapse.css';
 import './phone.css';
 import '../pages/menu.css';
 import '../sol.css';
+import '../cristal.css';
 
 type Glide = { x: number; y: number; w: number; h: number; show: boolean; ready: boolean };
 

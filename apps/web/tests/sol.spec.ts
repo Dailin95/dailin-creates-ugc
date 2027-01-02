@@ -5,11 +5,11 @@ const img = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABA
 const items = ['uno', 'dos', 'tres', 'cuatro', 'cinco'].map((id) => ({ id, img, title: `Foto ${id}` }));
 const T = (look?: string) => ({ visual_dna: [{ done: ['uno'], items }], settings: look ? [{ language: 'es', preferences: { look } }] : [] });
 
-test('el Centro abre en «Sol de ventana» y el inicio enseña las fotos que faltan', async ({ page, context }) => {
+test('el Centro abre en «Cristal» y el inicio enseña las fotos que faltan', async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fake(context, T() as never);
   await page.goto('/centro');
-  await expect(page.locator('html')).toHaveAttribute('data-look', 'sol');
+  await expect(page.locator('html')).toHaveAttribute('data-look', 'cristal');
   const card = page.getByRole('region', { name: 'Tus fotos nuevas' });
   await expect(card).toContainText('Llevas 1 de 5');
   await expect(card.locator('.fotos-row a')).toHaveCount(3);
