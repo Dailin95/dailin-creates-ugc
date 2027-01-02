@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase';
 import { loadPrefs } from '../lib/prefs';
 import { localDay } from '../lib/record';
 import { NowCard } from '../components/NowCard';
-import { FotosCard } from '../components/FotosCard';
+import { HomeBoard } from './HomeBoard';
 import { Folders } from '../components/Folders';
 import { WeekCard } from '../components/WeekCard';
 import { Wins } from '../components/Wins';
@@ -17,10 +17,10 @@ import { Icon } from '../components/Icon';
 import './equipo.css';
 import './overview.css';
 
-type Data = { brands: number; opps: number; replied: number; campaigns: number; receivable: number; review: number; inquiries: number; deadlines: { title: string; on: string }[]; pieces: Record<string, number> };
+export type Data = { brands: number; opps: number; replied: number; campaigns: number; receivable: number; review: number; inquiries: number; deadlines: { title: string; on: string }[]; pieces: Record<string, number> };
 
-const STAGES = [['idea', 'Ideas'], ['script', 'Guion'], ['shoot', 'Grabar'], ['edit', 'Editar'], ['ready', 'Listos'], ['published', 'Publicados']] as const;
-const QUICK = [
+export const STAGES = [['idea', 'Ideas'], ['script', 'Guion'], ['shoot', 'Grabar'], ['edit', 'Editar'], ['ready', 'Listos'], ['published', 'Publicados']] as const;
+export const QUICK = [
   ['/centro/biblioteca', 'Subir clips', 'M12 16V4M7 9l5-5 5 5M4 20h16'],
   ['/centro/montaje', 'Montaje', 'M2 6h6v12H2zM9 6h6v12H9zM16 6h6v12h-6z'],
   ['/centro/desarrollar', 'Idea a guion', 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z'],
@@ -33,8 +33,8 @@ function greeting(): string {
   const h = new Date().getHours();
   return h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
 }
-const money = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: n % 1 ? 2 : 0, minimumFractionDigits: n % 1 ? 2 : 0 })}`;
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const money = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: n % 1 ? 2 : 0, minimumFractionDigits: n % 1 ? 2 : 0 })}`;
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function Overview() {
   const [d, setD] = useState<Data | null>(null);
@@ -94,12 +94,11 @@ export function Overview() {
       </header>
       {error && <p className="error" role="alert" style={{ marginTop: 14 }}>Algunos números no cargaron. Toca el botón de actualizar, arriba.</p>}
 
+      {!SALE ? <HomeBoard d={d} rev={rev} changed={changed} /> : (
       <div className="in-cols">
         <div>
-          {SALE && <Primeros />}
+          <Primeros />
         <NowCard rev={rev} onChange={changed} />
-
-          {!SALE && <FotosCard />}
 
           <Folders />
 
@@ -150,6 +149,7 @@ export function Overview() {
           <Wins rev={rev} />
         </div>
       </div>
+      )}
     </>
   );
 }
