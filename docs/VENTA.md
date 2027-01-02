@@ -24,7 +24,7 @@ Pedido de Dailin (2026-12-28): vender su Centro a $27.99, pago único, sin sus d
 `/centro/conectar`: enlace secreto (MCP) `…/functions/v1/claude/<secreto>`, instrucciones de las cinco (`src/venta/equipo.ts`) y «Pegar un trabajo» para cualquier otra IA. En la base solo queda la huella del secreto. Puede leer marca, calendario, guiones, pedidos y resultados, y guardar ideas y paquetes **por aprobar**. No puede aprobar, publicar, enviar ni borrar.
 
 ## Correos
-Bienvenida: a todas, es la entrega. Seguimiento los días 2, 5 y 10: solo a quien marcó la casilla, con baja de un toque, y solo si hay dirección postal y Dailin lo encendió. Salen con la misma cuenta de Resend que los demás.
+Bienvenida: a todas, es la entrega. Seguimiento los días 2, 5 y 10: solo a quien marcó la casilla, con baja de un toque, y solo si hay dirección postal y Dailin lo encendió. Salen con la misma cuenta de Resend que los demás. Logo, foto, colores y textos se cambian en `/centro/venta?t=correos` (`docs/PRODUCTOS.md`).
 
 ## Cambios en la base de las compradoras
 Las migraciones nuevas de `supabase/migrations/` no llegan solas. Si una pantalla que se vende las necesita, aplicarlas también allá (sin nada de Dailin) **antes** de publicar la app, y volver a armar `esquema.sql`.

@@ -1,7 +1,7 @@
 import { SALE } from './edicion';
 
 /** Lo que es solo de Dailin: no va en la edición que se vende (cobros por Stripe, firma en línea, su tienda, sus correos y su serie). */
-const OWN = new Set(['/centro/adn', '/centro/venta', '/centro/tarjetas', '/centro/planner', '/centro/series-ia', '/centro/skills', '/centro/cobros', '/centro/contratos']);
+const OWN = new Set(['/centro/adn', '/centro/productos', '/centro/venta', '/centro/tarjetas', '/centro/planner', '/centro/series-ia', '/centro/skills', '/centro/cobros', '/centro/contratos']);
 export type Module = { label: string; group: string; icon: string; to: string };
 
 // Orden pedido por Dailin (2026-12-22): su cerebro y su equipo primero, y cada paso de crear como un puesto del equipo.
@@ -22,6 +22,7 @@ const ALL: Module[] = [
   { group: 'Crear', label: 'Ordenar mis tomas', to: '/centro/biblioteca', icon: 'M2 4h20v16H2zM7 4v16M17 4v16M2 12h20' },
   { group: 'Crear', label: 'Carruseles y portadas', to: '/centro/portadas', icon: 'M3 7h4l2-3h6l2 3h4v13H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z' },
   { group: 'Crear', label: 'Card Studio (tarjetas e invitaciones)', to: '/centro/tarjetas', icon: 'M3 6h18v13H3zM3 7l9 7 9-7' },
+  { group: 'Negocio', label: 'Mis productos (lo que vendes, lo gratis y tus links)', to: '/centro/productos', icon: 'M4 8h16l-1.5 13h-13zM8 8V6a4 4 0 0 1 8 0v2' },
   { group: 'Negocio', label: 'Vender Mi Centro', to: '/centro/venta', icon: 'M3 7h18v13H3zM3 7l2-4h14l2 4M12 11v6M9 14h6' },
   { group: 'Crear', label: 'Posts y carruseles', to: '/centro/reutilizar', icon: 'M4 4h7v10H4zM14 4h6v4h-6zM14 11h6v4h-6zM4 17h16v3H4z' },
   { group: 'Crear', label: 'Videos terminados', to: '/centro/terminados', icon: 'M3 5h18v14H3zM10 9l5 3-5 3z' },
@@ -85,7 +86,7 @@ const HUBS_ALL: Hub[] = [
   { group: 'Negocio', label: 'Marcas', hint: 'Con quién trabajas', tabs: [c('marcas', 'Marcas'), c('ofertas', 'Ofertas'), c('solicitudes', 'Solicitudes'), c('oportunidades', 'Oportunidades'), c('campanas', 'Campañas'), c('email', 'Correos')] },
   { group: 'Negocio', label: 'Cobros', hint: 'Precios, facturas y contratos', tabs: [c('cobros', 'Cobros'), c('cotizar', 'Cotizar'), c('documentos', 'Documentos'), c('contratos', 'Contratos'), c('tarifas', 'Precios'), c('finanzas', 'Ingresos y gastos')] },
   { group: 'Negocio', label: 'Portafolio', hint: 'Lo que ven las marcas', tabs: [c('portafolio', 'Portafolio'), c('visitas', 'Visitas'), c('media-kit', 'Media Kit'), c('links', 'Mis links')] },
-  { group: 'Negocio', label: 'Mis productos', hint: 'Lo que vendes y regalas', tabs: [c('tarjetas', 'Card Studio'), c('venta', 'Vender Mi Centro'), c('planner', 'Planner gratis')] },
+  { group: 'Negocio', label: 'Mis productos', hint: 'Lo que vendes, lo gratis y tus links', tabs: [c('productos', 'Todo'), c('venta', 'Mi Centro'), c('tarjetas', 'Card Studio'), c('planner', 'Planner gratis')] },
   { group: 'Yo', label: 'Mi cerebro', hint: 'Lo que tu equipo sabe de ti', tabs: [c('mi-marca', 'Mi cerebro'), c('adn', 'ADN visual'), c('recursos', 'Recursos')] },
   { group: 'Yo', label: 'Tu equipo', hint: 'Alma, Maya, Cleo, Nova y Vera', tabs: [c('equipo', 'Tu equipo')] },
   { group: 'Yo', label: 'Ajustes', hint: 'Tu cuenta y el estilo', tabs: [c('ajustes', 'Ajustes')] }
@@ -94,6 +95,7 @@ const HUBS_ALL: Hub[] = [
 const WHAT: Record<string, string> = {
   ...(SALE ? {} : {
     'series-ia': 'The UGC Delusion y otras',
+    productos: 'Lo que vendes, lo gratis, tus links y sus correos',
     tarjetas: 'Tarjetas e invitaciones', venta: 'Tu command center a la venta', planner: 'Quién lo pidió y sus correos',
     adn: 'Tus colores, tus fondos y las 12 fotos',
     skills: 'Técnicas y estilos que te gustan',

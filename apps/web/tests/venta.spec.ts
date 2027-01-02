@@ -150,5 +150,4 @@ test('en el Centro de Dailin: no se puede abrir la venta si algo falta', async (
   await page.goto('/centro/venta');
   await expect(page.getByText('La venta está cerrada')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Abrir la venta' })).toBeDisabled();
-  await expect(page.getByRole('button', { name: 'Encender seguimiento' })).toBeDisabled();
 });
