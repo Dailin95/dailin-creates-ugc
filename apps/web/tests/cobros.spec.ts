@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { fake, watch } from './fake';
 // Cobros en tablero: números de sus facturas, pestañas, lista y detalle. Clientes inventados para la prueba.
-const on = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// La fecha se saca con la hora de la pantalla (Miami), no con la del servidor: de noche allá ya es mañana.
+const on = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 const inv = (i: number, company: string, items: [string, number][], status: string, issued: number, due: number, paid?: number) => ({
   id: `0000000${i}-0000-4000-8000-000000000000`, kind: 'invoice', number: `INV-00${i}`, status, lang: 'es', currency: 'USD', total: items.reduce((a, x) => a + x[1], 0),
   data: { client: { name: 'Persona de ejemplo', company, email: `hola${i}@ejemplo.com`, address: '' }, items: items.map(([desc, price]) => ({ desc, qty: 1, price })) },
