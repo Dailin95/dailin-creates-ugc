@@ -273,13 +273,13 @@ export function RecordStudio({ onSaved, initialScriptId, session }: { onSaved: (
       <div className="cam-box">
               <video ref={videoRef} autoPlay muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }} />
               {current && showText && (
-                <ScrollText text={promptText(current)} tones={tonesOf(current.body)} running={recording} wpm={wpm} size={size} top="calc(env(safe-area-inset-top, 0px) + 72px)" />
+                <ScrollText text={promptText(current)} tones={tonesOf(current.body)} running={recording} wpm={wpm} size={size} top="calc(var(--sat) + 72px)" />
               )}
               {count > 0 && (
                 <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 120, fontWeight: 800, color: '#fff', textShadow: '0 2px 20px rgba(0,0,0,.6)' }}>{count}</div>
               )}
               {recording && (
-                <div style={{ position: 'absolute', top: 'calc(env(safe-area-inset-top, 0px) + 12px)', right: 12, background: '#D7263D', color: '#fff', borderRadius: 999, padding: '6px 12px', fontWeight: 700 }}>● {mm}</div>
+                <div style={{ position: 'absolute', top: 'calc(var(--sat) + 12px)', right: 12, background: '#D7263D', color: '#fff', borderRadius: 999, padding: '6px 12px', fontWeight: 700 }}>● {mm}</div>
               )}
             </div>
             <div className="actions" style={{ marginTop: 12, justifyContent: 'center' }}>

@@ -1,6 +1,6 @@
 /* Editor de la portada: vista real + panel de ajustes al alcance del pulgar */
 .he.has-panel{padding-bottom:330px}
-.he-stage{position:relative;overflow:hidden;border-radius:24px;border:1px solid var(--line);background:#fff;max-width:430px;margin:0 auto;cursor:pointer;scroll-margin-top:calc(env(safe-area-inset-top,0px) + 66px);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.he-stage{position:relative;overflow:hidden;border-radius:24px;border:1px solid var(--line);background:#fff;max-width:430px;margin:0 auto;cursor:pointer;scroll-margin-top:calc(var(--sat) + 66px);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .he-stage.wide{max-width:none}
 .he-stage.armed{touch-action:none;cursor:grab}
 .he-stage a{pointer-events:none}

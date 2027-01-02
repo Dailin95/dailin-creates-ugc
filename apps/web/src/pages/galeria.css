@@ -25,7 +25,7 @@
 @media (min-width:744px){.gal-back{align-items:center}.gal-sheet{border-radius:28px}}
 /* Con videos escogidos, los avisos esperan: ocupan el mismo lugar que la barra. */
 body:has(.gal-bar) .upd,body:has(.cw-sheet) .upd,body:has(.rd) .upd{display:none}
-body:has(.gal-bar) .toasts{bottom:auto;top:calc(env(safe-area-inset-top) + 72px)}
+body:has(.gal-bar) .toasts{bottom:auto;top:calc(var(--sat) + 72px)}
 .gal-held{display:grid;gap:10px;padding:14px;border-radius:18px;background:rgba(255,255,255,.8);border:1.5px solid color-mix(in srgb,var(--ink) 16%,transparent)}
 .gal-held p{margin:0}
 .gal-note{margin:0;font-size:15px;line-height:1.45;font-weight:600}
