@@ -1,3 +1,4 @@
+import { SALE } from './edicion';
 import type { Look } from './design';
 
 export type ScriptSection = { label: string; text: string };
@@ -74,8 +75,10 @@ export function withTones(text: string, tones: Tone[]): { line: string; how: str
 
 export type Shot = { at: number; what: string };
 /** El post y el carrusel de un video: hablan del mismo tema, pero cuentan otra cosa. No repiten el guion. */
-export type Side = { post: string; postCaption: string; carousel: string[]; carouselCaption: string; /** Las fotos reales que hacen falta («Foto: …» en el guion). `at`: lámina, desde 0; -1 es el post. */ shots?: Shot[]; /** La plantilla que pide el guion. */ look?: Look };
-const LOOK_NAMES: [RegExp, Look][] = [[/limpio/i, 'limpio'], [/rosa ?pop/i, 'pop'], [/food ?truck/i, 'truck'], [/recortes/i, 'recortes'], [/cursiva/i, 'cursiva'], [/iphone|pantalla/i, 'pantalla'], [/marcador/i, 'marcador'], [/degradado/i, 'degradado'], [/gu[ií]a/i, 'guia']];
+export type Side = { post: string; postCaption: string; carousel: string[]; carouselCaption: string; /** Las fotos reales que hacen falta («Foto: …» en el guion). `at`: lámina, desde 0; -1 es el post. */ shots?: Shot[]; /** La plantilla que pide el guion. */ look?: Look; /** «Historia de color»: solo fotos, sin letras. */ color?: boolean };
+/** La portada de una historia de color lleva nueve fotos: las que van en grande y las que faltan para llegar a nueve. */
+const NINE = 9;
+const LOOK_NAMES: [RegExp, Look][] = [...(SALE ? [] : [[/feed ?concept/i, 'feed'] as [RegExp, Look]]), [/limpio/i, 'limpio'], [/rosa ?pop/i, 'pop'], [/food ?truck/i, 'truck'], [/recortes/i, 'recortes'], [/cursiva/i, 'cursiva'], [/iphone|pantalla/i, 'pantalla'], [/marcador/i, 'marcador'], [/degradado/i, 'degradado'], [/gu[ií]a/i, 'guia']];
 const lookNamed = (t: string) => LOOK_NAMES.find(([r]) => r.test(t))?.[1];
 /** Portada y cierre incluidos. */
 export const MAX_SLIDES = 5;
@@ -102,7 +105,13 @@ export function sideOf(body: string): Side | undefined {
   // «Estilo: Food truck» en la primera línea del carrusel escoge su plantilla.
   const st = /^Estilo:\s*(.+)$/im.exec(c.text);
   const look = st ? lookNamed(st[1]) : undefined;
+  const color = Boolean(st && /historia de color/i.test(st[1]));
   if (st) c.text = c.text.replace(st[0], '').trim();
+  if (color) {
+    const big = c.text.split(/\n\s*\n/).map((x) => /^Foto:\s*(.+)$/im.exec(x)?.[1].trim() ?? '').filter((x) => x && !/^portada\b/i.test(x)).slice(0, MAX_SLIDES - 1);
+    shots.push(...big.map((what, i) => ({ at: i + 1, what })), ...Array.from({ length: NINE - big.length }, (_, i) => ({ at: 0, what: `Foto ${big.length + i + 1} de las nueve` })));
+    return { post: p.text, postCaption: p.caption, carousel: [], carouselCaption: c.caption, shots, color };
+  }
   const carousel = capSlides(c.text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean)).map(take).filter(Boolean);
   if (!p.text && carousel.length < 3) return undefined;
   return { post: p.text, postCaption: p.caption, carousel: carousel.length < 3 ? [] : carousel, carouselCaption: c.caption, ...(shots.length ? { shots } : {}), ...(look ? { look } : {}) };

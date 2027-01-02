@@ -233,6 +233,23 @@ export function buildStories(p: Parts, b: Brand, frames: string[]): Doc {
 
 export type Pieces = { reel: Doc; post: Doc; carousel: Doc; stories: Doc; /** Las tomas animadas del reel (9:16). */ clips?: Doc; /** Blog, correo y otros textos que cambiaste a mano. */ texts?: Partial<Record<'blog' | 'correo' | 'social' | 'threads' | 'pin', string>>; captions: { reel: string; post: string; carousel: string } };
 
+/** «Historia de color»: portada 3×3 pegada y 3 o 4 de esas fotos en grande. Sin letras, stickers ni estrella. */
+export function buildColor(src: Source, b: Brand): Doc {
+  const list = src.side?.shots?.filter((x) => x.at >= 0) ?? [];
+  const cell = (i: number, at: Partial<ImgL>): ImgL => ({ id: `${CELL}${i}-${uid()}`, type: 'img', fileId: src.pics?.[list[i].what] ?? '', origId: src.pics?.[list[i].what] ?? '', x: 50, y: 50, w: 100, rot: 0, opacity: 1, flip: false, cut: false, shape: 'tall', flat: true, z: 10 + i, ...at });
+  const bg = { ...newSlide(b).bg, kind: 'color' as const, color: '#F1E7D8', clean: true, calm: true };
+  // Las que van en grande se reparten por la cuadrícula, para que no queden todas arriba.
+  const order = [4, 0, 8, 2, 6, 1, 3, 5, 7];
+  const grid = { ...newSlide(b), bg, script: '', layers: list.slice(0, 9).map((_, i) => cell(i, { x: ((order[i] % 3) + 0.5) * (100 / 3), y: (Math.floor(order[i] / 3) + 0.5) * (100 / 3), w: 100 / 3 + 0.1 })) };
+  return doc('45', [grid, ...list.flatMap((x, i) => (x.at > 0 ? [{ ...newSlide(b), bg, script: '', layers: [cell(i, {})] }] : []))]);
+}
+const CELL = 'hc';
+/** Pone una foto en todos sus lugares de una historia que ella ya movió a mano. */
+export const putCell = (d: Doc, src: Source, what: string, fileId: string): Doc => {
+  const i = (src.side?.shots?.filter((x) => x.at >= 0) ?? []).findIndex((x) => x.what === what);
+  return { ...d, slides: d.slides.map((s) => ({ ...s, layers: s.layers.map((l) => (l.type === 'img' && l.id.startsWith(`${CELL}${i}-`) ? { ...l, fileId, origId: fileId, cx: 0, cy: 0, cz: 1 } : l)) })) };
+};
+
 export function buildAll(src: Source, b: Brand, frames: string[]): Pieces {
   const p = extractParts(src);
   b = conPapel(b, `${src.title} ${src.hook}`, src.body);
@@ -247,13 +264,13 @@ export function buildAll(src: Source, b: Brand, frames: string[]): Pieces {
   return {
     reel: buildReelCover(p, b, at(0)),
     post: buildPost(side?.post ? { ...p, quote: side.post } : p, b, picAt(src, -1) || at(1)),
-    carousel: buildCarousel(cover, pts, end, b, '45', picAt(src, 0) || at(2), turn(frames, 2), [cover, ...pts].map((_, i) => picAt(src, i))),
+    carousel: side?.color ? buildColor(src, b) : buildCarousel(cover, pts, end, b, '45', picAt(src, 0) || at(2), turn(frames, 2), [cover, ...pts].map((_, i) => picAt(src, i))),
     stories: buildStories(p, b, turn(frames, 3)),
     captions: {
       // Si el guion ya trae su caption, ese es el del reel.
       reel: (src.caption ? [src.caption, src.caption.includes(p.cta) ? '' : p.cta] : [p.hook, p.points.slice(0, 2).join('\n\n'), p.cta]).filter(Boolean).join('\n\n'),
       post: side?.post ? side.postCaption || side.post : [p.quote, p.hook, p.cta].filter(Boolean).join('\n\n'),
-      carousel: (own && side?.carouselCaption) || [cover, `Desliza para ver los ${pts.length} puntos →`, end].join('\n\n')
+      carousel: ((own || side?.color) && side?.carouselCaption) || [cover, `Desliza para ver los ${pts.length} puntos →`, end].join('\n\n')
     }
   };
 }

@@ -20,6 +20,13 @@ export function starStamp(at: { x: number; y: number; w: number; rot?: number })
 const SPOTS = [[88, 9], [12, 9], [88, 90], [12, 90], [88, 24], [12, 24], [88, 74], [12, 74], [50, 7], [50, 93]] as const;
 /** La pone donde no tape texto, fotos con marco ni stickers. Si no cabe grande va más chica; si no hay hueco, en el que menos estorba. */
 export function signSlide(s: Slide, size: Doc['size']): Slide {
+  // «Feed concept» va limpio: la estrella es chica, en la franja del título. Si la lámina es solo foto, no lleva.
+  if (s.bg.clean && s.layers.some((l) => l.type === 'text' && l.font === 'feed')) {
+    if (s.layers.some((l) => isFirma(l.id))) return s;
+    const t = s.layers.find((l) => l.type === 'text' && l.font === 'feed')!;
+    return { ...s, layers: [...s.layers, ...starStamp({ x: 91, y: s.layers.some((l) => l.type === 'img') ? t.y : 8, w: 6.5 }).map((l) => ({ ...l, shadow: false }))] };
+  }
+  if (s.bg.calm && s.layers.every((l) => l.type === 'img' && l.flat)) return s;
   if (s.layers.some((l) => isFirma(l.id))) return s;
   const { w: W, h: H } = SIZES[size];
   const g = measureCtx();

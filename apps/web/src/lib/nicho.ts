@@ -26,5 +26,15 @@ export function nichoOf(head: string, body = ''): Nicho {
   return 'otro';
 }
 export const isNight = (b: Pick<Brand, 'bg'>) => b.bg.toUpperCase() === PAPEL.tech.bg;
-/** Con «Limpio», la marca toma el papel de su nicho. En los demás estilos no cambia nada. */
-export const conPapel = (b: Brand, head: string, body = ''): Brand => (b.look === 'limpio' ? { ...b, bg: PAPEL[nichoOf(head, body)].bg } : b);
+/** «Feed concept»: azul cielo para apps, tech y skincare; crema para lo demás. */
+export const FEED = { crema: '#F1E7D8', cielo: '#A9C8EA' } as const;
+/** De una app, la IA o el teléfono; grabar productos no cuenta. */
+export const isApps = (head: string, body = '') => nichoOf(head, body) === 'tech' && (topicsOf(head)[0] ?? topicsOf(body)[0]) === 't';
+/** Con «Limpio» y «Feed concept», la marca toma el papel de su nicho. En los demás estilos no cambia nada. */
+export function conPapel(b: Brand, head: string, body = ''): Brand {
+  if (b.look !== 'limpio' && b.look !== 'feed') return b;
+  const n = nichoOf(head, body);
+  if (b.look === 'limpio') return { ...b, bg: PAPEL[n].bg };
+  const sky = n === 'piel' || isApps(head, body);
+  return { ...b, bg: sky ? FEED.cielo : FEED.crema, bg2: sky ? FEED.crema : FEED.cielo };
+}
