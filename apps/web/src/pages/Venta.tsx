@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
+import { VentaCorreos } from './VentaCorreos';
+import './plannergente.css';
 import './tarjetas.css';
 import '../venta/venta.css';
 
 const PAGE = `${window.location.origin}/tarjetas/mi-centro/`;
 const cash = (c: number, cur = 'USD') => new Intl.NumberFormat('es-US', { style: 'currency', currency: cur }).format(c / 100);
 const day = (v: string) => new Date(v).toLocaleDateString('es', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-type Shop = { price_cents: number; is_open: boolean; follow: boolean; address: string };
+type Shop = { price_cents: number; is_open: boolean };
 type Order = { id: string; status: 'paid' | 'refunded' | 'off'; email: string; name: string; news: boolean; is_free: boolean; amount_cents: number; currency: string; paid_at: string | null; account_at: string | null; emailed_at: string | null; steps: number; created_at: string };
 type St = { connected: boolean; live?: boolean; charges?: boolean; hook?: boolean; accounts?: { members: number; active: number } | null };
-type Mail = { subject: string; html: string };
-const NAMES = ['Bienvenida', 'Día 2', 'Día 5', 'Día 10', 'Código'];
 const WHY: Record<string, string> = { session: 'Tu sesión venció. Entra otra vez.', email: 'Revisa el correo.', mail: 'El correo no salió. Prueba en un rato.', accounts: 'La base de las compradoras no respondió. Prueba otra vez.', stripe: 'Stripe no respondió. Prueba otra vez.', taken: 'Ese correo ya tiene otra cuenta.' };
 async function call<T = { ok: boolean; to?: string; account?: boolean; mail?: boolean }>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('venta', { body });
@@ -30,9 +31,8 @@ export function Venta() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [st, setSt] = useState<St | null>(null);
   const [price, setPrice] = useState('');
-  const [addr, setAddr] = useState('');
-  const [mails, setMails] = useState<Mail[]>([]);
-  const [see, setSee] = useState(-1);
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('t') === 'correos' ? 'correos' : 'venta';
   const [gift, setGift] = useState({ email: '', name: '' });
   const [fix, setFix] = useState<{ id: string; email: string } | null>(null);
   const [busy, setBusy] = useState('');
@@ -40,14 +40,13 @@ export function Venta() {
 
   const load = useCallback(async () => {
     const [s, o] = await Promise.all([
-      supabase.from('center_shop').select('price_cents,is_open,follow,address').maybeSingle(),
+      supabase.from('center_shop').select('price_cents,is_open').maybeSingle(),
       supabase.from('center_orders').select('id,status,email,name,news,is_free,amount_cents,currency,paid_at,account_at,emailed_at,steps,created_at').neq('status', 'pending').order('created_at', { ascending: false }).limit(300)
     ]);
     if (s.error || o.error || !s.data) return setError('No pude cargar la venta. Toca «Actualizar» arriba.');
     const row = s.data as Shop;
     setShop(row);
     setPrice((row.price_cents / 100).toFixed(2));
-    setAddr(row.address);
     setOrders((o.data ?? []) as Order[]);
     setError('');
   }, []);
@@ -73,11 +72,6 @@ export function Venta() {
     } catch (e) { toast((e as Error).message, 'error'); }
     setBusy('');
   }
-  async function preview() {
-    setBusy('mails');
-    try { setMails((await call<{ mails: Mail[] }>({ action: 'preview' })).mails); setSee(0); } catch (e) { toast((e as Error).message, 'error'); }
-    setBusy('');
-  }
   async function copy() {
     try { await navigator.clipboard.writeText(PAGE); toast('Enlace copiado.'); } catch { toast('No se pudo copiar. Mantén presionado el enlace.', 'error'); }
   }
@@ -90,7 +84,11 @@ export function Venta() {
       <p className="lead">La versión de tu Centro para otras creadoras, vacía y con su propia base. Nadie ve lo tuyo y tú no ves lo de ellas.</p>
       {error && <div className="error" role="alert">{error}</div>}
       {!shop && !error && <div className="skeleton" />}
-      {shop && (
+      <div className="vi-seg pg-tabs" role="group" aria-label="Partes">
+        {([['venta', 'Venta'], ['correos', 'Correos']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={tab === k} onClick={() => setParams(k === 'venta' ? {} : { t: k }, { replace: true })}>{l}</button>)}
+      </div>
+      {shop && tab === 'correos' && <VentaCorreos orders={orders} price={shop.price_cents} />}
+      {shop && tab === 'venta' && (
         <>
           <section className="card tj-card">
             <div className="tj-top">
@@ -112,26 +110,6 @@ export function Venta() {
             <label>Correo<input type="email" autoCapitalize="none" value={gift.email} onChange={(e) => setGift({ ...gift, email: e.target.value })} /></label>
             <label>Nombre<input value={gift.name} onChange={(e) => setGift({ ...gift, name: e.target.value })} /></label>
             <button type="button" className="btn dark" disabled={busy === 'gift' || !gift.email.trim()} onClick={() => void act({ action: 'gift', ...gift }, 'Acceso listo. Ya le llegó su correo.').then(() => setGift({ email: '', name: '' }))}>Dar acceso</button>
-          </section>
-
-          <section className="card tj-card form">
-            <h2>Correos</h2>
-            <p>La bienvenida sale siempre: es su acceso. Los tres de seguimiento salen los días 2, 5 y 10, solo a quien marcó la casilla al comprar.</p>
-            <label>Dirección postal para el pie de los correos<input value={addr} maxLength={200} placeholder="Apartado postal o dirección del negocio" onChange={(e) => setAddr(e.target.value)} /></label>
-            <p className="muted">La ley de Estados Unidos pide una dirección postal en los correos promocionales y la ven todas las que los reciben. Usa un apartado postal, no tu casa. Sin ella, los de seguimiento no salen.</p>
-            <div className="actions">
-              <button type="button" className="btn ghost" disabled={busy === 'shop'} onClick={() => void save({ address: addr.trim(), ...(addr.trim().length < 10 ? { follow: false } : {}) }, 'Dirección guardada.')}>Guardar dirección</button>
-              <button type="button" className={`btn ${shop.follow ? 'ghost' : 'dark'}`} disabled={busy === 'shop' || (!shop.follow && shop.address.trim().length < 10)} onClick={() => void save({ follow: !shop.follow }, shop.follow ? 'Seguimiento apagado.' : 'Seguimiento encendido.')}>{shop.follow ? 'Apagar seguimiento' : 'Encender seguimiento'}</button>
-              <button type="button" className="btn ghost" disabled={busy === 'mails'} onClick={() => void preview()}>Ver los correos</button>
-            </div>
-            {see >= 0 && mails[see] && (
-              <>
-                <div className="chips" role="group" aria-label="Correo">{NAMES.map((n, i) => <button type="button" key={n} className={`chip-btn${i === see ? ' on' : ''}`} aria-pressed={i === see} onClick={() => setSee(i)}>{n}</button>)}</div>
-                <p><b>Asunto:</b> {mails[see].subject}</p>
-                <iframe className="vn-mail" title={`Correo: ${NAMES[see]}`} sandbox="" srcDoc={mails[see].html} />
-                <button type="button" className="btn dark small" disabled={busy === 'preview'} onClick={() => void act({ action: 'preview', send: see }, 'Prueba enviada a tu correo.')}>Mandármelo de prueba</button>
-              </>
-            )}
           </section>
 
           <h2 className="tj-h">Quién lo tiene</h2>

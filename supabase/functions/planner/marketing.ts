@@ -1,9 +1,7 @@
 // El plan de correos para quienes entraron al planner y pidieron novedades. Lo usan la función y la pantalla del Centro,
 // así que la vista previa es el mismo correo que sale.
-export type Text = { subject: string; title: string; message: string; button: string; signature: string };
-export type Saved = Partial<Text> & { off?: boolean };
-export type Mails = Record<string, Saved>;
-export type Look = { logo?: string; photo?: string; accent?: string; bg?: string };
+import { lookWith, type Look, type Mails, promail, type Text, textWith } from '../_shared/promail.ts';
+export type { Look, Mails, Text } from '../_shared/promail.ts';
 export type Step = { when: string; goal: string; link: string; text: Text };
 
 const SITE = 'https://creates.thelaunchera.com';
@@ -54,33 +52,13 @@ export function due(p: Who, mails: Mails, sale: boolean, now = Date.now()): numb
   return now - from >= GAP[n - 1] * 86_400_000 ? n : 0;
 }
 
-/** Lo escrito por ella; un campo vacío vuelve al texto original. */
-export const textOf = (n: number, mails: Mails): Text => {
-  const t = { ...PLAN[n - 1].text };
-  for (const k of Object.keys(t) as (keyof Text)[]) { const v = mails[n]?.[k]; if (typeof v === 'string' && v.trim()) t[k] = v; }
-  return t;
-};
-const hex = (v: unknown, d: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d);
-export const lookOf = (l: Look | null | undefined) => ({ logo: l?.logo ?? '', photo: l?.photo ?? '', accent: hex(l?.accent, '#95556D'), bg: hex(l?.bg, '#EADED5') });
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-/** Negro o blanco, el que se lea sobre ese color. */
-const inkOn = (c: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#3B2430' : '#FFFFFF'; };
+export const textOf = (n: number, mails: Mails): Text => textWith(PLAN[n - 1].text, mails[n]);
+export const BASE: Look = { accent: '#95556D', bg: '#EADED5' };
+export const lookOf = (l: Look | null | undefined) => lookWith(l, BASE);
 
 export function planMail(n: number, mails: Mails, look: Look, o: { name: string; bye: string; address: string; file: (path: string) => string }): { subject: string; html: string; text: string } {
-  const t = textOf(n, mails), l = lookOf(look), link = PLAN[n - 1].link;
-  // Sin nombre no queda «Hola :» ni un espacio suelto.
-  const fill = (s: string) => s.replace(/ ?\{nombre\}/g, o.name ? ` ${o.name}` : '').trim();
-  const paras = fill(t.message).split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
-  const why = 'Te escribo porque marcaste que querías ideas y novedades en el planner.';
-  const sig = fill(t.signature);
-  const img = (path: string, css: string, alt: string) => `<img src="${esc(o.file(path))}" alt="${alt}" style="display:block;border:0;${css}">`;
-  const html = `<div style="background:${l.bg};padding:28px 14px"><div style="max-width:520px;margin:0 auto;background:#fffaf3;border-radius:20px;overflow:hidden;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:17px;line-height:1.55;color:#3b2430">
-${l.logo ? `<div style="padding:24px 26px 0">${img(l.logo, 'max-width:170px;max-height:90px;width:auto;height:auto', 'Dailin Creates')}</div>` : ''}
-${l.photo ? `<div style="padding:${l.logo ? 18 : 0}px 0 0">${img(l.photo, 'width:100%;height:auto', 'Dailin')}</div>` : ''}
-<div style="padding:26px"><h1 style="margin:0 0 16px;font-family:Georgia,serif;font-weight:400;font-size:29px;line-height:1.15">${esc(fill(t.title))}</h1>
-${paras.map((x) => `<p style="margin:0 0 16px">${esc(x).replace(/\n/g, '<br>')}</p>`).join('\n')}
-<p style="margin:6px 0 24px"><a href="${esc(link)}" style="display:inline-block;background:${l.accent};color:${inkOn(l.accent)};text-decoration:none;font-weight:700;border-radius:26px;padding:14px 26px">${esc(fill(t.button))}</a></p>
-<p style="margin:0 0 24px">${esc(sig).replace(/\n/g, '<br>')}</p>
-<div style="border-top:1px solid #e3d3c8;padding-top:14px;font-size:13px;color:#6f5862"><p style="margin:0 0 6px">${why}</p><p style="margin:0 0 6px"><a href="${esc(o.bye)}" style="color:#6f5862">Darme de baja</a></p><p style="margin:0">${esc(o.address)}</p></div></div></div></div>`;
-  return { subject: fill(t.subject).replace(/[\r\n]+/g, ' '), html, text: [fill(t.title), ...paras, `${fill(t.button)}: ${link}`, sig, why, `Darme de baja: ${o.bye}`, o.address].join('\n\n') };
+  return promail(textOf(n, mails), {
+    look: lookOf(look), file: o.file, link: PLAN[n - 1].link, brand: 'Dailin Creates', vars: { nombre: o.name },
+    foot: ['Te escribo porque marcaste que querías ideas y novedades en el planner.', { t: 'Darme de baja', url: o.bye }, o.address]
+  });
 }
