@@ -66,7 +66,7 @@ export async function loadSteps(): Promise<{ steps: Step[]; takes: Take[] }> {
   for (const o of (opp.data ?? []) as { id: string; title: string; status: string; deadline: string | null }[]) {
     if (o.status === 'replied') out.push({ key: `opp-${o.id}`, score: 95, minutes: 10, verb: 'Contesta', title: o.title, why: 'Ya te respondieron. Te toca a ti.', cta: 'Ver la oferta', to: `/centro/ofertas?o=${o.id}` });
     else if (o.status === 'found' && o.deadline && o.deadline >= today && o.deadline <= localDay(soon))
-      out.push({ key: `opp-${o.id}`, score: 90, minutes: 20, verb: 'Aplica', title: o.title, why: o.deadline === today ? 'Cierra hoy.' : 'Cierra en menos de 3 días.', cta: 'Abrir oportunidad', to: '/centro/oportunidades' });
+      out.push({ key: `opp-${o.id}`, score: 90, minutes: 20, verb: 'Aplica', title: o.title, why: o.deadline === today ? 'Cierra hoy.' : 'Cierra en menos de 3 días.', cta: 'Abrir oportunidad', to: `/centro/ofertas?o=${o.id}` });
   }
 
   const due = ((brands.data ?? []) as { id: string; name: string; stage: string }[]).filter((b) => isDue(b.stage, seen.get(b.id)));

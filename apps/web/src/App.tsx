@@ -1,4 +1,5 @@
 import { SALE, VITRINA } from './lib/edicion';
+import { GONE } from './lib/modules';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useEffect, type ReactNode } from 'react';
 import { restoreDrive } from './lib/drive';
@@ -124,12 +125,12 @@ export function App() {
             <Route path="post/:id" element={<FichaPost />} />
             <Route path="cuentas" element={<Cuentas />} />
             <Route path="ofertas" element={<Ofertas />} />
-            <Route path="oportunidades" element={<Opportunities />} />
+            {SALE && <Route path="oportunidades" element={<Opportunities />} />}
             <Route path="campanas" element={<Campaigns />} />
             <Route path="ideas" element={<Ideas />} />
             <Route path="calendario" element={<CalendarMonth />} />
             <Route path="desarrollar" element={<Develop />} />
-            <Route path="grabacion" element={<Board />} />
+            {SALE && <Route path="grabacion" element={<Board />} />}
             <Route path="guiones" element={<Scripts />} />
             {!SALE && <Route path="contratos" element={<Contratos />} />}
             <Route path="contratos/plantilla/:type" element={<PlantillaContrato />} />
@@ -147,7 +148,7 @@ export function App() {
             {!SALE && <Route path="tarjetas" element={<Tarjetas />} />}
             <Route path="agenda" element={<Agenda />} />
             <Route path="terminados" element={<Terminados />} />
-            <Route path="edicion" element={<EditRoom />} />
+            {SALE && <Route path="edicion" element={<EditRoom />} />}
             <Route path="montaje" element={<Montage />} />
             <Route path="portadas" element={<DesignStudio />} />
             <Route path="reutilizar" element={<Repurpose />} />
@@ -184,7 +185,8 @@ export function App() {
               ? <><Route path="conectar" element={<Conectar />} />
                 {/* Lo que es solo de Dailin manda a lo más parecido. */}
                 {([['cobros', 'documentos'], ['cobros/correos', 'documentos'], ['contratos', 'documentos'], ['tarjetas', ''], ['planner', ''], ['series-ia', 'studio'], ['skills', 'montaje']] as const).map(([from, to]) => <Route key={from} path={from} element={<Navigate to={`/centro/${to}`} replace />} />)}</>
-              : <Route path="venta" element={<Venta />} />}
+              : <><Route path="venta" element={<Venta />} />
+                {GONE.map(([from, to]) => <Route key={from} path={from} element={<Navigate to={`/centro/${to}`} replace />} />)}</>}
             <Route path="email" element={<EmailStudio />} />
             <Route path="mas" element={<More />} />
           </Route>

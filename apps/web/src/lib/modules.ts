@@ -2,6 +2,11 @@ import { SALE } from './edicion';
 
 /** Lo que es solo de Dailin: no va en la edición que se vende (cobros por Stripe, firma en línea, su tienda, sus correos y su serie). */
 const OWN = new Set(['/centro/adn', '/centro/productos', '/centro/venta', '/centro/tarjetas', '/centro/planner', '/centro/series-ia', '/centro/skills', '/centro/cobros', '/centro/contratos']);
+/** Pantallas que hacían lo mismo que otra (quitadas el 2027-01-02 a pedido de Dailin). Su dirección manda a la que queda. La edición que se vende las conserva. */
+export const GONE: readonly (readonly [from: string, to: string])[] = SALE ? [] : [['grabacion', 'grabar'], ['edicion', 'montaje'], ['oportunidades', 'ofertas']];
+const isGone = (to: string) => GONE.some(([from]) => to === `/centro/${from}`);
+/** Siguen funcionando y se llega desde su sitio, pero sin pestaña: el plan (desde «Tu semana»), la campana y el teleprompter (desde cada guion). */
+const QUIET = new Set(SALE ? [] : ['/centro/plan', '/centro/avisos', '/centro/teleprompter']);
 export type Module = { label: string; group: string; icon: string; to: string };
 
 // Orden pedido por Dailin (2026-12-22): su cerebro y su equipo primero, y cada paso de crear como un puesto del equipo.
@@ -68,7 +73,7 @@ const ALL: Module[] = [
 
 export const MODULES: Module[] = SALE
   ? [...ALL.filter((m) => !OWN.has(m.to)), { group: 'Mi Centro', label: 'Conectar con Claude', to: '/centro/conectar', icon: 'M9 15l6-6M10 6l2-2a4 4 0 0 1 6 6l-2 2M14 18l-2 2a4 4 0 0 1-6-6l2-2' }, { group: 'Negocio', label: 'Contratos', to: '/centro/contratos/registro', icon: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h6M9 17h6' }]
-  : ALL;
+  : ALL.filter((m) => !isGone(m.to));
 
 /** Un puesto del menú: varias pantallas que sirven para lo mismo, con pestañas arriba. */
 export type Hub = { label: string; group: string; hint: string; tabs: { to: string; label: string; /** Es de este puesto, pero se llega desde adentro: no lleva pestaña. */ inner?: boolean }[] };
@@ -110,7 +115,7 @@ const WHAT: Record<string, string> = {
   reutilizar: 'El post y el carrusel de cada video', portadas: 'Una portada o un carrusel desde cero',
   publicaciones: 'Caption, portada y ganchos de cada post', resultados: 'Tus analíticas: seguidores, vistas y números', cuentas: 'Tus perfiles y los que abres para marcas',
   studio: 'Todos tus videos y posts por etapa', archivo: 'Lo que quitaste, por si lo quieres volver a usar',
-  marcas: 'Una ficha por marca', ofertas: 'Lo que te ofrecieron', solicitudes: 'Quien te escribió por tu portafolio', oportunidades: 'Donde aplicaste', campanas: 'Los trabajos activos', email: 'Correos para marcas',
+  marcas: 'Una ficha por marca', ofertas: SALE ? 'Lo que te ofrecieron' : 'Donde aplicaste y lo que te ofrecieron', solicitudes: 'Quien te escribió por tu portafolio', oportunidades: 'Donde aplicaste', campanas: 'Los trabajos activos', email: 'Correos para marcas',
   cotizar: 'Calcular un precio rápido', documentos: 'Cotizaciones y facturas', 'contratos/registro': 'Tus contratos en PDF', tarifas: 'Tus servicios y precios', finanzas: 'Lo que entra y lo que gastas',
   portafolio: 'Cambiar tu página pública', visitas: 'Cuánta gente entró', 'media-kit': 'Tu hoja para marcas', links: 'Tu página de enlaces',
   'mi-marca': 'Tu voz, tus límites y tu estrategia', recursos: 'Notas, enlaces y versiones anteriores',
@@ -123,7 +128,7 @@ export const HUBS: Hub[] = SALE
     ...h, hint: h.label === 'Series y piezas' ? 'Todas tus piezas por etapa' : h.hint,
     tabs: [...h.tabs.filter((t) => !OWN.has(t.to)), ...(h.label === 'Tu equipo' ? [c('conectar', 'Conectar con Claude')] : h.label === 'Cobros' ? [c('contratos/registro', 'Contratos')] : [])]
   })).filter((h) => h.tabs.length > 0)
-  : HUBS_ALL;
+  : HUBS_ALL.map((h) => ({ ...h, tabs: h.tabs.filter((t) => !isGone(t.to)).map((t) => (QUIET.has(t.to) ? { ...t, inner: true } : t)) }));
 const inside = (path: string, to: string) => path === to || (to !== '/centro' && path.startsWith(`${to}/`));
 /** El puesto al que pertenece una pantalla, también si es una pantalla de adentro («Documentos › una factura»). */
 export const hubOf = (path: string) => HUBS.find((h) => h.tabs.some((t) => inside(path, t.to)));

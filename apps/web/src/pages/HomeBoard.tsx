@@ -84,7 +84,7 @@ export function HomeBoard({ d, rev, changed }: { d: Data | null; rev: number; ch
       <nav className="bn-biz" aria-label="Tu negocio">
         <Link to="/centro/finanzas" className="a"><small>Por cobrar</small><b>{d ? money(d.receivable) : '…'}</b></Link>
         <Link to="/centro/marcas" className="b"><small>Marcas</small><b>{n(d?.brands)}</b></Link>
-        <Link to="/centro/oportunidades" className="c"><small>Postulaciones</small><b>{n(d?.opps)}</b>{Boolean(d?.replied) && <em>{plural(d!.replied, 'respuesta', 'respuestas')}</em>}</Link>
+        <Link to="/centro/ofertas" className="c"><small>Postulaciones</small><b>{n(d?.opps)}</b>{Boolean(d?.replied) && <em>{plural(d!.replied, 'respuesta', 'respuestas')}</em>}</Link>
         <Link to="/centro/campanas" className="e"><small>Campañas</small><b>{n(d?.campaigns)}</b></Link>
       </nav>
 
@@ -96,7 +96,7 @@ export function HomeBoard({ d, rev, changed }: { d: Data | null; rev: number; ch
         </Link>
         {Boolean(d?.inquiries) && <Link to="/centro/solicitudes"><span><b>Solicitudes nuevas</b><small>Te escribieron desde tu portafolio</small></span><em>{d?.inquiries}</em></Link>}
         {d?.deadlines.map((x) => (
-          <Link key={x.title + x.on} to="/centro/oportunidades"><span><b>{x.title}</b><small>Cierra el {new Date(`${x.on}T12:00:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric' })}</small></span></Link>
+          <Link key={x.title + x.on} to="/centro/ofertas"><span><b>{x.title}</b><small>Cierra el {new Date(`${x.on}T12:00:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric' })}</small></span></Link>
         ))}
       </section>
 
